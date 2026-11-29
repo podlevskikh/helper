@@ -57,7 +57,7 @@ func main() {
 
 	// Письмо не ушло после всех попыток — в Sentry (без адреса получателя).
 	mail.OnFailure = func(subject string, err error) {
-		observability.CaptureMessage(fmt.Sprintf("mail: письмо «%s» не отправлено (SMTP %d): %s", subject, mail.SMTPCode(err), mail.SafeError(err)))
+		observability.CaptureMessage(fmt.Sprintf("mail: письмо «%s» не отправлено (код %d): %s", subject, mail.SMTPCode(err), mail.SafeError(err)))
 	}
 
 	// Пуш-уведомления: очередь → Expo (PUSH_DRY_RUN=1 — только в лог)

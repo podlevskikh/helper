@@ -1,6 +1,6 @@
 # Почта (письма сброса пароля, приглашений, смены почты)
 
-Сервер шлёт письма через любой SMTP. Сейчас — **Resend**, домен `helperday.app` подтверждён (регион eu-west-1).
+Сейчас письма идут через **Resend**, домен `helperday.app` подтверждён (регион eu-west-1). При `SMTP_HOST=smtp.resend.com` сервер шлёт их **по HTTPS** (`api.resend.com`, ключ — `SMTP_PASSWORD`): на тарифах Railway ниже Pro исходящий SMTP закрыт, порт 587 не отвечает (29.11.2026). С другим `SMTP_HOST` — обычный SMTP, на Railway Hobby он не работает.
 
 ## Основной путь: переменные Railway (так настроено с 19.11.2026)
 
@@ -43,5 +43,5 @@ git add secrets.sealed.json && git commit -m "chore: почта" && git push   #
 ## Если письма не доходят
 
 - `mail_configured:false` — не заданы `SMTP_USER`/`SMTP_PASSWORD`.
-- В логах Railway `mail: не удалось отправить …` — неверный ключ или домен не подтверждён в Resend.
+- В логах Railway `mail: не удалось отправить …`: `resend: 401/403` — неверный ключ или домен не подтверждён в Resend, `429` — лимит Resend, `dial tcp …:587: i/o timeout` — SMTP закрыт тарифом Railway.
 - Письма в «Спаме» — проверьте DKIM/DMARC в Resend → Domains.

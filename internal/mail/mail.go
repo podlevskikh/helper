@@ -1,4 +1,5 @@
-// Package mail — отправка писем через SMTP (например, Gmail с паролем приложения).
+// Package mail — отправка писем через SMTP (например, Gmail с паролем приложения) или, если SMTP_HOST —
+// smtp.resend.com, через HTTPS API Resend (resend.go).
 //
 // Настройки — из окружения: SMTP_USER, SMTP_PASSWORD (обязательно), SMTP_HOST, SMTP_PORT,
 // MAIL_FROM, MAIL_FROM_NAME, MAIL_REPLY_TO (необязательно). Если окружение задать нельзя, те же значения
@@ -32,6 +33,8 @@ type Message struct {
 	Subject string
 	Text    string
 	HTML    string
+
+	id string // один на все попытки: почтовый сервис не отправит письмо дважды
 }
 
 type config struct {
@@ -40,7 +43,7 @@ type config struct {
 
 func loadConfig() (config, bool) {
 	c := config{
-		host:     os.Getenv("SMTP_HOST"),
+		host:     strings.TrimSpace(os.Getenv("SMTP_HOST")),
 		port:     os.Getenv("SMTP_PORT"),
 		user:     strings.TrimSpace(os.Getenv("SMTP_USER")),
 		pass:     strings.ReplaceAll(os.Getenv("SMTP_PASSWORD"), " ", ""), // пароль приложения Gmail показывают с пробелами
@@ -111,6 +114,9 @@ func SendAsync(m Message) {
 }
 
 func sendWithRetry(m Message) error {
+	if m.id == "" {
+		m.id = randomHex(16)
+	}
 	var err error
 	for attempt := 0; ; attempt++ {
 		if err = sendFunc(m); err == nil || errors.Is(err, ErrNotConfigured) || permanent(err) || attempt >= len(retryDelays) {
@@ -134,17 +140,25 @@ func SafeError(err error) string {
 	return emailLike.ReplaceAllString(err.Error(), "<email>")
 }
 
-// SMTPCode — код ответа SMTP (550, 421…) или 0, если ошибка не от сервера (сеть, TLS).
+// SMTPCode — код ответа SMTP (550, 421…) или почтового API (401, 422…), либо 0, если ошибка не от сервера (сеть, TLS).
 func SMTPCode(err error) int {
 	var te *textproto.Error
 	if errors.As(err, &te) {
 		return te.Code
 	}
+	var ae *apiError
+	if errors.As(err, &ae) {
+		return ae.code
+	}
 	return 0
 }
 
-// permanent — ответ SMTP 5xx (адрес не существует, письмо отклонено): повтор не поможет.
+// permanent — ответ SMTP 5xx (адрес не существует, письмо отклонено) или отказ почтового API: повтор не поможет.
 func permanent(err error) bool {
+	var ae *apiError
+	if errors.As(err, &ae) {
+		return ae.permanent()
+	}
 	var te *textproto.Error
 	return errors.As(err, &te) && te.Code >= 500
 }
@@ -168,6 +182,9 @@ func Send(m Message) error {
 	c, ok := loadConfig()
 	if !ok {
 		return ErrNotConfigured
+	}
+	if strings.EqualFold(c.host, resendHost) {
+		return sendResend(c, m)
 	}
 	msg := build(c, m)
 	addr := net.JoinHostPort(c.host, c.port)
