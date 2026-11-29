@@ -67,6 +67,12 @@ func dataMigrations(st migrationsState) []dataMigration {
 		{id: "2026-11-routines-of-left-members", run: func(tx *gorm.DB) error {
 			return tx.Exec(models.ReassignOrphanRoutinesSQL).Error
 		}},
+		// Имя в команде, совпавшее с именем аккаунта, больше не хранится (teamDisplayName): иначе смена
+		// своего имени не видна команде. То, что показывается, не меняется; updated_at не трогаем.
+		{id: "2026-11-team-names-same-as-account", run: func(tx *gorm.DB) error {
+			return tx.Exec(`UPDATE memberships SET display_name = '' FROM users u
+				WHERE u.id = memberships.user_id AND memberships.display_name <> '' AND memberships.display_name = TRIM(u.name)`).Error
+		}},
 	}
 }
 

@@ -38,7 +38,7 @@ var routePolicy = map[string]policy{
 	// без входа
 	"POST /auth/register": pub(), "POST /auth/login": pub(), "POST /auth/refresh": pub(), "POST /auth/logout": pub(),
 	"POST /auth/password/forgot": pub(), "POST /auth/password/reset": pub(),
-	"GET /system/sealing-key": pub(), "GET /invites/:token": pub(), "POST /invites/:token/accept": pub(),
+	"GET /system/sealing-key": pub(), "GET /invites/:token": pub(), "POST /invites/:token/accept": pub(), "POST /invites/:token/join": authOnly(),
 	"GET /healthz": pub(), "GET /version": pub(),
 	"GET /app": pub(), "GET /app/*path": pub(), "HEAD /app/*path": pub(),
 	"GET /": pub(), "HEAD /": pub(), "GET /en": pub(), "GET /en/": pub(), "GET /site/*path": pub(), "HEAD /site/*path": pub(),
@@ -60,7 +60,7 @@ var routePolicy = map[string]policy{
 	"POST /orgs/:orgId/invites": org(team), "GET /orgs/:orgId/members": org(schedule),
 	"PATCH /orgs/:orgId/members/:userId": org(team), "DELETE /orgs/:orgId/members/:userId": org(team),
 	"POST /orgs/:orgId/leave": org(all), "POST /orgs/:orgId/transfer-ownership": org(ownerOnly),
-	"GET /orgs/:orgId/invites": org(team), "DELETE /orgs/:orgId/invites/:id": org(team),
+	"GET /orgs/:orgId/invites": org(team), "DELETE /orgs/:orgId/invites/:id": org(team), "PATCH /orgs/:orgId/invites/:id": org(team),
 	"POST /auth/password/reset/check":                    pub(),
 	"GET /orgs/:orgId/calendar":                          org(all),
 	"GET /orgs/:orgId/members/:userId/schedule-settings": org(team), "PATCH /orgs/:orgId/members/:userId/schedule-settings": org(team),

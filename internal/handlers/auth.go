@@ -55,7 +55,8 @@ type membershipView struct {
 	OrgName        string                  `json:"org_name"`
 	Role           models.Role             `json:"role"`
 	Status         models.MembershipStatus `json:"status"`
-	OwnerName      string                  `json:"owner_name"` // основной админ — «Покинуть команду Анны?»
+	OwnerName      string                  `json:"owner_name"`   // основной админ — «Покинуть команду Анны?»
+	DisplayName    string                  `json:"display_name"` // как человека назвал админ в этом доме; пусто — имя из аккаунта
 }
 
 type authResponse struct {
@@ -107,6 +108,7 @@ func (h *AuthHandler) loadMemberships(userID uint) ([]membershipView, error) {
 			Role:           m.Role,
 			Status:         m.Status,
 			OwnerName:      h.ownerName(m.OrganizationID),
+			DisplayName:    m.DisplayName,
 		})
 	}
 	return views, nil

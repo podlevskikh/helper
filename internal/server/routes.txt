@@ -92,6 +92,7 @@ HEAD /static2/*filepath
 PATCH /admin/api/routines/:id/active
 PATCH /auth/me
 PATCH /helper/api/shopping-lists/:id/items/:itemId
+PATCH /orgs/:orgId/invites/:id
 PATCH /orgs/:orgId/members/:userId
 PATCH /orgs/:orgId/members/:userId/schedule-settings
 POST /admin/api/childcare
@@ -134,6 +135,7 @@ POST /helper/api/tasks/:id/checklist/:index
 POST /helper/api/tasks/:id/complete
 POST /helper/api/tasks/:id/uncomplete
 POST /invites/:token/accept
+POST /invites/:token/join
 POST /mcp
 POST /me/client-errors
 POST /me/devices

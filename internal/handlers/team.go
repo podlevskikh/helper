@@ -47,6 +47,15 @@ func cleanTeamName(s string) (string, bool) {
 	return s, utf8.RuneCountInString(s) <= maxTeamName
 }
 
+// teamDisplayName — что хранить как имя в команде: совпало с именем аккаунта — ничего, команда видит имя
+// из аккаунта (и его смену самим человеком). Решает момент, когда имя дал админ, — потом подстроить нельзя.
+func teamDisplayName(teamName, accountName string) string {
+	if teamName == strings.TrimSpace(accountName) {
+		return ""
+	}
+	return teamName
+}
+
 // activeMember — активное членство userId в доме orgID; иначе 404.
 func (h *TeamHandler) activeMember(c *gin.Context, orgID uint) (*models.Membership, bool) {
 	uid, err := strconv.ParseUint(c.Param("userId"), 10, 64)
@@ -99,7 +108,12 @@ func (h *TeamHandler) UpdateMember(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "name is too long", "code": "name_too_long"})
 			return
 		}
-		updates["display_name"] = name
+		var u models.User
+		if err := h.db.Select("id", "name").First(&u, t.UserID).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
+			return
+		}
+		updates["display_name"] = teamDisplayName(name, u.Name)
 	}
 	if len(updates) > 0 {
 		// Роль могла поменяться между чтением и записью (передача роли основного админа, выход) —

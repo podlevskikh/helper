@@ -294,6 +294,30 @@ try:
     expect("CAL-04 помощник без выходных (смоук в любой день)", s, 200)
     s, _, _ = call("POST", f"/invites/{inv.get('token')}/accept", {"name": "ещё раз", "password": PW, "email": email("h")})
     expect("INV-05 повторное принятие", s, 410)
+    s, js, _ = call("POST", f"/orgs/{orgA}/invites", {"role": "helper", "name": "Smoke Мария"}, tokA, orgA)
+    expect("INV-14 приглашение с именем", s, 201)
+    inv2 = js or {}
+    s, js, _ = call("POST", f"/orgs/{orgA}/invites", {"role": "helper", "name": "smoke мария"}, tokA, orgA)
+    check("INV-14 повторное приглашение — та же ссылка", s == 200 and (js or {}).get("token") == inv2.get("token"), f"({s})")
+    s, js, _ = call("PATCH", f"/orgs/{orgA}/invites/{inv2.get('id')}", {"name": "Smoke Бабушка"}, tokA, orgA)
+    check("INV-16 имя в приглашении поправили, ссылка та же", s == 200 and (js or {}).get("invite_url") == inv2.get("invite_url"), f"({s})")
+    s, _, _ = call("POST", f"/invites/{inv2.get('token')}/join")
+    expect("INV-10 присоединиться без входа нельзя", s, 401)
+    s, js, _ = call("POST", f"/invites/{inv2.get('token')}/join", {}, tokA)
+    check("INV-12 кто в доме, ссылку не тратит", s == 200 and (js or {}).get("already_member") is True, f"({s})")
+    s, tokJ, orgJ = register("j")
+    expect("INV-10 человек со своим домом", s, 201)
+    s, js, _ = call("POST", f"/invites/{inv2.get('token')}/join", {}, tokJ)
+    homes = {m.get("organization_id"): m for m in (js or {}).get("memberships") or []}
+    check("INV-10 присоединился своим аккаунтом", s == 200 and (js or {}).get("organization_id") == orgA and orgJ in homes
+          and homes.get(orgA, {}).get("role") == "helper", f"({s})")
+    check("INV-16 пришёл под новым именем", homes.get(orgA, {}).get("display_name") == "Smoke Бабушка", str(homes.get(orgA)))
+    s, _, _ = call("POST", f"/invites/{inv2.get('token')}/join", {}, tokH)
+    expect("INV-10 второй раз по ссылке нельзя", s, 410)
+    s, js, _ = call("GET", f"/orgs/{orgA}/invites", token=tokA, org=orgA)
+    check("INV-15 никого больше не ждём", s == 200 and js == [], f"({s} {js})")
+    s, _, _ = call("POST", f"/orgs/{orgA}/leave", {}, tokJ, orgA)
+    expect("INV-10 ушёл из дома — свой дом остался", s, 204)
     s, js, _ = call("GET", "/helper/api/schedule/today", token=tokH, org=orgA)
     titles = [t.get("title") for t in (js or {}).get("tasks", [])]
     check("DAY-01 помощник видит задачи дня (и только своего дня недели)", s == 200 and "Smoke задача" in titles

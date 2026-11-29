@@ -47,8 +47,8 @@ func validListDate(s string) bool {
 	return err == nil
 }
 
-// userNames возвращает имена пользователей по id (пустое имя → часть email до @).
-func (h *HelperHandler) userNames(ids []uint) map[uint]string {
+// userNames — как людей зовут в этом доме (имя в команде, иначе из аккаунта; пусто → часть email до @).
+func (h *HelperHandler) userNames(orgID uint, ids []uint) map[uint]string {
 	out := map[uint]string{}
 	if len(ids) == 0 {
 		return out
@@ -61,6 +61,11 @@ func (h *HelperHandler) userNames(ids []uint) map[uint]string {
 			name = strings.Split(u.Email, "@")[0]
 		}
 		out[u.ID] = name
+	}
+	var named []models.Membership
+	h.db.Select("user_id", "display_name").Where("organization_id = ? AND user_id IN ? AND display_name <> ''", orgID, ids).Find(&named)
+	for _, m := range named {
+		out[m.UserID] = m.DisplayName
 	}
 	return out
 }
@@ -75,7 +80,11 @@ func (h *HelperHandler) listViews(lists []models.ShoppingList) []shoppingListVie
 		}
 		listIDs = append(listIDs, l.ID)
 	}
-	names := h.userNames(ids)
+	var orgID uint // списки всегда одного дома (orgDB)
+	if len(lists) > 0 {
+		orgID = lists[0].OrganizationID
+	}
+	names := h.userNames(orgID, ids)
 
 	type cnt struct {
 		ListID    uint

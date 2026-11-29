@@ -188,6 +188,17 @@ func UserName(db *gorm.DB, id uint) string {
 	return strings.Split(u.Email, "@")[0]
 }
 
+// MemberName — как человека зовут в этом доме: имя, которое дал админ, иначе имя из аккаунта.
+func MemberName(db *gorm.DB, orgID, userID uint) string {
+	var m models.Membership
+	if db.Select("display_name").Where("user_id = ? AND organization_id = ?", userID, orgID).First(&m).Error == nil {
+		if n := strings.TrimSpace(m.DisplayName); n != "" {
+			return n
+		}
+	}
+	return UserName(db, userID)
+}
+
 // ── Время дома ──────────────────────────────────────────────────────────────
 
 const defaultTZ = "Europe/Nicosia"
@@ -265,7 +276,7 @@ func TaskCreated(db *gorm.DB, actorID uint, t *models.ScheduleTask) {
 	if rel == "" {
 		return
 	}
-	actor := UserName(db, actorID)
+	actor := MemberName(db, t.OrganizationID, actorID)
 	for _, uid := range without(taskAssignees(db, t.OrganizationID, t.AssignedToUserID), actorID) {
 		Enqueue(db, Item{
 			OrgID: t.OrganizationID, UserID: uid, Kind: KindTaskNew,
@@ -285,7 +296,7 @@ func TaskUpdated(db *gorm.DB, actorID uint, before, after *models.ScheduleTask) 
 	if rel == "" || after.Completed {
 		return
 	}
-	actor := UserName(db, actorID)
+	actor := MemberName(db, after.OrganizationID, actorID)
 	oldTo := without(taskAssignees(db, before.OrganizationID, before.AssignedToUserID), actorID)
 	newTo := without(taskAssignees(db, after.OrganizationID, after.AssignedToUserID), actorID)
 	stamp := Now().Unix()
@@ -343,7 +354,7 @@ func TaskCompleted(db *gorm.DB, actorID uint, t *models.ScheduleTask) {
 	if t.CompletedAt != nil {
 		at = t.CompletedAt.In(loc)
 	}
-	actor := UserName(db, actorID)
+	actor := MemberName(db, t.OrganizationID, actorID)
 	for _, uid := range without(employers(db, t.OrganizationID), actorID) {
 		Enqueue(db, Item{OrgID: t.OrganizationID, UserID: uid, Kind: KindImportantDone,
 			DedupKey: fmt.Sprintf("important-done:%d:%d:%s", t.ID, uid, CalendarDay(at)),
@@ -369,7 +380,7 @@ func ListSent(db *gorm.DB, actorID uint, l *models.ShoppingList) {
 	for _, it := range items {
 		names = append(names, it.Item)
 	}
-	actor := UserName(db, actorID)
+	actor := MemberName(db, l.OrganizationID, actorID)
 	for _, uid := range without(employers(db, l.OrganizationID), actorID) {
 		Enqueue(db, Item{OrgID: l.OrganizationID, UserID: uid, Kind: KindListSent,
 			DedupKey: fmt.Sprintf("list-sent:%d:%d", l.ID, uid),
@@ -383,7 +394,7 @@ const listAddDelay = 5 * time.Minute
 // ListItemAdded — помощник дописал пункт в уже отправленный список (Н2).
 // Пункты копятся 5 минут в одной строке очереди.
 func ListItemAdded(db *gorm.DB, actorID uint, l *models.ShoppingList, item string) {
-	actor := UserName(db, actorID)
+	actor := MemberName(db, l.OrganizationID, actorID)
 	for _, uid := range without(employers(db, l.OrganizationID), actorID) {
 		group := fmt.Sprintf("list-add:%d:%d", l.ID, uid)
 		var n models.Notification
@@ -423,7 +434,7 @@ func ListClosed(db *gorm.DB, actorID uint, l *models.ShoppingList, bought, total
 
 // MemberJoined — по приглашению вошёл новый человек (Н5).
 func MemberJoined(db *gorm.DB, orgID, userID uint) {
-	name := UserName(db, userID)
+	name := MemberName(db, orgID, userID)
 	for _, uid := range without(employers(db, orgID), userID) {
 		Enqueue(db, Item{OrgID: orgID, UserID: uid, Kind: KindMemberJoined,
 			DedupKey: fmt.Sprintf("joined:%d:%d:%d", orgID, userID, uid),

@@ -78,13 +78,32 @@ func (h *AuthHandler) UpdateMe(c *gin.Context) {
 		updates["locale"] = *body.Locale
 	}
 	if len(updates) > 0 {
-		if err := h.db.Model(user).Updates(updates).Error; err != nil {
+		err := h.db.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Model(user).Updates(updates).Error; err != nil {
+				return err
+			}
+			if _, ok := updates["name"]; !ok {
+				return nil
+			}
+			return followAccountName(tx, user.ID)
+		})
+		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 			return
 		}
 	}
 	memberships, _ := h.loadMemberships(user.ID)
 	c.JSON(http.StatusOK, gin.H{"user": user, "memberships": memberships})
+}
+
+// followAccountName — человек сменил своё имя: в домах, где он сам ведёт команду (владелец и админ), команда
+// видит новое. Помощнику и модератору имя, которое дал админ («Бабушка»), остаётся; если админ не называл
+// иначе, имени в команде нет вовсе (teamDisplayName) и новое имя видно сразу.
+func followAccountName(tx *gorm.DB, userID uint) error {
+	return tx.Model(&models.Membership{}).
+		Where("user_id = ? AND display_name <> '' AND status = ? AND role IN ?", userID, models.MembershipActive,
+			[]models.Role{models.RoleOwner, models.RoleAdmin}).
+		UpdateColumn("display_name", "").Error
 }
 
 // ChangePassword — POST /auth/password {current_password, new_password}.

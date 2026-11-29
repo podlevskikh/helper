@@ -9,6 +9,7 @@ import (
 	"net/http"
 	netmail "net/mail"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // InviteHandler обрабатывает создание и принятие инвайтов.
@@ -105,37 +107,186 @@ func (h *InviteHandler) CreateInvite(c *gin.Context) {
 		return
 	}
 
-	token, err := generateInviteToken()
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to generate token"})
+	invite, created, err := h.createOrRenewInvite(m, req.Role, name, strings.ToLower(strings.TrimSpace(req.Email)))
+	if errors.Is(err, errNotManager) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "only owner/admin can invite"})
 		return
 	}
-
-	email := strings.ToLower(strings.TrimSpace(req.Email))
-	invite := models.Invite{
-		OrganizationID: m.OrganizationID,
-		Email:          email,
-		Role:           req.Role,
-		Name:           name,
-		Token:          token,
-		Status:         models.InvitePending,
-		ExpiresAt:      time.Now().Add(7 * 24 * time.Hour),
-		InvitedBy:      m.UserID,
-	}
-	if err := h.db.Create(&invite).Error; err != nil {
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create invite"})
 		return
 	}
+	status := http.StatusOK // такое приглашение уже ждёт ответа — отдаём ту же ссылку
+	if created {
+		status = http.StatusCreated
+	}
+	v := inviteView(c, *invite)
+	v["token"] = invite.Token
+	v["existing"] = !created
+	c.JSON(status, v)
+}
 
-	inviteURL := fmt.Sprintf("%s/invite?token=%s", webOrigin(c), token)
-	c.JSON(http.StatusCreated, gin.H{
-		"invite_url": inviteURL,
-		"token":      token,
-		"expires_at": invite.ExpiresAt,
-		"role":       invite.Role,
-		"email":      invite.Email,
-		"name":       invite.Name,
+// inviteTTL — сколько действует ссылка.
+const inviteTTL = 7 * 24 * time.Hour
+
+// errNotManager — пока шёл запрос, человека убрали из команды или понизили.
+var errNotManager = errors.New("not a team manager anymore")
+
+// lockManager проверяет право вести команду ещё раз, внутри транзакции, и держит строку членства до её конца:
+// убранный из команды (deactivateMember ждёт эту строку) не оставит после себя приглашений.
+func lockManager(tx *gorm.DB, m *models.Membership) error {
+	var now models.Membership
+	err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Where("id = ? AND status = ?", m.ID, models.MembershipActive).First(&now).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) || (err == nil && !middleware.Can(&now, middleware.CapManageTeam)) {
+		return errNotManager
+	}
+	return err
+}
+
+// lockHome — вступления и создание приглашений одного дома идут по очереди: ни двойных ссылок, ни взаимных блокировок.
+func lockHome(tx *gorm.DB, orgID uint) error {
+	var org models.Organization
+	return tx.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).Select("id").First(&org, orgID).Error
+}
+
+// createOrRenewInvite — новое приглашение или уже ожидающее ответа с той же ролью и тем же человеком
+// (имя без учёта регистра и почта), которое создал этот же админ: срок продлеваем, второй ссылки не заводим.
+// Безымянные приглашения без почты не склеиваем — неизвестно, один ли это человек.
+// Строка дома на время проверки заблокирована: двойное нажатие не создаст двух приглашений.
+func (h *InviteHandler) createOrRenewInvite(m *models.Membership, role models.Role, name, email string) (*models.Invite, bool, error) {
+	var invite models.Invite
+	created := false
+	err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := lockHome(tx, m.OrganizationID); err != nil {
+			return err
+		}
+		if err := lockManager(tx, m); err != nil {
+			return err
+		}
+		now := time.Now()
+		if name != "" || email != "" {
+			// Чужие приглашения не переиспользуем: при уходе их автора из команды ссылка отзывается.
+			same := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("organization_id = ? AND invited_by = ? AND status = ? AND expires_at > ?", m.OrganizationID, m.UserID, models.InvitePending, now).
+				Where("role = ? AND LOWER(name) = LOWER(?) AND LOWER(email) = ?", role, name, email).
+				Order("id DESC").Limit(1).Find(&invite)
+			if same.Error != nil {
+				return same.Error
+			}
+			if same.RowsAffected == 1 {
+				// Кого-то убрали из команды уже после этой ссылки: убранного она не вернёт (joinHome),
+				// поэтому заменяем её новой, а не отдаём нерабочую.
+				var removed int64
+				if err := tx.Model(&models.Membership{}).Where("organization_id = ? AND status = ? AND updated_at > ?",
+					m.OrganizationID, models.MembershipDisabled, invite.CreatedAt).Count(&removed).Error; err != nil {
+					return err
+				}
+				updates := map[string]any{"expires_at": now.Add(inviteTTL)}
+				if removed > 0 {
+					updates = map[string]any{"status": models.InviteRevoked}
+				}
+				// Условие на статус: за это время приглашение могли принять.
+				res := tx.Model(&models.Invite{}).Where("id = ? AND status = ?", invite.ID, models.InvitePending).Updates(updates)
+				if res.Error != nil {
+					return res.Error
+				}
+				if removed == 0 && res.RowsAffected == 1 {
+					invite.ExpiresAt = now.Add(inviteTTL)
+					return nil
+				}
+			}
+		}
+		token, err := generateInviteToken()
+		if err != nil {
+			return err
+		}
+		invite = models.Invite{
+			OrganizationID: m.OrganizationID,
+			Email:          email,
+			Role:           role,
+			Name:           name,
+			Token:          token,
+			Status:         models.InvitePending,
+			ExpiresAt:      now.Add(inviteTTL),
+			InvitedBy:      m.UserID,
+		}
+		created = true
+		return tx.Create(&invite).Error
 	})
+	return &invite, created, err
+}
+
+// inviteView — приглашение в списке «Ждём» и в ответе на создание и правку.
+func inviteView(c *gin.Context, inv models.Invite) gin.H {
+	return gin.H{
+		"id": inv.ID, "email": inv.Email, "name": inv.Name, "role": inv.Role, "expires_at": inv.ExpiresAt, "created_at": inv.CreatedAt,
+		"invite_url": fmt.Sprintf("%s/invite?token=%s", webOrigin(c), inv.Token),
+	}
+}
+
+// UpdateInvite — PATCH /orgs/:orgId/invites/:id {name?, role?} (manage_team): поправить имя или роль
+// в ещё не принятом приглашении. Ссылка остаётся той же — второе приглашение создавать не нужно.
+func (h *InviteHandler) UpdateInvite(c *gin.Context) {
+	m := middleware.MustMembership(c)
+	var body struct {
+		Role *models.Role `json:"role"`
+		Name *string      `json:"name"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil || (body.Role == nil && body.Name == nil) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "role or name is required"})
+		return
+	}
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "invite not found"})
+		return
+	}
+	updates := map[string]any{}
+	if body.Role != nil {
+		if !models.IsInvitableRole(*body.Role) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "role must be admin, manager or helper", "code": "bad_role"})
+			return
+		}
+		updates["role"] = *body.Role
+		// За роль отвечает тот, кто её выдал: уберут его из команды — отзовётся и эта ссылка (deactivateMember).
+		updates["invited_by"] = m.UserID
+	}
+	if body.Name != nil {
+		name, ok := cleanTeamName(*body.Name)
+		if !ok {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "name is too long", "code": "name_too_long"})
+			return
+		}
+		updates["name"] = name
+	}
+	// Только ожидающее: принятое меняют уже в карточке человека.
+	var invite models.Invite
+	err = h.db.Transaction(func(tx *gorm.DB) error {
+		if err := lockManager(tx, m); err != nil {
+			return err
+		}
+		res := tx.Model(&models.Invite{}).
+			Where("id = ? AND organization_id = ? AND status = ? AND expires_at > ?", id, m.OrganizationID, models.InvitePending, time.Now()).
+			Updates(updates)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != 1 {
+			return errInviteGone
+		}
+		return tx.First(&invite, id).Error
+	})
+	switch {
+	case errors.Is(err, errNotManager):
+		c.JSON(http.StatusForbidden, gin.H{"error": "only owner/admin can change invites"})
+		return
+	case errors.Is(err, errInviteGone):
+		c.JSON(http.StatusNotFound, gin.H{"error": "invite not found"})
+		return
+	case err != nil:
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
+		return
+	}
+	c.JSON(http.StatusOK, inviteView(c, invite))
 }
 
 // --- GET /invites/:token (public) ---
@@ -157,11 +308,12 @@ func (h *InviteHandler) GetInvite(c *gin.Context) {
 	h.db.First(&org, invite.OrganizationID)
 
 	c.JSON(http.StatusOK, gin.H{
-		"org_name":   org.Name,
-		"role":       invite.Role,
-		"email":      invite.Email,
-		"name":       invite.Name,
-		"expires_at": invite.ExpiresAt,
+		"org_name":        org.Name,
+		"organization_id": invite.OrganizationID, // вошедший: «вы уже в этом доме» — по id, а не по названию
+		"role":            invite.Role,
+		"email":           invite.Email,
+		"name":            invite.Name,
+		"expires_at":      invite.ExpiresAt,
 	})
 }
 
@@ -234,17 +386,10 @@ func (h *InviteHandler) AcceptInvite(c *gin.Context) {
 		return
 	}
 
+	joined := false
 	err = h.db.Transaction(func(tx *gorm.DB) error {
-		// Приглашение «забираем» одним условным UPDATE: два параллельных принятия или отзыв между
-		// проверкой выше и этой строкой не пройдут.
-		claim := tx.Model(&models.Invite{}).
-			Where("id = ? AND status = ? AND expires_at > ?", invite.ID, models.InvitePending, time.Now()).
-			Update("status", models.InviteAccepted)
-		if claim.Error != nil {
-			return claim.Error
-		}
-		if claim.RowsAffected != 1 {
-			return errInviteGone
+		if err := claimInvite(tx, &invite); err != nil {
+			return err
 		}
 		if !existing {
 			user = models.User{
@@ -260,44 +405,9 @@ func (h *InviteHandler) AcceptInvite(c *gin.Context) {
 			tx.Model(&user).Update("name", req.Name)
 		}
 
-		// Проверяем, нет ли уже членства в этой орге
-		var existing models.Membership
-		if tx.Where("user_id = ? AND organization_id = ?", user.ID, invite.OrganizationID).First(&existing).Error == nil {
-			// Уже в доме — роль не трогаем (иначе владелец, открыв ссылку «помощник», понизил бы себя сам;
-			// роль меняют в «Команде»). Ушедшего раньше — возвращаем с ролью из приглашения.
-			// Убранного из команды возвращает только ссылка, созданная после этого.
-			if existing.Status != models.MembershipActive && invite.CreatedAt.Before(existing.UpdatedAt) {
-				return errInviteGone
-			}
-			if existing.Status != models.MembershipActive {
-				if txErr := tx.Model(&existing).Updates(map[string]interface{}{
-					"role":         invite.Role,
-					"status":       models.MembershipActive,
-					"display_name": invite.Name,
-				}).Error; txErr != nil {
-					return txErr
-				}
-			}
-		} else {
-			// Выходной и страна праздников по умолчанию — по часовому поясу дома (Залив: пятница и праздники страны).
-			var org models.Organization
-			tx.Select("timezone").First(&org, invite.OrganizationID)
-			membership := models.Membership{
-				UserID:         user.ID,
-				OrganizationID: invite.OrganizationID,
-				Role:           invite.Role,
-				Status:         models.MembershipActive,
-				InvitedBy:      &invite.InvitedBy,
-				DisplayName:    invite.Name,
-				DaysOff:        calendar.DefaultDaysOff(org.Timezone),
-				HolidayCountry: calendar.DefaultCountryFor(org.Timezone),
-			}
-			if txErr := tx.Create(&membership).Error; txErr != nil {
-				return txErr
-			}
-		}
-
-		return nil
+		var err error
+		joined, err = joinHome(tx, &invite, user.ID)
+		return err
 	})
 	if errors.Is(err, errInviteGone) {
 		inviteError(c, http.StatusGone, "invite_used", "invite expired or already used")
@@ -307,10 +417,9 @@ func (h *InviteHandler) AcceptInvite(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to accept invite"})
 		return
 	}
-	notify.MemberJoined(h.db, invite.OrganizationID, user.ID)
-	var org models.Organization
-	h.db.First(&org, invite.OrganizationID)
-	mail.SendAsync(mail.Welcome(user.Email, user.Locale, user.Name, org.Name, webOrigin(c), true))
+	if joined {
+		afterJoin(c, h.db, &invite, &user)
+	}
 
 	// Используем authHandler helper через прямой вызов
 	ah := &AuthHandler{db: h.db}
@@ -320,12 +429,163 @@ func (h *InviteHandler) AcceptInvite(c *gin.Context) {
 		return
 	}
 	memberships, _ := ah.loadMemberships(user.ID)
-	c.JSON(http.StatusOK, authResponse{
-		Access:      access,
-		Refresh:     refreshToken,
-		User:        &user,
-		Memberships: memberships,
+	c.JSON(http.StatusOK, acceptResponse{
+		authResponse:   authResponse{Access: access, Refresh: refreshToken, User: &user, Memberships: memberships},
+		OrganizationID: invite.OrganizationID,
 	})
+}
+
+// acceptResponse — как вход, плюс дом, в который пригласили (его и открывает приложение).
+type acceptResponse struct {
+	authResponse
+	OrganizationID uint `json:"organization_id"`
+}
+
+// JoinInvite — POST /invites/:token/join (вошедший): присоединиться к дому аккаунтом, в который уже вошли.
+// Ни пароля, ни имени не нужно: кто присоединяется, говорит токен доступа. Приглашение на почту принимает
+// только аккаунт с этой почтой. Кто уже в доме, приглашение не тратит и роль не меняет.
+func (h *InviteHandler) JoinInvite(c *gin.Context) {
+	ah := &AuthHandler{db: h.db}
+	user, ok := ah.currentUser(c)
+	if !ok {
+		return
+	}
+	var invite models.Invite
+	if err := h.db.Where("token = ?", c.Param("token")).First(&invite).Error; err != nil {
+		inviteError(c, http.StatusNotFound, "invite_not_found", "invite not found")
+		return
+	}
+	if invite.Status != models.InvitePending || time.Now().After(invite.ExpiresAt) {
+		inviteError(c, http.StatusGone, "invite_used", "invite expired or already used")
+		return
+	}
+	var member int64
+	h.db.Model(&models.Membership{}).Where("user_id = ? AND organization_id = ? AND status = ?",
+		user.ID, invite.OrganizationID, models.MembershipActive).Count(&member)
+	if member == 0 {
+		if invite.Email != "" && !strings.EqualFold(invite.Email, user.Email) {
+			inviteError(c, http.StatusForbidden, "invite_other_email", "this invite is for another email")
+			return
+		}
+		joined := false
+		err := h.db.Transaction(func(tx *gorm.DB) error {
+			if err := claimInvite(tx, &invite); err != nil {
+				return err
+			}
+			var err error
+			joined, err = joinHome(tx, &invite, user.ID)
+			return err
+		})
+		if errors.Is(err, errInviteGone) {
+			inviteError(c, http.StatusGone, "invite_used", "invite expired or already used")
+			return
+		}
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to join"})
+			return
+		}
+		if joined {
+			afterJoin(c, h.db, &invite, user)
+		}
+	}
+	memberships, err := ah.loadMemberships(user.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"user": user, "memberships": memberships,
+		"organization_id": invite.OrganizationID, "already_member": member > 0})
+}
+
+// claimInvite «забирает» приглашение одним условным UPDATE: два параллельных принятия или отзыв между
+// проверкой и этой строкой не пройдут. Вызывать внутри транзакции.
+func claimInvite(tx *gorm.DB, invite *models.Invite) error {
+	if err := lockHome(tx, invite.OrganizationID); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errInviteGone
+		}
+		return err
+	}
+	claim := tx.Model(&models.Invite{}).
+		Where("id = ? AND status = ? AND expires_at > ?", invite.ID, models.InvitePending, time.Now()).
+		Update("status", models.InviteAccepted)
+	if claim.Error != nil {
+		return claim.Error
+	}
+	if claim.RowsAffected != 1 {
+		return errInviteGone
+	}
+	// Роль и имя админ мог поправить, пока человек заполнял форму, — берём то, что в базе сейчас.
+	return tx.First(invite, invite.ID).Error
+}
+
+// joinHome — человек вступает в дом по приглашению (уже забранному claimInvite).
+// joined=false — он и так в доме.
+func joinHome(tx *gorm.DB, invite *models.Invite, userID uint) (joined bool, err error) {
+	var user models.User
+	if err := tx.Select("id", "name", "email").First(&user, userID).Error; err != nil {
+		return false, err
+	}
+	displayName := teamDisplayName(invite.Name, user.Name)
+	var existing models.Membership
+	found := tx.Where("user_id = ? AND organization_id = ?", userID, invite.OrganizationID).First(&existing).Error == nil
+	switch {
+	case found && existing.Status == models.MembershipActive:
+		// Уже в доме — роль не трогаем (иначе владелец, открыв ссылку «помощник», понизил бы себя сам;
+		// роль меняют в «Команде»).
+		return false, nil
+	case found:
+		// Ушедшего раньше — возвращаем с ролью из приглашения.
+		// Убранного из команды возвращает только ссылка, созданная после этого.
+		// Условие — в самой записи: за это время человека могли вернуть, передать ему дом или убрать снова.
+		res := tx.Model(&models.Membership{}).
+			Where("id = ? AND status <> ? AND updated_at <= ?", existing.ID, models.MembershipActive, invite.CreatedAt).
+			Updates(map[string]interface{}{
+				"role":         invite.Role,
+				"status":       models.MembershipActive,
+				"display_name": displayName,
+			})
+		if err = res.Error; err == nil && res.RowsAffected != 1 {
+			return false, errInviteGone
+		}
+	default:
+		// Выходной и страна праздников по умолчанию — по часовому поясу дома (Залив: пятница и праздники страны).
+		var org models.Organization
+		tx.Select("timezone").First(&org, invite.OrganizationID)
+		err = tx.Create(&models.Membership{
+			UserID:         userID,
+			OrganizationID: invite.OrganizationID,
+			Role:           invite.Role,
+			Status:         models.MembershipActive,
+			InvitedBy:      &invite.InvitedBy,
+			DisplayName:    displayName,
+			DaysOff:        calendar.DefaultDaysOff(org.Timezone),
+			HolidayCountry: calendar.DefaultCountryFor(org.Timezone),
+		}).Error
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, revokeDuplicates(tx, invite, user.Email)
+}
+
+// revokeDuplicates — человек пришёл: остальные его приглашения в этот дом больше не ждут ответа.
+// «Его» — на его почту или с тем же именем и той же ролью без почты (случайный дубль). Приглашения
+// с другим именем или ролью не трогаем: это могут быть другие люди, отзывает их админ сам.
+func revokeDuplicates(tx *gorm.DB, invite *models.Invite, email string) error {
+	return tx.Model(&models.Invite{}).
+		Where("organization_id = ? AND status = ? AND id <> ?", invite.OrganizationID, models.InvitePending, invite.ID).
+		Where("(LOWER(email) = LOWER(?) OR (email = '' AND ? <> '' AND LOWER(name) = LOWER(?) AND role = ?))",
+			email, invite.Name, invite.Name, invite.Role).
+		Update("status", models.InviteRevoked).Error
+}
+
+// afterJoin — пуш команде и приветственное письмо новому участнику.
+func afterJoin(c *gin.Context, db *gorm.DB, invite *models.Invite, user *models.User) {
+	notify.MemberJoined(db, invite.OrganizationID, user.ID)
+	var org models.Organization
+	db.First(&org, invite.OrganizationID)
+	mail.SendAsync(mail.Welcome(user.Email, user.Locale, user.Name, org.Name, webOrigin(c), true))
 }
 
 // ListInvites — GET /orgs/:orgId/invites: отправленные, но ещё не принятые приглашения дома
@@ -337,10 +597,7 @@ func (h *InviteHandler) ListInvites(c *gin.Context) {
 		Order("created_at DESC").Find(&invites)
 	out := make([]gin.H, 0, len(invites))
 	for _, inv := range invites {
-		out = append(out, gin.H{
-			"id": inv.ID, "email": inv.Email, "name": inv.Name, "role": inv.Role, "expires_at": inv.ExpiresAt, "created_at": inv.CreatedAt,
-			"invite_url": fmt.Sprintf("%s/invite?token=%s", webOrigin(c), inv.Token),
-		})
+		out = append(out, inviteView(c, inv))
 	}
 	c.JSON(http.StatusOK, out)
 }
