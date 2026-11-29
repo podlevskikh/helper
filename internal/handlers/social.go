@@ -241,7 +241,7 @@ func (h *AuthHandler) resolve(c *gin.Context, p proof, inviteToken, name, locale
 				up["refresh_token_enc"], up["client_id"] = p.RefreshTokenEnc, p.ClientID
 			}
 			h.db.Model(&ident).Updates(up)
-			h.finish(c, ident.UserID, invite, nil)
+			h.finish(c, ident.UserID, p, invite, nil)
 			return
 		}
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -263,7 +263,8 @@ func (h *AuthHandler) resolve(c *gin.Context, p proof, inviteToken, name, locale
 			if n == "" {
 				n = cleanPersonName(invite.Name)
 			}
-			if n != "" {
+			// После Apple имя не выпрашиваем: нет — человек добавит его в профиле.
+			if n != "" || p.Provider == social.Apple {
 				h.signUp(c, p, invite, n, "", locale, "", nil)
 				return
 			}
@@ -274,16 +275,55 @@ func (h *AuthHandler) resolve(c *gin.Context, p proof, inviteToken, name, locale
 	case p.Trusted && user.EmailVerifiedAt != nil:
 		// Почту доказали оба раза — это тот же человек.
 		added := false
-		ok := h.finish(c, user.ID, invite, func(tx *gorm.DB) (err error) {
+		ok := h.finish(c, user.ID, p, invite, func(tx *gorm.DB) (err error) {
 			added, err = attachIdentity(tx, user.ID, p)
 			return err
 		})
 		if ok && added {
 			mail.SendAsync(mail.MethodAdded(user.Email, user.Locale, providerTitle(p.Provider), webOrigin(c)))
 		}
+	case p.Trusted && user.PasswordHash == noPassword:
+		// Пароля у аккаунта нет, почту раньше не доказывали, теперь доказали: подтверждать нечем и незачем.
+		// Всё, чем пользовались до этого, закрываем — как при «не помню пароль» (TicketLink).
+		ok := h.finish(c, user.ID, p, invite, func(tx *gorm.DB) error { return takeOver(tx, user.ID, noPassword, p) })
+		if ok {
+			h.RevokeAppleSoon()
+		}
 	default:
 		h.askConfirm(c, p, inviteToken, &user)
 	}
+}
+
+// takeOver — человек доказал почту аккаунта: прежний пароль, входы и всё подключённое перестают действовать.
+func takeOver(tx *gorm.DB, userID uint, passwordHash string, p proof) error {
+	if err := shutOut(tx, userID); err != nil {
+		return err
+	}
+	if err := tx.Model(&models.User{}).Where("id = ?", userID).
+		Updates(map[string]any{"password_hash": passwordHash, "email_verified_at": time.Now()}).Error; err != nil {
+		return err
+	}
+	_, err := attachIdentity(tx, userID, p)
+	return err
+}
+
+// joinInvite — вступить в дом по приглашению после входа способом p (внутри транзакции).
+// Apple: почту и имя из приглашения не связываем с человеком, который мог их скрыть, — в приглашении их не остаётся,
+// а имя, полученное от Apple, приглашение не заменяет.
+func joinInvite(tx *gorm.DB, invite *models.Invite, userID uint, p proof) error {
+	if err := claimInvite(tx, invite); err != nil {
+		return err
+	}
+	joinAs := *invite
+	if p.Provider == social.Apple {
+		if err := tx.Model(&models.Invite{}).Where("id = ?", invite.ID).Updates(map[string]any{"email": "", "name": ""}).Error; err != nil {
+			return err
+		}
+		if p.Name != "" {
+			joinAs.Name = ""
+		}
+	}
+	return joinHome(tx, &joinAs, userID)
 }
 
 func providerTitle(p string) string {
@@ -410,7 +450,7 @@ func proveEmail(tx *gorm.DB, userID uint) error {
 }
 
 // finish — вступить в дом (если есть приглашение), выполнить extra и войти.
-func (h *AuthHandler) finish(c *gin.Context, userID uint, invite *models.Invite, extra func(tx *gorm.DB) error) bool {
+func (h *AuthHandler) finish(c *gin.Context, userID uint, p proof, invite *models.Invite, extra func(tx *gorm.DB) error) bool {
 	var user models.User
 	err := h.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.First(&user, userID).Error; err != nil {
@@ -424,10 +464,7 @@ func (h *AuthHandler) finish(c *gin.Context, userID uint, invite *models.Invite,
 		if invite == nil {
 			return nil
 		}
-		if err := claimInvite(tx, invite); err != nil {
-			return err
-		}
-		return joinHome(tx, invite, userID)
+		return joinInvite(tx, invite, userID, p)
 	})
 	if h.signInFailed(c, err) {
 		return false
@@ -555,7 +592,7 @@ func (h *AuthHandler) TicketSignup(c *gin.Context) {
 		name = t.Name
 	}
 	orgName := strings.TrimSpace(req.OrgName)
-	if name == "" && invite != nil {
+	if name == "" && invite != nil && t.Provider != social.Apple {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "name is required", "code": "name_required"})
 		return
 	}
@@ -563,7 +600,7 @@ func (h *AuthHandler) TicketSignup(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "home name is required", "code": "org_name_required"})
 		return
 	}
-	if name == "" {
+	if name == "" && t.Provider != social.Apple {
 		name = cleanPersonName(strings.SplitN(t.Email, "@", 2)[0]) // как при обычной регистрации
 	}
 	h.signUp(c, ticketProof(*t), invite, name, orgName, req.Locale, req.Timezone, t)
@@ -598,10 +635,7 @@ func (h *AuthHandler) signUp(c *gin.Context, p proof, invite *models.Invite, nam
 			return err
 		}
 		if invite != nil {
-			if err := claimInvite(tx, invite); err != nil {
-				return err
-			}
-			return joinHome(tx, invite, user.ID)
+			return joinInvite(tx, invite, user.ID, p)
 		}
 		var err error
 		org, err = createHome(tx, user.ID, orgName, timezone)
@@ -621,16 +655,17 @@ func (h *AuthHandler) signUp(c *gin.Context, p proof, invite *models.Invite, nam
 	h.signedIn(c, http.StatusOK, &user)
 }
 
-// TicketLink — POST /auth/ticket/link {ticket, password | new_password}: «Это ваш аккаунт?».
-// Пароль подтверждает аккаунт. Новый пароль можно задать, только если почту доказал провайдер или код:
-// тогда прежний пароль, входы и способы входа перестают действовать.
+// TicketLink — POST /auth/ticket/link {ticket, password | reset | new_password}: «Это ваш аккаунт?».
+// Пароль подтверждает аккаунт. Без пароля (reset) или с новым — только если почту доказал провайдер или код:
+// тогда прежний пароль, входы и способы входа перестают действовать. reset оставляет аккаунт без пароля.
 func (h *AuthHandler) TicketLink(c *gin.Context) {
 	var req struct {
 		Ticket      string `json:"ticket" binding:"required"`
 		Password    string `json:"password"`
 		NewPassword string `json:"new_password"`
+		Reset       bool   `json:"reset"`
 	}
-	if err := c.ShouldBindJSON(&req); err != nil || (req.Password == "") == (req.NewPassword == "") {
+	if err := c.ShouldBindJSON(&req); err != nil || (req.Password == "") == (req.NewPassword == "" && !req.Reset) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request", "code": "bad_request"})
 		return
 	}
@@ -649,33 +684,28 @@ func (h *AuthHandler) TicketLink(c *gin.Context) {
 		return
 	}
 	p := ticketProof(*t)
-	if req.NewPassword != "" {
+	if req.NewPassword != "" || req.Reset {
 		if !t.EmailTrusted {
 			c.JSON(http.StatusForbidden, gin.H{"error": "enter the password of this account", "code": "password_required"})
 			return
 		}
-		if len([]rune(req.NewPassword)) < 8 {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "password must be at least 8 characters", "code": "password_too_short"})
-			return
+		hash := noPassword
+		if req.NewPassword != "" {
+			if len([]rune(req.NewPassword)) < 8 {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "password must be at least 8 characters", "code": "password_too_short"})
+				return
+			}
+			var err error
+			if hash, err = auth.HashPassword(req.NewPassword); err != nil {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "password is too long", "code": "password_too_long"})
+				return
+			}
 		}
-		hash, err := auth.HashPassword(req.NewPassword)
-		if err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "password is too long", "code": "password_too_long"})
-			return
-		}
-		ok := h.finish(c, user.ID, invite, func(tx *gorm.DB) error {
+		ok := h.finish(c, user.ID, p, invite, func(tx *gorm.DB) error {
 			if err := claimTicket(tx, t.ID); err != nil {
 				return err
 			}
-			if err := shutOut(tx, user.ID); err != nil {
-				return err
-			}
-			if err := tx.Model(&models.User{}).Where("id = ?", user.ID).
-				Updates(map[string]any{"password_hash": hash, "email_verified_at": time.Now()}).Error; err != nil {
-				return err
-			}
-			_, err := attachIdentity(tx, user.ID, p)
-			return err
+			return takeOver(tx, user.ID, hash, p)
 		})
 		if ok {
 			mail.SendAsync(mail.PasswordChanged(user.Email, user.Locale, webOrigin(c)))
@@ -694,7 +724,7 @@ func (h *AuthHandler) TicketLink(c *gin.Context) {
 		return
 	}
 	added := false
-	ok = h.finish(c, user.ID, invite, func(tx *gorm.DB) (err error) {
+	ok = h.finish(c, user.ID, p, invite, func(tx *gorm.DB) (err error) {
 		if err := claimTicket(tx, t.ID); err != nil {
 			return err
 		}

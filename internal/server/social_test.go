@@ -264,7 +264,7 @@ func TestSocialLinkUnverifiedAsksConfirmation(t *testing.T) {
 		t.Error("связали без подтверждения")
 	}
 	// Коротко, вместе оба поля, ни одного — 400
-	for _, b := range []M{{"new_password": "short"}, {}, {"password": "a", "new_password": "long-enough"}} {
+	for _, b := range []M{{"new_password": "short"}, {}, {"password": "a", "new_password": "long-enough"}, {"password": "a", "reset": true}} {
 		b["ticket"] = m["ticket"]
 		s.expect("плохой запрос", s.post("/auth/ticket/link", b, ""), 400)
 	}
@@ -332,11 +332,21 @@ func TestSocialUntrustedGoogleEmail(t *testing.T) {
 	s.expect("новый пароль запрещён", s.post("/auth/ticket/link", M{"ticket": m["ticket"], "new_password": "brand-new-pass"}, ""), 403)
 	s.expect("пароль подходит", s.post("/auth/ticket/link", M{"ticket": m["ticket"], "password": o.Password}, ""), 200)
 
+	s.verified(o.Email)
+	m, _ = s.social(social.Google, "s-"+uniq(), s.owner("u2").Email, nil, nil)
+	s.expect("сброс без пароля запрещён", s.post("/auth/ticket/link", M{"ticket": m["ticket"], "reset": true}, ""), 403)
 	email := "fresh-" + uniq() + "@test.local"
 	m, _ = s.social(social.Google, "s-"+uniq(), email, nil, nil)
 	s.expect("регистрация", s.post("/auth/ticket/signup", M{"ticket": m["ticket"], "name": "Б", "org_name": "Д"}, ""), 200)
-	if u := s.user(email); u.ID == 0 || u.EmailVerifiedAt != nil {
+	u := s.user(email)
+	if u.ID == 0 || u.EmailVerifiedAt != nil {
 		t.Errorf("почта не должна считаться доказанной: %+v", u)
+	}
+	// Настоящий хозяин ящика доказал почту кодом: пароля нет — сразу вход, чужой Google отключён.
+	rid, code := s.code(email)
+	w := s.post("/auth/code/verify", M{"request_id": rid, "code": code}, "")
+	if s.json(w)["status"] != "ok" || s.providersOf(u.ID) != "" || s.user(email).EmailVerifiedAt == nil {
+		t.Errorf("хозяин ящика: %s способы %q", w.Body.String(), s.providersOf(u.ID))
 	}
 }
 
@@ -359,9 +369,26 @@ func TestSocialInvite(t *testing.T) {
 	}
 	s.expect("второй раз той же ссылкой", s.post("/auth/social/google", s.token(social.Google, "s-"+uniq(), gmail("x"), nil, M{"invite_token": tok}), ""), 410)
 	s.expect("нет такой ссылки", s.post("/auth/social/google", s.token(social.Google, "s-"+uniq(), gmail("x"), nil, M{"invite_token": "nope"}), ""), 404)
-	// Имени нет нигде — спрашиваем.
+	// Apple: почты и имени из приглашения в нём не остаётся; имя от Apple приглашение не заменяет.
+	var left models.Invite
+	s.db.Where("token = ?", tok).First(&left)
+	if left.Email != "" || left.Name != "" {
+		t.Errorf("в приглашении остались данные: %q %q", left.Email, left.Name)
+	}
+	tok = invite("Бабушка", "")
+	m, _ = s.social(social.Apple, "s-"+uniq(), gmail("named"), nil, M{"invite_token": tok, "name": "Anna Apple"})
+	var ms models.Membership
+	s.db.Where("user_id = ? AND organization_id = ?", authAcct(s.env, m, "", "").UserID, o.Org).First(&ms)
+	if ms.DisplayName == "Бабушка" {
+		t.Error("имя от Apple заменено именем из приглашения")
+	}
+	// Apple без имени — не выпрашиваем.
+	if m, st = s.social(social.Apple, "s-"+uniq(), gmail("noname"), nil, M{"invite_token": invite("", "")}); st != "ok" {
+		t.Errorf("Apple без имени: %v", m)
+	}
+	// Google без имени и приглашение без имени — спрашиваем.
 	tok = invite("", "")
-	m, st = s.social(social.Apple, "s-"+uniq(), gmail("noname"), nil, M{"invite_token": tok})
+	m, st = s.social(social.Google, "s-"+uniq(), gmail("noname"), nil, M{"invite_token": tok})
 	if st != "signup" || m["invite"] != true {
 		t.Fatalf("%v", m)
 	}
@@ -566,6 +593,38 @@ func TestEmailCodeUnverifiedAccount(t *testing.T) {
 	rid, code = s.code(o.Email)
 	if w := s.post("/auth/code/verify", M{"request_id": rid, "code": code}, ""); s.json(w)["status"] != "ok" {
 		t.Errorf("дальше — сразу вход: %s", w.Body.String())
+	}
+}
+
+// SOC-27: «не помню пароль» в «Это ваш аккаунт?» — без нового пароля: вход, прежний пароль и входы закрыты.
+func TestSocialLinkResetWithoutPassword(t *testing.T) {
+	s := newSocialEnv(t, 1000)
+	o := s.owner("rs")
+	email := gmail("rs")
+	s.db.Model(&models.User{}).Where("id = ?", o.UserID).Update("email", email)
+	sub := "rs-" + uniq()
+	m, _ := s.social(social.Apple, sub, email, nil, nil)
+	w := s.post("/auth/ticket/link", M{"ticket": m["ticket"], "reset": true}, "")
+	s.expect("вход", w, 200)
+	if s.user(email).PasswordHash != "" || s.providersOf(o.UserID) != "apple" {
+		t.Error("пароль или способы входа не те")
+	}
+	s.expect("прежний пароль", s.post("/auth/login", M{"email": email, "password": o.Password}, ""), 401)
+	s.expect("прежний вход", s.do(req{method: "GET", path: "/auth/me", token: o.Token}), 401)
+	// Тот же человек на Android: Apple нет, но код на ту же почту приводит в тот же дом (SOC-28).
+	rid, code := s.code(email)
+	w = s.post("/auth/code/verify", M{"request_id": rid, "code": code}, "")
+	if a := authAcct(s.env, s.json(w), email, ""); a.UserID != o.UserID || a.Org != o.Org {
+		t.Errorf("код после Apple: %+v", a)
+	}
+	// И «Забыли пароль?».
+	s.expect("forgot", s.post("/auth/password/forgot", M{"email": email}, ""), 200)
+	ms := s.mailsTo(email)
+	tok := regexp.MustCompile(`reset-password\?token=([0-9a-f]+)`).FindStringSubmatch(ms[len(ms)-1].Text)[1]
+	s.expect("пароль по ссылке", s.post("/auth/password/reset", M{"token": tok, "password": "android-pass-1"}, ""), 200)
+	s.expect("вход паролем", s.post("/auth/login", M{"email": email, "password": "android-pass-1"}, ""), 200)
+	if got := s.providersOf(o.UserID); got != "apple" {
+		t.Errorf("Apple со своей почтой должен остаться: %q", got)
 	}
 }
 
