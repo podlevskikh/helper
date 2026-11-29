@@ -133,6 +133,14 @@ func TestJWKSOutage(t *testing.T) {
 	if f.JWKSCalls != calls {
 		t.Errorf("лишние загрузки ключей: %d", f.JWKSCalls-calls)
 	}
+	// Оборванный запрос клиента не роняет загрузку ключей остальным.
+	f3 := socialtest.New(t)
+	s3 := f3.Service()
+	gone, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := s3.Verify(gone, social.Google, f3.Sign(socialtest.Claims(social.Google, "s", "a@gmail.com", "n", nil)), "n"); err != nil {
+		t.Errorf("оборванный запрос: %v", err)
+	}
 	f2 := socialtest.New(t)
 	f2.Down = true
 	if _, err := f2.Service().Verify(ctx, social.Google, f2.Sign(socialtest.Claims(social.Google, "s", "a@gmail.com", "n", nil)), "n"); !errors.Is(err, social.ErrUnavailable) {

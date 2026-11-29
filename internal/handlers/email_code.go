@@ -40,6 +40,9 @@ func methodDisabled(c *gin.Context) {
 	c.JSON(http.StatusNotFound, gin.H{"error": "this sign-in method is not available", "code": "method_disabled"})
 }
 
+// codeLimitKey — отпечаток адреса удалённого аккаунта: лимит писем помним, сам адрес — нет.
+func codeLimitKey(email string) string { return "mac:" + auth.MAC("email-code-limit", email) }
+
 func codeHash(requestHash, email, purpose, code string) string {
 	return auth.MAC("email-code", requestHash, email, purpose, code)
 }
@@ -91,7 +94,7 @@ func (h *AuthHandler) sendCode(c *gin.Context, email, purpose, locale string) {
 		}
 		now := time.Now()
 		var sent []time.Time
-		if err := tx.Model(&models.EmailCode{}).Where("email = ? AND purpose = ? AND created_at > ?", email, purpose, now.Add(-24*time.Hour)).
+		if err := tx.Model(&models.EmailCode{}).Where("email IN ? AND purpose = ? AND created_at > ?", []string{email, codeLimitKey(email)}, purpose, now.Add(-24*time.Hour)).
 			Order("created_at DESC").Pluck("created_at", &sent).Error; err != nil {
 			return err
 		}

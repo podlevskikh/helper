@@ -107,6 +107,11 @@ func (h *AuthHandler) ResetPassword(c *gin.Context) {
 		if err := proveEmail(tx, reset.UserID); err != nil {
 			return err
 		}
+		// Чужой Apple или Google, подключённый по украденному паролю, тоже отключаем; со своей почтой они
+		// свяжутся снова при следующем входе.
+		if err := dropForeignIdentities(tx, reset.UserID); err != nil {
+			return err
+		}
 		// остальные ссылки этого пользователя тоже гасим
 		tx.Model(&models.PasswordReset{}).Where("user_id = ? AND used_at IS NULL", reset.UserID).Update("used_at", now)
 		// и незавершённую смену почты — её мог запросить тот, кто знал старый пароль
@@ -119,6 +124,7 @@ func (h *AuthHandler) ResetPassword(c *gin.Context) {
 		c.JSON(http.StatusGone, gin.H{"error": "link expired or already used"})
 		return
 	}
+	h.RevokeAppleSoon()
 	var user models.User
 	h.db.First(&user, reset.UserID)
 	mail.SendAsync(mail.PasswordChanged(user.Email, user.Locale, webOrigin(c)))

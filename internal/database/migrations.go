@@ -67,11 +67,11 @@ func dataMigrations(st migrationsState) []dataMigration {
 		{id: "2026-11-routines-of-left-members", run: func(tx *gorm.DB) error {
 			return tx.Exec(models.ReassignOrphanRoutinesSQL).Error
 		}},
-		// Почта доказана у тех, кто открывал ссылку из письма: сброс пароля или подтверждение смены почты.
+		// Почта доказана у тех, кто задал пароль по ссылке из письма и потом почту не менял.
 		{id: "2026-11-email-verified-backfill", run: func(tx *gorm.DB) error {
-			return tx.Exec(`UPDATE users SET email_verified_at = now() WHERE email_verified_at IS NULL AND (
-				EXISTS (SELECT 1 FROM password_resets r WHERE r.user_id = users.id AND r.used_at IS NOT NULL)
-				OR EXISTS (SELECT 1 FROM email_changes e WHERE e.user_id = users.id AND e.confirmed_at IS NOT NULL))`).Error
+			return tx.Exec(`UPDATE users SET email_verified_at = now() WHERE email_verified_at IS NULL
+				AND EXISTS (SELECT 1 FROM password_resets r WHERE r.user_id = users.id AND r.used_at IS NOT NULL)
+				AND NOT EXISTS (SELECT 1 FROM email_changes e WHERE e.user_id = users.id AND e.confirmed_at IS NOT NULL)`).Error
 		}},
 	}
 }

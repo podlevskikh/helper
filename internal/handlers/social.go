@@ -149,7 +149,11 @@ func (h *AuthHandler) appleRefresh(c *gin.Context, id *social.Identity, code str
 // AppleCallback — POST /auth/apple/callback: возврат Apple на вебе (response_mode=form_post). Ничего не проверяем
 // и не входим: передаём ответ странице приложения в части адреса после # (на сервер она не уходит), а страница
 // сверяет state и отправляет токен обычным запросом.
-func AppleCallback(c *gin.Context) {
+func (h *AuthHandler) AppleCallback(c *gin.Context) {
+	if !h.Social.Enabled(social.Apple) {
+		methodDisabled(c)
+		return
+	}
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 32<<10)
 	q := url.Values{"provider": {social.Apple}}
 	for _, k := range []string{"state", "id_token", "code", "error"} {
@@ -224,6 +228,14 @@ func (h *AuthHandler) resolve(c *gin.Context, p proof, inviteToken, name, locale
 		var ident models.UserIdentity
 		err := h.db.Where("provider = ? AND subject = ?", p.Provider, p.Subject).First(&ident).Error
 		if err == nil {
+			var alive int64
+			if h.db.Model(&models.User{}).Where("id = ?", ident.UserID).Count(&alive).Error == nil && alive == 0 {
+				// Аккаунт удалён прежней версией сервера, которая не знала о способах входа, — привязка осиротела.
+				h.db.Delete(&ident)
+				err = gorm.ErrRecordNotFound
+			}
+		}
+		if err == nil {
 			up := map[string]any{"last_used_at": time.Now()}
 			if p.RefreshTokenEnc != "" {
 				up["refresh_token_enc"], up["client_id"] = p.RefreshTokenEnc, p.ClientID
@@ -238,6 +250,7 @@ func (h *AuthHandler) resolve(c *gin.Context, p proof, inviteToken, name, locale
 		}
 	}
 	if validEmail(p.Email) == "" {
+		_ = queueAppleRevocation(h.db, p)
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "the provider did not share an email", "code": "email_required"})
 		return
 	}
@@ -289,13 +302,48 @@ func attachIdentity(tx *gorm.DB, userID uint, p proof) (added bool, err error) {
 		return false, nil
 	}
 	var n int64
-	if err := tx.Model(&models.UserIdentity{}).Where("user_id = ? AND provider = ?", userID, p.Provider).Count(&n).Error; err != nil || n > 0 {
+	if err := tx.Model(&models.UserIdentity{}).Where("user_id = ? AND provider = ?", userID, p.Provider).Count(&n).Error; err != nil {
 		return false, err
+	}
+	if n > 0 {
+		return false, queueAppleRevocation(tx, p)
 	}
 	now := time.Now()
 	err = tx.Create(&models.UserIdentity{UserID: userID, Provider: p.Provider, Subject: p.Subject, Email: p.Email,
 		ClientID: p.ClientID, RefreshTokenEnc: p.RefreshTokenEnc, LastUsedAt: &now}).Error
 	return err == nil, err
+}
+
+// queueAppleRevocation — полученный от Apple доступ не понадобился: отзываем, если этот Apple ни к кому не привязан.
+func queueAppleRevocation(tx *gorm.DB, p proof) error {
+	if p.RefreshTokenEnc == "" {
+		return nil
+	}
+	return tx.Exec(`INSERT INTO apple_revocations (client_id, token_enc, attempts, next_at, created_at)
+		SELECT ?, ?, 0, now(), now() WHERE NOT EXISTS (SELECT 1 FROM user_identities WHERE provider = ? AND subject = ?)`,
+		p.ClientID, p.RefreshTokenEnc, social.Apple, p.Subject).Error
+}
+
+// dropTickets удаляет билеты; доступ Apple из незавершённых — в очередь отзыва. Вызывать в транзакции.
+func dropTickets(tx *gorm.DB, where string, args ...any) error {
+	if err := tx.Exec(`INSERT INTO apple_revocations (client_id, token_enc, attempts, next_at, created_at)
+		SELECT t.client_id, t.refresh_token_enc, 0, now(), now() FROM auth_tickets t
+		WHERE t.used_at IS NULL AND t.refresh_token_enc <> '' AND (`+where+`)
+		  AND NOT EXISTS (SELECT 1 FROM user_identities i WHERE i.provider = t.provider AND i.subject = t.subject)`, args...).Error; err != nil {
+		return err
+	}
+	return tx.Where(where, args...).Delete(&models.AuthTicket{}).Error
+}
+
+// dropForeignIdentities отключает способы входа с другой почтой, чем у аккаунта.
+func dropForeignIdentities(tx *gorm.DB, userID uint) error {
+	const foreign = "user_id = ? AND lower(email) <> (SELECT lower(email) FROM users WHERE id = ?)"
+	if err := tx.Exec(`INSERT INTO apple_revocations (client_id, token_enc, attempts, next_at, created_at)
+		SELECT client_id, refresh_token_enc, 0, now(), now() FROM user_identities
+		WHERE `+foreign+` AND provider = ? AND refresh_token_enc <> ''`, userID, userID, social.Apple).Error; err != nil {
+		return err
+	}
+	return tx.Where(foreign, userID, userID).Delete(&models.UserIdentity{}).Error
 }
 
 // dropIdentities отключает способы входа (все, кроме keep) и ставит отзыв Apple в очередь. Вызывать в транзакции.
@@ -309,7 +357,7 @@ func dropIdentities(tx *gorm.DB, userID, keep uint) error {
 }
 
 // shutOut закрывает всё, чем мог пользоваться прежний распорядитель аккаунта: входы, способы входа, подключения
-// Claude, устройства для пушей, незавершённые и обратимые смены почты, ссылки сброса.
+// Claude, устройства для пушей, неиспользованные приглашения, незавершённые и обратимые смены почты, ссылки сброса.
 func shutOut(tx *gorm.DB, userID uint) error {
 	now := time.Now()
 	if err := dropIdentities(tx, userID, 0); err != nil {
@@ -340,7 +388,12 @@ func shutOut(tx *gorm.DB, userID uint) error {
 	if err := tx.Where("user_id = ?", userID).Delete(&models.PushDevice{}).Error; err != nil {
 		return err
 	}
-	if err := tx.Where("user_id = ?", userID).Delete(&models.AuthTicket{}).Error; err != nil {
+	if err := dropTickets(tx, "user_id = ?", userID); err != nil {
+		return err
+	}
+	// Неиспользованные приглашения: иначе по своей ссылке он вернулся бы в дом позже.
+	if err := tx.Model(&models.Invite{}).Where("invited_by = ? AND status = ?", userID, models.InvitePending).
+		Update("status", models.InviteRevoked).Error; err != nil {
 		return err
 	}
 	return endSessions(tx, userID, now)
@@ -554,6 +607,9 @@ func (h *AuthHandler) signUp(c *gin.Context, p proof, invite *models.Invite, nam
 		org, err = createHome(tx, user.ID, orgName, timezone)
 		return err
 	})
+	if err != nil && t == nil { // с билетом: он не использован, доступ отзовёт уборка
+		_ = queueAppleRevocation(h.db, p)
+	}
 	if h.signInFailed(c, err) {
 		return
 	}
@@ -701,6 +757,14 @@ func (h *AuthHandler) AddMethod(c *gin.Context) {
 	p.RefreshTokenEnc = h.appleRefresh(c, id, req.Code)
 	taken := errors.New("taken")
 	err := h.db.Transaction(func(tx *gorm.DB) error {
+		// Пока мы ходили в Apple, пароль могли сменить: подтверждение уже не действует.
+		var version int
+		if err := tx.Raw("SELECT token_version FROM users WHERE id = ? FOR UPDATE", user.ID).Scan(&version).Error; err != nil {
+			return err
+		}
+		if version != user.TokenVersion {
+			return errReauthGone
+		}
 		if err := useReauth(tx, user, req.confirmation); err != nil {
 			return err
 		}
@@ -710,6 +774,9 @@ func (h *AuthHandler) AddMethod(c *gin.Context) {
 		}
 		return err
 	})
+	if err != nil {
+		_ = queueAppleRevocation(h.db, p) // транзакция откатилась — доступ Apple не понадобился
+	}
 	var pg *pgconn.PgError
 	switch {
 	case errors.Is(err, errReauthGone):
@@ -757,7 +824,7 @@ func (h *AuthHandler) RemoveMethod(c *gin.Context) {
 		if err := tx.Model(&models.UserIdentity{}).Where("user_id = ? AND id <> ?", user.ID, ident.ID).Count(&others).Error; err != nil {
 			return err
 		}
-		if locked.PasswordHash == noPassword && others == 0 && !emailCodesEnabled() {
+		if locked.PasswordHash == noPassword && others == 0 && (!emailCodesEnabled() || appleRelay(locked.Email)) {
 			return last
 		}
 		if err := tx.Exec(`INSERT INTO apple_revocations (client_id, token_enc, attempts, next_at, created_at)
@@ -779,6 +846,11 @@ func (h *AuthHandler) RemoveMethod(c *gin.Context) {
 		mail.SendAsync(mail.MethodRemoved(user.Email, user.Locale, providerTitle(ident.Provider), webOrigin(c)))
 		h.writeMethods(c, user)
 	}
+}
+
+// appleRelay — скрытая почта Apple: после отключения Apple письма на неё могут перестать доходить.
+func appleRelay(email string) bool {
+	return strings.HasSuffix(email, "@privaterelay.appleid.com") || strings.HasSuffix(email, "@private.icloud.com")
 }
 
 // ── Отзыв Apple и уборка ────────────────────────────────────────────────────
@@ -834,5 +906,10 @@ func RunAuthJobs(db *gorm.DB, s *social.Service) {
 	db.Where("expires_at < ?", now.Add(-24*time.Hour)).Delete(&models.AuthTicket{})
 	db.Where("expires_at < ?", now.Add(-time.Hour)).Delete(&models.AuthNonce{})
 	db.Where("created_at < ?", now.Add(-48*time.Hour)).Delete(&models.EmailCode{})
+	// Осиротевшие привязки (аккаунт удалила версия сервера, которая о них не знала).
+	db.Exec(`INSERT INTO apple_revocations (client_id, token_enc, attempts, next_at, created_at)
+		SELECT client_id, refresh_token_enc, 0, now(), now() FROM user_identities i
+		WHERE provider = ? AND refresh_token_enc <> '' AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = i.user_id)`, social.Apple)
+	db.Exec(`DELETE FROM user_identities i WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = i.user_id)`)
 	ProcessAppleRevocations(db, s)
 }

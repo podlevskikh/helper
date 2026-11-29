@@ -359,7 +359,9 @@ func (h *AuthHandler) ConfirmEmailChange(c *gin.Context) {
 			return errEmailChangeGone
 		}
 		oldEmail = user.Email
-		if err := tx.Model(&user).Updates(map[string]any{"email": ec.NewEmail, "email_verified_at": now}).Error; err != nil {
+		// Новая почта для автоматического связывания не доказана: запросить смену мог тот, кто заранее завёл аккаунт,
+		// а хозяин ящика — просто нажать «Подтвердить». Первый вход через Apple, Google или код спросит «Это ваш аккаунт?».
+		if err := tx.Model(&user).Updates(map[string]any{"email": ec.NewEmail, "email_verified_at": nil}).Error; err != nil {
 			return errTaken // уникальный индекс: адрес заняли в эту же секунду
 		}
 		revertUntil := now.Add(emailRevertTTL)
@@ -418,11 +420,8 @@ func (h *AuthHandler) CancelEmailChange(c *gin.Context) {
 		if err := tx.Model(&models.User{}).Where("id = ?", ec.UserID).Update("password_hash", noPassword).Error; err != nil {
 			return err
 		}
-		// Apple и Google мог привязать тот же человек — отключаем.
-		if err := dropIdentities(tx, ec.UserID, 0); err != nil {
-			return err
-		}
-		return endSessions(tx, ec.UserID, now)
+		// Apple, Google, Claude и телефон для пушей мог подключить тот же человек — закрываем всё.
+		return shutOut(tx, ec.UserID)
 	})
 	if errors.Is(err, errEmailChangeGone) {
 		c.JSON(http.StatusGone, gin.H{"error": "link expired or already used", "code": "link_used"})
@@ -467,7 +466,7 @@ func (h *AuthHandler) RevertEmailChange(c *gin.Context) {
 			Updates(map[string]any{"email": ec.OldEmail, "password_hash": noPassword, "email_verified_at": now}).Error; err != nil {
 			return errTaken
 		}
-		if err := dropIdentities(tx, ec.UserID, 0); err != nil {
+		if err := shutOut(tx, ec.UserID); err != nil {
 			return err
 		}
 		// Остальные ссылки отката и незавершённые смены этого пользователя больше не действуют.
@@ -482,7 +481,7 @@ func (h *AuthHandler) RevertEmailChange(c *gin.Context) {
 			return err
 		}
 		restored = ec.OldEmail
-		return endSessions(tx, ec.UserID, now)
+		return nil
 	})
 	switch {
 	case errors.Is(err, errEmailChangeGone):

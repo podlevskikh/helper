@@ -44,7 +44,11 @@ func NewRouter(d Deps) *gin.Engine {
 	router.Use(middleware.AppVersion())
 	registerHealth(router, db)
 	// До CORS: Apple возвращает форму с чужого адреса (Origin: https://appleid.apple.com), и CORS ответил бы 403.
-	router.POST("/auth/apple/callback", handlers.AppleCallback)
+	authHandler := handlers.NewAuthHandler(db)
+	if authHandler.Social = d.Social; authHandler.Social == nil {
+		authHandler.Social = social.FromEnv()
+	}
+	router.POST("/auth/apple/callback", authHandler.AppleCallback)
 
 	// CORS — разрешаем web-origin Expo (WEB_ORIGIN env, через запятую; dev: http://localhost:8081).
 	// Первый адрес используется в ссылках-приглашениях.
@@ -97,10 +101,6 @@ func NewRouter(d Deps) *gin.Engine {
 		}
 	}
 	helperHandler := handlers.NewHelperHandler(db)
-	authHandler := handlers.NewAuthHandler(db)
-	if authHandler.Social = d.Social; authHandler.Social == nil {
-		authHandler.Social = social.FromEnv()
-	}
 	inviteHandler := handlers.NewInviteHandler(db)
 	teamHandler := handlers.NewTeamHandler(db)
 	orgHandler := handlers.NewOrgHandler(db)

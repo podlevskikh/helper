@@ -31,6 +31,8 @@ const (
 	jwksMinTTL   = 5 * time.Minute
 	jwksMaxTTL   = 24 * time.Hour
 	jwksMinRetry = time.Minute
+	jwksFailWait = 10 * time.Second
+	jwksTimeout  = 8 * time.Second
 )
 
 func newJWKS(url string, c *http.Client) *jwks { return &jwks{url: url, http: c} }
@@ -42,7 +44,12 @@ func (j *jwks) key(ctx context.Context, kid string) (*rsa.PublicKey, error) {
 	stale := time.Now().After(j.expires)
 	if (!ok || stale) && time.Since(j.tried) >= jwksMinRetry {
 		j.tried = time.Now()
-		if err := j.load(ctx); err != nil {
+		// Загрузка не зависит от того, дождётся ли ответа клиент: оборванный запрос не должен ронять вход остальным.
+		loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), jwksTimeout)
+		err := j.load(loadCtx)
+		cancel()
+		if err != nil {
+			j.tried = time.Now().Add(jwksFailWait - jwksMinRetry)
 			if ok {
 				return k, nil
 			}

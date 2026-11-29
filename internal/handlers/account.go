@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -203,10 +204,16 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.EmailChange{}).Error },
 		func() error { return dropIdentities(tx, userID, 0) },
 		func() error {
-			return tx.Where("user_id = ? OR email = (SELECT email FROM users WHERE id = ?)", userID, userID).Delete(&models.AuthTicket{}).Error
+			return dropTickets(tx, "user_id = ? OR email = (SELECT email FROM users WHERE id = ?)", userID, userID)
 		},
 		func() error {
-			return tx.Where("email = (SELECT email FROM users WHERE id = ?)", userID).Delete(&models.EmailCode{}).Error
+			// Сами коды гаснут, адрес заменяется отпечатком: иначе удалением аккаунта обнуляли бы лимит писем на адрес.
+			var u models.User
+			if err := tx.Select("id", "email").First(&u, userID).Error; err != nil {
+				return err
+			}
+			return tx.Model(&models.EmailCode{}).Where("email = ?", u.Email).
+				Updates(map[string]any{"email": codeLimitKey(u.Email), "expires_at": time.Now()}).Error
 		},
 		func() error { return tx.Delete(&models.User{}, userID).Error },
 	}

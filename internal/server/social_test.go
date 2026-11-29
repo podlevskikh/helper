@@ -151,7 +151,7 @@ func TestSocialDisabled(t *testing.T) {
 	if m := e.json(w); m["google"] != nil || m["apple"] != nil || m["email_code"] != false {
 		t.Errorf("включено без настроек: %v", m)
 	}
-	for _, p := range []string{"/auth/nonce", "/auth/social/google", "/auth/social/apple", "/auth/social/facebook", "/auth/code", "/auth/code/verify"} {
+	for _, p := range []string{"/auth/apple/callback", "/auth/nonce", "/auth/social/google", "/auth/social/apple", "/auth/social/facebook", "/auth/code", "/auth/code/verify"} {
 		w := e.do(req{method: "POST", path: p, body: M{"email": "a@b.co", "id_token": "x", "nonce": "x", "request_id": "x", "code": "1"}})
 		if w.Code != 404 || e.json(w)["code"] != "method_disabled" {
 			t.Errorf("%s: %d %s", p, w.Code, w.Body.String())
@@ -255,6 +255,7 @@ func TestSocialLinkUnverifiedAsksConfirmation(t *testing.T) {
 	until := time.Now().Add(24 * time.Hour)
 	s.db.Create(&models.EmailChange{UserID: attacker.UserID, NewEmail: email, OldEmail: "evil-" + uniq() + "@test.local", TokenHash: uniq(), CancelTokenHash: uniq(), RevertTokenHash: &rev, RevertExpiresAt: &until, ConfirmedAt: &until, ExpiresAt: until})
 
+	evilInvite := s.json(s.do(req{method: "POST", path: fmt.Sprintf("/orgs/%d/invites", attacker.Org), token: attacker.Token, org: attacker.Org, body: M{"role": "admin"}}))["token"]
 	m, st := s.social(social.Google, "victim-"+uniq(), email, nil, nil)
 	if st != "confirm" || m["access"] != nil || m["has_password"] != true || m["can_reset"] != true {
 		t.Fatalf("ждали confirm: %v", m)
@@ -285,6 +286,7 @@ func TestSocialLinkUnverifiedAsksConfirmation(t *testing.T) {
 	if n != 0 || live != 0 {
 		t.Errorf("устройства %d, ссылки отката %d", n, live)
 	}
+	s.expect("его приглашение погашено", s.do(req{method: "GET", path: fmt.Sprintf("/invites/%v", evilInvite)}), 410)
 	s.expect("билет одноразовый", s.post("/auth/ticket/link", M{"ticket": m["ticket"], "new_password": "brand-new-pass"}, ""), 410)
 }
 
@@ -576,7 +578,9 @@ func TestResetProvesEmail(t *testing.T) {
 		if verified {
 			s.verified(o.Email)
 		}
-		s.db.Create(&models.UserIdentity{UserID: o.UserID, Provider: social.Google, Subject: "g-" + uniq()})
+		s.db.Create(&models.UserIdentity{UserID: o.UserID, Provider: social.Google, Subject: "g-" + uniq(), Email: o.Email})
+		// Чужой Apple (другая почта), подключённый по украденному паролю, сброс отключает всегда.
+		s.db.Create(&models.UserIdentity{UserID: o.UserID, Provider: social.Apple, Subject: "a-" + uniq(), Email: "evil@test.local"})
 		s.expect("forgot", s.post("/auth/password/forgot", M{"email": o.Email}, ""), 200)
 		ms := s.mailsTo(o.Email)
 		tok := link.FindStringSubmatch(ms[len(ms)-1].Text)[1]
@@ -663,7 +667,13 @@ func TestPasswordlessActions(t *testing.T) {
 	}
 	var n int64
 	if s.db.Model(&models.EmailCode{}).Where("email = ?", a.Email).Count(&n); n != 0 {
-		t.Errorf("кодов осталось %d", n)
+		t.Errorf("адрес остался в кодах: %d", n)
+	}
+	// Лимит писем на адрес удалением аккаунта не обнулить.
+	s.db.Exec("UPDATE email_codes SET created_at = now() WHERE purpose = 'reauth' AND email LIKE 'mac:%'")
+	s.db.Exec("UPDATE email_codes SET purpose = 'signin' WHERE email LIKE 'mac:%'")
+	if w := s.post("/auth/code", M{"email": a.Email}, ""); s.json(w)["code"] != "too_soon" {
+		t.Errorf("лимит после удаления: %d %s", w.Code, w.Body.String())
 	}
 	// Тем же Google — снова новый человек.
 	if _, st := s.social(social.Google, sub, a.Email, nil, nil); st != "signup" {
@@ -741,6 +751,40 @@ func TestAppleRevokedOnDeletion(t *testing.T) {
 	}
 }
 
+// SOC-25: подтверждение смены почты по чужой ссылке не делает почту доказанной для автоматического связывания.
+func TestEmailChangeDoesNotProveForLinking(t *testing.T) {
+	s := newSocialEnv(t, 1000)
+	o := s.owner("chg")
+	s.verified(o.Email)
+	email := gmail("chg")
+	s.expect("запрос", s.post("/auth/email", M{"current_password": o.Password, "new_email": email}, o.Token), 202)
+	ms := s.mailsTo(email)
+	tok := regexp.MustCompile(`confirm-email\?token=([0-9a-f]+)`).FindStringSubmatch(ms[len(ms)-1].Text)[1]
+	s.expect("подтверждение", s.post("/auth/email/confirm", M{"token": tok}, ""), 200)
+	if _, st := s.social(social.Google, "s-"+uniq(), email, nil, nil); st != "confirm" {
+		t.Errorf("после смены почты: %s, ждали confirm", st)
+	}
+}
+
+// SOC-26: осиротевшая привязка (аккаунт удалила прежняя версия сервера) не ломает вход; уборка её убирает.
+func TestOrphanIdentity(t *testing.T) {
+	s := newSocialEnv(t, 1000)
+	for _, sweep := range []bool{false, true} {
+		sub := "orph-" + uniq()
+		s.db.Create(&models.UserIdentity{UserID: 2_000_000_000, Provider: social.Google, Subject: sub})
+		if sweep {
+			handlers.RunAuthJobs(s.db, s.svc)
+			var n int64
+			if s.db.Model(&models.UserIdentity{}).Where("subject = ?", sub).Count(&n); n != 0 {
+				t.Error("уборка оставила привязку")
+			}
+		}
+		if _, st := s.social(social.Google, sub, gmail("orph"), nil, nil); st != "signup" {
+			t.Errorf("вход с осиротевшей привязкой: %s", st)
+		}
+	}
+}
+
 // SOC-16: способы входа в профиле: подключить и отключить — с подтверждением; чужой способ не забрать.
 func TestSignInMethods(t *testing.T) {
 	s := newSocialEnv(t, 1000)
@@ -789,6 +833,11 @@ func TestSignInMethods(t *testing.T) {
 		t.Errorf("последний способ: %d", c)
 	}
 	t.Setenv("AUTH_EMAIL_CODE", "1")
+	s.db.Model(&models.User{}).Where("id = ?", a.UserID).Update("email", uniq()+"@privaterelay.appleid.com")
+	if c := del(a.Token, M{"reauth": re}); c != 409 {
+		t.Errorf("скрытая почта: коды могут не дойти: %d", c)
+	}
+	s.db.Model(&models.User{}).Where("id = ?", a.UserID).Update("email", a.Email)
 	if c := del(a.Token, M{"reauth": re}); c != 200 {
 		t.Errorf("с кодами можно: %d", c)
 	}
@@ -800,12 +849,20 @@ func TestEmailRevertDropsIdentities(t *testing.T) {
 	o := s.owner("rvt")
 	s.verified(o.Email)
 	s.db.Create(&models.UserIdentity{UserID: o.UserID, Provider: social.Google, Subject: "g-" + uniq()})
+	s.db.Create(&models.PushDevice{UserID: o.UserID, Token: "ExponentPushToken[" + uniq() + "]"})
+	s.db.Create(&models.OAuthGrant{UserID: o.UserID, OrgID: o.Org, ClientID: "c", ClientName: "Claude"})
 	s.expect("запрос", s.post("/auth/email", M{"current_password": o.Password, "new_email": "n-" + uniq() + "@test.local"}, o.Token), 202)
 	ms := s.mailsTo(o.Email)
 	tok := regexp.MustCompile(`cancel-email\?token=([0-9a-f]+)`).FindStringSubmatch(ms[len(ms)-1].Text)[1]
 	s.expect("это не я", s.post("/auth/email/cancel", M{"token": tok}, ""), 200)
 	if got := s.providersOf(o.UserID); got != "" {
 		t.Errorf("способы остались: %s", got)
+	}
+	var devices, grants int64
+	s.db.Model(&models.PushDevice{}).Where("user_id = ?", o.UserID).Count(&devices)
+	s.db.Model(&models.OAuthGrant{}).Where("user_id = ? AND revoked_at IS NULL", o.UserID).Count(&grants)
+	if devices != 0 || grants != 0 {
+		t.Errorf("остались устройства %d и подключения Claude %d", devices, grants)
 	}
 	s.expect("пароль сброшен", s.post("/auth/login", M{"email": o.Email, "password": o.Password}, ""), 401)
 }
