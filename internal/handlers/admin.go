@@ -86,6 +86,12 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 		return
 	}
 	recipe.SourceURL = src
+	video, ok := cleanSource(recipe.VideoURL)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "video_url must be an http(s) link", "code": "bad_video_url"})
+		return
+	}
+	recipe.VideoURL = video
 	if !h.validDishType(c, recipe.DishTypeID) {
 		return
 	}
@@ -146,6 +152,15 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 			return
 		}
 		recipe.SourceURL = src
+	}
+	// Видео открывают все участники: только http(s). Старое значение, которое не меняли, правке не мешает.
+	if input.VideoURL != recipe.VideoURL {
+		video, ok := cleanSource(input.VideoURL)
+		if !ok {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "video_url must be an http(s) link", "code": "bad_video_url"})
+			return
+		}
+		input.VideoURL = video
 	}
 
 	// Текст рецепта правит любой участник (CapEditRecipes): кто готовит, тот и уточняет состав и способ.

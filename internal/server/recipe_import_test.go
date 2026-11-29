@@ -208,3 +208,33 @@ func TestRecipeSourceURL(t *testing.T) {
 		t.Fatalf("источник не убрался: %q", r.SourceURL)
 	}
 }
+
+// TestRecipeVideoURL — SEC-19: видео рецепта только http(s); старое значение не мешает править рецепт.
+func TestRecipeVideoURL(t *testing.T) {
+	e := newEnv(t, 1301)
+	o := e.owner("video")
+	const bad = "javascript:alert(1)"
+	create := func(video string) req {
+		return req{method: "POST", path: "/admin/api/recipes", token: o.Token, org: o.Org,
+			body: map[string]any{"name": "Суп", "video_url": video, "servings": 1}}
+	}
+	e.expect("создать с не-ссылкой", e.do(create(bad)), 400)
+	w := e.do(create("https://youtu.be/abc"))
+	e.expect("создать", w, 201)
+	id := e.json(w)["id"].(float64)
+	path := fmt.Sprintf("/admin/api/recipes/%.0f", id)
+	put := func(video string) req {
+		return req{method: "PUT", path: path, token: o.Token, org: o.Org, body: map[string]any{"name": "Суп", "video_url": video}}
+	}
+	for _, v := range []string{bad, " JavaScript:alert(1)", "data:text/html,x", "youtu.be/abc"} {
+		e.expect("не ссылка "+v, e.do(put(v)), 400)
+	}
+	var r models.Recipe
+	e.db.First(&r, uint(id))
+	if r.VideoURL != "https://youtu.be/abc" {
+		t.Fatalf("видео изменилось: %q", r.VideoURL)
+	}
+	e.db.Model(&r).Update("video_url", "youtu.be/old")
+	e.expect("старое не меняли", e.do(put("youtu.be/old")), 200)
+	e.expect("убрать", e.do(put("")), 200)
+}
