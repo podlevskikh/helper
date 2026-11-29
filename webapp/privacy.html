@@ -29,19 +29,20 @@
 <header><div class="wrap"><a class="home" href="/">Helper&#39;s Day</a><h1>Политика конфиденциальности / Privacy Policy</h1>
 <nav><a href="#ru">Русский</a><a href="#en">English</a><a class="doc" href="privacy">Конфиденциальность · Privacy</a><a class="doc" href="terms">Условия · Terms</a><a class="doc" href="support">Поддержка · Support</a></nav></div></header>
 <main>
-<p>Действует с 19 ноября 2026 г. · Effective November 19, 2026</p>
+<p>Действует с 29 ноября 2026 г. · Effective November 29, 2026</p>
 <hr>
 <section id="ru" lang="ru">
 <h2>Русский</h2>
-<p>Приложение Helper's Day помогает тому, кто ведёт дом, и его помощникам вести расписание дел по дому: задачи, готовку по рецептам, уборку по зонам, уход за ребёнком и списки покупок. Эта политика объясняет, какие данные мы получаем, зачем и как вы можете ими управлять.</p>
+<p>Приложение Helper's Day помогает тому, кто ведёт дом, и его помощникам вести расписание дел по дому: задачи, регулярные дела («Ритм дома»), готовку по рецептам, уборку, уход за ребёнком и списки покупок. Эта политика объясняет, какие данные мы получаем, зачем и как вы можете ими управлять.</p>
 <p><strong>Кто отвечает за данные.</strong> Helper's Day — разработчик и продавец приложения в App Store. Связь: <a href="mailto:support@helperday.app">support@helperday.app</a>.</p>
 <h3>Какие данные мы получаем</h3>
 <ol>
 <li><strong>Аккаунт:</strong> email, имя, пароль (храним только в виде хеша bcrypt, сам пароль не видим), язык интерфейса.</li>
-<li><strong>Дом и команда:</strong> название дома, кто в него входит и с какой ролью (основной админ, админ, модератор или помощник), приглашения.</li>
-<li><strong>То, что вы вводите в приложении:</strong> задачи и их время, отметки о выполнении, повторяющиеся задачи, рецепты (с ссылками на фото и видео, если вы их добавили), комментарии к рецептам, зоны уборки, расписание ухода за ребёнком и заметки к нему, списки покупок, категории задач, рабочие и выходные дни помощников, отпуска.</li>
+<li><strong>Дом и команда:</strong> название дома, часовой пояс и день начала недели, кто в него входит и с какой ролью (основной админ, админ, модератор или помощник), приглашения (имя и email, если вы их указали).</li>
+<li><strong>То, что вы вводите в приложении:</strong> задачи, их время, комментарии и отметки о выполнении, регулярные задачи и пункты в них, рецепты и типы блюд (с ссылками на фото, видео и источник, если вы их добавили), комментарии к рецептам, расписание ухода за ребёнком и заметки к нему, списки покупок, категории задач, рабочие и выходные дни помощников, отпуска и страна праздников.</li>
 <li><strong>Уведомления</strong> (если вы их разрешили): токен устройства для push-уведомлений, тип устройства и его название, часовой пояс, язык, версия приложения и ваши настройки уведомлений.</li>
 <li><strong>Технические данные:</strong> журналы сервера (время запроса, адрес, IP-адрес) для работы и защиты сервиса.</li>
+<li><strong>Отчёты о сбоях:</strong> если экран приложения упал, на сервер уходит текст ошибки, место в коде, название экрана, платформа и версия приложения. Имени, email и содержимого ваших задач в отчёте нет.</li>
 </ol>
 <p>На самом устройстве приложение хранит ключи входа (в защищённом хранилище системы) и копию данных для быстрого открытия.</p>
 <p>Мы <strong>не</strong> собираем геолокацию, контакты, фото с устройства, платёжные и медицинские данные. В приложении нет рекламы, аналитики и трекинга, мы не продаём и не передаём данные для рекламы.</p>
@@ -50,7 +51,8 @@
 <h3>Кто видит ваши данные</h3>
 <ul>
 <li><strong>Участники вашего дома.</strong> Те, кто ведёт дом, видят задачи, отметки и данные помощников своего дома; помощник видит свои задачи, рецепты и списки покупок этого дома.</li>
-<li><strong>Поставщики, без которых сервис не работает:</strong> хостинг сервера и базы данных (Railway, Neon), служба доставки push-уведомлений (Expo) и системные службы уведомлений Apple и Google. Они обрабатывают данные только по нашему поручению.</li>
+<li><strong>Поставщики, без которых сервис не работает:</strong> хостинг сервера и базы данных (Railway, Neon), служба доставки push-уведомлений (Expo) и системные службы уведомлений Apple и Google, служба отправки писем (Resend — адрес и текст служебных писем). Отчёты о сбоях могут передаваться в службу учёта ошибок (Sentry). Они обрабатывают данные только по нашему поручению.</li>
+<li><strong>Сервисы, которые вы подключаете или открываете сами.</strong> Если админ дома подключил Claude (сервис компании Anthropic), Claude видит и по вашей просьбе меняет рецепты и типы блюд этого дома; задачи, команда и списки ему не видны. Отключить можно в любой момент: «Настройки» → «Подключения». Если нажать «Перевести», может открыться Google Переводчик с текстом задачи или рецепта. Дальше действуют правила этих сервисов.</li>
 <li>Государственные органы — только если этого требует закон.</li>
 </ul>
 <h3>Сколько храним</h3>
@@ -68,15 +70,16 @@
 </section>
 <section id="en" lang="en">
 <h2>English</h2>
-<p>Helper's Day helps whoever runs the home and their helpers keep the home schedule: tasks, cooking from recipes, cleaning by zones, childcare and shopping lists. This policy explains what data we receive, why, and how you control it.</p>
+<p>Helper's Day helps whoever runs the home and their helpers keep the home schedule: tasks, recurring tasks (Home rhythm), cooking from recipes, cleaning, childcare and shopping lists. This policy explains what data we receive, why, and how you control it.</p>
 <p><strong>Who is responsible.</strong> Helper's Day, the developer and App Store seller of the app. Contact: <a href="mailto:support@helperday.app">support@helperday.app</a>.</p>
 <h3>Data we receive</h3>
 <ol>
 <li><strong>Account:</strong> email, name, password (stored only as a bcrypt hash), interface language.</li>
-<li><strong>Household and team:</strong> household name, its members and their roles (main admin, admin, moderator or helper), invitations.</li>
-<li><strong>What you enter:</strong> tasks and times, completion marks, recurring tasks, recipes (with photo/video links if you add them), recipe comments, cleaning zones, childcare schedule and notes, shopping lists, task categories, helpers' working days, days off and vacations.</li>
+<li><strong>Household and team:</strong> household name, time zone and first day of the week, its members and their roles (main admin, admin, moderator or helper), invitations (name and email if you enter them).</li>
+<li><strong>What you enter:</strong> tasks, their times, comments and completion marks, recurring tasks and their checklists, recipes and dish types (with photo, video and source links if you add them), recipe comments, childcare schedule and notes, shopping lists, task categories, helpers' working days, days off, vacations and holiday country.</li>
 <li><strong>Notifications</strong> (if you allow them): device push token, device type and name, time zone, language, app version and your notification settings.</li>
 <li><strong>Technical data:</strong> server logs (request time, path, IP address) to run and protect the service.</li>
+<li><strong>Crash reports:</strong> if a screen crashes, the app sends our server the error text, its place in the code, the screen name, platform and app version. The report contains no name, email or content of your tasks.</li>
 </ol>
 <p>On your device the app keeps sign-in keys (in the system secure storage) and a cached copy of your data.</p>
 <p>We do <strong>not</strong> collect location, contacts, photos from your device, payment or health data. There are no ads, analytics or tracking, and we do not sell or share data for advertising.</p>
@@ -85,7 +88,8 @@
 <h3>Who can see your data</h3>
 <ul>
 <li><strong>Members of your household.</strong> Those who run the home see tasks, completion marks and helpers' details in their household; helpers see their tasks, recipes and shopping lists in that household.</li>
-<li><strong>Service providers we need to run the app:</strong> server and database hosting (Railway, Neon), the push delivery service (Expo) and Apple/Google notification services. They process data only on our instructions.</li>
+<li><strong>Service providers we need to run the app:</strong> server and database hosting (Railway, Neon), the push delivery service (Expo) and Apple/Google notification services, and the email delivery service (Resend — address and text of service emails). Crash reports may be passed to an error tracking service (Sentry). They process data only on our instructions.</li>
+<li><strong>Services you connect or open yourself.</strong> If a home admin connects Claude (a service by Anthropic), Claude can read and, at your request, change that home's recipes and dish types; it cannot see tasks, the team or lists. Disconnect at any time in Settings → Connections. Tapping Translate may open Google Translate with the text of a task or recipe. Those services' own terms then apply.</li>
 <li>Authorities, only where the law requires it.</li>
 </ul>
 <h3>Retention</h3>
