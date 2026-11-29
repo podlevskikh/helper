@@ -197,6 +197,9 @@ var errTeamChanged = errors.New("membership changed concurrently")
 // его ссылки-приглашения отозваны, регулярные задачи и несделанные задачи с сегодняшнего дня
 // остаются без исполнителя. Основного админа так не выключить — даже если он стал им только что.
 func deactivateMember(tx *gorm.DB, m *models.Membership) error {
+	if err := lockHome(tx, m.OrganizationID); err != nil {
+		return err
+	}
 	res := tx.Model(&models.Membership{}).
 		Where("id = ? AND status = ? AND role <> ?", m.ID, models.MembershipActive, models.RoleOwner).
 		Update("status", models.MembershipDisabled)
@@ -210,9 +213,9 @@ func deactivateMember(tx *gorm.DB, m *models.Membership) error {
 	if res.RowsAffected != 1 {
 		return errTeamChanged
 	}
-	// Ссылки, которые он создал, больше не работают — иначе мог бы вернуться по своей же ссылке.
+	// Ссылки, которые он создал или в которых поменял роль, больше не работают — иначе мог бы вернуться по своей же ссылке.
 	if err := tx.Model(&models.Invite{}).
-		Where("organization_id = ? AND invited_by = ? AND status = ?", m.OrganizationID, m.UserID, models.InvitePending).
+		Where("organization_id = ? AND (invited_by = ? OR role_set_by = ?) AND status = ?", m.OrganizationID, m.UserID, m.UserID, models.InvitePending).
 		Update("status", models.InviteRevoked).Error; err != nil {
 		return err
 	}

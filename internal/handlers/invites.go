@@ -247,8 +247,8 @@ func (h *InviteHandler) UpdateInvite(c *gin.Context) {
 			return
 		}
 		updates["role"] = *body.Role
-		// За роль отвечает тот, кто её выдал: уберут его из команды — отзовётся и эта ссылка (deactivateMember).
-		updates["invited_by"] = m.UserID
+		// За роль отвечает и тот, кто её поменял: уберут из команды его или автора — ссылка отзовётся (deactivateMember).
+		updates["role_set_by"] = m.UserID
 	}
 	if body.Name != nil {
 		name, ok := cleanTeamName(*body.Name)

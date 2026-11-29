@@ -92,6 +92,7 @@ type Invite struct {
 	Status         InviteStatus `gorm:"default:'pending'" json:"status"`
 	ExpiresAt      time.Time    `json:"expires_at"` // TTL 7 дней
 	InvitedBy      uint         `json:"invited_by"`
+	RoleSetBy      uint         `gorm:"not null;default:0" json:"-"` // кто поменял роль в готовой ссылке (0 — никто); уберут его — ссылка отзовётся, как и у автора
 	CreatedAt      time.Time    `json:"created_at"`
 	UpdatedAt      time.Time    `json:"updated_at"`
 }

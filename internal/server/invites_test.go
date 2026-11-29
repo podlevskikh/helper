@@ -391,6 +391,16 @@ func TestRemovedAdminLeavesNoInvites(t *testing.T) {
 		t.Errorf("ссылка с поднятой ролью работает: %d", code)
 	}
 
+	// Роль в ссылке админа понизил владелец — автор всё равно за неё отвечает.
+	c := e.member(o, "admin", "leftadm3")
+	_, own := e.invite(c, map[string]string{"role": "admin", "name": "Дверь"})
+	e.expect("владелец понизил роль", e.do(req{method: "PATCH", path: fmt.Sprintf("/orgs/%d/invites/%v", o.Org, own["id"]), token: o.Token, org: o.Org,
+		body: map[string]string{"role": "helper"}}), 200)
+	e.expect("убрали автора", e.do(req{method: "DELETE", path: memberPath(o, c.UserID), token: o.Token, org: o.Org}), 204)
+	if code, _ := e.join(own["token"], e.owner("leftfriend2")); code != 410 {
+		t.Errorf("ссылка убранного автора работает: %d", code)
+	}
+
 	// Право проверяется ещё раз в транзакции: членство из начала запроса уже не действует.
 	for _, change := range []map[string]any{{"status": models.MembershipDisabled}, {"role": models.RoleManager}} {
 		b := e.member(o, "admin", "leftadm2")

@@ -41,6 +41,9 @@ func (h *AuthHandler) DeleteMe(c *gin.Context) {
 	}
 	var pending []gin.H
 	err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := lockHomesOf(tx, user.ID); err != nil {
+			return err
+		}
 		homes, err := homesNeedingDecision(tx, user.ID)
 		if err != nil {
 			return err
@@ -137,8 +140,19 @@ func homesNeedingDecision(tx *gorm.DB, userID uint) ([]homeDecision, error) {
 	return out, nil
 }
 
+// lockHomesOf — дома человека, в одном порядке у всех: приглашения и вступления этих домов ждут конца удаления
+// (иначе ссылка, созданная в ту же секунду, пережила бы автора).
+func lockHomesOf(tx *gorm.DB, userID uint) error {
+	var ids []uint
+	return tx.Raw(`SELECT id FROM organizations WHERE id IN (SELECT organization_id FROM memberships WHERE user_id = ?)
+		ORDER BY id FOR NO KEY UPDATE`, userID).Scan(&ids).Error
+}
+
 // DeleteAccount удаляет пользователя и всё, что ему принадлежит. Вызывать внутри транзакции.
 func DeleteAccount(tx *gorm.DB, userID uint) error {
+	if err := lockHomesOf(tx, userID); err != nil {
+		return err
+	}
 	// Дома, которыми владеет пользователь, удаляются целиком — если в доме нет другого владельца.
 	// Владельца определяем по членству с ролью owner — так же, как права в middleware.
 	var owned []uint
@@ -188,7 +202,7 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.NotificationPref{}).Error },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.PushDevice{}).Error },
 		func() error {
-			return tx.Where("invited_by = ? AND status = ?", userID, models.InvitePending).Delete(&models.Invite{}).Error
+			return tx.Where("(invited_by = ? OR role_set_by = ?) AND status = ?", userID, userID, models.InvitePending).Delete(&models.Invite{}).Error
 		},
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.Membership{}).Error },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.RefreshToken{}).Error },
