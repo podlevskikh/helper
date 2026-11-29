@@ -541,7 +541,8 @@ func SortedWeekdays(days []int) string {
 
 // Reassign пересчитывает исполнителя невыполненных регулярных задач дома в днях [from, to]:
 // помощнику дали отгул — задача у того, кто поставил; отгул сняли — снова у помощника.
-// Решения на день (передать, перенести, не делать) учитываются. Порции и замены блюд не трогаем.
+// Решения на день (передать, перенести, не делать) учитываются, пока исполнитель отдыхает.
+// Порции и замены блюд не трогаем.
 func Reassign(db *gorm.DB, orgID uint, from, to time.Time) {
 	from, to = day(from), day(to)
 	if today := clock.OrgToday(db, orgID); from.Before(today) {
@@ -550,6 +551,7 @@ func Reassign(db *gorm.DB, orgID uint, from, to time.Time) {
 	if to.Before(from) {
 		return
 	}
+	voidDecisions(db, orgID, from, to)
 	type row struct {
 		ID        uint
 		RoutineID uint
@@ -582,5 +584,52 @@ func Reassign(db *gorm.DB, orgID uint, from, to time.Time) {
 			continue
 		}
 		db.Model(&models.ScheduleTask{}).Where("id = ?", t.ID).Update("assigned_to_user_id", who)
+	}
+}
+
+// voidDecisions снимает решения на дни [from, to], когда исполнитель всё-таки работает: «не делать», «передать»
+// и «перенести» — только на время его отдыха. Иначе задача пропадала у всех, а поменять решение уже нельзя.
+// Не трогаем: выполненные (передали и сделали, перенесли и сделали) и перенос «каждые N дней» — от нового дня
+// уже отсчитаны следующие.
+func voidDecisions(db *gorm.DB, orgID uint, from, to time.Time) {
+	var decs []models.RoutineDayDecision
+	db.Joins("JOIN routines r ON r.id = routine_day_decisions.routine_id").
+		Where("r.organization_id = ? AND routine_day_decisions.date >= ? AND routine_day_decisions.date <= ?", orgID, from, to).
+		Find(&decs)
+	for _, dec := range decs {
+		var r models.Routine
+		if db.First(&r, dec.RoutineID).Error != nil || !calendar.IsWorking(db, orgID, r.AssignedToUserID, day(dec.Date)) {
+			continue
+		}
+		moved := dec.Action == models.DecisionMove && dec.TargetDate != nil
+		if moved && r.RepeatKind == models.RepeatEveryN {
+			continue
+		}
+		where := day(dec.Date)
+		if moved {
+			where = day(*dec.TargetDate)
+		}
+		var done int64
+		db.Model(&models.ScheduleTask{}).
+			Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
+			Where("schedule_tasks.routine_id = ? AND schedule_tasks.completed = true AND ds.date = ?", r.ID, where).Count(&done)
+		if done > 0 {
+			continue
+		}
+		if err := db.Delete(&dec).Error; err != nil {
+			log.Printf("routines: decision of routine %d, %s: %v", r.ID, day(dec.Date).Format("2006-01-02"), err)
+			continue
+		}
+		// Перенесённую копию убираем (по своему правилу день соберётся снова); в день отдыха задачу ставим сразу.
+		days := []time.Time{day(dec.Date)}
+		if moved {
+			_ = ClearDay(db, r.ID, where)
+			days = append(days, where)
+		}
+		for _, d := range days {
+			if s, err := models.EnsureDailySchedule(db, orgID, d, false); err == nil {
+				MaterializeDay(db, orgID, &s, d)
+			}
+		}
 	}
 }
