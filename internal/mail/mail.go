@@ -1,7 +1,7 @@
 // Package mail — отправка писем через SMTP (например, Gmail с паролем приложения).
 //
 // Настройки — из окружения: SMTP_USER, SMTP_PASSWORD (обязательно), SMTP_HOST, SMTP_PORT,
-// MAIL_FROM, MAIL_FROM_NAME (необязательно). Если окружение задать нельзя, те же значения
+// MAIL_FROM, MAIL_FROM_NAME, MAIL_REPLY_TO (необязательно). Если окружение задать нельзя, те же значения
 // можно положить в secrets.sealed.json (см. scripts/seal-mail.sh) — их расшифровывает только сервер.
 // Пока почта не настроена, письма не уходят, а в лог пишется, что было бы отправлено.
 package mail
@@ -35,7 +35,7 @@ type Message struct {
 }
 
 type config struct {
-	host, port, user, pass, from, fromName string
+	host, port, user, pass, from, fromName, replyTo string
 }
 
 func loadConfig() (config, bool) {
@@ -46,6 +46,7 @@ func loadConfig() (config, bool) {
 		pass:     strings.ReplaceAll(os.Getenv("SMTP_PASSWORD"), " ", ""), // пароль приложения Gmail показывают с пробелами
 		from:     os.Getenv("MAIL_FROM"),
 		fromName: os.Getenv("MAIL_FROM_NAME"),
+		replyTo:  strings.TrimSpace(os.Getenv("MAIL_REPLY_TO")),
 	}
 	if c.user == "" || c.pass == "" {
 		return c, false
@@ -59,8 +60,12 @@ func loadConfig() (config, bool) {
 	if c.from == "" {
 		c.from = c.user
 	}
-	if c.fromName == "" {
-		c.fromName = "Helper"
+	switch c.fromName {
+	case "", "Helper", "Helper Day": // прежние названия, если остались в переменных
+		c.fromName = "Helper's Day"
+	}
+	if c.replyTo == "" {
+		c.replyTo = "support@helperday.app" // ответ на письмо приложения попадает в поддержку, а не в no-reply
 	}
 	return c, true
 }
@@ -223,6 +228,7 @@ func build(c config, m Message) []byte {
 	var b bytes.Buffer
 	boundary := randomHex(12)
 	fmt.Fprintf(&b, "From: %s <%s>\r\n", mime.QEncoding.Encode("utf-8", c.fromName), c.from)
+	fmt.Fprintf(&b, "Reply-To: %s\r\n", c.replyTo)
 	fmt.Fprintf(&b, "To: %s\r\n", m.To)
 	fmt.Fprintf(&b, "Subject: %s\r\n", mime.QEncoding.Encode("utf-8", m.Subject))
 	fmt.Fprintf(&b, "Date: %s\r\n", time.Now().Format(time.RFC1123Z))

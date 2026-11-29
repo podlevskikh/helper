@@ -175,6 +175,11 @@ s, _, _ = call("DELETE", "/auth/me")
 expect("PUB-03 DELETE /auth/me без входа", s, 401)
 s, _, _ = call("GET", "/admin/api/recipes")
 expect("PUB-03 /admin/api без входа", s, 401)
+# LINK-01: универсальные ссылки iOS — файла нет (Team ID не задан) или в нём только экраны приложения.
+s, js, h = call("GET", "/.well-known/apple-app-site-association")
+paths = [c.get("/") for d in (js or {}).get("applinks", {}).get("details", []) for c in d.get("components", [])] if s == 200 and isinstance(js, dict) else []
+check("LINK-01 apple-app-site-association", s == 404 or (s == 200 and "/app/reset-password" in paths and all(p.startswith("/app/") for p in paths)), f"({s} {paths})")
+
 # MCP-01/02: коннектор для Claude — discovery, 401 с адресом метаданных, регистрация только для адреса Claude.
 s, js, _ = call("GET", "/.well-known/oauth-protected-resource/mcp")
 check("MCP-01 метаданные ресурса /mcp", s == 200 and (js or {}).get("resource", "").endswith("/mcp")

@@ -1,0 +1,41 @@
+package mail
+
+// Тексты писем: язык «id». Ключи и параметры одни у всех языков (texts_test.go проверяет).
+func init() {
+	catalogs["id"] = map[string]string{
+		"btn.open":          "Buka aplikasi",
+		"welcome.title":     "Selamat datang!",
+		"welcome.helper1":   "Halo, {name}! Anda sekarang bagian dari tim rumah “{home}”.",
+		"welcome.helper2":   "Di sini Anda melihat tugas hari ini: memasak, bersih-bersih, mengasuh anak, dan lainnya. Tandai yang sudah selesai — yang mengurus rumah akan melihatnya.",
+		"welcome.owner1":    "Akun Anda untuk {email} sudah siap, begitu juga “{home}”.",
+		"welcome.owner2":    "Undang asisten lewat Pengaturan, dan Anda berdua akan melihat rencana hari yang sama.",
+		"welcome.foot":      "Jika Anda tidak mendaftar, abaikan saja email ini.",
+		"reset.title":       "Reset kata sandi",
+		"reset.p1":          "Ada yang meminta reset kata sandi (semoga Anda sendiri). Ketuk tombol dan buat kata sandi baru.",
+		"reset.p2":          "Tautan hanya bisa dipakai sekali dan berlaku 1 jam.",
+		"reset.btn":         "Buat kata sandi baru",
+		"reset.foot":        "Jika itu bukan Anda, tidak perlu melakukan apa-apa — kata sandi tetap sama.",
+		"changed.title":     "Kata sandi Anda diganti",
+		"changed.p1":        "Kata sandi akun Anda baru saja diganti. Di perangkat lain Anda perlu masuk lagi.",
+		"changed.foot":      "Jika itu bukan Anda, reset kata sandi di halaman masuk (“Lupa kata sandi?”).",
+		"confirm.title":     "Konfirmasi email baru Anda",
+		"confirm.p1":        "Ada yang meminta {email} dijadikan email masuk untuk akun Helper's Day. Ketuk tombol untuk konfirmasi.",
+		"confirm.p2":        "Tautan hanya bisa dipakai sekali dan berlaku 24 jam. Sampai dikonfirmasi, tetap masuk dengan email lama.",
+		"confirm.btn":       "Konfirmasi email",
+		"confirm.foot":      "Jika Anda tidak memintanya, abaikan saja email ini — tidak ada yang berubah.",
+		"taken.title":       "Email ini sudah dipakai",
+		"taken.p1":          "Ada yang meminta {email} dijadikan email masuk untuk akun Helper's Day, tetapi sudah ada akun dengan email ini.",
+		"taken.p2":          "Jika itu Anda, masuk dengan email ini atau pilih alamat lain di profil.",
+		"taken.foot":        "Jika Anda tidak memintanya, abaikan saja email ini.",
+		"requested.title":   "Permintaan ganti email",
+		"requested.p1":      "Ada yang meminta mengganti email masuk akun Helper's Day Anda menjadi {email}.",
+		"requested.p2":      "Email hanya akan diganti jika tautan yang dikirim ke alamat baru dibuka dalam 24 jam.",
+		"requested.not_you": "Bukan Anda? Batalkan penggantian — semua perangkat akan keluar, dan Anda membuat kata sandi baru lewat “Lupa kata sandi?”.",
+		"requested.btn":     "Bukan saya — batalkan",
+		"was_you.foot":      "Jika itu Anda, tidak perlu melakukan apa-apa.",
+		"replaced.title":    "Email untuk masuk ke akun Anda diganti",
+		"replaced.p1":       "Email masuk akun Helper's Day Anda diganti menjadi {email}. Anda perlu masuk lagi di semua perangkat.",
+		"replaced.p2":       "Bukan Anda? Gunakan tombol di bawah dalam 14 hari untuk mengembalikan email — semua perangkat akan keluar, dan Anda membuat kata sandi baru lewat “Lupa kata sandi?”.",
+		"replaced.btn":      "Bukan saya — kembalikan email saya",
+	}
+}

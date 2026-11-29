@@ -1,0 +1,41 @@
+package mail
+
+// Тексты писем: язык «en». Ключи и параметры одни у всех языков (texts_test.go проверяет).
+func init() {
+	catalogs["en"] = map[string]string{
+		"btn.open":          "Open the app",
+		"welcome.title":     "Welcome!",
+		"welcome.helper1":   "Hi {name}! You're now on the home team of “{home}”.",
+		"welcome.helper2":   "Here you'll see today's tasks: cooking, cleaning, childcare and more. Tick off what's done — whoever runs the home will see it.",
+		"welcome.owner1":    "Your account for {email} is ready, and so is “{home}”.",
+		"welcome.owner2":    "Invite your helper from Settings and you'll both share the day's plan.",
+		"welcome.foot":      "If you didn't sign up, just ignore this email.",
+		"reset.title":       "Reset your password",
+		"reset.p1":          "Someone (hopefully you) asked to reset your password. Tap the button and choose a new one.",
+		"reset.p2":          "The link works once and expires in 1 hour.",
+		"reset.btn":         "Set a new password",
+		"reset.foot":        "If it wasn't you, do nothing — your password stays the same.",
+		"changed.title":     "Your password was changed",
+		"changed.p1":        "The password for your account was just changed. Other devices will need to sign in again.",
+		"changed.foot":      "If it wasn't you, reset your password on the sign-in page (“Forgot password?”).",
+		"confirm.title":     "Confirm your new email",
+		"confirm.p1":        "Someone asked to make {email} the sign-in email for a Helper's Day account. Tap the button to confirm.",
+		"confirm.p2":        "The link works once and expires in 24 hours. Until you confirm, keep signing in with the old email.",
+		"confirm.btn":       "Confirm email",
+		"confirm.foot":      "If you didn't ask for this, just ignore this email — nothing will change.",
+		"taken.title":       "This email is already in use",
+		"taken.p1":          "Someone asked to use {email} as the sign-in email for a Helper's Day account, but there's already an account with this email.",
+		"taken.p2":          "If it was you, sign in with this email or choose another address in your profile.",
+		"taken.foot":        "If you didn't ask for this, just ignore this email.",
+		"requested.title":   "Email change requested",
+		"requested.p1":      "Someone asked to change the sign-in email of your Helper's Day account to {email}.",
+		"requested.p2":      "It will only change once the link sent to the new address is opened within 24 hours.",
+		"requested.not_you": "Not you? Cancel the change — every session will be signed out, and you'll set a new password via “Forgot password?”.",
+		"requested.btn":     "Not me — cancel",
+		"was_you.foot":      "If it was you, there's nothing to do.",
+		"replaced.title":    "Your sign-in email was changed",
+		"replaced.p1":       "The sign-in email of your Helper's Day account was changed to {email}. Every device will need to sign in again.",
+		"replaced.p2":       "Not you? Use the button below within 14 days to get your email back — every session will be signed out, and you'll set a new password via “Forgot password?”.",
+		"replaced.btn":      "Not me — restore my email",
+	}
+}

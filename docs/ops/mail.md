@@ -13,7 +13,8 @@ Railway → проект → сервис → **Variables**:
 | `SMTP_USER` | `resend` |
 | `SMTP_PASSWORD` | API-ключ Resend (`re_…`, права *Sending access* на домен `helperday.app`) — вводит владелица сама |
 | `MAIL_FROM` | `no-reply@helperday.app` |
-| `MAIL_FROM_NAME` | `Helper Day` |
+| `MAIL_FROM_NAME` | `Helper's Day` (прежние «Helper» и «Helper Day» сервер заменяет сам) |
+| `MAIL_REPLY_TO` | не нужна: по умолчанию `support@helperday.app` |
 | `PUBLIC_APP_URL` | `https://www.helperday.app/app` — из него строятся ссылки в письмах |
 
 Railway перезапустит сервис. Проверка без пароля и без входа:

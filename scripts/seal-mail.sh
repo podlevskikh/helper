@@ -16,7 +16,7 @@ read -r -s -p "Пароль или API-ключ (ввод скрыт): " SMTP_PA
 echo
 [ -n "$SMTP_PASSWORD" ] || { echo "Пустой пароль" >&2; exit 1; }
 MAIL_FROM="$(ask "Адрес отправителя" "no-reply@helperday.app")"
-MAIL_FROM_NAME="$(ask "Имя отправителя" "Helper Day")"
+MAIL_FROM_NAME="$(ask "Имя отправителя" "Helper's Day")"
 printf 'SMTP_HOST=%s\nSMTP_PORT=%s\nSMTP_USER=%s\nSMTP_PASSWORD=%s\nMAIL_FROM=%s\nMAIL_FROM_NAME=%s\n' \
   "$SMTP_HOST" "$SMTP_PORT" "$SMTP_USER" "$SMTP_PASSWORD" "$MAIL_FROM" "$MAIL_FROM_NAME" \
   | go run ./cmd/seal -server "$SERVER" -out secrets.sealed.json

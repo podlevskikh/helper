@@ -1,0 +1,41 @@
+package mail
+
+// Тексты писем: язык «es». Ключи и параметры одни у всех языков (texts_test.go проверяет).
+func init() {
+	catalogs["es"] = map[string]string{
+		"btn.open":          "Abrir la app",
+		"welcome.title":     "¡Le damos la bienvenida!",
+		"welcome.helper1":   "Hola, {name}. Ya forma parte del equipo de la casa «{home}».",
+		"welcome.helper2":   "Aquí verá las tareas de hoy: cocina, limpieza, cuidado de los niños y más. Marque lo que ya está hecho: quien lleva la casa lo verá.",
+		"welcome.owner1":    "Su cuenta para {email} está lista, y «{home}» también.",
+		"welcome.owner2":    "Invite a su ayudante desde «Ajustes» y los dos tendrán el plan del día.",
+		"welcome.foot":      "Si no se registró, ignore este correo.",
+		"reset.title":       "Restablecer la contraseña",
+		"reset.p1":          "Alguien (esperamos que haya sido usted) pidió restablecer la contraseña. Toque el botón y elija una nueva.",
+		"reset.p2":          "El enlace sirve una sola vez y caduca en 1 hora.",
+		"reset.btn":         "Crear contraseña nueva",
+		"reset.foot":        "Si no fue usted, no haga nada: la contraseña sigue igual.",
+		"changed.title":     "Se cambió su contraseña",
+		"changed.p1":        "Acaban de cambiar la contraseña de su cuenta. En los demás dispositivos tendrá que volver a entrar.",
+		"changed.foot":      "Si no fue usted, restablezca la contraseña en la página de inicio de sesión («¿Olvidó su contraseña?»).",
+		"confirm.title":     "Confirme su nuevo correo",
+		"confirm.p1":        "Alguien pidió que {email} sea el correo de acceso a una cuenta de Helper's Day. Toque el botón para confirmar.",
+		"confirm.p2":        "El enlace sirve una sola vez y caduca en 24 horas. Hasta que lo confirme, siga entrando con el correo anterior.",
+		"confirm.btn":       "Confirmar correo",
+		"confirm.foot":      "Si no lo pidió, ignore este correo: nada cambiará.",
+		"taken.title":       "Este correo ya está en uso",
+		"taken.p1":          "Alguien pidió usar {email} como correo de acceso a una cuenta de Helper's Day, pero ya existe una cuenta con este correo.",
+		"taken.p2":          "Si fue usted, entre con este correo o elija otra dirección en su perfil.",
+		"taken.foot":        "Si no lo pidió, ignore este correo.",
+		"requested.title":   "Solicitud de cambio de correo",
+		"requested.p1":      "Alguien pidió cambiar el correo de acceso de su cuenta de Helper's Day a {email}.",
+		"requested.p2":      "Solo cambiará si se abre, en un plazo de 24 horas, el enlace enviado a la dirección nueva.",
+		"requested.not_you": "¿No fue usted? Cancele el cambio: se cerrará la sesión en todos los dispositivos y creará una contraseña nueva en «¿Olvidó su contraseña?».",
+		"requested.btn":     "No fui yo — cancelar",
+		"was_you.foot":      "Si fue usted, no tiene que hacer nada.",
+		"replaced.title":    "Su correo de acceso cambió",
+		"replaced.p1":       "El correo de acceso de su cuenta de Helper's Day ahora es {email}. Tendrá que volver a entrar en todos los dispositivos.",
+		"replaced.p2":       "¿No fue usted? Tiene 14 días para recuperar su correo con el botón de abajo: se cerrará la sesión en todos los dispositivos y creará una contraseña nueva en «¿Olvidó su contraseña?».",
+		"replaced.btn":      "No fui yo — recuperar mi correo",
+	}
+}

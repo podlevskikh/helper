@@ -1,0 +1,41 @@
+package mail
+
+// Тексты писем: язык «fil». Ключи и параметры одни у всех языков (texts_test.go проверяет).
+func init() {
+	catalogs["fil"] = map[string]string{
+		"btn.open":          "Buksan ang app",
+		"welcome.title":     "Maligayang pagdating!",
+		"welcome.helper1":   "Kumusta, {name}! Kasama na kayo sa team ng bahay na “{home}”.",
+		"welcome.helper2":   "Dito ninyo makikita ang mga gawain ngayong araw: pagluluto, paglilinis, pag-aalaga ng bata at iba pa. Markahan ang tapos na — makikita ito ng namamahala sa bahay.",
+		"welcome.owner1":    "Handa na ang account ninyo para sa {email}, pati ang “{home}”.",
+		"welcome.owner2":    "Mag-imbita ng helper mula sa Settings para pareho ninyong makita ang plano ng araw.",
+		"welcome.foot":      "Kung hindi kayo nag-sign up, huwag na lang pansinin ang email na ito.",
+		"reset.title":       "I-reset ang password",
+		"reset.p1":          "May humiling (sana kayo iyon) na i-reset ang password. Pindutin ang button at gumawa ng bago.",
+		"reset.p2":          "Isang beses lang magagamit ang link, sa loob ng 1 oras.",
+		"reset.btn":         "Gumawa ng bagong password",
+		"reset.foot":        "Kung hindi kayo iyon, wala kayong kailangang gawin — hindi magbabago ang password.",
+		"changed.title":     "Napalitan ang password ninyo",
+		"changed.p1":        "Kakapalit lang ng password ng account ninyo. Kailangang mag-sign in ulit sa ibang device.",
+		"changed.foot":      "Kung hindi kayo iyon, i-reset ang password sa sign-in page (“Nakalimutan ang password?”).",
+		"confirm.title":     "Kumpirmahin ang bago ninyong email",
+		"confirm.p1":        "May humiling na gawing email sa pag-sign in ang {email} para sa isang account sa Helper's Day. Pindutin ang button para kumpirmahin.",
+		"confirm.p2":        "Isang beses lang magagamit ang link, sa loob ng 24 na oras. Hangga't hindi pa nakukumpirma, mag-sign in gamit ang lumang email.",
+		"confirm.btn":       "Kumpirmahin ang email",
+		"confirm.foot":      "Kung hindi ninyo ito hiniling, huwag na lang pansinin ang email na ito — walang magbabago.",
+		"taken.title":       "Ginagamit na ang email na ito",
+		"taken.p1":          "May humiling na gamitin ang {email} bilang email sa pag-sign in ng isang account sa Helper's Day, pero may account nang gumagamit nito.",
+		"taken.p2":          "Kung kayo iyon, mag-sign in gamit ang email na ito o pumili ng ibang address sa profile ninyo.",
+		"taken.foot":        "Kung hindi ninyo ito hiniling, huwag na lang pansinin ang email na ito.",
+		"requested.title":   "May humiling na palitan ang email",
+		"requested.p1":      "May humiling na palitan ng {email} ang email sa pag-sign in ng account ninyo sa Helper's Day.",
+		"requested.p2":      "Mapapalitan lang ito kapag nabuksan sa loob ng 24 na oras ang link na ipinadala sa bagong address.",
+		"requested.not_you": "Hindi kayo iyon? Kanselahin ang pagpapalit — masa-sign out ang lahat ng device at gagawa kayo ng bagong password sa “Nakalimutan ang password?”.",
+		"requested.btn":     "Hindi ako — kanselahin",
+		"was_you.foot":      "Kung kayo iyon, wala kayong kailangang gawin.",
+		"replaced.title":    "Napalitan ang email ninyo sa pag-sign in",
+		"replaced.p1":       "Napalitan ng {email} ang email sa pag-sign in ng account ninyo sa Helper's Day. Kailangang mag-sign in ulit sa lahat ng device.",
+		"replaced.p2":       "Hindi kayo iyon? Gamitin ang button sa ibaba sa loob ng 14 na araw para maibalik ang email ninyo — masa-sign out ang lahat ng device at gagawa kayo ng bagong password sa “Nakalimutan ang password?”.",
+		"replaced.btn":      "Hindi ako — ibalik ang email ko",
+	}
+}

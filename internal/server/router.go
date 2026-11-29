@@ -430,6 +430,7 @@ func NewRouter(d Deps) *gin.Engine {
 	}
 
 	// Главная: лендинг (landing/), без него — редирект в приложение
+	router.GET("/.well-known/apple-app-site-association", handlers.AppleAppSiteAssociation)
 	if !handlers.RegisterLanding(router, "./landing") {
 		router.GET("/", func(c *gin.Context) {
 			if hasWebApp {
