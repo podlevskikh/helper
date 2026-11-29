@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -80,6 +81,15 @@ func GenerateRefreshToken() (raw, hash string, expiresAt time.Time, err error) {
 	hash = HashToken(raw)
 	expiresAt = time.Now().Add(refreshTokenDuration)
 	return
+}
+
+// MAC — HMAC-SHA256 на секрете сервера: короткие коды нельзя подобрать по дампу базы.
+func MAC(parts ...string) string {
+	m := hmac.New(sha256.New, jwtSecret())
+	for _, p := range parts {
+		fmt.Fprintf(m, "%d:%s|", len(p), p)
+	}
+	return hex.EncodeToString(m.Sum(nil))
 }
 
 // HashToken возвращает SHA-256 хэш токена в hex.

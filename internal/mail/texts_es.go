@@ -37,5 +37,15 @@ func init() {
 		"replaced.p1":       "El correo de acceso de su cuenta de Helper's Day ahora es {email}. Tendrá que volver a entrar en todos los dispositivos.",
 		"replaced.p2":       "¿No fue usted? Tiene 14 días para recuperar su correo con el botón de abajo: se cerrará la sesión en todos los dispositivos y creará una contraseña nueva en «¿Olvidó su contraseña?».",
 		"replaced.btn":      "No fui yo — recuperar mi correo",
+		"code.title":        "Tu código para entrar",
+		"code.p1":           "Tu código para entrar en Helper's Day:",
+		"code.reauth":       "Tu código para confirmar que eres tú en Helper's Day:",
+		"code.p2":           "El código sirve una sola vez y caduca en 10 minutos. No lo compartas: nunca te lo pediremos.",
+		"code.foot":         "Si no has pedido un código, ignora este correo: sin él nadie puede entrar.",
+		"added.title":       "Nueva forma de entrar",
+		"added.p1":          "Ahora puedes entrar en tu cuenta de Helper's Day con {provider}.",
+		"removed.title":     "Forma de entrar desconectada",
+		"removed.p1":        "Ya no se puede entrar en tu cuenta de Helper's Day con {provider}.",
+		"method.foot":       "Si no has sido tú, restablece la contraseña en la página de acceso («¿Olvidaste la contraseña?») y revisa «Formas de entrar» en tu perfil.",
 	}
 }

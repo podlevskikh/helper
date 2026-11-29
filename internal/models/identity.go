@@ -33,16 +33,19 @@ const (
 
 // User — глобальный аккаунт. Может состоять в нескольких организациях через Membership.
 type User struct {
-	ID           uint      `gorm:"primaryKey" json:"id"`
-	Email        string    `gorm:"uniqueIndex;not null" json:"email"`
-	PasswordHash string    `gorm:"not null" json:"-"` // bcrypt; никогда не отдаём наружу
-	Name         string    `json:"name"`
-	Phone        string    `json:"phone,omitempty"` // задел под P1 (магик-ссылка/OTP)
-	AvatarURL    string    `json:"avatar_url,omitempty"`
-	Locale       string    `gorm:"default:'ru'" json:"locale"`  // ru|en|el
-	TokenVersion int       `gorm:"not null;default:0" json:"-"` // +1 при смене пароля — старые access-токены недействительны
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID           uint   `gorm:"primaryKey" json:"id"`
+	Email        string `gorm:"uniqueIndex;not null" json:"email"`
+	PasswordHash string `gorm:"not null" json:"-"` // bcrypt; пусто — пароля нет (Apple, Google, код); никогда не отдаём наружу
+	Name         string `json:"name"`
+	Phone        string `json:"phone,omitempty"` // задел под P1 (магик-ссылка/OTP)
+	AvatarURL    string `json:"avatar_url,omitempty"`
+	Locale       string `gorm:"default:'ru'" json:"locale"`  // ru|en|el
+	TokenVersion int    `gorm:"not null;default:0" json:"-"` // +1 при смене пароля — старые access-токены недействительны
+	// EmailVerifiedAt — когда человек доказал, что почта его (ссылка из письма, код, Apple, Google).
+	// Пусто — почту при регистрации никто не проверял: по ней одной аккаунт не связываем.
+	EmailVerifiedAt *time.Time `json:"-"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
 // Organization — арендатор. Корень изоляции данных (organization_id во всех доменных моделях).

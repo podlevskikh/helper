@@ -48,6 +48,11 @@ var routePolicy = map[string]policy{
 	// вошедший, без дома
 	"GET /auth/me": authOnly(), "PATCH /auth/me": authOnly(), "DELETE /auth/me": authOnly(), "POST /auth/password": authOnly(), "POST /auth/email": authOnly(), "GET /auth/email": authOnly(), "DELETE /auth/email": authOnly(),
 	"POST /auth/email/resend": authOnly(), "POST /auth/email/check": pub(), "POST /auth/email/confirm": pub(), "POST /auth/email/cancel": pub(), "POST /auth/email/revert": pub(),
+	// Вход через Apple, Google и код из письма
+	"GET /auth/providers": pub(), "POST /auth/nonce": pub(), "POST /auth/social/:provider": pub(), "POST /auth/apple/callback": pub(),
+	"POST /auth/code": pub(), "POST /auth/code/verify": pub(), "POST /auth/ticket/signup": pub(), "POST /auth/ticket/link": pub(),
+	"GET /auth/methods": authOnly(), "POST /auth/methods/:provider": authOnly(), "DELETE /auth/methods/:provider": authOnly(),
+	"POST /auth/reauth/social/:provider": authOnly(), "POST /auth/reauth/code": authOnly(), "POST /auth/reauth/password": authOnly(), "POST /auth/reauth/code/verify": authOnly(),
 	"POST /me/devices": authOnly(), "DELETE /me/devices/:token": authOnly(),
 	// Коннектор для Claude: OAuth (публичные точки — по стандарту), согласие и «Подключения» — после входа; /mcp — по OAuth-токену.
 	"GET /.well-known/oauth-protected-resource": pub(), "GET /.well-known/oauth-protected-resource/mcp": pub(),

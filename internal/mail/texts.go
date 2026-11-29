@@ -104,6 +104,32 @@ func PasswordChanged(to, locale, appURL string) Message {
 	return message(to, l, tr(l, "changed.title"), []string{tr(l, "changed.p1")}, tr(l, "btn.open"), appURL, tr(l, "changed.foot"))
 }
 
+// Code — 6-значный код входа или подтверждения. Кода нет в теме: темы попадают в журнал и на экран блокировки.
+func Code(to, locale, code string, reauth bool) Message {
+	l := lang(locale)
+	lead := tr(l, "code.p1")
+	if reauth {
+		lead = tr(l, "code.reauth")
+	}
+	title, p2, foot := tr(l, "code.title"), tr(l, "code.p2"), tr(l, "code.foot")
+	body := layout(l, title, []string{lead, codeMark, p2}, "", "", foot)
+	big := `<span dir="ltr" style="display:inline-block;font-size:32px;font-weight:800;letter-spacing:6px;color:#65132A">` + html.EscapeString(code) + `</span>`
+	return Message{To: to, Subject: title, Text: plain(title, []string{lead, "", code, "", p2}, "", foot), HTML: strings.Replace(body, codeMark, big, 1)}
+}
+
+const codeMark = "{{code}}"
+
+// MethodAdded, MethodRemoved — в аккаунт добавили или отключили вход через Apple или Google.
+func MethodAdded(to, locale, provider, appURL string) Message {
+	l := lang(locale)
+	return message(to, l, tr(l, "added.title"), []string{tr(l, "added.p1", "provider", provider)}, tr(l, "btn.open"), appURL, tr(l, "method.foot"))
+}
+
+func MethodRemoved(to, locale, provider, appURL string) Message {
+	l := lang(locale)
+	return message(to, l, tr(l, "removed.title"), []string{tr(l, "removed.p1", "provider", provider)}, tr(l, "btn.open"), appURL, tr(l, "method.foot"))
+}
+
 // EmailChangeConfirm — на НОВЫЙ адрес: подтвердить, что почта ваша.
 func EmailChangeConfirm(to, locale, link string) Message {
 	l := lang(locale)

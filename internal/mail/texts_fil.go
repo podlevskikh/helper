@@ -37,5 +37,15 @@ func init() {
 		"replaced.p1":       "Napalitan ng {email} ang email sa pag-sign in ng account ninyo sa Helper's Day. Kailangang mag-sign in ulit sa lahat ng device.",
 		"replaced.p2":       "Hindi kayo iyon? Gamitin ang button sa ibaba sa loob ng 14 na araw para maibalik ang email ninyo — masa-sign out ang lahat ng device at gagawa kayo ng bagong password sa “Nakalimutan ang password?”.",
 		"replaced.btn":      "Hindi ako — ibalik ang email ko",
+		"code.title":        "Ang code ninyo sa pag-sign in",
+		"code.p1":           "Ang code ninyo para mag-sign in sa Helper's Day:",
+		"code.reauth":       "Ang code ninyo para kumpirmahing kayo ito sa Helper's Day:",
+		"code.p2":           "Isang beses lang magagamit ang code, sa loob ng 10 minuto. Huwag itong ibigay kahit kanino — hindi namin ito hinihingi.",
+		"code.foot":         "Kung hindi kayo humingi ng code, huwag na lang pansinin ang email na ito — walang makakapag-sign in kung wala ito.",
+		"added.title":       "Bagong paraan ng pag-sign in",
+		"added.p1":          "Puwede na kayong mag-sign in sa account ninyo sa Helper's Day gamit ang {provider}.",
+		"removed.title":     "Inalis ang isang paraan ng pag-sign in",
+		"removed.p1":        "Hindi na magagamit ang {provider} para mag-sign in sa account ninyo sa Helper's Day.",
+		"method.foot":       "Kung hindi kayo iyon, i-reset ang password sa sign-in page (“Nakalimutan ang password?”) at tingnan ang “Mga paraan ng pag-sign in” sa profile ninyo.",
 	}
 }

@@ -66,6 +66,12 @@ func Initialize(databaseURL string) error {
 		&models.RefreshToken{},
 		&models.PasswordReset{},
 		&models.EmailChange{},
+		// Вход через Apple, Google и код из письма
+		&models.UserIdentity{},
+		&models.AuthNonce{},
+		&models.AuthTicket{},
+		&models.EmailCode{},
+		&models.AppleRevocation{},
 		// Домен
 		&models.Recipe{},
 		&models.MealTime{},

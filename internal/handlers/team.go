@@ -11,7 +11,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
-	"podlevskikh/awesomeProject/internal/auth"
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
@@ -237,15 +236,15 @@ func deactivateMember(tx *gorm.DB, m *models.Membership) error {
 		Update("assigned_to_user_id", nil).Error
 }
 
-// TransferOwnership — POST /orgs/:orgId/transfer-ownership {user_id, password} (own_home):
+// TransferOwnership — POST /orgs/:orgId/transfer-ownership {user_id, password | reauth} (own_home):
 // основной админ передаёт роль другому админу и сам становится админом.
 func (h *TeamHandler) TransferOwnership(c *gin.Context) {
 	me := middleware.MustMembership(c)
 	var body struct {
-		UserID   uint   `json:"user_id" binding:"required"`
-		Password string `json:"password" binding:"required"`
+		UserID uint `json:"user_id" binding:"required"`
+		confirmation
 	}
-	if err := c.ShouldBindJSON(&body); err != nil {
+	if err := c.ShouldBindJSON(&body); err != nil || body.empty() {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "user_id and password are required"})
 		return
 	}
@@ -254,11 +253,19 @@ func (h *TeamHandler) TransferOwnership(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "user not found"})
 		return
 	}
-	if auth.CheckPassword(body.Password, user.PasswordHash) != nil {
-		c.JSON(http.StatusForbidden, gin.H{"error": "wrong password", "code": "wrong_password"})
+	if !(&AuthHandler{db: h.db}).confirmed(c, &user, body.confirmation) {
 		return
 	}
-	err := h.db.Transaction(func(tx *gorm.DB) error { return transferOwnership(tx, me.OrganizationID, me.UserID, body.UserID) })
+	err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := useReauth(tx, &user, body.confirmation); err != nil {
+			return err
+		}
+		return transferOwnership(tx, me.OrganizationID, me.UserID, body.UserID)
+	})
+	if errors.Is(err, errReauthGone) {
+		reauthRequired(c)
+		return
+	}
 	if errors.Is(err, errNotAdmin) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "the new main admin must be an admin of this home", "code": "successor_not_admin"})
 		return

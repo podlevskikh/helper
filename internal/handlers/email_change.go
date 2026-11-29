@@ -19,7 +19,7 @@ import (
 )
 
 // Смена почты для входа — как в обычных приложениях:
-//  1. POST /auth/email {current_password, new_email} — повторный ввод пароля; на новый адрес — ссылка
+//  1. POST /auth/email {current_password | reauth, new_email} — повторный ввод пароля (или подтверждение); на новый адрес — ссылка
 //     подтверждения (24 часа, одноразовая), на старый — уведомление со ссылкой «это не я — отменить».
 //     Ответ одинаковый, занят адрес или нет: если занят, на него уходит письмо «уже используется»
 //     вместо ссылки, и подтвердить такую смену нельзя.
@@ -30,7 +30,7 @@ import (
 //  4. POST /auth/email/cancel {token} — по ссылке со старого адреса: запрос отменяется, все сессии
 //     завершаются, пароль сбрасывается (его, похоже, знает кто-то ещё) — новый задают через «Забыли пароль?».
 //  5. POST /auth/email/revert {token} — ссылка в письме «почта изменена» на старый адрес (14 дней):
-//     почта возвращается, все сессии завершаются, пароль сбрасывается. Спасает, если смену подтвердили
+//     почта возвращается, все сессии завершаются, пароль и способы входа Apple/Google сбрасываются. Спасает, если смену подтвердили
 //     быстрее, чем владелец увидел уведомление.
 // Незавершённая смена привязана к версии токена: смена или сброс пароля, «это не я» гасят её.
 // Токены — 256 бит, в базе только SHA-256.
@@ -92,14 +92,8 @@ func sentToday(db *gorm.DB, userID uint) int64 {
 	return n
 }
 
-// unusablePasswordHash — пароль, которым нельзя войти: новый задают через «Забыли пароль?».
-func unusablePasswordHash() (string, error) {
-	raw, _, err := newToken()
-	if err != nil {
-		return "", err
-	}
-	return auth.HashPassword(raw)
-}
+// noPassword — пароля нет, им нельзя войти: новый задают через «Забыли пароль?».
+const noPassword = ""
 
 func pendingView(ec *models.EmailChange) gin.H {
 	return gin.H{"pending": gin.H{"email": ec.NewEmail, "expires_at": ec.ExpiresAt, "sent_at": ec.SentAt}, "mail_configured": mail.Configured()}
@@ -129,10 +123,13 @@ func (h *AuthHandler) RequestEmailChange(c *gin.Context) {
 		return
 	}
 	var body struct {
-		Current string `json:"current_password" binding:"required"`
-		Email   string `json:"new_email"        binding:"required"`
+		Current string `json:"current_password"`
+		Reauth  string `json:"reauth"`
+		Email   string `json:"new_email" binding:"required"`
 	}
-	if err := c.ShouldBindJSON(&body); err != nil {
+	conf := confirmation{}
+	err := c.ShouldBindJSON(&body)
+	if conf.Password, conf.Reauth = body.Current, body.Reauth; err != nil || conf.empty() {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request", "code": "bad_request"})
 		return
 	}
@@ -141,8 +138,7 @@ func (h *AuthHandler) RequestEmailChange(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid email", "code": "email_invalid"})
 		return
 	}
-	if err := auth.CheckPassword(body.Current, user.PasswordHash); err != nil {
-		c.JSON(http.StatusForbidden, gin.H{"error": "wrong current password", "code": "wrong_password"})
+	if !h.confirmed(c, user, conf) {
 		return
 	}
 	if email == user.Email {
@@ -169,13 +165,20 @@ func (h *AuthHandler) RequestEmailChange(c *gin.Context) {
 	now := time.Now()
 	ec := models.EmailChange{UserID: user.ID, NewEmail: email, TokenHash: hash, CancelTokenHash: cancelHash,
 		ExpiresAt: now.Add(emailChangeTTL), SentAt: now, TokenVersion: user.TokenVersion, SendCount: 1}
-	err := h.db.Transaction(func(tx *gorm.DB) error {
+	err = h.db.Transaction(func(tx *gorm.DB) error {
+		if err := useReauth(tx, user, conf); err != nil {
+			return err
+		}
 		// Новый запрос гасит прежний.
 		if err := CancelPendingEmailChanges(tx, user.ID, now); err != nil {
 			return err
 		}
 		return tx.Create(&ec).Error
 	})
+	if errors.Is(err, errReauthGone) {
+		reauthRequired(c)
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 		return
@@ -356,7 +359,7 @@ func (h *AuthHandler) ConfirmEmailChange(c *gin.Context) {
 			return errEmailChangeGone
 		}
 		oldEmail = user.Email
-		if err := tx.Model(&user).Update("email", ec.NewEmail).Error; err != nil {
+		if err := tx.Model(&user).Updates(map[string]any{"email": ec.NewEmail, "email_verified_at": now}).Error; err != nil {
 			return errTaken // уникальный индекс: адрес заняли в эту же секунду
 		}
 		revertUntil := now.Add(emailRevertTTL)
@@ -396,12 +399,7 @@ func (h *AuthHandler) CancelEmailChange(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "token is required"})
 		return
 	}
-	unusable, err := unusablePasswordHash()
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "hash error"})
-		return
-	}
-	err = h.db.Transaction(func(tx *gorm.DB) error {
+	err := h.db.Transaction(func(tx *gorm.DB) error {
 		ec, ok := h.findEmailChange(tx, "cancel_token_hash", body.Token)
 		if !ok {
 			return errEmailChangeGone
@@ -417,7 +415,11 @@ func (h *AuthHandler) CancelEmailChange(c *gin.Context) {
 		}
 		// Запрос сделал кто-то, кто знает пароль: пароль сбрасываем, новый — через «Забыли пароль?»
 		// (письмо придёт на прежнюю, то есть свою почту).
-		if err := tx.Model(&models.User{}).Where("id = ?", ec.UserID).Update("password_hash", unusable).Error; err != nil {
+		if err := tx.Model(&models.User{}).Where("id = ?", ec.UserID).Update("password_hash", noPassword).Error; err != nil {
+			return err
+		}
+		// Apple и Google мог привязать тот же человек — отключаем.
+		if err := dropIdentities(tx, ec.UserID, 0); err != nil {
 			return err
 		}
 		return endSessions(tx, ec.UserID, now)
@@ -441,14 +443,9 @@ func (h *AuthHandler) RevertEmailChange(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "token is required"})
 		return
 	}
-	unusable, err := unusablePasswordHash()
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "hash error"})
-		return
-	}
 	errTaken := errors.New("taken")
 	var restored string
-	err = h.db.Transaction(func(tx *gorm.DB) error {
+	err := h.db.Transaction(func(tx *gorm.DB) error {
 		ec, ok := h.findRevert(tx, body.Token)
 		if !ok {
 			return errEmailChangeGone
@@ -467,8 +464,11 @@ func (h *AuthHandler) RevertEmailChange(c *gin.Context) {
 			return errTaken
 		}
 		if err := tx.Model(&models.User{}).Where("id = ?", ec.UserID).
-			Updates(map[string]any{"email": ec.OldEmail, "password_hash": unusable}).Error; err != nil {
+			Updates(map[string]any{"email": ec.OldEmail, "password_hash": noPassword, "email_verified_at": now}).Error; err != nil {
 			return errTaken
+		}
+		if err := dropIdentities(tx, ec.UserID, 0); err != nil {
+			return err
 		}
 		// Остальные ссылки отката и незавершённые смены этого пользователя больше не действуют.
 		if err := tx.Model(&models.EmailChange{}).Where("user_id = ? AND reverted_at IS NULL AND revert_token_hash IS NOT NULL", ec.UserID).

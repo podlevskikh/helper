@@ -13,6 +13,7 @@ import (
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/oauth"
 	"podlevskikh/awesomeProject/internal/scheduler"
+	"podlevskikh/awesomeProject/internal/social"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
@@ -23,6 +24,8 @@ import (
 type Deps struct {
 	DB    *gorm.DB
 	Sched *scheduler.Scheduler
+	// Social — вход через Apple и Google; nil — из окружения.
+	Social *social.Service
 }
 
 // NewRouter собирает все маршруты приложения.
@@ -40,6 +43,8 @@ func NewRouter(d Deps) *gin.Engine {
 	router.Use(securityHeaders())
 	router.Use(middleware.AppVersion())
 	registerHealth(router, db)
+	// До CORS: Apple возвращает форму с чужого адреса (Origin: https://appleid.apple.com), и CORS ответил бы 403.
+	router.POST("/auth/apple/callback", handlers.AppleCallback)
 
 	// CORS — разрешаем web-origin Expo (WEB_ORIGIN env, через запятую; dev: http://localhost:8081).
 	// Первый адрес используется в ссылках-приглашениях.
@@ -93,6 +98,9 @@ func NewRouter(d Deps) *gin.Engine {
 	}
 	helperHandler := handlers.NewHelperHandler(db)
 	authHandler := handlers.NewAuthHandler(db)
+	if authHandler.Social = d.Social; authHandler.Social == nil {
+		authHandler.Social = social.FromEnv()
+	}
 	inviteHandler := handlers.NewInviteHandler(db)
 	teamHandler := handlers.NewTeamHandler(db)
 	orgHandler := handlers.NewOrgHandler(db)
@@ -124,6 +132,10 @@ func NewRouter(d Deps) *gin.Engine {
 	// или повторный клик не съедают попытки входа у всех за тем же адресом.
 	linkLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 20, Per: 15 * time.Minute, OnlyFailures: true})
 
+	// Вход через Apple, Google и код из письма (internal/handlers/social.go, email_code.go).
+	codeLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 10, Per: 15 * time.Minute})
+	nonceLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute})
+
 	// Коннектор Helper's Day для Claude: OAuth (вход и согласие) и MCP-сервер /mcp (docs/work/recipes-mcp/PRD.md).
 	oauthServer := oauth.New(db)
 	oauthServer.Register(router, authMw,
@@ -154,6 +166,20 @@ func NewRouter(d Deps) *gin.Engine {
 		authGroup.POST("/email/confirm", linkLimit, authHandler.ConfirmEmailChange)
 		authGroup.POST("/email/cancel", linkLimit, authHandler.CancelEmailChange)
 		authGroup.POST("/email/revert", linkLimit, authHandler.RevertEmailChange)
+		authGroup.GET("/providers", authHandler.Providers)
+		authGroup.POST("/nonce", nonceLimit, authHandler.Nonce)
+		authGroup.POST("/social/:provider", loginLimit, authHandler.SocialSignIn)
+		authGroup.POST("/code", codeLimit, authHandler.RequestCode)
+		authGroup.POST("/code/verify", loginLimit, authHandler.VerifyCode)
+		authGroup.POST("/ticket/signup", loginLimit, authHandler.TicketSignup)
+		authGroup.POST("/ticket/link", loginLimit, authHandler.TicketLink)
+		authGroup.GET("/methods", authMw, authHandler.Methods)
+		authGroup.POST("/methods/:provider", authMw, loginLimit, authHandler.AddMethod)
+		authGroup.DELETE("/methods/:provider", authMw, loginLimit, authHandler.RemoveMethod)
+		authGroup.POST("/reauth/social/:provider", authMw, loginLimit, authHandler.ReauthSocial)
+		authGroup.POST("/reauth/password", authMw, loginLimit, authHandler.ReauthPassword)
+		authGroup.POST("/reauth/code", authMw, codeLimit, authHandler.ReauthCode)
+		authGroup.POST("/reauth/code/verify", authMw, loginLimit, authHandler.ReauthCodeVerify)
 		authGroup.POST("/password/forgot", forgotLimit, authHandler.ForgotPassword)
 		authGroup.POST("/password/reset", loginLimit, authHandler.ResetPassword)
 		authGroup.POST("/password/reset/check", loginLimit, authHandler.CheckResetToken)

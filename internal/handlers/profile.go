@@ -87,7 +87,8 @@ func (h *AuthHandler) UpdateMe(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"user": user, "memberships": memberships})
 }
 
-// ChangePassword — POST /auth/password {current_password, new_password}.
+// ChangePassword — POST /auth/password {current_password | reauth, new_password}.
+// Без reauth нужен текущий пароль; у аккаунта без пароля (Apple, Google, код) так пароль задают впервые.
 // Все остальные сессии пользователя выходят; текущая получает новую пару токенов.
 func (h *AuthHandler) ChangePassword(c *gin.Context) {
 	user, ok := h.currentUser(c)
@@ -95,15 +96,20 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		return
 	}
 	var body struct {
-		Current string `json:"current_password" binding:"required"`
-		New     string `json:"new_password"     binding:"required,min=8"`
+		Current string `json:"current_password"`
+		Reauth  string `json:"reauth"`
+		New     string `json:"new_password" binding:"required,min=8"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "new password must be at least 8 characters"})
 		return
 	}
-	if err := auth.CheckPassword(body.Current, user.PasswordHash); err != nil {
-		c.JSON(http.StatusForbidden, gin.H{"error": "wrong current password"})
+	conf := confirmation{Password: body.Current, Reauth: body.Reauth}
+	if conf.empty() {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "current password is required"})
+		return
+	}
+	if !h.confirmed(c, user, conf) {
 		return
 	}
 	hash, err := auth.HashPassword(body.New)
@@ -113,6 +119,9 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 	}
 	now := time.Now()
 	err = h.db.Transaction(func(tx *gorm.DB) error {
+		if err := useReauth(tx, user, conf); err != nil {
+			return err
+		}
 		if err := tx.Model(user).Updates(map[string]interface{}{
 			"password_hash": hash, "token_version": gorm.Expr("token_version + 1")}).Error; err != nil {
 			return err
@@ -125,6 +134,10 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 			Where("user_id = ? AND revoked_at IS NULL", user.ID).
 			Update("revoked_at", now).Error
 	})
+	if errors.Is(err, errReauthGone) {
+		reauthRequired(c)
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 		return

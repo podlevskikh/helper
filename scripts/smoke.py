@@ -198,6 +198,11 @@ check("SEC-16 заголовки безопасности", h.get("X-Frame-Optio
 s, _, h = call("OPTIONS", "/auth/login", headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"})
 check("SEC-10 CORS: чужой Origin не разрешён", h.get("Access-Control-Allow-Origin") is None, f"({h.get('Access-Control-Allow-Origin')})")
 
+s, js, _ = call("GET", "/auth/providers")
+check("SOC-04 /auth/providers отвечает, секретов нет", s == 200 and set(js or {}) == {"email_code", "google", "apple"}, f"({s} {js})")
+s, _, _ = call("GET", "/auth/methods")
+expect("SOC-16 /auth/methods без входа", s, 401)
+
 if not LOCAL:
     print(f"\nИтог: {passed} ✓, {len(fails)} ✗ (полный прогон — только на локальном адресе)")
     for f in fails:
@@ -241,6 +246,21 @@ def mail_link(kind, after_lines):
         except (OSError, TypeError):
             return None
         m = re.findall(r"https?://\S+/" + kind + r"\?token=[0-9a-f]+", text)
+        if m:
+            return m[-1]
+        time.sleep(0.3)
+    return None
+
+
+def mail_code(after_lines):
+    """Последний 6-значный код из письма в логе сервера (MAIL_DEV_LOG=1)."""
+    for _ in range(20):
+        try:
+            with open(args.mail_log, encoding="utf-8", errors="replace") as f:
+                text = "\n".join(f.read().splitlines()[after_lines:])
+        except (OSError, TypeError):
+            return None
+        m = re.findall(r"^\d{6}$", text, re.M)
         if m:
             return m[-1]
         time.sleep(0.3)
@@ -556,6 +576,50 @@ try:
                 created["b"] = (tokB, PW)
     elif not args.quiet:
         print("  · AUTH-EMAIL полный сценарий пропущен: нужен --mail-log")
+
+    section("Способы входа")
+    for prov in ("google", "apple"):  # в смоуке ключей нет
+        s, js, _ = call("POST", f"/auth/social/{prov}", {"id_token": "x", "nonce": "x"})
+        check(f"SOC-04 {prov} без ключей выключен", s == 404 and (js or {}).get("code") == "method_disabled", f"({s} {js})")
+    s, js, _ = call("GET", "/auth/methods", token=tokB)
+    check("SOC-16 способы входа: пароль, без Apple и Google", s == 200 and (js or {}).get("has_password") is True and js.get("identities") == [], f"({s} {js})")
+    s, _, _ = call("DELETE", "/auth/methods/google", {"password": PW}, tokB)
+    expect("SOC-16 отключить неподключённое", s, 404)
+    s, js, _ = call("POST", "/auth/reauth/password", {"password": "wrong-pass"}, tokB)
+    expect("SOC-14 подтверждение неверным паролем", s, 403)
+    _, providers, _ = call("GET", "/auth/providers")
+    if args.mail_log and (providers or {}).get("email_code"):
+        mark = log_len()
+        s, js, _ = call("POST", "/auth/code", {"email": email("code"), "locale": "ru"})
+        expect("CODE-01 код на новый адрес", s, 200)
+        rid = (js or {}).get("request_id")
+        s, js2, _ = call("POST", "/auth/code", {"email": email("code"), "locale": "ru"})
+        check("CODE-03 второй код сразу — рано", s == 429 and (js2 or {}).get("code") == "too_soon", f"({s} {js2})")
+        code = mail_code(mark)
+        check("CODE-01 код в письме", bool(code), "(в логе нет кода)")
+        s, js, _ = call("POST", "/auth/code/verify", {"request_id": rid, "code": "000000" if code != "000000" else "111111"})
+        check("CODE-01 неверный код", s == 400 and (js or {}).get("code") == "code_invalid", f"({s} {js})")
+        s, js, _ = call("POST", "/auth/code/verify", {"request_id": rid, "code": code})
+        check("CODE-01 новый человек — шаг «дом и имя»", s == 200 and (js or {}).get("status") == "signup", f"({s} {js})")
+        ticket = (js or {}).get("ticket")
+        s, _, _ = call("POST", "/auth/code/verify", {"request_id": rid, "code": code})
+        expect("CODE-01 код одноразовый", s, 410)
+        s, js, _ = call("POST", "/auth/ticket/signup", {"ticket": ticket, "name": "Smoke Код", "org_name": "Smoke code", "locale": "ru"})
+        expect("CODE-01 регистрация по коду", s, 200)
+        tokC = (js or {}).get("access")
+        s, _, _ = call("POST", "/auth/ticket/signup", {"ticket": ticket, "name": "x", "org_name": "x"})
+        expect("SOC-06 билет одноразовый", s, 410)
+        s, js, _ = call("DELETE", "/auth/me", {"password": "any-pass"}, tokC)
+        check("SOC-14 без пароля нужно подтверждение", s == 403 and (js or {}).get("code") == "reauth_required", f"({s} {js})")
+        mark = log_len()
+        s, js, _ = call("POST", "/auth/reauth/code", {}, tokC)
+        expect("SOC-14 код подтверждения", s, 200)
+        s, js, _ = call("POST", "/auth/reauth/code/verify", {"request_id": (js or {}).get("request_id"), "code": mail_code(mark)}, tokC)
+        expect("SOC-14 подтверждение кодом", s, 200)
+        s, _, _ = call("DELETE", "/auth/me", {"reauth": (js or {}).get("reauth")}, tokC)
+        expect("SOC-14 удаление аккаунта без пароля", s, 204)
+    elif not args.quiet:
+        print("  · CODE: нужен --mail-log и AUTH_EMAIL_CODE=1")
 
     section("Пароль")
     mark = log_len()
