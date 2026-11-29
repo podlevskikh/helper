@@ -15,8 +15,8 @@ import (
 const iosBundleID = "app.helperday"
 
 // appleTeamID — Team ID учётки Apple, от которой выпускается приложение (не секрет: он виден в самом
-// файле). Узнаём при первой сборке; до этого файл не отдаём — ссылки открываются в браузере, как раньше.
-const appleTeamID = ""
+// файле). Переменная APPLE_TEAM_ID важнее; с неверным значением файл не отдаём — ссылки открываются в браузере.
+const appleTeamID = "HWS3L964NU"
 
 var teamIDRe = regexp.MustCompile(`^[A-Z0-9]{10}$`)
 

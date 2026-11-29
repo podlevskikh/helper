@@ -23,6 +23,10 @@ func TestAppleAppSiteAssociation(t *testing.T) {
 			t.Errorf("%q: %d, ждали 404", bad, w.Code)
 		}
 	}
+	t.Setenv("APPLE_TEAM_ID", "")
+	if w := get(); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"HWS3L964NU.app.helperday"`) {
+		t.Errorf("по умолчанию: %d %s", w.Code, w.Body.String())
+	}
 	t.Setenv("APPLE_TEAM_ID", "ABCDE12345")
 	w := get()
 	if w.Code != http.StatusOK || !strings.HasPrefix(w.Header().Get("Content-Type"), "application/json") {
