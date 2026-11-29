@@ -57,7 +57,7 @@ func TestJoinWithCurrentAccount(t *testing.T) {
 		t.Errorf("домов у человека: %d, ждали 2", len(ms))
 	}
 	m := e.membership(other.UserID, o.Org)
-	if m.Role != models.RoleHelper || m.Status != models.MembershipActive || m.DisplayName != "Мария" {
+	if m.Role != models.RoleHelper || m.Status != models.MembershipActive || m.DisplayName != "" {
 		t.Errorf("членство: %s %s %q", m.Role, m.Status, m.DisplayName)
 	}
 	if own := e.membership(other.UserID, other.Org); own.Role != models.RoleOwner {
@@ -291,7 +291,7 @@ func TestJoinRevokesDuplicates(t *testing.T) {
 	}
 }
 
-// INV-16: имя и роль в ожидающем приглашении можно поправить — ссылка та же; принявший получает новое.
+// INV-16: имя и роль в ожидающем приглашении можно поправить — ссылка та же; принявший получает новую роль.
 func TestUpdateInvite(t *testing.T) {
 	e := newEnv(t, 1000)
 	o, foreign := e.owner("upinv"), e.owner("upinvf")
@@ -312,14 +312,14 @@ func TestUpdateInvite(t *testing.T) {
 	if code, _ := e.join(inv["token"], p); code != 200 {
 		t.Fatalf("принять: %d", code)
 	}
-	if m := e.membership(p.UserID, o.Org); m.Role != models.RoleManager || m.DisplayName != "Бабушка" {
+	if m := e.membership(p.UserID, o.Org); m.Role != models.RoleManager {
 		t.Errorf("членство: %s %q", m.Role, m.DisplayName)
 	}
 	e.expect("принятое не правится", e.do(req{method: "PATCH", path: path, token: o.Token, org: o.Org, body: map[string]string{"role": "admin"}}), 404)
 }
 
-// INV-17: чьё имя главнее. Имя, которое дал админ, — в этом доме; своё новое имя человека видно команде,
-// если админ не называл его иначе. Пуш «присоединился» и /auth/me говорят то же имя.
+// INV-17: чьё имя главнее. Команда видит имя, которое человек указал сам (и его смену), пока админ не переименует
+// его в карточке; имя из приглашения — только подсказка. Пуш «присоединился» и /auth/me говорят то же.
 func TestTeamNameRules(t *testing.T) {
 	e := newEnv(t, 1000)
 	o, p := e.owner("names"), e.owner("namesp")
@@ -337,23 +337,33 @@ func TestTeamNameRules(t *testing.T) {
 	}
 	me(p, "Maria Santos")
 	_, inv := e.invite(o, map[string]string{"role": "helper", "name": "Мария"})
-	_, js := e.join(inv["token"], p)
-	found := false
-	for _, x := range js["memberships"].([]any) {
-		m := x.(map[string]any)
-		found = found || (m["organization_id"] == float64(o.Org) && m["display_name"] == "Мария")
-	}
-	if !found {
-		t.Errorf("в /join нет имени в команде: %v", js["memberships"])
-	}
+	e.join(inv["token"], p)
 	var n models.Notification
 	e.db.Where("organization_id = ? AND kind = 'member_joined'", o.Org).First(&n)
-	if !strings.Contains(n.Params, "Мария") {
+	if !strings.Contains(n.Params, "Maria Santos") {
 		t.Errorf("пуш назвал иначе: %s", n.Params)
 	}
 	me(p, "Maria S.")
-	if got := teamName(p.UserID); got != "Мария" {
-		t.Errorf("имя от админа потерялось: %v", got)
+	if got := teamName(p.UserID); got != "Maria S." {
+		t.Errorf("своё новое имя не дошло до команды: %v", got)
+	}
+	// Как у владелицы 29.11: новый аккаунт принял приглашение с именем-подсказкой и сразу его сменил.
+	_, inv2 := e.invite(o, map[string]string{"role": "helper", "name": "Anna"})
+	w := e.do(req{method: "POST", path: fmt.Sprintf("/invites/%v/accept", inv2["token"]), body: map[string]string{
+		"name": "Anna", "password": "member-pass-1", "email": "anna-" + uniq() + "@test.local"}})
+	e.expect("принять", w, 200)
+	anna := authAcct(e, e.json(w), "", "")
+	me(anna, "Аня")
+	if got := teamName(anna.UserID); got != "Аня" {
+		t.Errorf("админ видит старое имя: %v", got)
+	}
+	// Нет своего имени — имя из приглашения.
+	q := e.owner("namesq")
+	e.db.Model(&models.User{}).Where("id = ?", q.UserID).Update("name", "")
+	_, inv3 := e.invite(o, map[string]string{"role": "helper", "name": "Лан"})
+	e.join(inv3["token"], q)
+	if got := teamName(q.UserID); got != "Лан" {
+		t.Errorf("без своего имени: %v", got)
 	}
 	// Админ переименовал — видно сразу; стёр имя — снова имя из аккаунта.
 	for _, c := range [][2]string{{"Мари", "Мари"}, {"", "Maria S."}} {
@@ -362,6 +372,16 @@ func TestTeamNameRules(t *testing.T) {
 			t.Errorf("имя %v, ждали %s", got, c[1])
 		}
 	}
+	// Переименованного админом своё новое имя не перебивает; в /auth/me видно, как зовут в доме.
+	e.do(req{method: "PATCH", path: memberPath(o, p.UserID), token: o.Token, org: o.Org, body: map[string]string{"name": "Мари"}})
+	me(p, "Maria Q.")
+	if got := teamName(p.UserID); got != "Мари" {
+		t.Errorf("имя от админа потерялось: %v", got)
+	}
+	if w := e.do(req{method: "GET", path: "/auth/me", token: p.Token}); !strings.Contains(w.Body.String(), `"display_name":"Мари"`) {
+		t.Errorf("/auth/me: %s", w.Body.String())
+	}
+	me(p, "Maria S.")
 	// Имя от админа совпадает с именем аккаунта — своё новое имя видно команде.
 	e.do(req{method: "PATCH", path: memberPath(o, p.UserID), token: o.Token, org: o.Org, body: map[string]string{"name": "Maria S."}})
 	me(p, "Mariya")
@@ -432,6 +452,7 @@ func TestTeamNameCannotBeBypassed(t *testing.T) {
 	o, p := e.owner("bypass"), e.owner("bypassp")
 	_, inv := e.invite(o, map[string]string{"role": "helper", "name": "Бабушка"})
 	e.join(inv["token"], p)
+	e.expect("админ назвал", e.do(req{method: "PATCH", path: memberPath(o, p.UserID), token: o.Token, org: o.Org, body: map[string]string{"name": "Бабушка"}}), 200)
 	for _, n := range []string{"Бабушка", "Анна"} {
 		e.expect("имя", e.do(req{method: "PATCH", path: "/auth/me", token: p.Token, body: map[string]string{"name": n}}), 200)
 	}
@@ -461,7 +482,7 @@ func TestRejoinTwoLinks(t *testing.T) {
 	}
 	wg.Wait()
 	m := e.membership(h.UserID, o.Org)
-	if m.Status != models.MembershipActive || (m.Role == models.RoleAdmin) == (m.DisplayName == "Б") {
+	if m.Status != models.MembershipActive || (m.Role != models.RoleAdmin && m.Role != models.RoleHelper) {
 		t.Errorf("после двух ссылок: %s %s %q", m.Status, m.Role, m.DisplayName)
 	}
 

@@ -526,7 +526,13 @@ func joinHome(tx *gorm.DB, invite *models.Invite, userID uint) (joined bool, err
 	if err := tx.Select("id", "name", "email").First(&user, userID).Error; err != nil {
 		return false, err
 	}
-	displayName := teamDisplayName(invite.Name, user.Name)
+	// Имя из приглашения — подсказка для формы, а не имя в команде: команда видит имя, которое человек указал
+	// сам, пока админ не переименует его в карточке. Нет своего имени — берём из приглашения.
+	if strings.TrimSpace(user.Name) == "" && invite.Name != "" {
+		if err := tx.Model(&models.User{}).Where("id = ?", userID).Update("name", invite.Name).Error; err != nil {
+			return false, err
+		}
+	}
 	var existing models.Membership
 	found := tx.Where("user_id = ? AND organization_id = ?", userID, invite.OrganizationID).First(&existing).Error == nil
 	switch {
@@ -541,9 +547,8 @@ func joinHome(tx *gorm.DB, invite *models.Invite, userID uint) (joined bool, err
 		res := tx.Model(&models.Membership{}).
 			Where("id = ? AND status <> ? AND updated_at <= ?", existing.ID, models.MembershipActive, invite.CreatedAt).
 			Updates(map[string]interface{}{
-				"role":         invite.Role,
-				"status":       models.MembershipActive,
-				"display_name": displayName,
+				"role":   invite.Role,
+				"status": models.MembershipActive,
 			})
 		if err = res.Error; err == nil && res.RowsAffected != 1 {
 			return false, errInviteGone
@@ -558,7 +563,6 @@ func joinHome(tx *gorm.DB, invite *models.Invite, userID uint) (joined bool, err
 			Role:           invite.Role,
 			Status:         models.MembershipActive,
 			InvitedBy:      &invite.InvitedBy,
-			DisplayName:    displayName,
 			DaysOff:        calendar.DefaultDaysOff(org.Timezone),
 			HolidayCountry: calendar.DefaultCountryFor(org.Timezone),
 		}).Error

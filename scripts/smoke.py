@@ -311,7 +311,10 @@ try:
     homes = {m.get("organization_id"): m for m in (js or {}).get("memberships") or []}
     check("INV-10 присоединился своим аккаунтом", s == 200 and (js or {}).get("organization_id") == orgA and orgJ in homes
           and homes.get(orgA, {}).get("role") == "helper", f"({s})")
-    check("INV-16 пришёл под новым именем", homes.get(orgA, {}).get("display_name") == "Smoke Бабушка", str(homes.get(orgA)))
+    check("INV-17 имя из приглашения — только подсказка", homes.get(orgA, {}).get("display_name") == "", str(homes.get(orgA)))
+    s, _, _ = call("PATCH", "/auth/me", {"name": "Smoke Новое имя"}, tokJ)
+    s, js, _ = call("GET", f"/orgs/{orgA}/members", token=tokA, org=orgA)
+    check("INV-17 своё новое имя видно команде", "Smoke Новое имя" in [m.get("name") for m in js or []], f"({s})")
     s, _, _ = call("POST", f"/invites/{inv2.get('token')}/join", {}, tokH)
     expect("INV-10 второй раз по ссылке нельзя", s, 410)
     s, js, _ = call("GET", f"/orgs/{orgA}/invites", token=tokA, org=orgA)
@@ -484,7 +487,7 @@ try:
         created["adm"] = (tokAdm, PW)
     s, js, _ = call("GET", f"/orgs/{orgA}/members", token=tokA, org=orgA)
     names = {m.get("user_id"): m.get("name") for m in (js or [])}
-    check("ROLE-16 в команде имя из приглашения", names.get(admId) == "Smoke Админ", f"({names})")
+    check("ROLE-16 в команде имя, которое человек указал сам", names.get(admId) == "Свое имя", f"({names})")
     helperId = next((m.get("user_id") for m in (js or []) if m.get("role") == "helper"), None)
     s, js, _ = call("PATCH", f"/orgs/{orgA}/members/{helperId}", {"role": "manager"}, tokAdm, orgA)
     check("ROLE-11 админ меняет роль помощника", s == 200 and (js or {}).get("role") == "manager", f"({s} {js})")
