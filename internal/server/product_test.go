@@ -58,6 +58,9 @@ func TestListAndRevokeInvites(t *testing.T) {
 	if len(list) != 1 || list[0]["invite_url"] == nil {
 		t.Fatalf("список приглашений: %v", list)
 	}
+	if fmt.Sprint(list[0]["invited_by"]) != fmt.Sprint(o.UserID) {
+		t.Errorf("INV-32 кто пригласил: %v, ждали %v", list[0]["invited_by"], o.UserID)
+	}
 	e.expect("отзыв", e.do(req{method: "DELETE", path: fmt.Sprintf("/orgs/%d/invites/%.0f", o.Org, list[0]["id"]), token: o.Token, org: o.Org}), 204)
 	e.expect("отозванное не принять", e.do(req{method: "POST", path: fmt.Sprintf("/invites/%v/accept", token),
 		body: map[string]string{"name": "x", "password": "pass-" + uniq(), "email": "wait@test.local"}}), 410)

@@ -76,11 +76,15 @@ type Membership struct {
 	// DisplayName — как человека назвал админ в карточке («Бабушка»). Пусто — показываем имя из аккаунта.
 	DisplayName string `gorm:"size:80" json:"display_name"`
 	// Выходные и праздники (настраивает наниматель в карточке сотрудника)
-	DaysOff             string    `gorm:"default:'7'" json:"days_off"`                // ISO-дни недели через запятую: 1 = Пн … 7 = Вс
-	HolidayCountry      string    `gorm:"size:4;default:'CY'" json:"holiday_country"` // ISO-код страны праздников; "-" — без праздников
-	VacationDaysPerYear int       `gorm:"default:24" json:"vacation_days_per_year"`   // рабочих дней отпуска в году
-	CreatedAt           time.Time `json:"created_at"`
-	UpdatedAt           time.Time `json:"updated_at"`
+	DaysOff             string `gorm:"default:'7'" json:"days_off"`                // ISO-дни недели через запятую: 1 = Пн … 7 = Вс
+	HolidayCountry      string `gorm:"size:4;default:'CY'" json:"holiday_country"` // ISO-код страны праздников; "-" — без праздников
+	VacationDaysPerYear int    `gorm:"default:24" json:"vacation_days_per_year"`   // рабочих дней отпуска в году
+	// WorkStartedOn — с какого дня человек работает (ставит админ); nil — со дня вступления в команду.
+	WorkStartedOn *time.Time `gorm:"type:date" json:"work_started_on,omitempty"`
+	// HistoryFrom — с какого дня записываем дни без пропусков: вступил, вернулся, стал помощником.
+	HistoryFrom *time.Time `gorm:"type:date" json:"-"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
 }
 
 // Invite — приглашение в организацию (копируемая ссылка с токеном).

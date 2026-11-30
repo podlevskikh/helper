@@ -45,6 +45,8 @@ func init() {
 		"day_off.body":            "{n} regular na gawain ang mapupunta sa inyo: {list}|{n} regular na gawain ang mapupunta sa inyo: {list}",
 		"member_joined.title":     "{name}: kasali na sa team",
 		"member_joined.body":      "Puwede na kayong magbigay ng gawain",
+		"account_gone.title":      "May katulong na nag-delete ng account",
+		"account_gone.body":       "Makikita pa ang mga araw ng trabaho nang walang pangalan sa loob ng {n} araw — puwede itong i-download",
 		"quiet.title":             "Habang nagpapahinga kayo",
 		"test.title":              "Test notification",
 		"test.body":               "Kung nakikita ninyo ito, gumagana na",

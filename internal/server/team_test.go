@@ -57,15 +57,25 @@ func TestUpdateMemberRole(t *testing.T) {
 	h := e.member(o, "helper", "trole")
 	mgr := e.member(o, "manager", "trole")
 
-	w := e.do(req{method: "PATCH", path: memberPath(o, h.UserID), token: a.Token, org: o.Org, body: map[string]string{"role": "manager", "name": "Мария"}})
+	w := e.do(req{method: "PATCH", path: memberPath(o, h.UserID), token: a.Token, org: o.Org, body: map[string]string{"role": "manager"}})
 	e.expect("админ делает помощника модератором", w, 200)
-	if m := e.json(w); m["role"] != "manager" || m["name"] != "Мария" {
+	if m := e.json(w); m["role"] != "manager" {
 		t.Errorf("ответ: %v", m)
 	}
 	e.expect("пустое тело", e.do(req{method: "PATCH", path: memberPath(o, h.UserID), token: o.Token, org: o.Org, body: map[string]string{}}), 400)
 	e.expect("роль owner не выдаётся", e.do(req{method: "PATCH", path: memberPath(o, h.UserID), token: o.Token, org: o.Org, body: map[string]string{"role": "owner"}}), 400)
 	e.expect("основного админа не понизить", e.do(req{method: "PATCH", path: memberPath(o, o.UserID), token: a.Token, org: o.Org, body: map[string]string{"role": "helper"}}), 403)
-	e.expect("имя основного админа можно", e.do(req{method: "PATCH", path: memberPath(o, o.UserID), token: a.Token, org: o.Org, body: map[string]string{"name": "Анна"}}), 200)
+	// INV-31: чужое имя не меняет никто — ни админ основному, ни основной остальным; вместе с ролью — тоже, роль при этом прежняя.
+	for _, c := range []struct {
+		who  acct
+		whom uint
+	}{{a, o.UserID}, {o, a.UserID}, {a, h.UserID}, {o, mgr.UserID}} {
+		e.expect("чужое имя", e.do(req{method: "PATCH", path: memberPath(o, c.whom), token: c.who.Token, org: o.Org, body: map[string]string{"name": "Анна"}}), 403)
+	}
+	e.expect("имя вместе с ролью", e.do(req{method: "PATCH", path: memberPath(o, h.UserID), token: o.Token, org: o.Org, body: map[string]string{"name": "Анна", "role": "admin"}}), 403)
+	if m := e.membership(h.UserID, o.Org); m.Role != models.RoleManager || m.DisplayName != "" {
+		t.Errorf("отказ изменил человека: %s %q", m.Role, m.DisplayName)
+	}
 	e.expect("свою роль не поменять", e.do(req{method: "PATCH", path: memberPath(o, a.UserID), token: a.Token, org: o.Org, body: map[string]string{"role": "helper"}}), 400)
 	e.expect("модератор не меняет роли", e.do(req{method: "PATCH", path: memberPath(o, h.UserID), token: mgr.Token, org: o.Org, body: map[string]string{"role": "helper"}}), 403)
 	e.expect("невидимые символы в имени", e.do(req{method: "PATCH", path: memberPath(o, h.UserID), token: o.Token, org: o.Org, body: map[string]string{"name": "Ма\u0000рия"}}), 400)

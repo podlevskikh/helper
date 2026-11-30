@@ -45,6 +45,8 @@ func init() {
 		"day_off.body":            "{n} tugas rutin pindah ke Anda: {list}",
 		"member_joined.title":     "{name} bergabung ke tim rumah",
 		"member_joined.body":      "Sekarang Anda bisa memberi tugas",
+		"account_gone.title":      "Seorang asisten menghapus akunnya",
+		"account_gone.body":       "Riwayat hari kerja tanpa nama tersedia {n} hari lagi — Anda bisa mengunduhnya",
 		"quiet.title":             "Selama Anda beristirahat",
 		"test.title":              "Notifikasi uji coba",
 		"test.body":               "Jika Anda melihat ini, notifikasi berfungsi",

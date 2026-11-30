@@ -1,4 +1,4 @@
-// Package mcpserver — MCP-сервер Helper's Day для Claude (/mcp, Streamable HTTP, без сессий).
+// Package mcpserver — MCP-сервер Helper's Day для ИИ-приложений (/mcp, Streamable HTTP, без сессий).
 // Вход — OAuth (internal/oauth): токен → человек + дом; права (manage_recipes) проверяются на каждом запросе.
 // Инструменты — только рецепты дома; запись — через internal/recipestore, как в приложении.
 // docs/work/recipes-mcp/PRD.md во фронте.
@@ -25,14 +25,11 @@ import (
 	"gorm.io/gorm"
 )
 
-// Via — пометка в «Изменено: …» у рецептов, которые добавил или поменял Claude.
-const Via = "Claude"
-
 type srv struct {
 	db *gorm.DB
 }
 
-// Handler — /mcp: проверка Bearer-токена (401 с WWW-Authenticate → Claude идёт в OAuth) и MCP-сервер.
+// Handler — /mcp: проверка Bearer-токена (401 с WWW-Authenticate → приложение идёт в OAuth) и MCP-сервер.
 func Handler(db *gorm.DB, o *oauth.Server) http.Handler {
 	s := &srv{db: db}
 	server := mcp.NewServer(&mcp.Implementation{Name: "helperday", Title: "Helper's Day", Version: "1.0.0"},
@@ -47,7 +44,7 @@ func Handler(db *gorm.DB, o *oauth.Server) http.Handler {
 			return nil, auth.ErrInvalidToken
 		}
 		return &auth.TokenInfo{Scopes: a.Scopes, Expiration: a.ExpiresAt, UserID: strconv.FormatUint(uint64(a.UserID), 10),
-			Extra: map[string]any{"user_id": a.UserID, "org_id": a.OrgID, "grant_id": a.GrantID}}, nil
+			Extra: map[string]any{"user_id": a.UserID, "org_id": a.OrgID, "grant_id": a.GrantID, "client": a.Client}}, nil
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mw := auth.RequireBearerToken(verify, &auth.RequireBearerTokenOptions{
@@ -75,12 +72,13 @@ func (s *srv) who(req *mcp.CallToolRequest) (*who, error) {
 	x := req.Extra.TokenInfo.Extra
 	uid, _ := x["user_id"].(uint)
 	org, _ := x["org_id"].(uint)
+	client, _ := x["client"].(string) // чем подключились: «Изменено: Татьяна · ChatGPT»
 	if uid == 0 || org == 0 {
 		return nil, errors.New("not authorized")
 	}
 	var u models.User
 	s.db.Select("id", "name").First(&u, uid)
-	return &who{userID: uid, orgID: org, name: recipestore.ActorName(u.Name, Via)}, nil
+	return &who{userID: uid, orgID: org, name: recipestore.ActorName(u.Name, client)}, nil
 }
 
 func jsonResult(v any) *mcp.CallToolResult {
@@ -326,7 +324,7 @@ func typeName(m map[uint]string, id *uint) string {
 	return m[*id]
 }
 
-// recipeView — рецепт для Claude. Имени того, кто правил, здесь нет: политика обещает, что команда Claude не видна.
+// recipeView — рецепт для приложения. Имени того, кто правил, здесь нет: политика обещает, что команда ему не видна.
 func recipeView(r models.Recipe, types map[uint]string) map[string]any {
 	var ings []string
 	for _, l := range strings.Split(r.Ingredients, "\n") {

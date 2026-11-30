@@ -127,6 +127,7 @@ func (h *HelperHandler) myDayOff(c *gin.Context, date time.Time) *calendar.DaySt
 	if err != nil || s.Working {
 		return nil
 	}
+	s.Note = "" // «Заметка для себя» — для тех, кто ведёт дом
 	return &s
 }
 

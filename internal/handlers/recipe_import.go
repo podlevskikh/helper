@@ -1,18 +1,21 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/recipeimport"
 	"podlevskikh/awesomeProject/internal/recipestore"
 
 	"github.com/gin-gonic/gin"
 )
 
 // Загрузка рецептов списком (docs/work/recipes-import/PRD.md во фронте). Логика — internal/recipestore,
-// её же зовёт MCP-коннектор для Claude.
+// её же зовёт MCP-сервер.
 
 // UndoWindow — сколько после загрузки работает «Отменить загрузку».
 const UndoWindow = recipestore.UndoWindow
@@ -57,8 +60,31 @@ func (h *AdminHandler) ImportRecipes(c *gin.Context) {
 	c.JSON(http.StatusCreated, r)
 }
 
+// ImportRecipesCSV — POST /admin/api/recipe-imports/csv {"data": "<файл в base64>"}: подошедшие строки сохранить, остальные перечислить.
+func (h *AdminHandler) ImportRecipesCSV(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2*recipeimport.MaxBytes)
+	var in struct {
+		Data []byte `json:"data" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		var big *http.MaxBytesError
+		if errors.As(err, &big) {
+			c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "file is too large", "code": "too_large"})
+			return
+		}
+		c.JSON(http.StatusBadRequest, gin.H{"error": "bad request", "code": "bad_file"})
+		return
+	}
+	r, e := recipestore.ImportCSV(h.db, h.orgID(c), h.actor(c), in.Data)
+	if e != nil {
+		storeError(c, e)
+		return
+	}
+	c.JSON(http.StatusOK, r)
+}
+
 // RecentRecipeImports — GET /admin/api/recipe-imports: загрузки за сутки, которые ещё можно отменить
-// (в том числе сделанные из чата с Claude).
+// (в том числе из подключённого ИИ-приложения).
 func (h *AdminHandler) RecentRecipeImports(c *gin.Context) {
 	list, err := recipestore.RecentImports(h.db, h.orgID(c))
 	if err != nil {
@@ -67,7 +93,13 @@ func (h *AdminHandler) RecentRecipeImports(c *gin.Context) {
 	}
 	out := make([]gin.H, 0, len(list))
 	for _, i := range list {
-		out = append(out, gin.H{"id": i.ID, "source": i.Source, "user_name": i.UserName, "created": i.Created,
+		via := "" // каким приложением: «Татьяна · ChatGPT» → ChatGPT
+		if i.Source == recipestore.SourceMCP {
+			if n := strings.LastIndex(i.UserName, " · "); n >= 0 {
+				via = i.UserName[n+len(" · "):]
+			}
+		}
+		out = append(out, gin.H{"id": i.ID, "source": i.Source, "via": via, "user_name": i.UserName, "created": i.Created,
 			"replaced": i.Replaced, "created_at": i.CreatedAt, "undo_until": i.CreatedAt.Add(UndoWindow)})
 	}
 	c.JSON(http.StatusOK, out)

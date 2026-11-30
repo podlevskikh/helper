@@ -45,6 +45,8 @@ func init() {
 		"day_off.body":            "{n} tarea habitual pasa a usted: {list}|{n} tareas habituales pasan a usted: {list}",
 		"member_joined.title":     "{name} ya está en el equipo",
 		"member_joined.body":      "Ya puede asignarle tareas",
+		"account_gone.title":      "Un ayudante eliminó su cuenta",
+		"account_gone.body":       "Sus días de trabajo, sin nombre, están disponibles {n} días más: puede descargarlos",
 		"quiet.title":             "Mientras descansaba",
 		"test.title":              "Notificación de prueba",
 		"test.body":               "Si ve este mensaje, todo funciona",

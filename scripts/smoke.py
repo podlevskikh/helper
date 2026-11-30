@@ -16,6 +16,7 @@
 Выход: 0 — всё прошло, 1 — есть провалы.
 """
 import argparse
+import base64
 import json
 import re
 import sys
@@ -194,7 +195,7 @@ s, js, h = call("GET", "/.well-known/apple-app-site-association")
 paths = [c.get("/") for d in (js or {}).get("applinks", {}).get("details", []) for c in d.get("components", [])] if s == 200 and isinstance(js, dict) else []
 check("LINK-01 apple-app-site-association", s == 404 or (s == 200 and "/app/reset-password" in paths and all(p.startswith("/app/") for p in paths)), f"({s} {paths})")
 
-# MCP-01/02: коннектор для Claude — discovery, 401 с адресом метаданных, регистрация только для адреса Claude.
+# MCP-01/02: подключение ИИ-приложений — discovery, 401 с адресом метаданных, регистрация только со знакомым адресом возврата.
 s, js, _ = call("GET", "/.well-known/oauth-protected-resource/mcp")
 check("MCP-01 метаданные ресурса /mcp", s == 200 and (js or {}).get("resource", "").endswith("/mcp")
       and (js or {}).get("authorization_servers"), f"({s} {js})")
@@ -206,6 +207,9 @@ check("MCP-01 /mcp без токена → 401 с resource_metadata", s == 401 a
       f"({s} {h.get('WWW-Authenticate')})")
 s, _, _ = call("POST", "/oauth/register", {"redirect_uris": ["https://evil.example/cb"]})
 expect("MCP-02 регистрация клиента с чужим адресом возврата", s, 400)
+s, _, h = call("OPTIONS", "/mcp", headers={"Origin": "https://chatgpt.com", "Access-Control-Request-Method": "POST"})
+check("MCP-12 /mcp открыт приложениям с других сайтов, без cookie", s == 204 and h.get("Access-Control-Allow-Origin") == "*"
+      and not h.get("Access-Control-Allow-Credentials"), f"({s} {h.get('Access-Control-Allow-Origin')})")
 s, _, h = call("GET", "/app/login")
 check("SEC-16 заголовки безопасности", h.get("X-Frame-Options") == "DENY" and h.get("X-Content-Type-Options") == "nosniff",
       f"({h.get('X-Frame-Options')}, {h.get('X-Content-Type-Options')})")
@@ -326,6 +330,11 @@ try:
     # Смоук не должен зависеть от дня недели: снимаем выходные (CAL-кейсы проверяют их отдельно).
     s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{uidH}/schedule-settings", {"days_off": [], "holiday_country": "-"}, tokA, orgA)
     expect("CAL-04 помощник без выходных (смоук в любой день)", s, 200)
+    s, js, _ = call("GET", f"/orgs/{orgA}/members/{uidH}/day-history", None, tokA, orgA)
+    expect("CAL-07 история дней: смена графика в журнале", s, 200)
+    check("CAL-07 смена выходных в журнале", any(e.get("kind") == "days_off" for e in (js or {}).get("events", [])))
+    s, _, _ = call("GET", f"/orgs/{orgA}/former-members", None, tokA, orgA)
+    expect("CAL-11 ушедшие", s, 200)
     s, _, _ = call("POST", f"/invites/{inv.get('token')}/accept", {"name": "ещё раз", "password": PW, "email": email("h")})
     expect("INV-05 повторное принятие", s, 410)
     s, js, _ = call("POST", f"/orgs/{orgA}/invites", {"role": "helper", "name": "Smoke Мария"}, tokA, orgA)
@@ -441,6 +450,23 @@ try:
     check("RT-07 на паузе — задачи нет в дне", s == 200 and all(t.get("title") != "Smoke обед" for t in (js or {}).get("tasks", [])), f"({s})")
     s, _, _ = call("DELETE", f"/admin/api/routines/{rid}", None, tokA, orgA)
     expect("RT-07 удалить регулярную задачу", s, 200)
+    s, js, _ = call("POST", f"/orgs/{orgA}/task-categories", {"name": "Smoke машина"}, tokA, orgA)
+    expect("RT-31 своя категория", s, 201)
+    cid = (js or {}).get("id")
+    s, js, _ = call("POST", "/admin/api/routines", {"kind": "other", "title": "Smoke мойка", "repeat_kind": "weekdays",
+                                                    "weekdays": [1, 2, 3, 4, 5, 6, 7], "start_date": today, "time_mode": "any",
+                                                    "assigned_to_user_id": uidH, "task_category_id": cid}, tokA, orgA)
+    check("RT-31 регулярная задача в своей категории", s == 201 and (js or {}).get("task_category_id") == cid, f"({s} {js})")
+    rid = (js or {}).get("id")
+    s, _, _ = call("DELETE", f"/orgs/{orgA}/task-categories/{cid}", None, tokA, orgA)
+    expect("RT-31 удалить категорию", s, 204)
+    for on in (False, True):
+        call("PATCH", f"/admin/api/routines/{rid}/active", {"active": on}, tokA, orgA)
+    s, js, _ = call("GET", "/helper/api/schedule/today", token=tokA, org=orgA)
+    wash = next((t for t in (js or {}).get("tasks", []) if t.get("title") == "Smoke мойка"), {})
+    check("RT-31 категорию удалили — задача в дне, в системной категории",
+          s == 200 and (wash.get("task_category") or {}).get("system_key") == "custom", f"({s} {wash})")
+    call("DELETE", f"/admin/api/routines/{rid}", None, tokA, orgA)
 
     section("Покупки")
     shop = "/helper/api/shopping"
@@ -525,6 +551,20 @@ try:
     check("RIMP-04 отменить загрузку", s == 200 and (js or {}).get("deleted") == 1, f"({s} {js})")
     s, _, _ = call("GET", f"/admin/api/recipes/{new_id}", token=tokA, org=orgA)
     expect("RIMP-04 рецепт загрузки удалён", s, 404)
+    table = ("Название (обязательно);Тип блюда (обязательно);Ингредиенты (обязательно)\n"
+             "Smoke CSV;Smoke тип;Рис — 80 г\nSmoke импорт;Smoke тип;Рис — 80 г\nSmoke пусто;Smoke тип;\n")
+    b64 = base64.b64encode(table.encode()).decode()
+    s, _, _ = call("POST", "/admin/api/recipe-imports/csv", {"data": b64}, tokH, orgA)
+    expect("RIMP-11 помощник не загружает файл", s, 403)
+    s, js, _ = call("POST", "/admin/api/recipe-imports/csv", {"data": b64}, tokA, orgA)
+    js = js or {}
+    check("RIMP-10 файл CSV: 1 добавлен, 1 уже есть, 1 не подошёл", s == 200 and js.get("created") == 1
+          and [r.get("row") for r in js.get("existing_rows") or []] == [3]
+          and [r.get("row") for r in js.get("bad_rows") or []] == [4], f"({s} {js})")
+    s, js, _ = call("DELETE", f"/admin/api/recipe-imports/{js.get('import_id')}", None, tokA, orgA)
+    check("RIMP-10 отменить загрузку файла", s == 200 and (js or {}).get("deleted") == 1, f"({s} {js})")
+    s, js, _ = call("POST", "/admin/api/recipe-imports/csv", {"data": base64.b64encode("Название\nСуп\n".encode()).decode()}, tokA, orgA)
+    check("RIMP-11 нет обязательных столбцов → 400 bad_file", s == 400 and (js or {}).get("code") == "bad_file", f"({s} {js})")
 
     section("Изоляция домов")
     s, tokB, orgB = register("b")
@@ -600,6 +640,10 @@ try:
     check("ROLE-11 админ меняет роль помощника", s == 200 and (js or {}).get("role") == "manager", f"({s} {js})")
     s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{helperId}", {"role": "helper"}, tokAdm, orgA)
     expect("ROLE-11 роль вернули", s, 200)
+    s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{helperId}", {"name": "Не своё имя"}, tokAdm, orgA)
+    expect("INV-31 чужое имя не поменять", s, 403)
+    s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{helperId}", {"name": ""}, tokAdm, orgA)
+    expect("INV-31 вернуть собственное имя можно", s, 200)
     s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{helperId}", {"role": "owner"}, tokAdm, orgA)
     expect("ROLE-11 роль owner не выдаётся", s, 400)
     # LANG-03: сервер принимает все языки приложения и отвергает незнакомые

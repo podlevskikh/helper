@@ -219,6 +219,7 @@ func (h *InviteHandler) createOrRenewInvite(m *models.Membership, role models.Ro
 func inviteView(c *gin.Context, inv models.Invite) gin.H {
 	return gin.H{
 		"id": inv.ID, "email": inv.Email, "name": inv.Name, "role": inv.Role, "expires_at": inv.ExpiresAt, "created_at": inv.CreatedAt,
+		"invited_by": inv.InvitedBy, // кто пригласил: в карточке видно, если это другой админ
 		"invite_url": fmt.Sprintf("%s/invite?token=%s", webOrigin(c), inv.Token),
 	}
 }
@@ -607,6 +608,12 @@ func joinHome(tx *gorm.DB, invite *models.Invite, userID uint) (joined bool, err
 		}).Error
 	}
 	if err != nil {
+		return false, err
+	}
+	if err := beginHistory(tx, invite.OrganizationID, userID); err != nil {
+		return false, err
+	}
+	if err := logSetting(tx, models.DayEventJoined, invite.OrganizationID, userID, userID, "role", "", string(invite.Role)); err != nil {
 		return false, err
 	}
 	if err := revokeDuplicates(tx, invite, user.Email); err != nil {

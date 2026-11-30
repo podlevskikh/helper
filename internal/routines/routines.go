@@ -307,10 +307,15 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 	return created
 }
 
-// categoryFor — категория задачи: своя у регулярной задачи или системная по виду.
+// categoryFor — категория задачи: своя у регулярной задачи (если она ещё есть в доме) или системная по виду.
+// Категорию могли удалить уже после того, как список регулярных задач прочитан: с её номером задача не создалась бы.
 func categoryFor(db *gorm.DB, r models.Routine) *uint {
 	if r.TaskCategoryID != nil {
-		return r.TaskCategoryID
+		var n int64
+		db.Model(&models.TaskCategory{}).Where("id = ? AND organization_id = ?", *r.TaskCategoryID, r.OrganizationID).Count(&n)
+		if n > 0 {
+			return r.TaskCategoryID
+		}
 	}
 	var cat models.TaskCategory
 	if db.Where("organization_id = ? AND system_key = ?", r.OrganizationID, TaskType(r.Kind)).First(&cat).Error == nil {

@@ -78,12 +78,16 @@ GET /helper2/
 GET /invites/:token
 GET /mcp
 GET /me/connections
+GET /me/day-history
 GET /me/web-push
 GET /oauth/authorize
 GET /oauth/requests/:id
 GET /orgs/:orgId/calendar
+GET /orgs/:orgId/former-members
+GET /orgs/:orgId/former-staff/:id/day-history
 GET /orgs/:orgId/invites
 GET /orgs/:orgId/members
+GET /orgs/:orgId/members/:userId/day-history
 GET /orgs/:orgId/members/:userId/day-overrides
 GET /orgs/:orgId/members/:userId/schedule-settings
 GET /orgs/:orgId/notification-prefs
@@ -107,6 +111,7 @@ PATCH /helper/api/shopping-lists/:id/items/:itemId
 PATCH /helper/api/shopping/items/:id
 PATCH /orgs/:orgId/invites/:id
 PATCH /orgs/:orgId/members/:userId
+PATCH /orgs/:orgId/members/:userId/day-overrides/:id
 PATCH /orgs/:orgId/members/:userId/schedule-settings
 POST /admin/api/batches/:id/answer
 POST /admin/api/childcare
@@ -114,6 +119,7 @@ POST /admin/api/custom-tasks
 POST /admin/api/dish-types
 POST /admin/api/mealtimes
 POST /admin/api/recipe-imports
+POST /admin/api/recipe-imports/csv
 POST /admin/api/recipes
 POST /admin/api/recipes/:id/comments
 POST /admin/api/recurring-tasks
