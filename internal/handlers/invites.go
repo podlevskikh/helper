@@ -219,6 +219,7 @@ func (h *InviteHandler) createOrRenewInvite(m *models.Membership, role models.Ro
 func inviteView(c *gin.Context, inv models.Invite) gin.H {
 	return gin.H{
 		"id": inv.ID, "email": inv.Email, "name": inv.Name, "role": inv.Role, "expires_at": inv.ExpiresAt, "created_at": inv.CreatedAt,
+		"invited_by": inv.InvitedBy, // кто пригласил: в карточке видно, если это другой админ
 		"invite_url": fmt.Sprintf("%s/invite?token=%s", webOrigin(c), inv.Token),
 	}
 }
