@@ -8,6 +8,7 @@ import (
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/shopping"
 )
 
 // Версионированные миграции данных. Схема (новые таблицы и колонки) — через AutoMigrate,
@@ -81,6 +82,8 @@ func dataMigrations(st migrationsState) []dataMigration {
 		// Личное, что больше не нужно: имя и почта в принятых приглашениях, текст отправленных пушей,
 		// номера основных админов, которых в доме уже нет.
 		{id: "2026-11-drop-stale-personal-data", run: dropStalePersonalData},
+		// Покупки: открытые списки и черновики → один живой список на дом (сборка 6).
+		{id: "2026-11-one-shopping-list", run: shopping.Migrate},
 	}
 }
 
