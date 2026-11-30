@@ -95,6 +95,11 @@ func Initialize(databaseURL string) error {
 		&models.PublicHoliday{},
 		&models.HolidaySync{},
 		&models.StaffDayOverride{},
+		// История дней помощника
+		&models.StaffDay{},
+		&models.StaffDayEvent{},
+		&models.StaffFormer{},
+		&models.StaffFormerDay{},
 		&models.RecipeComment{},
 		// «Ритм дома»: регулярные задачи
 		&models.DishType{},

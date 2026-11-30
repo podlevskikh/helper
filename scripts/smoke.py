@@ -330,6 +330,11 @@ try:
     # Смоук не должен зависеть от дня недели: снимаем выходные (CAL-кейсы проверяют их отдельно).
     s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{uidH}/schedule-settings", {"days_off": [], "holiday_country": "-"}, tokA, orgA)
     expect("CAL-04 помощник без выходных (смоук в любой день)", s, 200)
+    s, js, _ = call("GET", f"/orgs/{orgA}/members/{uidH}/day-history", None, tokA, orgA)
+    expect("CAL-07 история дней: смена графика в журнале", s, 200)
+    check("CAL-07 смена выходных в журнале", any(e.get("kind") == "days_off" for e in (js or {}).get("events", [])))
+    s, _, _ = call("GET", f"/orgs/{orgA}/former-members", None, tokA, orgA)
+    expect("CAL-11 ушедшие", s, 200)
     s, _, _ = call("POST", f"/invites/{inv.get('token')}/accept", {"name": "ещё раз", "password": PW, "email": email("h")})
     expect("INV-05 повторное принятие", s, 410)
     s, js, _ = call("POST", f"/orgs/{orgA}/invites", {"role": "helper", "name": "Smoke Мария"}, tokA, orgA)

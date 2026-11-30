@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/middleware"
@@ -129,16 +130,46 @@ func (h *TeamHandler) UpdateMember(c *gin.Context) {
 	if len(updates) > 0 {
 		// Роль могла поменяться между чтением и записью (передача роли основного админа, выход) —
 		// пишем, только если человек всё ещё активен и не стал основным админом.
-		q := h.db.Model(&models.Membership{}).Where("id = ? AND status = ?", t.ID, models.MembershipActive)
-		if _, ok := updates["role"]; ok {
-			q = q.Where("role <> ?", models.RoleOwner)
-		}
-		res := q.Updates(updates)
-		if res.Error != nil {
+		err := h.db.Transaction(func(tx *gorm.DB) error {
+			role, changes := updates["role"].(models.Role)
+			var now models.Membership
+			if changes {
+				if err := tx.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).First(&now, t.ID).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+					return errTeamChanged
+				} else if err != nil {
+					return err
+				}
+				// Перестал быть помощником — сегодняшний день ещё записан; стал — записываем с сегодняшнего.
+				if err := endHistory(tx, now); err != nil {
+					return err
+				}
+			}
+			q := tx.Model(&models.Membership{}).Where("id = ? AND status = ?", t.ID, models.MembershipActive)
+			if changes {
+				q = q.Where("role <> ?", models.RoleOwner)
+			}
+			res := q.Updates(updates)
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected != 1 {
+				return errTeamChanged
+			}
+			if !changes || now.Role == role {
+				return nil
+			}
+			if role == models.RoleHelper {
+				if err := beginHistory(tx, t.OrganizationID, t.UserID); err != nil {
+					return err
+				}
+			}
+			return logSetting(tx, models.DayEventRole, t.OrganizationID, t.UserID, me.UserID, "role", string(now.Role), string(role))
+		})
+		if err != nil && !errors.Is(err, errTeamChanged) {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 			return
 		}
-		if res.RowsAffected != 1 {
+		if err != nil {
 			c.JSON(http.StatusConflict, gin.H{"error": "the team has changed, reload", "code": "team_changed"})
 			return
 		}
@@ -177,7 +208,7 @@ func (h *TeamHandler) RemoveMember(c *gin.Context) {
 
 // deactivate — deactivateMember в транзакции с ответом об ошибке; false — ответ уже отправлен.
 func (h *TeamHandler) deactivate(c *gin.Context, m *models.Membership) bool {
-	err := h.db.Transaction(func(tx *gorm.DB) error { return deactivateMember(tx, m) })
+	err := h.db.Transaction(func(tx *gorm.DB) error { return deactivateMember(tx, m, middleware.MustMembership(c).UserID) })
 	if errors.Is(err, errTeamChanged) {
 		c.JSON(http.StatusConflict, gin.H{"error": "the team has changed, reload", "code": "team_changed"})
 		return false
@@ -207,8 +238,18 @@ var errTeamChanged = errors.New("membership changed concurrently")
 // deactivateMember — человек больше не в команде: членство выключено (по новой ссылке вернётся),
 // его ссылки-приглашения отозваны, регулярные задачи и несделанные задачи с сегодняшнего дня
 // остаются без исполнителя. Основного админа так не выключить — даже если он стал им только что.
-func deactivateMember(tx *gorm.DB, m *models.Membership) error {
+func deactivateMember(tx *gorm.DB, m *models.Membership, actor uint) error {
 	if err := lockHome(tx, m.OrganizationID); err != nil {
+		return err
+	}
+	// Роль и график могли поменяться; членство — до дней: тот же порядок блокировок, что у правок графика.
+	var now models.Membership
+	if err := tx.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).First(&now, m.ID).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+		return errTeamChanged
+	} else if err != nil {
+		return err
+	}
+	if err := endHistory(tx, now); err != nil {
 		return err
 	}
 	res := tx.Model(&models.Membership{}).
@@ -223,6 +264,9 @@ func deactivateMember(tx *gorm.DB, m *models.Membership) error {
 	}
 	if res.RowsAffected != 1 {
 		return errTeamChanged
+	}
+	if err := logSetting(tx, models.DayEventLeft, m.OrganizationID, m.UserID, actor, "", "", ""); err != nil {
+		return err
 	}
 	// Ссылки, которые он создал или в которых поменял роль, больше не работают — иначе мог бы вернуться по своей же ссылке.
 	if err := tx.Model(&models.Invite{}).

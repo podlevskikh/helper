@@ -610,6 +610,12 @@ func joinHome(tx *gorm.DB, invite *models.Invite, userID uint) (joined bool, err
 	if err != nil {
 		return false, err
 	}
+	if err := beginHistory(tx, invite.OrganizationID, userID); err != nil {
+		return false, err
+	}
+	if err := logSetting(tx, models.DayEventJoined, invite.OrganizationID, userID, userID, "role", "", string(invite.Role)); err != nil {
+		return false, err
+	}
 	if err := revokeDuplicates(tx, invite, user.Email); err != nil {
 		return false, err
 	}

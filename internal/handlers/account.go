@@ -295,6 +295,10 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 	// По одному дому: передача регулярных задач (ReassignOrphanRoutinesSQL) смотрит на все дома сразу, и если выйти
 	// из всех разом, первый дом забрал бы задачи остальных до того, как они их передадут.
 	for _, orgID := range others {
+		// Дни, которые он отработал в этом доме, ещё месяц остаются у дома без имени (решение 30.11.2026).
+		if err := keepFormer(tx, orgID, userID); err != nil {
+			return err
+		}
 		if err := tx.Where("user_id = ? AND organization_id = ?", userID, orgID).Delete(&models.Membership{}).Error; err != nil {
 			return err
 		}
@@ -346,6 +350,8 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.StaffDayOverride{}).Error },
 		// Входы раньше устройств (sessions.go).
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.RefreshToken{}).Error },
+		func() error { return tx.Where("user_id = ?", userID).Delete(&models.StaffDay{}).Error },
+		func() error { return tx.Where("user_id = ?", userID).Delete(&models.StaffDayEvent{}).Error },
 		func() error {
 			return tx.Where("notification_id IN (?)", tx.Model(&models.Notification{}).Select("id").Where("user_id = ?", userID)).
 				Delete(&models.PushTicket{}).Error
@@ -395,6 +401,7 @@ func forgetAuthor(tx *gorm.DB, userID uint) error {
 		"UPDATE recipe_imports SET user_id = 0, user_name = '' WHERE user_id = ?",
 		"UPDATE meal_swaps SET created_by_user_id = NULL WHERE created_by_user_id = ?",
 		"UPDATE staff_day_overrides SET created_by = 0 WHERE created_by = ?",
+		"UPDATE staff_day_events SET created_by = 0 WHERE created_by = ?",
 		"UPDATE routine_day_decisions SET decided_by = 0 WHERE decided_by = ?",
 		// Решение «сделает он» больше некому выполнить: ещё не собранный день вернётся к тому, кто поставил задачу, или к основному админу
 		// (собранный передаёт releaseMemberWork).
@@ -486,6 +493,10 @@ func deleteOrganization(tx *gorm.DB, orgID uint) error {
 		&models.Notification{},
 		&models.NotificationPref{},
 		&models.StaffDayOverride{},
+		&models.StaffDay{},
+		&models.StaffDayEvent{},
+		&models.StaffFormerDay{},
+		&models.StaffFormer{},
 		&models.RecipeComment{},
 		&models.ShoppingTrip{},
 		&models.ShoppingOp{},

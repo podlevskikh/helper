@@ -348,6 +348,7 @@ type StaffDayOverride struct {
 	StartDate      time.Time `gorm:"type:date;not null;index" json:"start_date"`
 	EndDate        time.Time `gorm:"type:date;not null;index" json:"end_date"`
 	Note           string    `json:"note,omitempty"`
+	Paid           *bool     `json:"paid,omitempty"` // для отгула: оплачивается или нет; nil — не указано
 	CreatedBy      uint      `json:"created_by"`
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`

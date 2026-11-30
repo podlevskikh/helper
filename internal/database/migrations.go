@@ -84,6 +84,8 @@ func dataMigrations(st migrationsState) []dataMigration {
 		{id: "2026-11-drop-stale-personal-data", run: dropStalePersonalData},
 		// Покупки: открытые списки и черновики → один живой список на дом (сборка 6).
 		{id: "2026-11-one-shopping-list", run: shopping.Migrate},
+		// История дней помощника: прошедшее — по нынешнему графику, с пометкой «восстановлен».
+		{id: "2026-11-day-history-start", run: startDayHistory},
 	}
 }
 
