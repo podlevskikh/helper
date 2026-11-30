@@ -131,7 +131,7 @@ func (s *twice) swap(id, from, to uint) {
 	s.must("POST", fmt.Sprintf("/tasks/%d/swap", id), map[string]any{"from_recipe_id": from, "to_recipe_id": to})
 }
 
-// TWICE-01, 02, 03: выбор дня, порции, покупки, смена дня, отмена, права.
+// TWICE-01, 02, 03, 04: выбор дня, порции, покупки, смена дня, отмена, права.
 func TestTwiceBasics(t *testing.T) {
 	s := newTwice(t, "basics")
 	beef := s.recipe("Говядина", "Говядина — 200 г\nСоль")
@@ -250,7 +250,7 @@ func TestTwiceBasics(t *testing.T) {
 
 func sortedList(s string) string { return sorted(strings.Split(s, "; ")) }
 
-// TWICE-04: готовое в дне, который соберут в покупки потом; вернули прежнее — продукты дописались.
+// TWICE-02: готовое в дне, который соберут в покупки потом; вернули прежнее — продукты дописались.
 func TestTwiceCollectLater(t *testing.T) {
 	s := newTwice(t, "later")
 	beef := s.recipe("Говядина", "Говядина — 200 г")
@@ -354,7 +354,7 @@ func sortedItems(s *twice, want string) string {
 	return want
 }
 
-// TWICE-06: отметили готовку — дальше меняется только, сколько разогреть; отмена не трогает первое.
+// TWICE-04, 06: отметили готовку — дальше меняется только, сколько разогреть; отмена не трогает первое.
 func TestTwiceCooked(t *testing.T) {
 	s := newTwice(t, "cooked")
 	beef := s.recipe("Говядина", "Говядина — 200 г")
@@ -691,7 +691,7 @@ func TestTwiceDayOff(t *testing.T) {
 	}
 }
 
-// TWICE-11: чужой дом — 404.
+// TWICE-03: чужой дом — 404.
 func TestTwiceOtherHome(t *testing.T) {
 	s := newTwice(t, "mine")
 	beef := s.recipe("Говядина", "Говядина — 200 г")

@@ -56,7 +56,7 @@ func init() {
 		"task_title.cleaning":     "Limpieza: {zone}",
 		"task_title.childcare":    "Cuidado de los niños",
 		"thaw.title":              "Sacar del congelador",
-		"thaw.note":               "{dish} para mañana, {n} ración. Pasarlo a la nevera.|{dish} para mañana, {n} raciones. Pasarlo a la nevera.",
+		"thaw.note":               "{dish} para mañana, {n} porción. Pasarlo a la nevera.|{dish} para mañana, {n} porciones. Pasarlo a la nevera.",
 		"thaw.push_title":         "Saque del congelador",
 		"thaw.push_body":          "{dish}, mañana para {meal}. Páselo a la nevera.",
 	}

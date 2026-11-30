@@ -94,7 +94,7 @@ var routePolicy = map[string]policy{
 	"POST /admin/api/tasks/:id/swap/undo": org(schedule),
 	"GET /admin/api/tasks/:id/batch-days": org(schedule), "PUT /admin/api/tasks/:id/batch": org(schedule),
 	"DELETE /admin/api/batches/:id": org(schedule), "POST /admin/api/batches/:id/answer": org(schedule),
-	"POST /admin/api/tasks/:id/zones":     org(schedule), "DELETE /admin/api/tasks/:id/zones/:zone_id": org(schedule),
+	"POST /admin/api/tasks/:id/zones": org(schedule), "DELETE /admin/api/tasks/:id/zones/:zone_id": org(schedule),
 	"POST /admin/api/custom-tasks": org(schedule), "DELETE /admin/api/custom-tasks/:id": org(schedule),
 	// «Ритм дома»
 	"GET /admin/api/routines": org(schedule), "GET /admin/api/routines/day-off": org(schedule), "GET /admin/api/routines/:id": org(schedule),

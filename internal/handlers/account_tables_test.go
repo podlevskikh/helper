@@ -420,6 +420,8 @@ func mkHome(t *testing.T, db *gorm.DB, owner, helper person) uint {
 	create(&task)
 	must(t, db.Model(&task).Association("Recipes").Append(&recipe), db.Model(&task).Association("Zones").Append(&zone))
 	create(&models.TaskDish{TaskID: task.ID, Position: 1, RecipeID: &recipe.ID, DishTypeID: &dt.ID})
+	create(&models.Batch{OrganizationID: id, RecipeID: recipe.ID, CookTaskID: task.ID, EatTaskID: task.ID, CookDate: time.Now(), EatDate: time.Now(),
+		Place: models.PlaceFridge, State: models.BatchPlanned, ThawUserID: &owner.ID, CreatedByUserID: &owner.ID})
 	create(&models.MealSwap{OrganizationID: id, TaskID: task.ID, OriginalRecipeID: recipe.ID, CurrentRecipeID: recipe.ID, CreatedByUserID: &owner.ID})
 	rec := models.RecurringTask{OrganizationID: id, Title: "Пыль", Weekdays: "1", StartDate: today, AssignedToUserID: &owner.ID}
 	create(&rec)
