@@ -11,6 +11,7 @@ import (
 	"podlevskikh/awesomeProject/internal/mail"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/social"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -19,6 +20,8 @@ import (
 // AuthHandler обрабатывает аутентификацию и управление сессиями.
 type AuthHandler struct {
 	db *gorm.DB
+	// Social — вход через Apple и Google (nil — выключен).
+	Social *social.Service
 }
 
 func NewAuthHandler(db *gorm.DB) *AuthHandler {
@@ -155,35 +158,15 @@ func (h *AuthHandler) Register(c *gin.Context) {
 		name = strings.SplitN(req.Email, "@", 2)[0]
 	}
 	user := models.User{Email: req.Email, PasswordHash: hash, Name: name, Locale: pickLocale(req.Locale)}
-	org := models.Organization{Name: strings.TrimSpace(req.OrgName)}
-	if tz := strings.TrimSpace(req.Timezone); tz != "" && len(tz) <= 64 {
-		if _, err := time.LoadLocation(tz); err == nil {
-			org.Timezone = tz
-		}
-	}
-
+	var org models.Organization
 	// Транзакция: user + org + membership
 	err = h.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&user).Error; err != nil {
 			return err
 		}
-		if err := tx.Create(&org).Error; err != nil {
-			return err
-		}
-		tx.Model(&org).Update("owner_user_id", user.ID)
-		membership := models.Membership{
-			UserID:         user.ID,
-			OrganizationID: org.ID,
-			Role:           models.RoleOwner,
-			Status:         models.MembershipActive,
-		}
-		if err := tx.Create(&membership).Error; err != nil {
-			return err
-		}
-		// Системные категории задач — сразу, а не после перезапуска сервера
-		database.EnsureDefaultCategories(tx, org.ID)
-		// Приёмов пищи по умолчанию больше нет: «Ритм дома» новый дом заполняет сам (типы блюд, рецепты, регулярные задачи).
-		return nil
+		var err error
+		org, err = createHome(tx, user.ID, req.OrgName, req.Timezone)
+		return err
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "registration failed"})
@@ -198,6 +181,32 @@ func (h *AuthHandler) Register(c *gin.Context) {
 	memberships, _ := h.loadMemberships(user.ID)
 	mail.SendAsync(mail.Welcome(user.Email, user.Locale, user.Name, org.Name, webOrigin(c), false))
 	c.JSON(http.StatusCreated, authResponse{Access: access, Refresh: refresh, User: &user, Memberships: memberships})
+}
+
+// createHome — новый дом с основным админом. Вызывать внутри транзакции.
+func createHome(tx *gorm.DB, userID uint, name, timezone string) (models.Organization, error) {
+	org := models.Organization{Name: strings.TrimSpace(name), OwnerUserID: userID}
+	if tz := strings.TrimSpace(timezone); tz != "" && len(tz) <= 64 {
+		if _, err := time.LoadLocation(tz); err == nil {
+			org.Timezone = tz
+		}
+	}
+	if err := tx.Create(&org).Error; err != nil {
+		return org, err
+	}
+	membership := models.Membership{
+		UserID:         userID,
+		OrganizationID: org.ID,
+		Role:           models.RoleOwner,
+		Status:         models.MembershipActive,
+	}
+	if err := tx.Create(&membership).Error; err != nil {
+		return org, err
+	}
+	// Системные категории задач — сразу, а не после перезапуска сервера
+	database.EnsureDefaultCategories(tx, org.ID)
+	// Приёмов пищи по умолчанию больше нет: «Ритм дома» новый дом заполняет сам (типы блюд, рецепты, регулярные задачи).
+	return org, nil
 }
 
 // Login godoc

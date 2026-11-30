@@ -3,16 +3,17 @@ package handlers
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
-	"podlevskikh/awesomeProject/internal/auth"
 	"podlevskikh/awesomeProject/internal/models"
 )
 
-// DeleteMe — DELETE /auth/me {password, successor_id?, delete_home?}: удалить свой аккаунт навсегда
-// (App Store, Guideline 5.1.1(v)). Пароль спрашиваем ещё раз, чтобы удаление не случилось по ошибке.
+// DeleteMe — DELETE /auth/me {password | reauth, successor_id?, delete_home?}: удалить свой аккаунт навсегда
+// (App Store, Guideline 5.1.1(v)). Пароль (или подтверждение Apple, Google, кодом) спрашиваем ещё раз,
+// чтобы удаление не случилось по ошибке.
 //
 // Основной админ решает, что будет с домом, где есть кто-то ещё:
 //   - successor_id — передать роль этому админу, дом остаётся;
@@ -27,16 +28,15 @@ func (h *AuthHandler) DeleteMe(c *gin.Context) {
 		return
 	}
 	var body struct {
-		Password    string `json:"password" binding:"required"`
-		SuccessorID uint   `json:"successor_id"`
-		DeleteHome  bool   `json:"delete_home"`
+		confirmation
+		SuccessorID uint `json:"successor_id"`
+		DeleteHome  bool `json:"delete_home"`
 	}
-	if err := c.ShouldBindJSON(&body); err != nil {
+	if err := c.ShouldBindJSON(&body); err != nil || body.empty() {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "password is required"})
 		return
 	}
-	if err := auth.CheckPassword(body.Password, user.PasswordHash); err != nil {
-		c.JSON(http.StatusForbidden, gin.H{"error": "wrong password"})
+	if !h.confirmed(c, user, body.confirmation) {
 		return
 	}
 	var pending []gin.H
@@ -60,8 +60,15 @@ func (h *AuthHandler) DeleteMe(c *gin.Context) {
 		if len(pending) > 0 {
 			return errDecisionRequired
 		}
+		if err := useReauth(tx, user, body.confirmation); err != nil {
+			return err
+		}
 		return DeleteAccount(tx, user.ID)
 	})
+	if errors.Is(err, errReauthGone) {
+		reauthRequired(c)
+		return
+	}
 	if errors.Is(err, errTeamChanged) || errors.Is(err, errNotAdmin) {
 		c.JSON(http.StatusConflict, gin.H{"error": "the team has changed, reload", "code": "team_changed"})
 		return
@@ -74,6 +81,7 @@ func (h *AuthHandler) DeleteMe(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 		return
 	}
+	h.RevokeAppleSoon()
 	c.Status(http.StatusNoContent)
 }
 
@@ -194,6 +202,19 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.RefreshToken{}).Error },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.PasswordReset{}).Error },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.EmailChange{}).Error },
+		func() error { return dropIdentities(tx, userID, 0) },
+		func() error {
+			return dropTickets(tx, "user_id = ? OR email = (SELECT email FROM users WHERE id = ?)", userID, userID)
+		},
+		func() error {
+			// Сами коды гаснут, адрес заменяется отпечатком: иначе удалением аккаунта обнуляли бы лимит писем на адрес.
+			var u models.User
+			if err := tx.Select("id", "email").First(&u, userID).Error; err != nil {
+				return err
+			}
+			return tx.Model(&models.EmailCode{}).Where("email = ?", u.Email).
+				Updates(map[string]any{"email": codeLimitKey(u.Email), "expires_at": time.Now()}).Error
+		},
 		func() error { return tx.Delete(&models.User{}, userID).Error },
 	}
 	for _, step := range steps {

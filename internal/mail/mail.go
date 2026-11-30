@@ -85,7 +85,9 @@ var (
 	sendFunc    = Send                                               // подменяется в тестах
 	// OnFailure — письмо не ушло после всех попыток (main отправляет в Sentry; без адреса получателя).
 	OnFailure = func(subject string, err error) {}
-	inflight  sync.WaitGroup
+	// TestHook — только для тестов: видеть письмо (код) до отправки.
+	TestHook func(Message)
+	inflight sync.WaitGroup
 	// stopping закрывается в Wait: сервер останавливается — паузы между попытками не ждём.
 	stopping     = make(chan struct{})
 	stoppingOnce sync.Once
@@ -94,6 +96,9 @@ var (
 // SendAsync отправляет письмо в фоне: ответ API не ждёт почтовый сервер. До 3 попыток;
 // постоянная ошибка (адрес отклонён, 5xx) — без повторов.
 func SendAsync(m Message) {
+	if f := TestHook; f != nil {
+		f(m)
+	}
 	inflight.Add(1)
 	go func() {
 		defer inflight.Done()

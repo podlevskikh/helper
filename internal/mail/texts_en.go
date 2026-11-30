@@ -37,5 +37,15 @@ func init() {
 		"replaced.p1":       "The sign-in email of your Helper's Day account was changed to {email}. Every device will need to sign in again.",
 		"replaced.p2":       "Not you? Use the button below within 14 days to get your email back — every session will be signed out, and you'll set a new password via “Forgot password?”.",
 		"replaced.btn":      "Not me — restore my email",
+		"code.title":        "Your sign-in code",
+		"code.p1":           "Your code for signing in to Helper's Day:",
+		"code.reauth":       "Your code to confirm it's you in Helper's Day:",
+		"code.p2":           "The code works once and expires in 10 minutes. Never share it — we never ask for it.",
+		"code.foot":         "If you didn't ask for a code, just ignore this email — no one can sign in without it.",
+		"added.title":       "New way to sign in",
+		"added.p1":          "You can now sign in to your Helper's Day account with {provider}.",
+		"removed.title":     "Sign-in method disconnected",
+		"removed.p1":        "{provider} can no longer be used to sign in to your Helper's Day account.",
+		"method.foot":       "If it wasn't you, reset your password on the sign-in page (“Forgot password?”) and check “Ways to sign in” in your profile.",
 	}
 }

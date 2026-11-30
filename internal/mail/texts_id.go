@@ -37,5 +37,15 @@ func init() {
 		"replaced.p1":       "Email masuk akun Helper's Day Anda diganti menjadi {email}. Anda perlu masuk lagi di semua perangkat.",
 		"replaced.p2":       "Bukan Anda? Gunakan tombol di bawah dalam 14 hari untuk mengembalikan email — semua perangkat akan keluar, dan Anda membuat kata sandi baru lewat “Lupa kata sandi?”.",
 		"replaced.btn":      "Bukan saya — kembalikan email saya",
+		"code.title":        "Kode masuk Anda",
+		"code.p1":           "Kode Anda untuk masuk ke Helper's Day:",
+		"code.reauth":       "Kode Anda untuk konfirmasi bahwa ini Anda di Helper's Day:",
+		"code.p2":           "Kode hanya bisa dipakai sekali dan berlaku 10 menit. Jangan berikan kepada siapa pun — kami tidak pernah memintanya.",
+		"code.foot":         "Jika Anda tidak meminta kode, abaikan saja email ini — tanpa kode tidak ada yang bisa masuk.",
+		"added.title":       "Cara masuk baru",
+		"added.p1":          "Sekarang Anda bisa masuk ke akun Helper's Day dengan {provider}.",
+		"removed.title":     "Cara masuk diputuskan",
+		"removed.p1":        "{provider} tidak bisa lagi dipakai untuk masuk ke akun Helper's Day Anda.",
+		"method.foot":       "Jika itu bukan Anda, reset kata sandi di halaman masuk (“Lupa kata sandi?”) dan periksa “Cara masuk” di profil Anda.",
 	}
 }

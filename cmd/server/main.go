@@ -20,6 +20,7 @@ import (
 	"podlevskikh/awesomeProject/internal/observability"
 	"podlevskikh/awesomeProject/internal/scheduler"
 	"podlevskikh/awesomeProject/internal/server"
+	"podlevskikh/awesomeProject/internal/social"
 )
 
 func main() {
@@ -67,7 +68,8 @@ func main() {
 	}
 	pushWorker := &notify.Worker{DB: db, Sender: pushSender, EnsureDay: handlers.EnsureDay(db)}
 
-	router := server.NewRouter(server.Deps{DB: db, Sched: sched})
+	socialLogin := social.FromEnv() // вход через Apple и Google — если заданы переменные
+	router := server.NewRouter(server.Deps{DB: db, Sched: sched, Social: socialLogin})
 
 	// Get port from environment or use default
 	port := os.Getenv("PORT")
@@ -103,6 +105,7 @@ func main() {
 			if err := sched.GenerateScheduleForNextDays(7); err != nil {
 				log.Printf("Warning: Failed to generate initial schedules: %v", err)
 			}
+			handlers.RunAuthJobs(db, socialLogin)
 			// Каждый час: у домов разные часовые пояса, новый день дома собирается вскоре после его полуночи.
 			ticker := time.NewTicker(time.Hour)
 			defer ticker.Stop()
@@ -111,6 +114,7 @@ func main() {
 				case <-jobCtx.Done():
 					return
 				case <-ticker.C:
+					handlers.RunAuthJobs(db, socialLogin)
 					// Копии задач, которые могла поставить версия без блокировки дня (во время выкатки).
 					if _, err := database.DedupeRoutineTasks(db, time.Now().AddDate(0, 0, -2)); err != nil {
 						log.Printf("dedupe routine tasks: %v", err)

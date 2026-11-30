@@ -30,7 +30,7 @@ psql -q "$PG" -c "CREATE DATABASE $DB TEMPLATE $TEMPLATE" >/dev/null
 PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')"
 echo "3/4 сервер на :$PORT"
 go build -o "$WORK/server" ./cmd/server
-TZ=UTC MAIL_DEV_LOG=1 PUSH_DRY_RUN=1 RATE_LIMIT_SCALE=100 GIT_SHA="$(git rev-parse --short HEAD)" \
+TZ=UTC MAIL_DEV_LOG=1 AUTH_EMAIL_CODE=1 PUSH_DRY_RUN=1 RATE_LIMIT_SCALE=100 GIT_SHA="$(git rev-parse --short HEAD)" \
   DATABASE_URL="${PG%/*}/$DB?sslmode=disable" PORT="$PORT" "$WORK/server" > "$LOG" 2>&1 &
 PID=$!
 for _ in $(seq 1 90); do

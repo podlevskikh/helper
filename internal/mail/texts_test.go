@@ -19,6 +19,8 @@ func TestTextsFollowBrandVocabulary(t *testing.T) {
 			PasswordChanged("a@b.c", loc, "https://x"),
 			EmailChangeConfirm("a@b.c", loc, "https://x"),
 			EmailChangeTaken("a@b.c", loc, "https://x"),
+			Code("a@b.c", loc, "123456", false), Code("a@b.c", loc, "123456", true),
+			MethodAdded("a@b.c", loc, "Google", "https://x"), MethodRemoved("a@b.c", loc, "Apple", "https://x"),
 		)
 	}
 	for _, m := range msgs {
@@ -70,6 +72,7 @@ func TestMailLanguages(t *testing.T) {
 			PasswordReset("a@b.c", l, "https://x/r?token=1"), PasswordChanged("a@b.c", l, "https://x/app"),
 			EmailChangeConfirm("a@b.c", l, "https://x/c"), EmailChangeTaken("a@b.c", l, "https://x/app"),
 			EmailChangeRequested("a@b.c", l, "n***@b.c", "https://x/c"), EmailChanged("a@b.c", l, "n***@b.c", "https://x/v"),
+			MethodAdded("a@b.c", l, "Google", "https://x/app"), MethodRemoved("a@b.c", l, "Apple", "https://x/app"),
 		} {
 			if strings.ContainsAny(m.Subject+m.Text, "{}") || !strings.Contains(m.Text, "https://x/") || !strings.Contains(m.HTML, `href="https://x/`) {
 				t.Errorf("%s: %q — параметры или ссылка", l, m.Subject)
@@ -103,6 +106,18 @@ func TestMailReplyTo(t *testing.T) {
 	for _, want := range []string{"Reply-To: support@helperday.app\r\n", "From: Helper's Day <no-reply@helperday.app>\r\n"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("нет %q в\n%s", want, msg[:200])
+		}
+	}
+}
+
+// CODE-07: письмо с кодом на всех языках — код в тексте и в HTML, в теме его нет (темы попадают в журнал).
+func TestCodeMail(t *testing.T) {
+	for _, l := range langs {
+		for _, reauth := range []bool{false, true} {
+			m := Code("a@b.c", l, "048213", reauth)
+			if !strings.Contains(m.Text, "048213") || !strings.Contains(m.HTML, "048213") || strings.Contains(m.Subject, "048213") || strings.ContainsAny(m.Text+m.HTML, "{}") {
+				t.Errorf("%s: код в письме: %q", l, m.Subject)
+			}
 		}
 	}
 }
