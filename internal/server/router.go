@@ -64,13 +64,19 @@ func NewRouter(d Deps) *gin.Engine {
 	if len(webOrigins) == 0 {
 		webOrigins = []string{"http://localhost:8081"}
 	}
-	router.Use(cors.New(cors.Config{
+	appCORS := cors.New(cors.Config{
 		AllowOrigins:     webOrigins,
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "X-Org-Id", "X-App-Version", "X-App-Platform"},
 		ExposeHeaders:    []string{"Content-Length"},
 		AllowCredentials: true,
-	}))
+	})
+	router.Use(func(c *gin.Context) {
+		if connectorCORS(c) {
+			return
+		}
+		appCORS(c)
+	})
 
 	// Load HTML templates from both web and web2 directories
 	router.LoadHTMLGlob("web*/templates/*")
@@ -140,10 +146,10 @@ func NewRouter(d Deps) *gin.Engine {
 	codeLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 10, Per: 15 * time.Minute})
 	nonceLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute})
 
-	// Коннектор Helper's Day для Claude: OAuth (вход и согласие) и MCP-сервер /mcp (docs/work/recipes-mcp/PRD.md).
+	// Подключение ИИ-приложений: OAuth (вход и согласие) и MCP-сервер /mcp (docs/work/recipes-mcp/PRD.md).
 	oauthServer := oauth.New(db)
 	oauthServer.Register(router, authMw,
-		middleware.RateLimit(middleware.RateLimitOptions{Max: 20, Per: time.Hour}),        // регистрация клиента
+		middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: time.Hour}),        // регистрация клиента: у облачных приложений один адрес на всех
 		middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute}), // начало входа
 		middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute, OnlyFailures: true}))
 	mcpHandler := gin.WrapH(mcpserver.Handler(db, oauthServer))
@@ -282,9 +288,10 @@ func NewRouter(d Deps) *gin.Engine {
 			api.POST("/recipes", middleware.Require(middleware.CapManageRecipes), adminHandler.CreateRecipe)
 			api.PUT("/recipes/:id", middleware.Require(middleware.CapEditRecipes), adminHandler.UpdateRecipe)
 			api.DELETE("/recipes/:id", middleware.Require(middleware.CapManageRecipes), adminHandler.DeleteRecipe)
-			// Загрузка рецептов списком: предпросмотр (dry_run) и сохранение; отмена — сутки.
+			// Загрузка рецептов: файл CSV; текст — предпросмотр (dry_run) и сохранение (старые версии приложения); отмена — сутки.
 			api.GET("/recipe-imports", middleware.Require(middleware.CapManageRecipes), adminHandler.RecentRecipeImports)
 			api.POST("/recipe-imports", middleware.Require(middleware.CapManageRecipes), adminHandler.ImportRecipes)
+			api.POST("/recipe-imports/csv", middleware.Require(middleware.CapManageRecipes), adminHandler.ImportRecipesCSV)
 			api.DELETE("/recipe-imports/:id", middleware.Require(middleware.CapManageRecipes), adminHandler.UndoRecipeImport)
 			// Загрузка фото рецептов убрана: рецепты без фото (решение владелицы), а старый обработчик не проверял размер и содержимое.
 

@@ -1,0 +1,98 @@
+package recipestore
+
+import (
+	"net/http"
+	"time"
+
+	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/recipeimport"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+// CSVRow — строка таблицы, которую не загрузили.
+type CSVRow struct {
+	Row  int    `json:"row"`
+	Name string `json:"name"`
+}
+
+// CSVResult — что получилось: добавили, не подошло под формат, уже есть в доме.
+type CSVResult struct {
+	ImportID  uint       `json:"import_id"` // 0 — добавлять было нечего
+	Created   int        `json:"created"`
+	Recipes   []IDName   `json:"recipes"`
+	BadRows   []CSVRow   `json:"bad_rows"`
+	Existing  []CSVRow   `json:"existing_rows"`
+	UndoUntil *time.Time `json:"undo_until"`
+}
+
+// ImportCSV — загрузить таблицу: подошедшие строки сохраняем сразу, остальные пропускаем (решение владелицы 30.11.2026).
+// Рецепт с таким же названием пропускаем, нового типа блюда нет в доме — создаём. Отмена — сутки.
+func ImportCSV(db *gorm.DB, orgID uint, who Actor, data []byte) (*CSVResult, *Error) {
+	if len(data) > recipeimport.MaxBytes {
+		return nil, fail(http.StatusRequestEntityTooLarge, "too_large", "file is too large")
+	}
+	rows, err := recipeimport.ParseCSV(data)
+	if err != nil || len(rows) == 0 {
+		return nil, fail(http.StatusBadRequest, "bad_file", "not a recipe table")
+	}
+	if len(rows) > recipeimport.MaxRecipes {
+		return nil, fail(http.StatusRequestEntityTooLarge, "too_many", "too many recipes")
+	}
+	res := &CSVResult{Recipes: []IDName{}, BadRows: []CSVRow{}, Existing: []CSVRow{}}
+	var failed *Error
+	txErr := db.Transaction(func(tx *gorm.DB) error {
+		// Два нажатия подряд не задвоят рецепты: вторая загрузка ждёт первую и видит её рецепты.
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").First(&models.Organization{}, orgID).Error; err != nil {
+			return err
+		}
+		h, byName, e := loadHome(tx, orgID)
+		if e != nil {
+			failed = e
+			return e
+		}
+		imp := models.RecipeImport{OrganizationID: orgID, UserID: who.UserID, UserName: who.Name, Source: SourceCSV}
+		for _, row := range rows {
+			it := row.Item
+			k := recipeimport.NormalizeName(it.Name)
+			if !row.OK || k == "" {
+				res.BadRows = append(res.BadRows, CSVRow{row.Row, it.Name})
+				continue
+			}
+			if _, ok := byName[k]; ok {
+				res.Existing = append(res.Existing, CSVRow{row.Row, it.Name})
+				continue
+			}
+			if imp.ID == 0 {
+				if err := tx.Create(&imp).Error; err != nil {
+					return err
+				}
+			}
+			typeID, err := h.typeByName(tx, orgID, it.DishType)
+			if err != nil {
+				return err
+			}
+			r := newRecipe(orgID, who, it, typeID, imp.ID)
+			if err := tx.Create(&r).Error; err != nil {
+				return err
+			}
+			byName[k] = r
+			res.Recipes = append(res.Recipes, IDName{r.ID, r.Name})
+		}
+		if imp.ID == 0 {
+			return nil
+		}
+		imp.Created, imp.Skipped = len(res.Recipes), len(res.BadRows)+len(res.Existing)
+		until := imp.CreatedAt.Add(UndoWindow)
+		res.ImportID, res.Created, res.UndoUntil = imp.ID, imp.Created, &until
+		return tx.Save(&imp).Error
+	})
+	if failed != nil {
+		return nil, failed
+	}
+	if txErr != nil {
+		return nil, dbFail(txErr)
+	}
+	return res, nil
+}

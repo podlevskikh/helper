@@ -16,6 +16,7 @@
 Выход: 0 — всё прошло, 1 — есть провалы.
 """
 import argparse
+import base64
 import json
 import re
 import sys
@@ -194,7 +195,7 @@ s, js, h = call("GET", "/.well-known/apple-app-site-association")
 paths = [c.get("/") for d in (js or {}).get("applinks", {}).get("details", []) for c in d.get("components", [])] if s == 200 and isinstance(js, dict) else []
 check("LINK-01 apple-app-site-association", s == 404 or (s == 200 and "/app/reset-password" in paths and all(p.startswith("/app/") for p in paths)), f"({s} {paths})")
 
-# MCP-01/02: коннектор для Claude — discovery, 401 с адресом метаданных, регистрация только для адреса Claude.
+# MCP-01/02: подключение ИИ-приложений — discovery, 401 с адресом метаданных, регистрация только со знакомым адресом возврата.
 s, js, _ = call("GET", "/.well-known/oauth-protected-resource/mcp")
 check("MCP-01 метаданные ресурса /mcp", s == 200 and (js or {}).get("resource", "").endswith("/mcp")
       and (js or {}).get("authorization_servers"), f"({s} {js})")
@@ -206,6 +207,9 @@ check("MCP-01 /mcp без токена → 401 с resource_metadata", s == 401 a
       f"({s} {h.get('WWW-Authenticate')})")
 s, _, _ = call("POST", "/oauth/register", {"redirect_uris": ["https://evil.example/cb"]})
 expect("MCP-02 регистрация клиента с чужим адресом возврата", s, 400)
+s, _, h = call("OPTIONS", "/mcp", headers={"Origin": "https://chatgpt.com", "Access-Control-Request-Method": "POST"})
+check("MCP-12 /mcp открыт приложениям с других сайтов, без cookie", s == 204 and h.get("Access-Control-Allow-Origin") == "*"
+      and not h.get("Access-Control-Allow-Credentials"), f"({s} {h.get('Access-Control-Allow-Origin')})")
 s, _, h = call("GET", "/app/login")
 check("SEC-16 заголовки безопасности", h.get("X-Frame-Options") == "DENY" and h.get("X-Content-Type-Options") == "nosniff",
       f"({h.get('X-Frame-Options')}, {h.get('X-Content-Type-Options')})")
@@ -465,6 +469,20 @@ try:
     check("RIMP-04 отменить загрузку", s == 200 and (js or {}).get("deleted") == 1, f"({s} {js})")
     s, _, _ = call("GET", f"/admin/api/recipes/{new_id}", token=tokA, org=orgA)
     expect("RIMP-04 рецепт загрузки удалён", s, 404)
+    table = ("Название (обязательно);Тип блюда (обязательно);Ингредиенты (обязательно)\n"
+             "Smoke CSV;Smoke тип;Рис — 80 г\nSmoke импорт;Smoke тип;Рис — 80 г\nSmoke пусто;Smoke тип;\n")
+    b64 = base64.b64encode(table.encode()).decode()
+    s, _, _ = call("POST", "/admin/api/recipe-imports/csv", {"data": b64}, tokH, orgA)
+    expect("RIMP-11 помощник не загружает файл", s, 403)
+    s, js, _ = call("POST", "/admin/api/recipe-imports/csv", {"data": b64}, tokA, orgA)
+    js = js or {}
+    check("RIMP-10 файл CSV: 1 добавлен, 1 уже есть, 1 не подошёл", s == 200 and js.get("created") == 1
+          and [r.get("row") for r in js.get("existing_rows") or []] == [3]
+          and [r.get("row") for r in js.get("bad_rows") or []] == [4], f"({s} {js})")
+    s, js, _ = call("DELETE", f"/admin/api/recipe-imports/{js.get('import_id')}", None, tokA, orgA)
+    check("RIMP-10 отменить загрузку файла", s == 200 and (js or {}).get("deleted") == 1, f"({s} {js})")
+    s, js, _ = call("POST", "/admin/api/recipe-imports/csv", {"data": base64.b64encode("Название\nСуп\n".encode()).decode()}, tokA, orgA)
+    check("RIMP-11 нет обязательных столбцов → 400 bad_file", s == 400 and (js or {}).get("code") == "bad_file", f"({s} {js})")
 
     section("Изоляция домов")
     s, tokB, orgB = register("b")

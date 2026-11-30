@@ -1,7 +1,9 @@
 package server
 
 import (
+	"encoding/base64"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -237,4 +239,72 @@ func TestRecipeVideoURL(t *testing.T) {
 	e.db.Model(&r).Update("video_url", "youtu.be/old")
 	e.expect("старое не меняли", e.do(put("youtu.be/old")), 200)
 	e.expect("убрать", e.do(put("")), 200)
+}
+
+// RIMP-10, RIMP-11: файл CSV — подошедшие строки сохраняются сразу, остальные перечислены; отмена; чужой дом и роли.
+func TestRecipeImportCSV(t *testing.T) {
+	e := newEnv(t, 1300)
+	o := e.owner("csv")
+	h := e.member(o, "helper", "csv")
+	mgr := e.member(o, "manager", "csv")
+	other := e.owner("csvOther")
+	lunch := e.dishType(o, "Обед")
+	e.recipe(o, "борщ", lunch)
+	e.recipe(other, "Плов", e.dishType(other, "Обед")) // чужой дом — не дубль
+	send := func(a acct, body string) (int, map[string]any) {
+		w := e.do(req{method: "POST", path: "/admin/api/recipe-imports/csv", token: a.Token, org: a.Org,
+			body: map[string]any{"data": base64.StdEncoding.EncodeToString([]byte(body))}})
+		return w.Code, e.json(w)
+	}
+	const head = "Название (обязательно);Тип блюда (обязательно);Ингредиенты (обязательно);Готовка, мин\n"
+	table := head + "Плов;обед;Рис — 70 г;40\nБорщ;Обед;Свёкла — 80 г;60\nПад тай;Ужин;;20\nСуп дня;Суп;Вода — 1 л;\nплов!;Обед;Рис — 70 г;\n"
+	for _, a := range []acct{h, mgr} {
+		if code, _ := send(a, table); code != 403 {
+			t.Fatalf("загрузка без manage_recipes: %d", code)
+		}
+	}
+	code, m := send(o, table)
+	if code != 200 || m["created"] != 2.0 || m["undo_until"] == nil ||
+		fmt.Sprint(m["bad_rows"]) != "[map[name:Пад тай row:4]]" ||
+		fmt.Sprint(m["existing_rows"]) != "[map[name:Борщ row:3] map[name:плов! row:6]]" {
+		t.Fatalf("загрузка: %d %v", code, m)
+	}
+	var plov, soup models.Recipe
+	e.db.Where("organization_id = ? AND name = ?", o.Org, "Плов").First(&plov)
+	e.db.Where("organization_id = ? AND name = ?", o.Org, "Суп дня").First(&soup)
+	if plov.DishTypeID == nil || *plov.DishTypeID != uint(lunch) || plov.CookTime != 40 || !plov.IsActive || plov.UpdatedByName == "" {
+		t.Fatalf("плов: %+v", plov)
+	}
+	var tp models.DishType
+	if soup.DishTypeID == nil || e.db.First(&tp, *soup.DishTypeID).Error != nil || tp.Name != "Суп" || tp.OrganizationID != o.Org {
+		t.Fatalf("новый тип «Суп»: %+v", tp)
+	}
+	// Тот же файл ещё раз — добавлять нечего, новой загрузки нет.
+	if code, m := send(o, table); code != 200 || m["created"] != 0.0 || m["import_id"] != 0.0 || m["undo_until"] != nil {
+		t.Fatalf("повтор: %d %v", code, m)
+	}
+	l := e.jsonList(e.do(req{method: "GET", path: "/admin/api/recipe-imports", token: o.Token, org: o.Org}))
+	if len(l) != 1 || l[0]["source"] != "csv" || l[0]["via"] != "" {
+		t.Fatalf("недавние загрузки: %v", l)
+	}
+	e.expect("чужой дом отменяет", e.do(req{method: "DELETE", path: fmt.Sprintf("/admin/api/recipe-imports/%.0f", m["import_id"]), token: other.Token, org: other.Org}), 404)
+	w := e.do(req{method: "DELETE", path: fmt.Sprintf("/admin/api/recipe-imports/%.0f", m["import_id"]), token: o.Token, org: o.Org})
+	if e.expect("отмена", w, 200); e.json(w)["deleted"] != 2.0 {
+		t.Fatalf("отмена: %v", e.json(w))
+	}
+	// Файл целиком не подошёл.
+	for what, x := range map[string]struct {
+		body, code string
+		status     int
+	}{
+		"нет столбца":    {"Название;Тип блюда\nСуп;Обед\n", "bad_file", 400},
+		"одни названия":  {head, "bad_file", 400},
+		"51 рецепт":      {head + strings.Repeat("Суп;Обед;Вода — 1 л;\n", 51), "too_many", 413},
+		"большой":        {head + strings.Repeat("я", 110*1024), "too_large", 413},
+		"больше запроса": {head + strings.Repeat("я", 400*1024), "too_large", 413},
+	} {
+		if code, m := send(o, x.body); code != x.status || m["code"] != x.code {
+			t.Fatalf("%s: %d %v", what, code, m)
+		}
+	}
 }

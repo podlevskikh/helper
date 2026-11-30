@@ -104,6 +104,7 @@ POST /admin/api/custom-tasks
 POST /admin/api/dish-types
 POST /admin/api/mealtimes
 POST /admin/api/recipe-imports
+POST /admin/api/recipe-imports/csv
 POST /admin/api/recipes
 POST /admin/api/recipes/:id/comments
 POST /admin/api/recurring-tasks

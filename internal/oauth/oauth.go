@@ -1,8 +1,8 @@
-// Package oauth — сервер авторизации OAuth 2.1 для коннектора Helper's Day в Claude (MCP).
+// Package oauth — сервер авторизации OAuth 2.1 для MCP: человек подключает к дому своё ИИ-приложение.
 //
-// Поток: Claude находит нас по /.well-known/*, регистрируется сам (RFC 7591), открывает /oauth/authorize →
+// Поток: приложение находит нас по /.well-known/*, регистрируется сам (RFC 7591), открывает /oauth/authorize →
 // мы отправляем человека на экран согласия в приложении (/app/oauth-consent) → он выбирает дом и жмёт «Разрешить» →
-// Claude меняет код на токены (PKCE S256, RFC 8707 resource) → ходит в /mcp с Bearer-токеном.
+// приложение меняет код на токены (PKCE S256, RFC 8707 resource) → ходит в /mcp с Bearer-токеном.
 // Подключить может только тот, у кого в доме manage_recipes; права проверяются заново на каждом вызове.
 // Коды и токены хранятся только хэшем. docs/work/recipes-mcp/PRD.md во фронте.
 package oauth
@@ -32,20 +32,17 @@ import (
 )
 
 const (
-	// Scope — доступ к рецептам дома. offline_access — Claude просит его, чтобы получить токен обновления.
-	Scope          = "recipes"
-	ScopeOffline   = "offline_access"
-	AccessTTL      = time.Hour
-	RefreshTTL     = 60 * 24 * time.Hour
-	CodeTTL        = 60 * time.Second
-	RequestTTL     = 10 * time.Minute
-	ClaudeRedirect = "https://claude.ai/api/mcp/auth_callback"
+	// Scope — доступ к рецептам дома. offline_access — приложение просит его, чтобы получить токен обновления.
+	Scope        = "recipes"
+	ScopeOffline = "offline_access"
+	AccessTTL    = time.Hour
+	RefreshTTL   = 60 * 24 * time.Hour
+	CodeTTL      = 60 * time.Second
+	RequestTTL   = 10 * time.Minute
 	// DefaultIssuer — адрес сервера на проде.
 	DefaultIssuer = "https://www.helperday.app"
-	// ClientName — клиент с адресом возврата claude.ai.
-	ClientName = "Claude"
-	// LocalClientName — клиент на этом компьютере (Claude Code, MCP Inspector).
-	LocalClientName = "Claude Code (localhost)"
+	// LocalClientName — программа на этом же компьютере (адрес возврата — localhost); приложение показывает её словами.
+	LocalClientName = "localhost"
 	// RefreshGrace — повтор того же токена обновления в эти секунды (потерянный ответ, повтор запроса)
 	// не считаем утечкой: выдаём новую пару, но не чаще одного раза.
 	RefreshGrace = 30 * time.Second
@@ -110,7 +107,6 @@ func (s *Server) Register(router *gin.Engine, authMw gin.HandlerFunc, registerLi
 }
 
 func (s *Server) protectedResource(c *gin.Context) {
-	c.Header("Access-Control-Allow-Origin", "*")
 	c.JSON(http.StatusOK, gin.H{
 		"resource":                 MCPURL(c.Request),
 		"authorization_servers":    []string{Issuer(c.Request)},
@@ -122,41 +118,61 @@ func (s *Server) protectedResource(c *gin.Context) {
 
 func (s *Server) serverMetadata(c *gin.Context) {
 	iss := Issuer(c.Request)
-	c.Header("Access-Control-Allow-Origin", "*")
 	c.JSON(http.StatusOK, gin.H{
-		"issuer":                                iss,
-		"authorization_endpoint":                iss + "/oauth/authorize",
-		"token_endpoint":                        iss + "/oauth/token",
-		"registration_endpoint":                 iss + "/oauth/register",
-		"response_types_supported":              []string{"code"},
-		"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
-		"code_challenge_methods_supported":      []string{"S256"},
-		"token_endpoint_auth_methods_supported": []string{"none"},
-		"scopes_supported":                      []string{Scope, ScopeOffline},
+		"issuer":                                         iss,
+		"authorization_endpoint":                         iss + "/oauth/authorize",
+		"token_endpoint":                                 iss + "/oauth/token",
+		"registration_endpoint":                          iss + "/oauth/register",
+		"response_types_supported":                       []string{"code"},
+		"grant_types_supported":                          []string{"authorization_code", "refresh_token"},
+		"code_challenge_methods_supported":               []string{"S256"},
+		"token_endpoint_auth_methods_supported":          []string{"none"},
+		"scopes_supported":                               []string{Scope, ScopeOffline},
+		"authorization_response_iss_parameter_supported": true, // RFC 9207: iss есть в каждом ответе
 	})
 }
 
 // ── Регистрация клиента (RFC 7591) ──────────────────────────────────────────
 
-// allowedRedirect — куда можно вернуть код: Claude (claude.ai) и локальный адрес (Claude Code, MCP Inspector).
-func allowedRedirect(raw string) bool {
-	if raw == ClaudeRedirect {
-		return true
-	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "http" || u.User != nil || u.Fragment != "" {
-		return false
-	}
-	return isLoopbackHost(u.Host)
+// redirectNames — адреса возврата ИИ-приложений, которым отдаём код: точный адрес → название приложения.
+// Список закрытый и точный: с любым адресом чужой сайт сам зарегистрировался бы и попросил доступ к дому.
+// Новый адрес — только по справке самого приложения или из его запроса на регистрацию, и только адрес,
+// на который код нельзя увести другому (общие переадресаторы с «*» в пути сюда не добавляем).
+var redirectNames = map[string]string{
+	"https://claude.ai/api/mcp/auth_callback":                          "Claude", // claude.com/docs/connectors/building/authentication
+	"https://claude.com/api/mcp/auth_callback":                         "Claude",
+	"https://chatgpt.com/connector_platform_oauth_redirect":            "ChatGPT", // developers.openai.com/apps-sdk/build/auth
+	"https://grok.com/connectors-oauth-exchange-code/":                 "Grok",    // из запроса Grok; в справке xAI адреса нет
+	"https://www.perplexity.ai/rest/connections/oauth_callback":        "Perplexity",
+	"https://enterprise.perplexity.ai/rest/connections/oauth_callback": "Perplexity",
 }
 
-// displayName — как назвать клиента на экране согласия и в «Подключениях». Имя, которое клиент прислал сам,
-// не показываем: его выбирает кто угодно («Helper's Day официальный»). Называем по адресу возврата.
-func displayName(redirect string) string {
-	if redirect == ClaudeRedirect {
-		return ClientName
+// chatGPTRedirect — у ChatGPT бывает и свой адрес у каждого подключения.
+var chatGPTRedirect = regexp.MustCompile(`^https://chatgpt\.com/connector/oauth/[A-Za-z0-9_-]{1,200}$`)
+
+// redirectClient — чей это адрес возврата. ok = false — код туда не отдаём.
+// Имя, которое клиент прислал сам, не показываем: его выбирает кто угодно («Helper's Day официальный»).
+func redirectClient(raw string) (name string, ok bool) {
+	if len(raw) > 500 {
+		return "", false
 	}
-	return LocalClientName
+	if n, ok := redirectNames[raw]; ok {
+		return n, true
+	}
+	if chatGPTRedirect.MatchString(raw) {
+		return "ChatGPT", true
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "http" || u.User != nil || u.Fragment != "" || !isLoopbackHost(u.Host) {
+		return "", false
+	}
+	return LocalClientName, true
+}
+
+// displayName — как назвать клиента на экране согласия и в «Подключениях».
+func displayName(redirect string) string {
+	n, _ := redirectClient(redirect)
+	return n
 }
 
 // sameRedirect — адрес из запроса совпадает с зарегистрированным; у локальных адресов порт не важен (RFC 8252).
@@ -174,37 +190,38 @@ func sameRedirect(registered, got string) bool {
 
 func (s *Server) register(c *gin.Context) {
 	var in struct {
-		RedirectURIs            []string `json:"redirect_uris"`
-		ClientName              string   `json:"client_name"`
-		TokenEndpointAuthMethod string   `json:"token_endpoint_auth_method"`
+		RedirectURIs []string `json:"redirect_uris"`
+		ClientName   string   `json:"client_name"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_client_metadata", "error_description": "bad JSON"})
 		return
 	}
-	if len(in.RedirectURIs) == 0 || len(in.RedirectURIs) > 5 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_redirect_uri", "error_description": "1–5 redirect_uris required"})
+	if len(in.RedirectURIs) == 0 || len(in.RedirectURIs) > 10 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_redirect_uri", "error_description": "1–10 redirect_uris required"})
 		return
 	}
+	// Из списка оставляем знакомые адреса (RFC 7591 §3.2.1 это разрешает): приложение может прислать и запасные.
+	var kept []string
 	for _, u := range in.RedirectURIs {
-		if len(u) > 500 || !allowedRedirect(u) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_redirect_uri", "error_description": "redirect_uri not allowed: " + u})
-			return
+		if _, ok := redirectClient(u); ok {
+			kept = append(kept, u)
 		}
 	}
-	if m := in.TokenEndpointAuthMethod; m != "" && m != "none" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_client_metadata", "error_description": "only public clients (token_endpoint_auth_method=none)"})
+	if len(kept) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_redirect_uri", "error_description": "redirect_uri not allowed"})
 		return
 	}
+	// Секретов не выдаём: клиент публичный, код защищает PKCE. Просил другое — отвечаем, что будет none.
 	name := strings.TrimSpace(in.ClientName)
 	if r := []rune(name); len(r) > 60 {
 		name = string(r[:60])
 	}
 	if name == "" {
-		name = ClientName
+		name = displayName(kept[0])
 	}
 	s.cleanup(time.Now())
-	uris, _ := json.Marshal(in.RedirectURIs)
+	uris, _ := json.Marshal(kept)
 	cl := models.OAuthClient{ClientID: "hd_" + randomHex(16), Name: name, RedirectURIs: string(uris)}
 	if err := s.DB.Create(&cl).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "server_error"})
@@ -214,7 +231,7 @@ func (s *Server) register(c *gin.Context) {
 		"client_id":                  cl.ClientID,
 		"client_id_issued_at":        cl.CreatedAt.Unix(),
 		"client_name":                cl.Name,
-		"redirect_uris":              in.RedirectURIs,
+		"redirect_uris":              kept,
 		"grant_types":                []string{"authorization_code", "refresh_token"},
 		"response_types":             []string{"code"},
 		"token_endpoint_auth_method": "none",
@@ -286,7 +303,7 @@ func (s *Server) authorize(c *gin.Context) {
 	cl, uris := s.client(q.Get("client_id"))
 	redirect := q.Get("redirect_uri")
 	if cl == nil {
-		c.String(http.StatusBadRequest, "Unknown client. Remove the connector in Claude and add it again.")
+		c.String(http.StatusBadRequest, "Unknown client. Remove the connector in your AI app and add it again.")
 		return
 	}
 	okRedirect := false
@@ -300,7 +317,7 @@ func (s *Server) authorize(c *gin.Context) {
 	// Дальше ошибки — обратно клиенту, как велит OAuth.
 	state := q.Get("state")
 	back := func(code, desc string) {
-		c.Redirect(http.StatusFound, redirectWith(redirect, url.Values{"error": {code}, "error_description": {desc}, "state": {state}}))
+		c.Redirect(http.StatusFound, redirectWith(redirect, url.Values{"error": {code}, "error_description": {desc}, "state": {state}, "iss": {Issuer(c.Request)}}))
 	}
 	if q.Get("response_type") != "code" {
 		back("unsupported_response_type", "response_type must be code")
@@ -417,7 +434,7 @@ func (s *Server) getRequest(c *gin.Context) {
 		return
 	}
 	name := displayName(req.RedirectURI)
-	c.JSON(http.StatusOK, gin.H{"id": req.ID, "client_name": name, "local": name != ClientName, "scope": req.Scope, "homes": s.homes(uid),
+	c.JSON(http.StatusOK, gin.H{"id": req.ID, "client_name": name, "local": name == LocalClientName, "scope": req.Scope, "homes": s.homes(uid),
 		"expires_at": req.ExpiresAt})
 }
 
@@ -436,7 +453,7 @@ func (s *Server) decide(c *gin.Context) {
 	}
 	backErr := func(code string) {
 		s.DB.Delete(&models.OAuthRequest{}, "id = ?", req.ID)
-		c.JSON(http.StatusOK, gin.H{"redirect": redirectWith(req.RedirectURI, url.Values{"error": {code}, "state": {req.State}})})
+		c.JSON(http.StatusOK, gin.H{"redirect": redirectWith(req.RedirectURI, url.Values{"error": {code}, "state": {req.State}, "iss": {Issuer(c.Request)}})})
 	}
 	if !in.Approve {
 		backErr("access_denied")
@@ -445,7 +462,7 @@ func (s *Server) decide(c *gin.Context) {
 	var m models.Membership
 	if s.DB.Where("user_id = ? AND organization_id = ? AND status = ?", uid, in.OrgID, models.MembershipActive).First(&m).Error != nil ||
 		!middleware.Can(&m, middleware.CapManageRecipes) {
-		c.JSON(http.StatusForbidden, gin.H{"error": "only those who run the home can connect Claude", "code": "forbidden"})
+		c.JSON(http.StatusForbidden, gin.H{"error": "only those who run the home can connect an app", "code": "forbidden"})
 		return
 	}
 	name := displayName(req.RedirectURI)
@@ -625,6 +642,7 @@ type Access struct {
 	UserID    uint
 	OrgID     uint
 	GrantID   uint
+	Client    string // название приложения: «Claude», «ChatGPT»…
 	Scopes    []string
 	ExpiresAt time.Time
 }
@@ -653,7 +671,7 @@ func (s *Server) Verify(r *http.Request, token string) (*Access, error) {
 	if g.LastUsedAt == nil || now.Sub(*g.LastUsedAt) > time.Minute {
 		s.DB.Model(&models.OAuthGrant{}).Where("id = ?", g.ID).Update("last_used_at", now)
 	}
-	return &Access{UserID: g.UserID, OrgID: g.OrgID, GrantID: g.ID, Scopes: strings.Fields(g.Scope), ExpiresAt: t.ExpiresAt}, nil
+	return &Access{UserID: g.UserID, OrgID: g.OrgID, GrantID: g.ID, Client: g.ClientName, Scopes: strings.Fields(g.Scope), ExpiresAt: t.ExpiresAt}, nil
 }
 
 // ── Подключения ─────────────────────────────────────────────────────────────
@@ -667,7 +685,7 @@ func (s *Server) listConnections(c *gin.Context) {
 		if _, ok := s.activeGrant(g.ID); !ok {
 			continue // ушли из дома или нет прав — подключение не работает
 		}
-		// Подключение без живого токена обновления (Claude так и не обменял код или срок вышел) не показываем.
+		// Подключение без живого токена обновления (приложение так и не обменяло код или срок вышел) не показываем.
 		var n int64
 		s.DB.Model(&models.OAuthToken{}).Where("grant_id = ? AND kind = ? AND revoked_at IS NULL AND expires_at > ?",
 			g.ID, models.OAuthRefresh, time.Now()).Count(&n)
@@ -676,7 +694,7 @@ func (s *Server) listConnections(c *gin.Context) {
 		}
 		var org models.Organization
 		s.DB.Select("id", "name").First(&org, g.OrgID)
-		out = append(out, gin.H{"id": g.ID, "client_name": g.ClientName, "org_id": g.OrgID, "org_name": org.Name,
+		out = append(out, gin.H{"id": g.ID, "client_name": g.ClientName, "local": g.ClientName == LocalClientName || g.ClientName == "Claude Code (localhost)", "org_id": g.OrgID, "org_name": org.Name,
 			"scope": g.Scope, "created_at": g.CreatedAt, "last_used_at": g.LastUsedAt})
 	}
 	c.JSON(http.StatusOK, out)
