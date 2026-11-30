@@ -27,6 +27,7 @@ const (
 	maxCSVIngredients  = 100
 	maxCSVLine         = 300
 	maxCSVTags         = 30
+	maxCSVTag          = 60
 )
 
 // CSVRow — строка таблицы с рецептом. Row — номер строки, как его показывает Excel.
@@ -194,10 +195,13 @@ func csvRow(n int, cell func(key) string) CSVRow {
 		b.steps = strings.Split(v, "\n")
 	}
 	it := b.item(n)
-	ok := it.OK() && it.DishType != "" && runes(it.DishType) <= maxCSVDishType && runes(it.Description) <= maxCSVDescription &&
+	ok := it.OK() && NormalizeName(it.DishType) != "" && runes(it.DishType) <= maxCSVDishType && runes(it.Description) <= maxCSVDescription &&
 		runes(it.Instructions) <= maxCSVInstructions && it.IngCount <= maxCSVIngredients && strings.Count(it.Tags, ",") < maxCSVTags
 	for _, l := range strings.Split(it.Ingredients, "\n") {
 		ok = ok && runes(l) <= maxCSVLine
+	}
+	for _, tag := range strings.Split(it.Tags, ", ") {
+		ok = ok && runes(tag) <= maxCSVTag
 	}
 	return CSVRow{Row: n, Item: it, OK: ok}
 }

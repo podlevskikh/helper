@@ -74,25 +74,31 @@ func TestParseCSV(t *testing.T) {
 			t.Fatalf("%s: %v", what, err)
 		}
 	}
+	if rows, _ := ParseCSV([]byte("Название;Тип блюда;Ингредиенты;Теги\nСуп;Обед;Рис — 1 г;" + strings.Repeat("т", 61) + "\n")); len(rows) != 1 || rows[0].OK {
+		t.Fatalf("длинный тег: %+v", rows)
+	}
 	long := strings.Repeat("я", MaxName+1)
-	rows, _ = ParseCSV([]byte("Название;Тип блюда;Ингредиенты\n" + long + ";Обед;Рис — 1 г\nСуп;" + strings.Repeat("т", 41) + ";Рис — 1 г\nКаша;Обед;" + strings.Repeat("р", 301) + "\n"))
-	if len(rows) != 3 || rows[0].OK || rows[1].OK || rows[2].OK {
+	rows, _ = ParseCSV([]byte("Название;Тип блюда;Ингредиенты\n" + long + ";Обед;Рис — 1 г\nСуп;" + strings.Repeat("т", 41) + ";Рис — 1 г\nКаша;Обед;" + strings.Repeat("р", 301) + "\nСуп;!!!;Рис — 1 г\n"))
+	if len(rows) != 4 || rows[0].OK || rows[1].OK || rows[2].OK || rows[3].OK {
 		t.Fatalf("слишком длинное: %+v", rows)
 	}
 }
 
 // Шаблон, который скачивают в приложении, читается целиком, а его пример не загружается.
 func TestCSVTemplate(t *testing.T) {
-	data, err := os.ReadFile("testdata/recipes-template.csv")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if rows, err := ParseCSV(data); err != nil || len(rows) != 0 {
-		t.Fatalf("шаблон: %v %+v", err, rows)
-	}
-	rows, err := ParseCSV([]byte(strings.Replace(string(data), "Пример: ", "", 1)))
-	if err != nil || len(rows) != 1 || !rows[0].OK || len(rows[0].Item.Warnings) != 0 || rows[0].Row != 2 {
-		t.Fatalf("пример из шаблона: %v %+v", err, rows)
+	for file, mark := range map[string]string{"recipes-template.csv": "Пример: ", "recipes-template.en.csv": "Example: "} {
+		data, err := os.ReadFile("testdata/" + file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rows, err := ParseCSV(data); err != nil || len(rows) != 0 {
+			t.Fatalf("%s: %v %+v", file, err, rows)
+		}
+		rows, err := ParseCSV([]byte(strings.Replace(string(data), mark, "", 1)))
+		if err != nil || len(rows) != 1 || !rows[0].OK || len(rows[0].Item.Warnings) != 0 || rows[0].Row != 2 || rows[0].Item.CookTime != 45 ||
+			rows[0].Item.PrepTime != 15 || rows[0].Item.SourceURL == "" || rows[0].Item.IngCount != 3 {
+			t.Fatalf("%s: пример: %v %+v", file, err, rows)
+		}
 	}
 }
 

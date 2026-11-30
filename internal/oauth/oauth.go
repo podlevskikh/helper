@@ -39,6 +39,8 @@ const (
 	RefreshTTL   = 60 * 24 * time.Hour
 	CodeTTL      = 60 * time.Second
 	RequestTTL   = 10 * time.Minute
+	// maxBody — предел тела регистрации и обмена кода: они открыты всем без входа.
+	maxBody = 32 * 1024
 	// DefaultIssuer — адрес сервера на проде.
 	DefaultIssuer = "https://www.helperday.app"
 	// LocalClientName — программа на этом же компьютере (адрес возврата — localhost); приложение показывает её словами.
@@ -135,6 +137,8 @@ func (s *Server) serverMetadata(c *gin.Context) {
 // ── Регистрация клиента (RFC 7591) ──────────────────────────────────────────
 
 // redirectNames — адреса возврата ИИ-приложений, которым отдаём код: точный адрес → название приложения.
+// Личных адресов ChatGPT (…/connector/oauth/<id>) здесь нет намеренно: они для серверов без iss, а мы его отдаём (RFC 9207);
+// с ними чужой коннектор мог бы увести код на свой token endpoint.
 // Список закрытый и точный: с любым адресом чужой сайт сам зарегистрировался бы и попросил доступ к дому.
 // Новый адрес — только по справке самого приложения или из его запроса на регистрацию, и только адрес,
 // на который код нельзя увести другому (общие переадресаторы с «*» в пути сюда не добавляем).
@@ -147,9 +151,6 @@ var redirectNames = map[string]string{
 	"https://enterprise.perplexity.ai/rest/connections/oauth_callback": "Perplexity",
 }
 
-// chatGPTRedirect — у ChatGPT бывает и свой адрес у каждого подключения.
-var chatGPTRedirect = regexp.MustCompile(`^https://chatgpt\.com/connector/oauth/[A-Za-z0-9_-]{1,200}$`)
-
 // redirectClient — чей это адрес возврата. ok = false — код туда не отдаём.
 // Имя, которое клиент прислал сам, не показываем: его выбирает кто угодно («Helper's Day официальный»).
 func redirectClient(raw string) (name string, ok bool) {
@@ -158,9 +159,6 @@ func redirectClient(raw string) (name string, ok bool) {
 	}
 	if n, ok := redirectNames[raw]; ok {
 		return n, true
-	}
-	if chatGPTRedirect.MatchString(raw) {
-		return "ChatGPT", true
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "http" || u.User != nil || u.Fragment != "" || !isLoopbackHost(u.Host) {
@@ -193,6 +191,7 @@ func (s *Server) register(c *gin.Context) {
 		RedirectURIs []string `json:"redirect_uris"`
 		ClientName   string   `json:"client_name"`
 	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBody)
 	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid_client_metadata", "error_description": "bad JSON"})
 		return
@@ -283,6 +282,16 @@ func resourceOK(r *http.Request, res string) bool {
 	return res == MCPURL(r) || res == Issuer(r)
 }
 
+// repeated — параметр прислали дважды (OAuth 2.1 это запрещает: каждая сторона могла бы прочесть своё значение).
+func repeated(v url.Values) bool {
+	for _, vs := range v {
+		if len(vs) > 1 {
+			return true
+		}
+	}
+	return false
+}
+
 func redirectWith(base string, params url.Values) string {
 	u, err := url.Parse(base)
 	if err != nil {
@@ -300,6 +309,10 @@ func redirectWith(base string, params url.Values) string {
 
 func (s *Server) authorize(c *gin.Context) {
 	q := c.Request.URL.Query()
+	if repeated(q) {
+		c.String(http.StatusBadRequest, "Repeated parameter.")
+		return
+	}
 	cl, uris := s.client(q.Get("client_id"))
 	redirect := q.Get("redirect_uri")
 	if cl == nil {
@@ -309,6 +322,10 @@ func (s *Server) authorize(c *gin.Context) {
 	okRedirect := false
 	for _, u := range uris {
 		okRedirect = okRedirect || sameRedirect(u, redirect)
+	}
+	// И сам адрес должен быть в списке: «http://x@localhost», «…#f» и адрес, убранный из списка, не проходят.
+	if _, ok := redirectClient(redirect); !ok {
+		okRedirect = false
 	}
 	if redirect == "" || !okRedirect {
 		c.String(http.StatusBadRequest, "redirect_uri does not match the registered one.")
@@ -496,11 +513,16 @@ func tokenErr(c *gin.Context, code, desc string) {
 }
 
 func (s *Server) token(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBody)
 	if err := c.Request.ParseForm(); err != nil {
 		tokenErr(c, "invalid_request", "form expected")
 		return
 	}
 	f := c.Request.PostForm
+	if repeated(f) {
+		tokenErr(c, "invalid_request", "repeated parameter")
+		return
+	}
 	switch f.Get("grant_type") {
 	case "authorization_code":
 		s.exchangeCode(c, f)

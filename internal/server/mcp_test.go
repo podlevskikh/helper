@@ -164,7 +164,6 @@ func TestMCPConnector(t *testing.T) {
 		"https://claude.ai/api/mcp/auth_callback":                   "Claude",
 		"https://claude.com/api/mcp/auth_callback":                  "Claude",
 		"https://chatgpt.com/connector_platform_oauth_redirect":     "ChatGPT",
-		"https://chatgpt.com/connector/oauth/Ab_9-x":                "ChatGPT",
 		"https://grok.com/connectors-oauth-exchange-code/":          "Grok",
 		"https://www.perplexity.ai/rest/connections/oauth_callback": "Perplexity",
 		"http://127.0.0.1:33418/callback":                           "localhost",
@@ -190,12 +189,32 @@ func TestMCPConnector(t *testing.T) {
 	}
 	for _, bad := range []string{
 		"https://claude.ai/api/mcp/auth_callback?x=1", "https://claude.ai.evil.example/api/mcp/auth_callback", "http://claude.ai/api/mcp/auth_callback",
-		"https://chatgpt.com/connector/oauth/", "https://chatgpt.com/connector/oauth/a/../../x", "https://chatgpt.com/connector/oauth/a?next=https://evil.example",
+		"https://chatgpt.com/connector/oauth/Ab_9-x", "https://chatgpt.com/connector/oauth/", "https://chatgpt.com/connector/oauth/a/../../x", "https://chatgpt.com/connector/oauth/a?next=https://evil.example",
 		"https://chatgpt.com/connector/oauth/a\n", "https://chatgpt.com@evil.example/connector/oauth/a", "https://chatgpt.com:8443/connector/oauth/a",
 		"https://grok.com/connectors-oauth-exchange-code", "https://www.perplexity.ai/rest/connections/oauth_callback/", "cursor://anysphere.cursor-mcp/oauth/callback",
 		"https://oauth-redirect.googleusercontent.com/r/some-project", "https://localhost/cb", "http://localhost.evil.example/cb", "http://u@localhost/cb",
 	} {
 		e.expect("чужой адрес "+bad, e.do(req{method: "POST", path: "/oauth/register", body: map[string]any{"redirect_uris": []string{bad}}}), 400)
+	}
+	// Похожий на зарегистрированный localhost (с «x@», «#»), адрес, убранный из списка, повтор параметра, большое тело — 400.
+	lw := e.do(req{method: "POST", path: "/oauth/register", body: map[string]any{"redirect_uris": []string{"http://localhost/cb"}}})
+	old := models.OAuthClient{ClientID: "hd_old" + uniq(), Name: "x", RedirectURIs: `["https://gone.example/cb"]`}
+	e.db.Create(&old)
+	base := func(id, redirect string) url.Values {
+		return url.Values{"response_type": {"code"}, "client_id": {id}, "redirect_uri": {redirect},
+			"code_challenge": {challenge(c.verifier)}, "code_challenge_method": {"S256"}, "state": {"s"}}
+	}
+	lid := e.json(lw)["client_id"].(string)
+	for _, q := range []url.Values{base(lid, "http://x@localhost:9/cb"), base(lid, "http://localhost/cb#f"), base(old.ClientID, "https://gone.example/cb")} {
+		e.expect("вход с адресом "+q.Get("redirect_uri"), e.do(req{method: "GET", path: "/oauth/authorize?" + q.Encode()}), 400)
+	}
+	e.expect("localhost, другой порт", e.do(req{method: "GET", path: "/oauth/authorize?" + base(lid, "http://localhost:9/cb").Encode()}), 302)
+	e.expect("два resource", e.do(req{method: "GET", path: "/oauth/authorize?" + base(lid, "http://localhost:9/cb").Encode() +
+		"&resource=" + url.QueryEscape(mcpURL) + "&resource=" + url.QueryEscape("https://evil.example/mcp")}), 400)
+	e.expect("большое тело", e.do(req{method: "POST", path: "/oauth/register", body: map[string]any{"client_name": strings.Repeat("x", 40*1024),
+		"redirect_uris": []string{"http://localhost/cb"}}}), 400)
+	if code, m := e.form("/oauth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {"a", "b"}}); code != 400 || m["error"] != "invalid_request" {
+		t.Fatalf("повтор параметра: %d %v", code, m)
 	}
 	// MCP-12: приложение может прийти с чужого сайта — на свои адреса пускаем без cookie, на экран согласия — нет.
 	for _, x := range []struct {
