@@ -1,12 +1,14 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
@@ -36,8 +38,13 @@ func logSetting(tx *gorm.DB, action string, orgID, userID, actor uint, kind, bef
 // beginHistory — человек пришёл, вернулся или стал помощником: записываем дни с сегодняшнего.
 func beginHistory(tx *gorm.DB, orgID, userID uint) error {
 	// UpdateColumn: по updated_at joinHome решает, пустит ли убранного человека его ссылка.
-	return tx.Model(&models.Membership{}).Where("organization_id = ? AND user_id = ?", orgID, userID).
-		UpdateColumn("history_from", clock.OrgToday(tx, orgID)).Error
+	today := clock.OrgToday(tx, orgID)
+	if err := tx.Model(&models.Membership{}).Where("organization_id = ? AND user_id = ?", orgID, userID).
+		UpdateColumn("history_from", today).Error; err != nil {
+		return err
+	}
+	// Ушёл и вернулся в один день: сегодняшний день ещё не закончился.
+	return tx.Where("organization_id = ? AND user_id = ? AND date >= ?", orgID, userID, today).Delete(&models.StaffDay{}).Error
 }
 
 // endHistory — человек уходит или перестаёт быть помощником: сегодняшний день ещё его. До смены статуса и роли.
@@ -116,8 +123,7 @@ func (h *StaffCalendarHandler) GetHistory(c *gin.Context) {
 	if !ok {
 		return
 	}
-	// Вчерашний день мог закончиться, а ежечасная запись ещё не прошла.
-	if err := calendar.CloseYesterday(h.db, *m); err != nil {
+	if err := calendar.CloseForRead(h.db, *m); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 		return
 	}
@@ -150,7 +156,7 @@ func (h *StaffCalendarHandler) events(m models.Membership, from, to time.Time) (
 	b := time.Date(to.Year(), to.Month(), to.Day()+1, 0, 0, 0, 0, loc)
 	if err := h.db.Where("organization_id = ? AND user_id = ?", m.OrganizationID, m.UserID).
 		Where("(start_date IS NOT NULL AND start_date <= ? AND end_date >= ?) OR (start_date IS NULL AND created_at >= ? AND created_at < ?)", to, from, a, b).
-		Order("id DESC").Limit(1000).Find(&list).Error; err != nil {
+		Order("id DESC").Limit(5000).Find(&list).Error; err != nil {
 		return nil, err
 	}
 	names := map[uint]string{0: ""}
@@ -239,7 +245,7 @@ func (h *StaffCalendarHandler) MyHistory(c *gin.Context) {
 	}
 	out := []home{}
 	for _, m := range ms {
-		if err := calendar.CloseYesterday(h.db, m); err != nil {
+		if err := calendar.CloseForRead(h.db, m); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 			return
 		}
@@ -267,43 +273,48 @@ func (h *StaffCalendarHandler) UpdateOverride(c *gin.Context) {
 	if !ok {
 		return
 	}
-	var in struct {
-		Paid *bool `json:"paid"`
-	}
+	var in map[string]*bool
 	var o models.StaffDayOverride
 	if err := h.db.Where("id = ? AND organization_id = ? AND user_id = ?", c.Param("id"), m.OrganizationID, m.UserID).First(&o).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 		return
 	}
-	if err := c.ShouldBindJSON(&in); err != nil || o.Kind != models.DayOverrideDayOff {
+	err := c.ShouldBindJSON(&in)
+	paid, given := in["paid"]
+	if err != nil || !given || o.Kind != models.DayOverrideDayOff {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "paid: only for a day off"})
 		return
 	}
-	o.Paid = in.Paid
-	err := h.db.Transaction(func(tx *gorm.DB) error {
+	if (paid == nil) == (o.Paid == nil) && (paid == nil || *paid == *o.Paid) {
+		c.JSON(http.StatusOK, o)
+		return
+	}
+	o.Paid = paid
+	err = h.db.Transaction(func(tx *gorm.DB) error {
+		if err := lockMember(tx, m.ID); err != nil {
+			return err
+		}
 		if err := calendar.CloseYesterday(tx, *m); err != nil {
 			return err
 		}
-		res := tx.Model(&models.StaffDayOverride{}).Where("id = ?", o.ID).Update("paid", in.Paid)
-		if res.Error != nil || res.RowsAffected == 0 {
-			return firstErr(res.Error, gorm.ErrRecordNotFound)
+		res := tx.Model(&models.StaffDayOverride{}).Where("id = ?", o.ID).Update("paid", paid)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
 		}
 		return logOverride(tx, models.DayEventChanged, o, middleware.MustMembership(c).UserID)
 	})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 		return
 	}
 	c.JSON(http.StatusOK, o)
-}
-
-func firstErr(errs ...error) error {
-	for _, e := range errs {
-		if e != nil {
-			return e
-		}
-	}
-	return nil
 }
 
 // ── Удаление аккаунта ────────────────────────────────────────────────────────
@@ -312,7 +323,8 @@ func firstErr(errs ...error) error {
 // заметок и журнала. Вызывать в транзакции, пока членство ещё есть.
 func keepFormer(tx *gorm.DB, orgID, userID uint) error {
 	var m models.Membership
-	if err := tx.Where("organization_id = ? AND user_id = ?", orgID, userID).First(&m).Error; err != nil {
+	// Членство — до дней: тот же порядок блокировок, что у правок графика.
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("organization_id = ? AND user_id = ?", orgID, userID).First(&m).Error; err != nil {
 		return err
 	}
 	if err := endHistory(tx, m); err != nil {

@@ -43,21 +43,29 @@ func HistoryStart(db *gorm.DB, m models.Membership) time.Time {
 }
 
 // CloseMember записывает незаписанные дни помощника по to включительно. Вызывать до смены графика, праздников и роли.
+// Членство перечитывается под блокировкой: пока ждали, человек мог удалить аккаунт, и записывать уже некому
+// (порядок блокировок везде один: дом → членство → дни).
 func CloseMember(db *gorm.DB, m models.Membership, to time.Time) error {
-	if m.Role != models.RoleHelper || m.Status != models.MembershipActive {
-		return nil
-	}
-	from := HistoryStart(db, m)
-	var last models.StaffDay
-	err := db.Where("organization_id = ? AND user_id = ? AND date >= ?", m.OrganizationID, m.UserID, from).
-		Order("date DESC").First(&last).Error
-	switch {
-	case err == nil:
-		from = day(last.Date).AddDate(0, 0, 1)
-	case !errors.Is(err, gorm.ErrRecordNotFound):
-		return err
-	}
-	return recordDays(db, m, from, to, false)
+	return db.Transaction(func(tx *gorm.DB) error {
+		var cur models.Membership
+		err := tx.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).First(&cur, m.ID).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
+		}
+		if err != nil || cur.Role != models.RoleHelper || cur.Status != models.MembershipActive {
+			return err
+		}
+		from := HistoryStart(tx, cur)
+		var last []models.StaffDay
+		if err := tx.Where("organization_id = ? AND user_id = ? AND date >= ?", cur.OrganizationID, cur.UserID, from).
+			Order("date DESC").Limit(1).Find(&last).Error; err != nil {
+			return err
+		}
+		if len(last) > 0 {
+			from = day(last[0].Date).AddDate(0, 0, 1)
+		}
+		return recordDays(tx, cur, from, to, false)
+	})
 }
 
 // CloseYesterday — CloseMember по вчерашний день дома.
@@ -65,18 +73,60 @@ func CloseYesterday(db *gorm.DB, m models.Membership) error {
 	return CloseMember(db, m, clock.OrgToday(db, m.OrganizationID).AddDate(0, 0, -1))
 }
 
-// RestoreBefore заполняет дни с from до первого записанного по текущему графику, с пометкой «восстановлен»:
-// админ поставил более раннюю дату начала работы.
-func RestoreBefore(db *gorm.DB, m models.Membership, from time.Time) error {
+// holidayWait — сколько дней ждём праздники страны, которые ещё не загрузились.
+const holidayWait = 7
+
+// closeFinished — то же без спешки (ежечасно и при чтении): пока праздники страны не загружены, день не записываем,
+// иначе праздник навсегда остался бы рабочим днём. Уже записано — не блокируем членство.
+func closeFinished(db *gorm.DB, m models.Membership) error {
 	to := clock.OrgToday(db, m.OrganizationID).AddDate(0, 0, -1)
-	var first models.StaffDay
-	err := db.Where("organization_id = ? AND user_id = ?", m.OrganizationID, m.UserID).Order("date").First(&first).Error
-	if err == nil {
-		to = day(first.Date).AddDate(0, 0, -1)
-	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+	if c := PersonFrom(m).Country; c != NoHolidays {
+		var n int64
+		if err := db.Model(&models.PublicHoliday{}).Where("country_code = ?", c).Limit(1).Count(&n).Error; err != nil {
+			return err
+		}
+		if n == 0 {
+			to = to.AddDate(0, 0, -holidayWait)
+		}
+	}
+	var n int64
+	if err := db.Model(&models.StaffDay{}).Where("organization_id = ? AND user_id = ? AND date >= ?", m.OrganizationID, m.UserID, to).
+		Count(&n).Error; err != nil || n > 0 {
 		return err
-	} else if start := HistoryStart(db, m); start.AddDate(0, 0, -1).Before(to) {
-		to = start.AddDate(0, 0, -1)
+	}
+	return CloseMember(db, m, to)
+}
+
+// CloseForRead — перед показом истории: вчерашний день мог закончиться, а ежечасная запись ещё не прошла.
+func CloseForRead(db *gorm.DB, m models.Membership) error { return closeFinished(db, m) }
+
+// StartDate — с какого дня человек работает: дата, которую поставил админ, или день вступления.
+func StartDate(db *gorm.DB, m models.Membership) time.Time {
+	if m.WorkStartedOn != nil {
+		return day(*m.WorkStartedOn)
+	}
+	return clock.Day(m.CreatedAt.In(clock.OrgLocation(db, m.OrganizationID)))
+}
+
+// RestoreFrom — админ поставил дату начала работы from: незаписанные дни с неё заполняются по текущему графику
+// с пометкой «восстановлен». Раньше первой записи — до неё; внутри перерыва (ушёл и вернулся) — до возвращения.
+// Восстановленное раньше новой даты и вступления стирается: дату поправили.
+func RestoreFrom(db *gorm.DB, m models.Membership, from time.Time) error {
+	from = day(from)
+	joined := clock.Day(m.CreatedAt.In(clock.OrgLocation(db, m.OrganizationID)))
+	mine := func() *gorm.DB {
+		return db.Where("organization_id = ? AND user_id = ?", m.OrganizationID, m.UserID)
+	}
+	if err := mine().Where("restored AND date < ? AND date < ?", from, joined).Delete(&models.StaffDay{}).Error; err != nil {
+		return err
+	}
+	var next []models.StaffDay
+	if err := mine().Where("date >= ?", from).Order("date").Limit(1).Find(&next).Error; err != nil {
+		return err
+	}
+	to := clock.OrgToday(db, m.OrganizationID).AddDate(0, 0, -1)
+	if len(next) > 0 {
+		to = day(next[0].Date).AddDate(0, 0, -1)
 	}
 	return recordDays(db, m, from, to, true)
 }
@@ -109,7 +159,7 @@ func CloseAll(db *gorm.DB) {
 		return
 	}
 	for _, m := range ms {
-		if err := CloseYesterday(db, m); err != nil {
+		if err := closeFinished(db, m); err != nil {
 			log.Printf("day history: member %d: %v", m.ID, err)
 		}
 	}
@@ -182,8 +232,8 @@ func Totals(days []HistoryDay) HistoryTotals {
 // History — записанные дни участника с from по to; дни до начала работы не входят.
 func History(db *gorm.DB, m models.Membership, from, to time.Time) ([]HistoryDay, error) {
 	from, to = day(from), day(to)
-	if m.WorkStartedOn != nil && from.Before(day(*m.WorkStartedOn)) {
-		from = day(*m.WorkStartedOn)
+	if start := StartDate(db, m); from.Before(start) {
+		from = start
 	}
 	out := []HistoryDay{}
 	if to.Before(from) {
@@ -238,8 +288,8 @@ func Bounds(db *gorm.DB, m models.Membership) (first, last time.Time, ok bool) {
 		return first, last, false
 	}
 	first, last = day(*b.Min), day(*b.Max)
-	if m.WorkStartedOn != nil && first.Before(day(*m.WorkStartedOn)) {
-		first = day(*m.WorkStartedOn)
+	if start := StartDate(db, m); first.Before(start) {
+		first = start
 	}
 	return first, last, !last.Before(first)
 }

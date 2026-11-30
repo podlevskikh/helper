@@ -122,7 +122,9 @@ func (h *TeamHandler) UpdateMember(c *gin.Context) {
 			role, changes := updates["role"].(models.Role)
 			var now models.Membership
 			if changes {
-				if err := tx.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).First(&now, t.ID).Error; err != nil {
+				if err := tx.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).First(&now, t.ID).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+					return errTeamChanged
+				} else if err != nil {
 					return err
 				}
 				// Перестал быть помощником — сегодняшний день ещё записан; стал — записываем с сегодняшнего.
@@ -228,9 +230,11 @@ func deactivateMember(tx *gorm.DB, m *models.Membership, actor uint) error {
 	if err := lockHome(tx, m.OrganizationID); err != nil {
 		return err
 	}
-	// Под блокировкой дома: роль и график могли поменяться.
+	// Роль и график могли поменяться; членство — до дней: тот же порядок блокировок, что у правок графика.
 	var now models.Membership
-	if err := tx.First(&now, m.ID).Error; err != nil {
+	if err := tx.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).First(&now, m.ID).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+		return errTeamChanged
+	} else if err != nil {
 		return err
 	}
 	if err := endHistory(tx, now); err != nil {

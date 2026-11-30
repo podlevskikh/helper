@@ -167,6 +167,12 @@ func (h *StaffCalendarHandler) UpdateSettings(c *gin.Context) {
 				return
 			}
 			upd["work_started_on"] = d
+			var n int64
+			h.db.Model(&models.StaffDay{}).Where("organization_id = ? AND user_id = ?", m.OrganizationID, m.UserID).Limit(1).Count(&n)
+			if m.Role != models.RoleHelper && n == 0 {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "work_started_on: only for helpers"})
+				return
+			}
 		}
 	}
 	if len(upd) > 0 {
@@ -229,11 +235,16 @@ func (h *StaffCalendarHandler) saveSettings(old *models.Membership, upd map[stri
 				return err
 			}
 		}
-		if err := tx.Model(&models.Membership{}).Where("id = ?", m.ID).Updates(upd).Error; err != nil {
+		// UpdateColumns: по updated_at joinHome решает, пустит ли убранного человека его ссылка.
+		if err := tx.Model(&models.Membership{}).Where("id = ?", m.ID).UpdateColumns(upd).Error; err != nil {
 			return err
 		}
 		if d, ok := upd["work_started_on"].(time.Time); ok {
-			return calendar.RestoreBefore(tx, m, d)
+			// График могли поменять тем же запросом: заполняем по новому.
+			if err := tx.First(&m, m.ID).Error; err != nil {
+				return err
+			}
+			return calendar.RestoreFrom(tx, m, d)
 		}
 		return nil
 	})
@@ -392,6 +403,9 @@ func (h *StaffCalendarHandler) DeleteOverride(c *gin.Context) {
 		return
 	}
 	err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := lockMember(tx, m.ID); err != nil {
+			return err
+		}
 		if err := calendar.CloseYesterday(tx, *m); err != nil {
 			return err
 		}
@@ -452,11 +466,26 @@ func (h *StaffCalendarHandler) GetCalendar(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	// Ушедших и отметку об оплате видят только админы (как в истории дней); свои дни человек видит целиком.
+	team := middleware.Can(me, middleware.CapManageTeam)
+	if uid != me.UserID && !team {
+		var n int64
+		h.db.Model(&models.Membership{}).Where("organization_id = ? AND user_id = ? AND status = ?", me.OrganizationID, uid, models.MembershipActive).Count(&n)
+		if n == 0 {
+			c.JSON(http.StatusNotFound, gin.H{"error": "member not found"})
+			return
+		}
+	}
 	calendar.EnsureFresh(h.db, p.Country)
 	days, err := calendar.Range(h.db, p, from, to)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
+	}
+	if uid != me.UserID && !team {
+		for i := range days {
+			days[i].Paid = nil
+		}
 	}
 	// «Заметка для себя» — для тех, кто ведёт дом; помощнику её не отдаём.
 	if !middleware.Can(me, middleware.CapManageSchedule) {
