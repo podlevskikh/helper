@@ -452,3 +452,61 @@ func TestHistorySameDayReturn(t *testing.T) {
 		t.Errorf("дней %d: %v", len(days), days)
 	}
 }
+
+// CAL-27: удаление аккаунта с несколькими домами: свой дом удалён целиком, переданный жив, а в чужом, где человек был
+// помощником, остались его дни без имени — и только там.
+func TestHistoryDeleteAccountManyHomes(t *testing.T) {
+	x := newHist(t, time.Now().UTC().Format("2006-01-02")+"T10:00:00Z")
+	x.db.Model(&models.Membership{}).Where("user_id = ?", x.h.UserID).UpdateColumns(map[string]any{"created_at": time.Now().AddDate(0, 0, -10), "history_from": nil})
+	old := func(a acct, days int) {
+		x.db.Model(&models.Membership{}).Where("user_id = ? AND organization_id = ?", a.UserID, a.Org).
+			UpdateColumns(map[string]any{"created_at": time.Now().AddDate(0, 0, -days), "history_from": nil, "holiday_country": "-"})
+	}
+	// Ещё два дома, где тот же человек — основной админ: один удалит, другой передаст.
+	mk := func(tag string) (o acct) {
+		o = x.owner(tag)
+		x.db.Model(&models.Membership{}).Where("organization_id = ? AND user_id = ?", o.Org, o.UserID).UpdateColumn("user_id", x.h.UserID)
+		x.db.Model(&models.Organization{}).Where("id = ?", o.Org).UpdateColumn("owner_user_id", x.h.UserID)
+		o.UserID, o.Token = x.h.UserID, x.h.Token
+		return
+	}
+	gone, kept := mk("gone"), mk("kept")
+	goneHelper := x.member(gone, "helper", "gone")
+	heir := x.member(kept, "admin", "kept")
+	keptHelper := x.member(kept, "helper", "kept")
+	old(goneHelper, 5)
+	old(keptHelper, 5)
+	calendar.CloseAll(x.db)
+	count := func(m any, org uint) (n int64) {
+		x.db.Model(m).Where("organization_id = ?", org).Count(&n)
+		return
+	}
+	keptDays := count(&models.StaffDay{}, kept.Org)
+	if count(&models.StaffDay{}, gone.Org) == 0 || keptDays == 0 || count(&models.StaffDay{}, x.o.Org) == 0 {
+		t.Fatal("дни не записаны")
+	}
+	w := x.do(req{method: "DELETE", path: "/auth/me", token: x.h.Token, body: map[string]any{"password": x.h.Password,
+		"homes": []map[string]any{{"org_id": gone.Org, "delete": true}, {"org_id": kept.Org, "successor_id": heir.UserID}}}})
+	x.expect("удалить аккаунт", w, 204)
+	for _, m := range []any{&models.StaffDay{}, &models.StaffDayEvent{}, &models.StaffFormer{}, &models.StaffFormerDay{}} {
+		if n := count(m, gone.Org); n != 0 {
+			t.Errorf("удалённый дом: осталось %T: %d", m, n)
+		}
+	}
+	if n := count(&models.StaffDay{}, kept.Org); n != keptDays {
+		t.Errorf("переданный дом: дней %d, было %d", n, keptDays)
+	}
+	if n := count(&models.StaffFormer{}, kept.Org); n != 0 {
+		t.Errorf("админ попал в ушедших помощников переданного дома: %d", n)
+	}
+	if n := count(&models.StaffFormer{}, x.o.Org); n != 1 {
+		t.Errorf("дом, где был помощником: ушедших %d", n)
+	}
+	var left int64
+	x.db.Model(&models.StaffDay{}).Where("user_id = ?", x.h.UserID).Count(&left)
+	if left != 0 || count(&models.StaffFormerDay{}, x.o.Org) < 10 {
+		t.Errorf("дни: с номером %d, без имени %d", left, count(&models.StaffFormerDay{}, x.o.Org))
+	}
+	// Новый основной админ видит историю помощника переданного дома.
+	x.expect("наследник", x.do(req{method: "GET", path: fmt.Sprintf("/orgs/%d/members/%d/day-history", kept.Org, keptHelper.UserID), token: heir.Token, org: kept.Org}), 200)
+}
