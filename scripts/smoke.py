@@ -534,6 +534,10 @@ try:
         s, js, _ = call("POST", f"/admin/api/tasks/{mealA['id']}/swap/undo", {"recipe_id": alt}, tokA, orgA)
         got = [r.get("id") for r in (js or {}).get("recipes") or []]
         check("MEALDAY-02 «Вернуть» — снова исходное блюдо", s == 200 and got == [dish] and not (js or {}).get("swaps"), f"({s} {js})")
+        s, js, _ = call("PUT", f"/admin/api/tasks/{mealA['id']}", {"title": mealA["title"], "description": mealA.get("description", ""),
+                        "time": mealA.get("time", ""), "end_time": mealA.get("end_time", ""), "priority": "mid"}, tokA, orgA)
+        got = [r.get("id") for r in (js or {}).get("recipes") or []]
+        check("MEALDAY-06 правка важности не стирает блюда", s == 200 and got == [dish] and (js or {}).get("priority") == "mid", f"({s} {js})")
     else:
         check("MEALDAY-01 в дне дома A есть приём пищи", False, f"({titlesA})")
 

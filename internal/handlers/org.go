@@ -171,7 +171,7 @@ func (h *OrgHandler) CreateTaskCategory(c *gin.Context) {
 // PUT /orgs/:orgId/task-categories/:id  (CapManageSettings)
 func (h *OrgHandler) UpdateTaskCategory(c *gin.Context) {
 	m := middleware.MustMembership(c)
-	id := c.Param("id")
+	id := middleware.ID(c, "id")
 
 	var cat models.TaskCategory
 	if err := h.db.Where("id = ? AND organization_id = ?", id, m.OrganizationID).First(&cat).Error; err != nil {
@@ -213,7 +213,7 @@ func (h *OrgHandler) UpdateTaskCategory(c *gin.Context) {
 // DELETE /orgs/:orgId/task-categories/:id  (CapManageSettings)
 func (h *OrgHandler) DeleteTaskCategory(c *gin.Context) {
 	m := middleware.MustMembership(c)
-	id := c.Param("id")
+	id := middleware.ID(c, "id")
 
 	var cat models.TaskCategory
 	if err := h.db.Where("id = ? AND organization_id = ?", id, m.OrganizationID).First(&cat).Error; err != nil {
