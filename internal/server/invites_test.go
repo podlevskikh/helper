@@ -289,6 +289,12 @@ func TestJoinRevokesDuplicates(t *testing.T) {
 	if l := e.pending(o); len(l) != 3 {
 		t.Errorf("ждут ответа: %d, ждали 3", len(l))
 	}
+	// DEL-09: человек в доме — его имени и почты в приглашении больше нет.
+	var used models.Invite
+	e.db.First(&used, a.ID)
+	if used.Name != "" || used.Email != "" {
+		t.Errorf("в принятом приглашении остались данные: %q %q", used.Name, used.Email)
+	}
 }
 
 // INV-16: имя и роль в ожидающем приглашении можно поправить — ссылка та же; принявший получает новую роль.

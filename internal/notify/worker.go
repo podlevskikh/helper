@@ -74,6 +74,9 @@ func mark(db *gorm.DB, ids []uint, status, errText string) {
 		return
 	}
 	upd := map[string]any{"status": status, "error": errText}
+	if status != models.NotificationQueued {
+		upd["params"] = "" // текст ушёл или уже не уйдёт: имена и названия задач в журнале не храним
+	}
 	if status == models.NotificationSent {
 		upd["sent_at"] = Now()
 	}
@@ -240,7 +243,7 @@ func (w *Worker) SendDue() {
 	// Не ушедшее из-за сети спустя 6 часов уже не актуально.
 	w.DB.Model(&models.Notification{}).
 		Where("status = ? AND scheduled_for < ?", models.NotificationQueued, now.Add(-6*time.Hour)).
-		Updates(map[string]any{"status": models.NotificationFailed, "error": "expired"})
+		Updates(map[string]any{"status": models.NotificationFailed, "error": "expired", "params": ""})
 }
 
 func (w *Worker) disableDevice(id uint) {
