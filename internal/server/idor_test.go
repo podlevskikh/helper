@@ -41,6 +41,9 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 	e.db.Create(&item)
 	ov := models.StaffDayOverride{OrganizationID: a.Org, UserID: helperA.UserID, Kind: "day_off", StartDate: day, EndDate: day}
 	e.db.Create(&ov)
+	former := models.StaffFormer{OrganizationID: a.Org, FirstDate: day, LastDate: day, DeleteAfter: time.Now().Add(24 * time.Hour)}
+	e.db.Create(&former)
+	e.db.Create(&models.StaffFormerDay{FormerID: former.ID, OrganizationID: a.Org, Date: day})
 	dish := models.DishType{OrganizationID: a.Org, Name: "Обед-idor"}
 	e.db.Create(&dish)
 	routine := models.Routine{OrganizationID: a.Org, Kind: "other", Title: "полить цветы", Active: true, RepeatKind: "weekdays",
@@ -71,6 +74,8 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 			return fmt.Sprint(cat.ID)
 		case strings.Contains(path, "/shopping-lists/:id"):
 			return fmt.Sprint(list.ID)
+		case strings.Contains(path, "/former-staff/:id"):
+			return fmt.Sprint(former.ID)
 		case strings.Contains(path, "/day-overrides/:id"):
 			return fmt.Sprint(ov.ID)
 		case strings.Contains(path, "/routines/:id"):
@@ -84,7 +89,7 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 	snapshot := func() string {
 		var parts []string
 		for _, tbl := range []string{"recipes", "recipe_comments", "meal_times", "cleaning_zones", "childcare_schedules",
-			"schedule_tasks", "recurring_tasks", "task_categories", "shopping_lists", "shopping_list_items", "staff_day_overrides",
+			"schedule_tasks", "recurring_tasks", "task_categories", "shopping_lists", "shopping_list_items", "staff_day_overrides", "staff_days", "staff_day_events", "staff_formers", "staff_former_days",
 			"routines", "dish_types", "recipe_imports"} {
 			var h string
 			e.db.Raw(fmt.Sprintf("SELECT coalesce(md5(string_agg(t::text, ',' ORDER BY t.id)), '') FROM %s t WHERE t.organization_id = ?", tbl), a.Org).Scan(&h)

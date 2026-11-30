@@ -26,6 +26,9 @@ func RunRetention(db *gorm.DB) {
 		{"push_tickets", db.Where("created_at < ?", old), &models.PushTicket{}},
 		// Журнал пушей нужен от повторов в тот же день; ещё не отправленное не трогаем.
 		{"notifications", db.Where("status <> ? AND created_at < ? AND scheduled_for < ?", models.NotificationQueued, old, old), &models.Notification{}},
+		// Дни удаливших аккаунт: без имени, месяц.
+		{"staff_former_days", db.Where("former_id IN (?)", db.Model(&models.StaffFormer{}).Select("id").Where("delete_after < ?", time.Now())), &models.StaffFormerDay{}},
+		{"staff_formers", db.Where("delete_after < ?", time.Now()), &models.StaffFormer{}},
 		// Отзыв Apple не получился за месяц (например, вход через Apple выключен) — токен больше не храним.
 		{"apple_revocations", db.Where("created_at < ?", old), &models.AppleRevocation{}},
 	} {

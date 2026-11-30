@@ -35,6 +35,7 @@ const (
 	KindDayOff        Kind = "day_off_tomorrow" // вместе с итогом дня: завтра помощник отдыхает — его регулярные задачи на вас
 	KindImportantDone Kind = "important_done"   // Н4 нанимателю: важная задача выполнена
 	KindMemberJoined  Kind = "member_joined"    // Н5 нанимателю: новый человек в доме
+	KindAccountGone   Kind = "account_deleted"  // админам: человек удалил аккаунт, его дни ещё месяц без имени
 	KindQuietSummary  Kind = "quiet_summary"    // склейка накопленного за тихие часы
 	KindTest          Kind = "test"
 )
@@ -71,7 +72,7 @@ func channel(k Kind) string {
 		return "shopping"
 	case KindDigest, KindQuietSummary, KindDayOff:
 		return "digest"
-	case KindMemberJoined:
+	case KindMemberJoined, KindAccountGone:
 		return "team"
 	}
 	return "tasks"
@@ -82,7 +83,7 @@ func invalidate(k Kind) []string {
 	switch k {
 	case KindListSent, KindListAdded, KindListClosed:
 		return []string{"shopping"}
-	case KindMemberJoined:
+	case KindMemberJoined, KindAccountGone:
 		return []string{"members"}
 	case KindTest, KindQuietSummary:
 		return nil
@@ -441,5 +442,18 @@ func MemberJoined(db *gorm.DB, orgID, userID uint) {
 		Enqueue(db, Item{OrgID: orgID, UserID: uid, Kind: KindMemberJoined,
 			DedupKey: fmt.Sprintf("joined:%d:%d:%d", orgID, userID, uid),
 			Params:   Params{Name: name}, URL: "/members"})
+	}
+}
+
+// AccountDeleted — человек удалил аккаунт: админы могут скачать его дни, пока не прошёл месяц. Без имени.
+func AccountDeleted(db *gorm.DB, orgID, formerID, userID uint) {
+	var admins []uint
+	for _, m := range activeMembers(db, orgID, models.RoleOwner, models.RoleAdmin) {
+		admins = append(admins, m.UserID)
+	}
+	for _, uid := range without(admins, userID) {
+		Enqueue(db, Item{OrgID: orgID, UserID: uid, Kind: KindAccountGone,
+			DedupKey: fmt.Sprintf("account-gone:%d:%d", formerID, uid),
+			Params:   Params{Count: models.FormerDays}, URL: "/members"})
 	}
 }

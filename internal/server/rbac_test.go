@@ -70,8 +70,11 @@ var routePolicy = map[string]policy{
 	"GET /orgs/:orgId/calendar":                          org(all),
 	"GET /orgs/:orgId/members/:userId/schedule-settings": org(team), "PATCH /orgs/:orgId/members/:userId/schedule-settings": org(team),
 	"GET /orgs/:orgId/members/:userId/day-overrides": org(team), "POST /orgs/:orgId/members/:userId/day-overrides": org(team),
-	"DELETE /orgs/:orgId/members/:userId/day-overrides/:id": org(team),
-	"GET /orgs/:orgId/task-categories":                      org(all), "POST /orgs/:orgId/task-categories": org(settings),
+	"DELETE /orgs/:orgId/members/:userId/day-overrides/:id": org(team), "PATCH /orgs/:orgId/members/:userId/day-overrides/:id": org(team),
+	// Свою — все, чужую — админы: проверяет обработчик, TestDayHistoryAccess. Матрица спрашивает историю помощника.
+	"GET /orgs/:orgId/members/:userId/day-history": org([]string{"owner", "admin", "helper"}), "GET /me/day-history": authOnly(),
+	"GET /orgs/:orgId/former-members": org(team), "GET /orgs/:orgId/former-staff/:id/day-history": org(team),
+	"GET /orgs/:orgId/task-categories": org(all), "POST /orgs/:orgId/task-categories": org(settings),
 	"PUT /orgs/:orgId/task-categories/:id": org(settings), "DELETE /orgs/:orgId/task-categories/:id": org(settings),
 	"GET /orgs/:orgId/settings": org(all), "PUT /orgs/:orgId/settings": org(settings),
 	"GET /orgs/:orgId/notification-prefs": org(all), "PUT /orgs/:orgId/notification-prefs": org(all),

@@ -81,6 +81,8 @@ func dataMigrations(st migrationsState) []dataMigration {
 		// Личное, что больше не нужно: имя и почта в принятых приглашениях, текст отправленных пушей,
 		// номера основных админов, которых в доме уже нет.
 		{id: "2026-11-drop-stale-personal-data", run: dropStalePersonalData},
+		// История дней помощника: прошедшее — по нынешнему графику, с пометкой «восстановлен».
+		{id: "2026-11-day-history-start", run: startDayHistory},
 	}
 }
 

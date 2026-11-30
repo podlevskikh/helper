@@ -204,6 +204,9 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 	case KindMemberJoined:
 		title = tr(l, "member_joined.title", "name", p.Name)
 		body = tr(l, "member_joined.body")
+	case KindAccountGone:
+		title = tr(l, "account_gone.title")
+		body = tr(l, "account_gone.body", "n", p.Count)
 	case KindQuietSummary:
 		title = tr(l, "quiet.title")
 		body = upperFirst(strings.Join(p.Titles, "; "))
