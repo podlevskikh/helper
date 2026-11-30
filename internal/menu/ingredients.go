@@ -5,8 +5,9 @@ package menu
 import (
 	"math"
 	"regexp"
-	"strconv"
 	"strings"
+
+	"podlevskikh/awesomeProject/internal/quantity"
 )
 
 // Ingredient — одна строка рецепта на 1 порцию.
@@ -41,9 +42,9 @@ func Parse(text string) []Ingredient {
 		name, qty := line, ""
 		if loc := sepRe.FindStringIndex(line); loc != nil {
 			name, qty = strings.TrimSpace(line[:loc[0]]), strings.TrimSpace(line[loc[1]:])
-		} else if m := leadQtyRe.FindStringSubmatch(line); m != nil && strings.TrimSpace(m[2]) != "" {
+		} else if q, n := quantity.Lead(line, isKitchenUnit); q != "" && n != "" {
 			// Количество впереди, как в рецептах на английском: «1/4 cup buckwheat groats», «100 g cottage cheese».
-			qty, name = strings.TrimSpace(m[1]), strings.TrimSpace(strings.TrimLeft(m[2], ", "))
+			qty, name = q, n
 		}
 		amt, unit := parseQty(qty)
 		out = append(out, Ingredient{Name: name, Amount: amt, Unit: unit, Raw: qty})
@@ -51,120 +52,57 @@ func Parse(text string) []Ingredient {
 	return out
 }
 
-var fracs = map[string]float64{"½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1.0 / 3, "⅔": 2.0 / 3}
-
-// leadQtyRe — количество в начале строки: число (дробь, «1 1/2», диапазон «2–3», «~»), затем необязательная
-// единица и продукт.
-var leadQtyRe = regexp.MustCompile(`(?i)^([~≈]?\s*(?:\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?(?:\s*[–-]\s*\d+(?:[.,]\d+)?)?|[½¼¾⅓⅔])` +
-	`(?:\s*(?:kg|g|grams?|ml|l|liters?|litres?|cups?|tsp|teaspoons?|tbsp|tablespoons?|cloves?|pcs|pieces?|г|кг|мл|л|шт|ст\.\s?л\.|ч\.\s?л\.)\b\.?)?)\s+(.+)$`)
-
-// rangeRe — «300–400 г», «2-3 шт»: для покупки берём верхнюю границу.
-var rangeRe = regexp.MustCompile(`^(\d+(?:[.,]\d+)?)\s*[–-]\s*(\d+(?:[.,]\d+)?)`)
-
-// mixedRe — «1 1/2 cup».
-var mixedRe = regexp.MustCompile(`^(\d+)\s+(\d+)/(\d+)`)
-
-var numRe = regexp.MustCompile(`^(\d+(?:[.,]\d+)?)?\s*([½¼¾⅓⅔])?(?:\s*/\s*(\d+))?`)
-
-// parseQty: «100 г» → 100, г; «1,5 кг» → 1500, г; «½ шт» → 0.5, шт; «1 шт (небольшой)» → 1, шт.
+// parseQty — количество рецепта в единицах, в которых складываем: «1,5 кг» → 1500, г; «1 tbsp» → 1, «ст. л.».
+// Разбор общий с покупками (пакет quantity). Несколько частей («1 л + 2 уп.») — первая; все — Parts.
 func parseQty(q string) (float64, string) {
-	q = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(q), "~≈"))
-	if q == "" {
-		return 0, ""
+	if p := Parts(q); len(p) > 0 {
+		return p[0].Amount, p[0].Unit
 	}
-	if r := rangeRe.FindStringSubmatch(q); r != nil {
-		q = r[2] + q[len(r[0]):]
-	}
-	if r := mixedRe.FindStringSubmatch(q); r != nil {
-		w, _ := strconv.ParseFloat(r[1], 64)
-		a, _ := strconv.ParseFloat(r[2], 64)
-		b, _ := strconv.ParseFloat(r[3], 64)
-		if b > 0 {
-			unit, mul := normUnit(cutParen(strings.TrimSpace(q[len(r[0]):])))
-			return (w + a/b) * mul, unit
-		}
-	}
-	m := numRe.FindStringSubmatch(q)
-	if m == nil || (m[1] == "" && m[2] == "") {
-		return 0, ""
-	}
-	var amt float64
-	if m[1] != "" {
-		amt, _ = strconv.ParseFloat(strings.Replace(m[1], ",", ".", 1), 64)
-	}
-	if m[2] != "" {
-		amt += fracs[m[2]]
-	}
-	if m[3] != "" && m[2] == "" { // «1/2»
-		if d, _ := strconv.ParseFloat(m[3], 64); d > 0 {
-			amt /= d
-		}
-	}
-	unit, mul := normUnit(cutParen(strings.TrimSpace(q[len(m[0]):])))
-	return amt * mul, unit
+	return 0, ""
 }
 
-func cutParen(s string) string {
-	if i := strings.Index(s, "("); i >= 0 {
-		return strings.TrimSpace(s[:i])
+// Parts — части количества продукта рецепта: кг и л — в граммах и миллилитрах, кухонные слова — сокращениями.
+// Слова без числа («щепотка», «по вкусу») количества не дают.
+func Parts(q string) []quantity.Part {
+	out := []quantity.Part{}
+	for _, p := range quantity.Parse(q) {
+		if p.Amount <= 0 {
+			continue
+		}
+		p = quantity.Base(p)
+		if k := kitchenUnit(p.Unit); k != "" {
+			p.Unit = k
+		}
+		out = append(out, p)
 	}
-	return s
+	return out
 }
 
-// normUnit приводит единицу к короткой форме; килограммы и литры — к граммам и миллилитрам.
-func normUnit(u string) (string, float64) {
-	l := strings.ToLower(strings.TrimSpace(u))
-	l = strings.ReplaceAll(l, " ", "")
+func isKitchenUnit(u string) bool { return kitchenUnit(u) != "" }
+
+// kitchenUnit — единая короткая форма кухонных слов: «2 ломтика» и «1 ломтик» из разных рецептов складываются.
+// Вес, объём и штуки узнаёт quantity; остальное — как написано.
+func kitchenUnit(u string) string {
+	l := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(u), " ", ""))
 	switch {
-	case l == "":
-		return "", 1
-	case l == "г" || l == "гр" || l == "гр." || strings.HasPrefix(l, "грамм"):
-		return "г", 1
-	case l == "кг" || strings.HasPrefix(l, "килограмм"):
-		return "г", 1000
-	case l == "мл":
-		return "мл", 1
-	case l == "л" || strings.HasPrefix(l, "литр"):
-		return "мл", 1000
-	case l == "шт" || l == "шт." || strings.HasPrefix(l, "штук"):
-		return "шт", 1
-	case strings.HasPrefix(l, "ч.л") || strings.HasPrefix(l, "чл") || strings.HasPrefix(l, "чайн"):
-		return "ч. л.", 1
-	case strings.HasPrefix(l, "ст.л") || strings.HasPrefix(l, "стл") || strings.HasPrefix(l, "столов"):
-		return "ст. л.", 1
-	case strings.HasPrefix(l, "зуб"):
-		return "зубч.", 1
+	case strings.HasPrefix(l, "ч.л") || strings.HasPrefix(l, "чл") || strings.HasPrefix(l, "чайн") || l == "tsp" || l == "tsp." || strings.HasPrefix(l, "teaspoon"):
+		return "ч. л."
+	case strings.HasPrefix(l, "ст.л") || strings.HasPrefix(l, "стл") || strings.HasPrefix(l, "столов") || l == "tbsp" || l == "tbsp." || strings.HasPrefix(l, "tablespoon"):
+		return "ст. л."
+	case strings.HasPrefix(l, "зуб") || l == "clove" || l == "cloves":
+		return "зубч."
 	case strings.HasPrefix(l, "ломт"):
-		return "ломт.", 1
+		return "ломт."
 	case strings.HasPrefix(l, "пуч"):
-		return "пучок", 1
-	case strings.HasPrefix(l, "стакан"):
-		return "стакан", 1
+		return "пучок"
+	case strings.HasPrefix(l, "стакан") || l == "cup" || l == "cups":
+		return "стакан"
 	case strings.HasPrefix(l, "щепот"):
-		return "щепотка", 1
-	case strings.HasPrefix(l, "гол"):
-		return "гол.", 1
-	// Рецепты на английском.
-	case l == "g" || strings.HasPrefix(l, "gram"):
-		return "г", 1
-	case l == "kg" || strings.HasPrefix(l, "kilogram"):
-		return "г", 1000
-	case l == "ml" || strings.HasPrefix(l, "millilit"):
-		return "мл", 1
-	case l == "l" || strings.HasPrefix(l, "liter") || strings.HasPrefix(l, "litre"):
-		return "мл", 1000
-	case l == "tsp" || strings.HasPrefix(l, "teaspoon"):
-		return "ч. л.", 1
-	case l == "tbsp" || strings.HasPrefix(l, "tablespoon"):
-		return "ст. л.", 1
-	case strings.HasPrefix(l, "cup"):
-		return "стакан", 1
-	case strings.HasPrefix(l, "clove"):
-		return "зубч.", 1
-	case l == "pcs" || strings.HasPrefix(l, "piece"):
-		return "шт", 1
+		return "щепотка"
+	case strings.HasPrefix(l, "голов") || l == "гол" || l == "гол.":
+		return "гол."
 	}
-	return strings.TrimSpace(u), 1
+	return ""
 }
 
 // Round округляет вверх до удобного для покупки: граммы — до 50 (меньше 100 г — до 10),
@@ -174,6 +112,8 @@ func Round(amt float64, unit string) float64 {
 		return 0
 	}
 	switch unit {
+	case "lb": // фунт — крупная единица, до целого было бы много лишнего
+		return math.Ceil(amt*4-1e-9) / 4
 	case "г", "мл":
 		step := 50.0
 		if amt < 100 {
@@ -189,19 +129,7 @@ func Format(amt float64, unit string) string {
 	if amt <= 0 {
 		return ""
 	}
-	num := func(v float64) string {
-		s := strconv.FormatFloat(math.Round(v*10)/10, 'f', -1, 64)
-		return strings.Replace(s, ".", ",", 1)
-	}
-	switch {
-	case unit == "г" && amt >= 1000:
-		return num(amt/1000) + " кг"
-	case unit == "мл" && amt >= 1000:
-		return num(amt/1000) + " л"
-	case unit == "":
-		return num(amt)
-	}
-	return num(amt) + " " + unit
+	return quantity.Format([]quantity.Part{quantity.Large(quantity.Part{Amount: amt, Unit: unit})})
 }
 
 // Key — по нему складываем одинаковые продукты: название без регистра и уточнений в скобках.
@@ -211,27 +139,6 @@ func Key(name string) string {
 		n = strings.TrimSpace(n[:i])
 	}
 	return strings.ReplaceAll(n, "ё", "е")
-}
-
-// Skip — то, что не покупают (вода).
-func Skip(name string) bool {
-	k := Key(name)
-	return k == "вода" || strings.HasPrefix(k, "вода ")
-}
-
-var pantry = []string{"соль", "перец черный", "черный перец", "перец молотый", "специи", "сахар", "мука",
-	"масло растительное", "масло оливковое", "растительное масло", "оливковое масло", "томатная паста",
-	"мед", "уксус", "сода", "разрыхлитель", "лавровый лист"}
-
-// Pantry — обычно есть дома: в список не кладём, показываем «проверьте».
-func Pantry(name string) bool {
-	k := Key(name)
-	for _, p := range pantry {
-		if k == p || strings.HasPrefix(k, p+" ") || strings.HasPrefix(k, p+",") {
-			return true
-		}
-	}
-	return k == "перец" // «Перец» без уточнения — специя; «Перец сладкий» — овощ
 }
 
 // Отделы магазина — значения поля ShoppingListItem.Category.
