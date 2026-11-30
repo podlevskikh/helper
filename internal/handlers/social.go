@@ -732,6 +732,9 @@ func (h *AuthHandler) TicketLink(c *gin.Context) {
 			}
 		}
 		ok := h.finish(c, user.ID, p, invite, func(tx *gorm.DB) error {
+			if err := lockUser(tx, user.ID); err != nil {
+				return err
+			}
 			if err := claimTicket(tx, t.ID); err != nil {
 				return err
 			}

@@ -244,19 +244,18 @@ func TestDeviceLoopDoesNotBlockReset(t *testing.T) {
 	for i := range 15 {
 		e.db.Exec("UPDATE users SET email_verified_at = NULL WHERE id = ?", a.UserID)
 		s := e.login(a)
-		stop, done := make(chan struct{}), make(chan struct{})
+		stop, done, shared := make(chan struct{}), make(chan struct{}), pushToken()
 		var wg sync.WaitGroup
 		for range 3 {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				tok := pushToken()
 				for {
 					select {
 					case <-stop:
 						return
 					default:
-						e.phone(s, tok)
+						e.phone(s, shared)
 					}
 				}
 			}()
@@ -267,8 +266,12 @@ func TestDeviceLoopDoesNotBlockReset(t *testing.T) {
 		if i < 14 {
 			raw := uniq()
 			e.db.Create(&models.PasswordReset{UserID: a.UserID, TokenHash: auth.HashToken(raw), ExpiresAt: time.Now().Add(time.Hour)})
+			started := time.Now()
 			w = e.do(req{method: "POST", path: "/auth/password/reset", body: map[string]string{"token": raw, "password": a.Password}})
 			e.expect("сброс", w, 200)
+			if d := time.Since(started); d > 5*time.Second {
+				t.Errorf("сброс ждал %s: поток запросов не должен его задерживать", d)
+			}
 		} else {
 			w = e.deleteMe(s, a.Org, map[string]any{"homes": []any{}})
 			e.expect("удаление", w, 204)

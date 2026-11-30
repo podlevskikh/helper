@@ -281,12 +281,12 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 	}
 
 	// Отзываем старый токен условным UPDATE: два одновременных обновления не дадут двух пар. Отзыв всех входов
-	// (смена пароля, почты) и выход идут по очереди с обновлением (shareUser/lockUser): новый токен их не переживёт.
+	// (смена пароля, почты) и выход идут по очереди с обновлением (lockUser): новый токен их не переживёт.
 	// Вместе с выдачей нового: у входа нет мига без действующего токена (по нему живут уведомления).
 	now := time.Now()
 	var access, refresh string
 	err = h.db.Transaction(func(tx *gorm.DB) error {
-		if err := shareUser(tx, rt.UserID); err != nil {
+		if err := lockUser(tx, rt.UserID); err != nil {
 			return err
 		}
 		claim := tx.Model(&models.RefreshToken{}).Where("id = ? AND revoked_at IS NULL", rt.ID).Update("revoked_at", &now)

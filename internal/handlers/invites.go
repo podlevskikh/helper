@@ -410,7 +410,7 @@ func (h *InviteHandler) AcceptInvite(c *gin.Context) {
 		}
 		if existing {
 			// Пароль проверили до замка: его могли сменить или сбросить.
-			if err := shareUser(tx, user.ID); err != nil {
+			if err := lockUser(tx, user.ID); err != nil {
 				return err
 			}
 			if err := sameUser(tx, &user); err != nil {

@@ -23,20 +23,15 @@ var errSessionEnded = errors.New("session ended")
 
 func currentSessionID(c *gin.Context) string { return c.GetString(middleware.ContextKeySessionID) }
 
-// lockUser — до конца транзакции входы человека не выдаются и не обновляются. Звать первым (после дома).
+// lockUser — до конца транзакции входы человека не выдаются и не обновляются. Звать первым (после дома). Обновления
+// токенов тоже идут по очереди: общий (SHARE) замок поток обновлений держал бы без перерыва.
 func lockUser(tx *gorm.DB, userID uint) error {
 	var id uint
 	return tx.Raw("SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE", userID).Scan(&id).Error
 }
 
-// shareUser — обновления одного человека друг другу не мешают, но ждут lockUser (и он ждёт их).
-func shareUser(tx *gorm.DB, userID uint) error {
-	var id uint
-	return tx.Raw("SELECT id FROM users WHERE id = ? FOR SHARE", userID).Scan(&id).Error
-}
-
 // sameUser — пароль проверили до замка, а с тех пор аккаунт не закрывали (смена и сброс пароля, смена почты меняют
-// версию): иначе знающий прежний пароль вошёл бы или сменил пароль уже после сброса. Звать под shareUser или lockUser.
+// версию): иначе знающий прежний пароль вошёл бы или сменил пароль уже после сброса. Звать под lockUser.
 func sameUser(tx *gorm.DB, user *models.User) error {
 	var now models.User
 	if err := tx.Select("id", "token_version", "password_hash").First(&now, user.ID).Error; err != nil {
@@ -51,7 +46,7 @@ func sameUser(tx *gorm.DB, user *models.User) error {
 // signInChecked — новый вход человеку, чей пароль только что проверили.
 func (h *AuthHandler) signInChecked(user *models.User) (access, refresh string, err error) {
 	err = h.db.Transaction(func(tx *gorm.DB) error {
-		if err := shareUser(tx, user.ID); err != nil {
+		if err := lockUser(tx, user.ID); err != nil {
 			return err
 		}
 		if err := sameUser(tx, user); err != nil {
@@ -90,7 +85,7 @@ func endSession(tx *gorm.DB, tokenHash string, now time.Time) error {
 func liveSession(tx *gorm.DB, sessionID string, lock bool) (bool, error) {
 	q := "SELECT id FROM refresh_tokens WHERE session_id = ? AND revoked_at IS NULL AND expires_at > ?"
 	if lock {
-		q += " FOR SHARE"
+		q += " FOR NO KEY UPDATE" // не SHARE: поток регистраций держал бы строку без перерыва, и сброс пароля её бы не дождался
 	}
 	// Пока ждали, токен мог смениться: новый виден только следующему запросу.
 	for range 2 {
