@@ -48,7 +48,7 @@ func (e *env) deleteMe(a acct, org uint, body map[string]any) *httptest.Response
 	return e.do(req{method: "DELETE", path: "/auth/me", token: a.Token, org: org, body: b})
 }
 
-// DEL-08: старое приложение спрашивает про открытый дом — остальные дома это согласие не трогает.
+// DEL-10: старое приложение спрашивает про открытый дом — остальные дома это согласие не трогает.
 func TestDeleteAccountOldClientOneConsent(t *testing.T) {
 	e := newEnv(t, 1000)
 	a := e.owner("old1")
@@ -85,7 +85,7 @@ func TestDeleteAccountOldClientOneConsent(t *testing.T) {
 	}
 }
 
-// DEL-08: решение — про каждый дом отдельно: один передать, другой удалить; дома помощника и дом без людей — сами собой.
+// DEL-10: решение — про каждый дом отдельно: один передать, другой удалить; дома помощника и дом без людей — сами собой.
 func TestDeleteAccountPerHome(t *testing.T) {
 	e := newEnv(t, 1000)
 	a := e.owner("per1")
@@ -160,7 +160,7 @@ func TestDeleteAccountPerHome(t *testing.T) {
 	}
 }
 
-// DEL-09: дом, который передают человеку в ту же секунду, когда он удаляет аккаунт, без решения не удаляется.
+// DEL-11: дом, который передают человеку в ту же секунду, когда он удаляет аккаунт, без решения не удаляется.
 func TestDeleteAccountVersusTransfer(t *testing.T) {
 	e := newEnv(t, 1000)
 	for i := range 6 {
@@ -187,7 +187,7 @@ func TestDeleteAccountVersusTransfer(t *testing.T) {
 	}
 }
 
-// MCP-10: «Войти другим аккаунтом» на экране согласия — запрос отпускает только тот, кто его открыл; срок прежний.
+// MCP-20: «Войти другим аккаунтом» на экране согласия — запрос отпускает только тот, кто его открыл; срок прежний.
 func TestConsentRelease(t *testing.T) {
 	e := newEnv(t, 1000)
 	a, b, thief := e.owner("rel1"), e.owner("rel2"), e.owner("rel3")
@@ -221,7 +221,7 @@ func TestConsentRelease(t *testing.T) {
 	e.expect("истёкший", release(b), 404)
 }
 
-// INV-26: мёртвая ссылка говорит, что с ней, — и ничего о доме и людях.
+// INV-30: мёртвая ссылка говорит, что с ней, — и ничего о доме и людях.
 func TestDeadInviteReason(t *testing.T) {
 	e := newEnv(t, 1000)
 	o := e.owner("dead")
