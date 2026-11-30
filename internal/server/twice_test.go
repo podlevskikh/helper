@@ -686,6 +686,15 @@ func TestTwiceDayOff(t *testing.T) {
 	if l := e.dayTasks(e.o, "2026-11-22"); len(l) != 0 {
 		t.Errorf("воскресенье после «не делать»: %v", l)
 	}
+	// Передумали: ужин вернулся со своим блюдом, партии нет.
+	dec("me", nil)
+	var back models.ScheduleTask
+	e.db.Preload("Recipes").Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
+		Where("schedule_tasks.organization_id = ? AND ds.date = ?", e.o.Org, mustDay("2026-11-22")).First(&back)
+	if len(back.Recipes) != 1 || back.Recipes[0].ID != sun.Recipes[0].ID {
+		t.Errorf("вернули ужин: %+v", back.Recipes)
+	}
+	e.want2("вернули ужин без партии", back.ID, "нет")
 	if clock.OrgToday(e.db, e.o.Org).Format("2006-01-02") != "2026-11-16" {
 		t.Error("сегодня не понедельник")
 	}

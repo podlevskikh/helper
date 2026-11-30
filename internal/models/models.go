@@ -160,6 +160,9 @@ type ScheduleTask struct {
 	// На два раза: партии, в которых участвует еда, и что достать из морозилки (FillBatches).
 	Batches []BatchView `gorm:"-" json:"batches,omitempty"`
 	Thaw    *ThawView   `gorm:"-" json:"thaw,omitempty"`
+	// Задача «Ритма дома» перешла к другому (исполнитель отдыхает): чья она обычно.
+	UsualUserID uint   `gorm:"-" json:"usual_user_id,omitempty"`
+	UsualName   string `gorm:"-" json:"usual_name,omitempty"`
 
 	// Relations
 	Recipe       *Recipe        `gorm:"foreignKey:RecipeID" json:"recipe,omitempty"` // deprecated, use Recipes

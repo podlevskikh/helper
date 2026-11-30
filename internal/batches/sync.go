@@ -207,7 +207,13 @@ func thawUser(db *gorm.DB, eat *models.ScheduleTask, b *models.Batch, evening ti
 	if eat.AssignedToUserID == nil {
 		return nil, nil
 	}
-	if calendar.IsWorking(db, b.OrganizationID, *eat.AssignedToUserID, evening) {
+	// Выходные есть у помощников; тем, кто ведёт дом, и модераторам можно отдать всегда.
+	var helper int64
+	if err := db.Model(&models.Membership{}).Where("organization_id = ? AND user_id = ? AND role = ? AND status = ?", b.OrganizationID,
+		*eat.AssignedToUserID, models.RoleHelper, models.MembershipActive).Count(&helper).Error; err != nil {
+		return nil, err
+	}
+	if helper == 0 || calendar.IsWorking(db, b.OrganizationID, *eat.AssignedToUserID, evening) {
 		return eat.AssignedToUserID, nil
 	}
 	if eat.RoutineID != nil {

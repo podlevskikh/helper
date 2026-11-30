@@ -460,6 +460,11 @@ func ClearFuture(db *gorm.DB, orgID, routineID uint) error {
 	return clearTasks(db, routineID, "ds.date >= ?", today)
 }
 
+// ClearAfter — как ClearFuture, но со следующего после date дня.
+func ClearAfter(db *gorm.DB, routineID uint, date time.Time) error {
+	return clearTasks(db, routineID, "ds.date > ?", day(date))
+}
+
 // ClearDay убирает невыполненную задачу регулярной задачи в один день (после решения на день).
 func ClearDay(db *gorm.DB, routineID uint, date time.Time) error {
 	return clearTasks(db, routineID, "ds.date = ?", day(date))
@@ -490,6 +495,93 @@ func clearTasks(db *gorm.DB, routineID uint, cond string, arg any) error {
 		}
 		return nil
 	})
+}
+
+// dayTaskIDs — невыполненные задачи регулярной в этот день (и с заменёнными блюдами).
+func dayTaskIDs(db *gorm.DB, routineID uint, date time.Time) []uint {
+	var ids []uint
+	db.Model(&models.ScheduleTask{}).
+		Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
+		Where("schedule_tasks.routine_id = ? AND schedule_tasks.completed = false AND ds.date = ?", routineID, day(date)).
+		Order("schedule_tasks.id").Pluck("schedule_tasks.id", &ids)
+	return ids
+}
+
+// Задача дня — строки четырёх таблиц; порядок — для вставки (удаление — в обратном).
+var stashTables = []struct{ table, key string }{
+	{"schedule_tasks", "id"},
+	{"meal_recipes", "schedule_task_id"},
+	{"task_dishes", "task_id"},
+	{"meal_swaps", "task_id"},
+}
+
+// Stash убирает невыполненные задачи регулярной из дня («не делать», перенос) и возвращает их слепок:
+// передумали — Unstash ставит те же задачи с теми же блюдами, порциями и отметками.
+func Stash(db *gorm.DB, routineID uint, date time.Time) (string, error) {
+	ids := dayTaskIDs(db, routineID, date)
+	if len(ids) == 0 {
+		return "", nil
+	}
+	kept := map[string]json.RawMessage{}
+	err := db.Transaction(func(tx *gorm.DB) error {
+		for _, t := range stashTables {
+			var raw string
+			if err := tx.Raw("SELECT COALESCE(json_agg(row_to_json(t))::text, '[]') FROM "+t.table+" t WHERE t."+t.key+" IN ?", ids).
+				Scan(&raw).Error; err != nil {
+				return err
+			}
+			kept[t.table] = json.RawMessage(raw)
+		}
+		for i := len(stashTables) - 1; i >= 0; i-- {
+			t := stashTables[i]
+			if err := tx.Exec("DELETE FROM "+t.table+" WHERE "+t.key+" IN ?", ids).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	out, err := json.Marshal(kept)
+	return string(out), err
+}
+
+// Unstash возвращает в день задачи из слепка. Не вышло (правила сменились, рецепт удалили) — день соберётся заново.
+func Unstash(db *gorm.DB, kept string) error {
+	if kept == "" {
+		return nil
+	}
+	var rows map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(kept), &rows); err != nil {
+		return err
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
+		for _, t := range stashTables {
+			raw, ok := rows[t.table]
+			if !ok {
+				continue
+			}
+			if err := tx.Exec("INSERT INTO "+t.table+" SELECT * FROM json_populate_recordset(NULL::"+t.table+", ?::json)", string(raw)).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// DropStash — регулярную изменили: вернуться должна новая, а не прежняя.
+func DropStash(db *gorm.DB, routineID uint) {
+	db.Model(&models.RoutineDayDecision{}).Where("routine_id = ? AND kept <> ''", routineID).Update("kept", "")
+}
+
+// AssignDay — невыполненные задачи регулярной в этот день делает who. Блюда, порции и отметки не трогаем.
+func AssignDay(db *gorm.DB, routineID uint, date time.Time, who uint) error {
+	ids := dayTaskIDs(db, routineID, date)
+	if len(ids) == 0 {
+		return nil
+	}
+	return db.Model(&models.ScheduleTask{}).Where("id IN ?", ids).Update("assigned_to_user_id", who).Error
 }
 
 // EnsureDays собирает регулярные задачи дома на ближайшие дни (создавая дни при необходимости).
@@ -646,6 +738,9 @@ func voidDecisions(db *gorm.DB, orgID uint, from, to time.Time) {
 		if moved {
 			_ = ClearDay(db, r.ID, where)
 			days = append(days, where)
+		}
+		if err := Unstash(db, dec.Kept); err != nil {
+			log.Printf("routines: unstash routine %d, %s: %v", r.ID, day(dec.Date).Format("2006-01-02"), err)
 		}
 		for _, d := range days {
 			if s, err := models.EnsureDailySchedule(db, orgID, d, false); err == nil {

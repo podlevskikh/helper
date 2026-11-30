@@ -151,7 +151,42 @@ func (h *HelperHandler) respondSchedule(c *gin.Context, schedule models.DailySch
 		schedule.Tasks = kept
 	}
 	models.FillMealInfo(h.db, schedule.Tasks)
+	fillUsual(h.db, schedule.OrganizationID, schedule.Tasks)
 	c.JSON(http.StatusOK, scheduleResponse{DailySchedule: schedule, DayOff: off})
+}
+
+// fillUsual — у задач «Ритма дома», которые сегодня делает другой, — чьи они обычно.
+func fillUsual(db *gorm.DB, orgID uint, tasks []models.ScheduleTask) {
+	ids := []uint{}
+	for i := range tasks {
+		if tasks[i].RoutineID != nil && tasks[i].AssignedToUserID != nil {
+			ids = append(ids, *tasks[i].RoutineID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	var list []models.Routine
+	db.Select("id", "assigned_to_user_id").Where("organization_id = ? AND id IN ?", orgID, ids).Find(&list)
+	who := map[uint]uint{}
+	for _, r := range list {
+		who[r.ID] = r.AssignedToUserID
+	}
+	names := map[uint]string{}
+	for i := range tasks {
+		t := &tasks[i]
+		if t.RoutineID == nil || t.AssignedToUserID == nil {
+			continue
+		}
+		uid := who[*t.RoutineID]
+		if uid == 0 || uid == *t.AssignedToUserID {
+			continue
+		}
+		if _, ok := names[uid]; !ok {
+			names[uid] = notify.MemberName(db, orgID, uid)
+		}
+		t.UsualUserID, t.UsualName = uid, names[uid]
+	}
 }
 
 // childcareDuration returns duration in minutes between two "HH:MM" strings.
