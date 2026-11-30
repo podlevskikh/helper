@@ -21,6 +21,7 @@ import (
 //
 // Правила (docs/brand/voice.md, роли):
 //   - основной админ один; его нельзя убрать, понизить или пригласить — только передать роль;
+//   - чужое имя не меняют: каждый меняет своё в профиле;
 //   - свою роль не меняют и себя не убирают: для этого «Покинуть команду»;
 //   - основной админ покинуть команду не может — сначала передаёт роль или удаляет дом.
 type TeamHandler struct {
@@ -47,7 +48,7 @@ func cleanTeamName(s string) (string, bool) {
 }
 
 // teamDisplayName — что хранить как имя в команде: совпало с именем аккаунта — ничего, команда видит имя
-// из аккаунта (и его смену самим человеком). Решает момент, когда имя дал админ, — потом подстроить нельзя.
+// из аккаунта (и его смену самим человеком).
 func teamDisplayName(teamName, accountName string) string {
 	if teamName == strings.TrimSpace(accountName) {
 		return ""
@@ -71,7 +72,8 @@ func (h *TeamHandler) activeMember(c *gin.Context, orgID uint) (*models.Membersh
 	return &t, true
 }
 
-// UpdateMember — PATCH /orgs/:orgId/members/:userId {role?, name?} (manage_team).
+// UpdateMember — PATCH /orgs/:orgId/members/:userId {role?, name?} (manage_team). name — только чтобы вернуть
+// собственное имя человека (пустое или совпадающее с именем аккаунта).
 func (h *TeamHandler) UpdateMember(c *gin.Context) {
 	me := middleware.MustMembership(c)
 	var body struct {
@@ -112,7 +114,17 @@ func (h *TeamHandler) UpdateMember(c *gin.Context) {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 			return
 		}
-		updates["display_name"] = teamDisplayName(name, u.Name)
+		// Имя человек меняет себе сам (решение владелицы 30.11.2026). Здесь можно только вернуть собственное имя
+		// тому, кого раньше назвали иначе; прежнее имя, присланное ещё раз, ничего не меняет.
+		display := teamDisplayName(name, u.Name)
+		if display != "" && display != t.DisplayName {
+			c.JSON(http.StatusForbidden, gin.H{"error": "people change their own name", "code": "own_name"})
+			return
+		}
+		// Непустое здесь — прежнее имя: не пишем, иначе вернули бы то, что параллельно уже сняли.
+		if display == "" {
+			updates["display_name"] = ""
+		}
 	}
 	if len(updates) > 0 {
 		// Роль могла поменяться между чтением и записью (передача роли основного админа, выход) —
