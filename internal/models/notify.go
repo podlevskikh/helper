@@ -12,14 +12,17 @@ type PushDevice struct {
 	// Браузер: token — отпечаток адреса подписки (notify.WebToken), остальное — сама подписка. disabled_at у него
 	// заполнен всегда: прежняя версия сервера (выкатка, откат) шлёт всё включённое в Expo, и одна такая строка
 	// срывала бы отправку на все телефоны. Погасшая подписка удаляется.
-	Endpoint   string     `gorm:"type:text" json:"-"`
-	P256dh     string     `json:"-"`
-	Auth       string     `json:"-"`
-	DeviceName string     `json:"device_name,omitempty"`
-	Locale     string     `json:"locale,omitempty"`
-	Timezone   string     `json:"timezone,omitempty"`
-	AppVersion string     `json:"app_version,omitempty"`
-	LastSeenAt time.Time  `json:"last_seen_at"`
+	Endpoint   string    `gorm:"type:text" json:"-"`
+	P256dh     string    `json:"-"`
+	Auth       string    `json:"-"`
+	DeviceName string    `json:"device_name,omitempty"`
+	Locale     string    `json:"locale,omitempty"`
+	Timezone   string    `json:"timezone,omitempty"`
+	AppVersion string    `json:"app_version,omitempty"`
+	LastSeenAt time.Time `json:"last_seen_at"`
+	// SessionID — вход, с которым устройство зарегистрировали: кончился вход — кончились и уведомления на нём
+	// (handlers/sessions.go). Пусто — зарегистрировано до этой версии: действует до явной отвязки.
+	SessionID  string     `gorm:"type:varchar(32);index;not null;default:''" json:"-"`
 	DisabledAt *time.Time `json:"disabled_at,omitempty"` // Expo ответил DeviceNotRegistered
 	CreatedAt  time.Time  `json:"created_at"`
 	UpdatedAt  time.Time  `json:"updated_at"`

@@ -9,7 +9,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const ContextKeyUserID = "user_id"
+const (
+	ContextKeyUserID    = "user_id"
+	ContextKeySessionID = "session_id"
+)
 
 // TokenVersionLookup — текущая версия токенов пользователя (ok=false — пользователя нет).
 // Ставит server.NewRouter; без неё проверка версии пропускается.
@@ -37,6 +40,7 @@ func Auth() gin.HandlerFunc {
 			}
 		}
 		c.Set(ContextKeyUserID, claims.UserID)
+		c.Set(ContextKeySessionID, claims.SessionID)
 		c.Next()
 	}
 }

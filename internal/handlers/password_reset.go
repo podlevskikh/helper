@@ -123,10 +123,10 @@ func (h *AuthHandler) ResetPassword(c *gin.Context) {
 		if err := CancelPendingEmailChanges(tx, reset.UserID, now); err != nil {
 			return err
 		}
-		if err := dropBrowsers(tx, reset.UserID); err != nil {
+		if err := tx.Model(&models.RefreshToken{}).Where("user_id = ? AND revoked_at IS NULL", reset.UserID).Update("revoked_at", now).Error; err != nil {
 			return err
 		}
-		return tx.Model(&models.RefreshToken{}).Where("user_id = ? AND revoked_at IS NULL", reset.UserID).Update("revoked_at", now).Error
+		return dropOtherDevices(tx, reset.UserID, "")
 	})
 	if err != nil {
 		c.JSON(http.StatusGone, gin.H{"error": "link expired or already used"})

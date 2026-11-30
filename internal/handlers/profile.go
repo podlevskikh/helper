@@ -149,12 +149,13 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		if err := CancelPendingEmailChanges(tx, user.ID, now); err != nil {
 			return err
 		}
-		if err := dropBrowsers(tx, user.ID); err != nil {
+		if err := tx.Model(&models.RefreshToken{}).
+			Where("user_id = ? AND revoked_at IS NULL", user.ID).
+			Update("revoked_at", now).Error; err != nil {
 			return err
 		}
-		return tx.Model(&models.RefreshToken{}).
-			Where("user_id = ? AND revoked_at IS NULL", user.ID).
-			Update("revoked_at", now).Error
+		// Остальные входы кончились — и уведомления там; этот продолжается.
+		return dropOtherDevices(tx, user.ID, currentSessionID(c))
 	})
 	if errors.Is(err, errReauthGone) {
 		reauthRequired(c)
@@ -164,7 +165,7 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 		return
 	}
-	access, refresh, err := h.issueTokenPair(user.ID)
+	access, refresh, err := issueTokens(h.db, user.ID, currentSessionID(c))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "token error"})
 		return

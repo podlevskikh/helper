@@ -48,8 +48,11 @@ type refreshRequest struct {
 	Refresh string `json:"refresh" binding:"required"`
 }
 
+// logoutRequest — токен или его отпечаток (SHA-256, hex). Отпечаток телефон хранит после выхода без сети и досылает
+// потом: войти по нему нельзя, только закончить этот вход.
 type logoutRequest struct {
-	Refresh string `json:"refresh" binding:"required"`
+	Refresh     string `json:"refresh"`
+	RefreshHash string `json:"refresh_hash"`
 }
 
 type membershipView struct {
@@ -71,12 +74,23 @@ type authResponse struct {
 
 // --- helpers ---
 
+// issueTokenPair — новый вход.
 func (h *AuthHandler) issueTokenPair(userID uint) (accessToken, rawRefresh string, err error) {
+	return issueTokens(h.db, userID, "")
+}
+
+// issueTokens — пара токенов: новый вход или продолжение входа sessionID.
+func issueTokens(db *gorm.DB, userID uint, sessionID string) (accessToken, rawRefresh string, err error) {
+	if sessionID == "" {
+		if sessionID, err = auth.NewSessionID(); err != nil {
+			return
+		}
+	}
 	var u models.User
-	if err = h.db.Select("id", "token_version").First(&u, userID).Error; err != nil {
+	if err = db.Select("id", "token_version").First(&u, userID).Error; err != nil {
 		return
 	}
-	accessToken, err = auth.GenerateAccessToken(userID, u.TokenVersion)
+	accessToken, err = auth.GenerateAccessToken(userID, u.TokenVersion, sessionID)
 	if err != nil {
 		return
 	}
@@ -88,10 +102,11 @@ func (h *AuthHandler) issueTokenPair(userID uint) (accessToken, rawRefresh strin
 	}
 	rt := models.RefreshToken{
 		UserID:    userID,
+		SessionID: sessionID,
 		TokenHash: tokenHash,
 		ExpiresAt: expiresAt,
 	}
-	err = h.db.Create(&rt).Error
+	err = db.Create(&rt).Error
 	return
 }
 
@@ -263,14 +278,25 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 
 	// Отзываем старый токен условным UPDATE: два одновременных обновления или отзыв всех сессий
 	// (смена пароля, смена почты) в ту же секунду не дадут рабочую пару по уже отозванному токену.
+	// Вместе с выдачей нового: у входа нет мига без действующего токена (по нему живут уведомления).
 	now := time.Now()
-	claim := h.db.Model(&models.RefreshToken{}).Where("id = ? AND revoked_at IS NULL", rt.ID).Update("revoked_at", &now)
-	if claim.Error != nil || claim.RowsAffected != 1 {
+	var access, refresh string
+	err = h.db.Transaction(func(tx *gorm.DB) error {
+		claim := tx.Model(&models.RefreshToken{}).Where("id = ? AND revoked_at IS NULL", rt.ID).Update("revoked_at", &now)
+		if claim.Error != nil {
+			return claim.Error
+		}
+		if claim.RowsAffected != 1 {
+			return errSessionEnded
+		}
+		var err error
+		access, refresh, err = issueTokens(tx, rt.UserID, rt.SessionID)
+		return err
+	})
+	if errors.Is(err, errSessionEnded) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired refresh token"})
 		return
 	}
-
-	access, refresh, err := h.issueTokenPair(rt.UserID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to issue tokens"})
 		return
@@ -280,20 +306,21 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 
 // Logout godoc
 // POST /auth/logout
-// Body: {refresh} — отзывает refresh-токен. Возвращает 204.
+// Body: {refresh | refresh_hash} — заканчивает вход: токен отозван, уведомления на его устройстве кончились. Возвращает 204.
 func (h *AuthHandler) Logout(c *gin.Context) {
 	var req logoutRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	if err := c.ShouldBindJSON(&req); err != nil || (req.Refresh == "" && req.RefreshHash == "") {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "refresh is required"})
 		return
 	}
-
-	hash := auth.HashToken(req.Refresh)
-	now := time.Now()
-	h.db.Model(&models.RefreshToken{}).
-		Where("token_hash = ? AND revoked_at IS NULL", hash).
-		Update("revoked_at", &now)
-
+	hash := req.RefreshHash
+	if req.Refresh != "" {
+		hash = auth.HashToken(req.Refresh)
+	}
+	if err := h.db.Transaction(func(tx *gorm.DB) error { return endSession(tx, hash, time.Now()) }); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
+		return
+	}
 	c.Status(http.StatusNoContent)
 }
 
