@@ -125,8 +125,13 @@ type RoutineDayDecision struct {
 	UserID     *uint      `json:"user_id,omitempty"`
 	TargetDate *time.Time `gorm:"type:date;index" json:"target_date,omitempty"` // для move
 	DecidedBy  uint       `json:"decided_by"`
-	CreatedAt  time.Time  `json:"created_at"`
-	UpdatedAt  time.Time  `json:"updated_at"`
+	// «Каждые N дней» до переноса: передумали — отсчёт возвращается.
+	PrevAnchor *time.Time `gorm:"type:date" json:"-"`
+	// Задача дня, какой она была до «не делать» и переноса (блюда, порции, отметки): передумали — возвращается она же.
+	// JSON строк таблиц, см. routines.Stash.
+	Kept      string    `gorm:"type:text" json:"-"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // TaskDish — блюдо задачи-приёма пищи на день: номер и тип из регулярной задачи, выбранный рецепт и
