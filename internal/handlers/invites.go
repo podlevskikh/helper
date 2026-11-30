@@ -406,8 +406,10 @@ func (h *InviteHandler) AcceptInvite(c *gin.Context) {
 		}
 
 		var err error
-		joined, err = joinHome(tx, &invite, user.ID)
-		return err
+		if joined, err = joinHome(tx, &invite, user.ID); err != nil || joined {
+			return err
+		}
+		return reopenInvite(tx, &invite)
 	})
 	if errors.Is(err, errInviteGone) {
 		inviteError(c, http.StatusGone, "invite_used", "invite expired or already used")
@@ -473,8 +475,10 @@ func (h *InviteHandler) JoinInvite(c *gin.Context) {
 				return err
 			}
 			var err error
-			joined, err = joinHome(tx, &invite, user.ID)
-			return err
+			if joined, err = joinHome(tx, &invite, user.ID); err != nil || joined {
+				return err
+			}
+			return reopenInvite(tx, &invite)
 		})
 		if errors.Is(err, errInviteGone) {
 			inviteError(c, http.StatusGone, "invite_used", "invite expired or already used")
@@ -517,6 +521,12 @@ func claimInvite(tx *gorm.DB, invite *models.Invite) error {
 	}
 	// Роль и имя админ мог поправить, пока человек заполнял форму, — берём то, что в базе сейчас.
 	return tx.First(invite, invite.ID).Error
+}
+
+// reopenInvite — человек и так в доме: забранное в этой транзакции приглашение снова ждёт того, кого звали.
+func reopenInvite(tx *gorm.DB, invite *models.Invite) error {
+	invite.Status = models.InvitePending
+	return tx.Model(&models.Invite{}).Where("id = ?", invite.ID).Update("status", models.InvitePending).Error
 }
 
 // joinHome — человек вступает в дом по приглашению (уже забранному claimInvite).

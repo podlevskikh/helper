@@ -92,9 +92,18 @@ func (h *HelperHandler) mergeChildcareTasks(c *gin.Context, schedule *models.Dai
 	}
 }
 
+// isPast — день уже прошёл: задачи задним числом не собираем, показываем только то, что было.
+// Сутки запаса — телефон может быть западнее дома, и у него «вчера» по дому ещё сегодня.
+func (h *HelperHandler) isPast(c *gin.Context, date time.Time) bool {
+	return date.Before(clock.OrgToday(h.db, h.orgID(c)).AddDate(0, 0, -1))
+}
+
 // withRecurring добавляет в день повторяющиеся и регулярные задачи («Ритм дома») и, если что-то
 // создано, перечитывает задачи дня (с категориями и фильтром помощника).
 func (h *HelperHandler) withRecurring(c *gin.Context, schedule *models.DailySchedule, date time.Time) {
+	if h.isPast(c, date) {
+		return
+	}
 	a := materializeRecurring(h.db, h.orgID(c), schedule, date)
 	b := routines.MaterializeDay(h.db, h.orgID(c), schedule, date)
 	if !a && !b {
@@ -207,7 +216,7 @@ func (h *HelperHandler) GetScheduleByDate(c *gin.Context) {
 		h.orgDB(c).Model(&models.ChildcareSchedule{}).
 			Where("date >= ? AND date < ?", utcDate, utcDate.AddDate(0, 0, 1)).
 			Count(&ccCount)
-		if ccCount == 0 && len(recurringFor(h.db, h.orgID(c), date)) == 0 && !routines.HasAny(h.db, h.orgID(c)) {
+		if ccCount == 0 && (h.isPast(c, date) || len(recurringFor(h.db, h.orgID(c), date)) == 0 && !routines.HasAny(h.db, h.orgID(c))) {
 			c.JSON(http.StatusOK, gin.H{"message": "No schedule for this date", "tasks": []models.ScheduleTask{}, "day_off": h.myDayOff(c, date)})
 			return
 		}

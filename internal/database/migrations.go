@@ -74,10 +74,9 @@ func dataMigrations(st migrationsState) []dataMigration {
 				AND NOT EXISTS (SELECT 1 FROM email_changes e WHERE e.user_id = users.id AND e.confirmed_at IS NOT NULL)`).Error
 		}},
 		// Имя в команде — только то, что админ дал в карточке. Раньше при вступлении туда копировалось имя из
-		// приглашения, и смена своего имени до команды не доходила. Снимаем совпавшее с именем аккаунта и то,
-		// что скопировано из приглашения, принятого этим человеком (те же секунды, тот же дом, то же имя), если
-		// он потом менял свой аккаунт. Не менял — имена различались с самого начала («Бабушка» и «Галина»):
-		// это выбор админа, как и переименования в карточке, — остаются. updated_at не трогаем.
+		// приглашения, и смена своего имени до команды не доходила. Снимаем только совпавшее с именем аккаунта.
+		// Различаются — не узнать, скопировано оно или выбрано админом («Бабушка» и «Галина»; users.updated_at
+		// меняют и язык, и пароль), а стёртое не вернуть: такое админ очищает в карточке сам. updated_at не трогаем.
 		{id: "2026-11-team-names-own", run: clearInviteTeamNames},
 	}
 }
@@ -277,9 +276,5 @@ func DedupeRoutineTasks(db *gorm.DB, since time.Time) (int, error) {
 
 func clearInviteTeamNames(tx *gorm.DB) error {
 	return tx.Exec(`UPDATE memberships m SET display_name = '' FROM users u
-		WHERE u.id = m.user_id AND m.display_name <> '' AND TRIM(u.name) <> ''
-		AND (m.display_name = TRIM(u.name) OR EXISTS (
-			SELECT 1 FROM invites i WHERE i.organization_id = m.organization_id AND i.status = 'accepted' AND i.name = m.display_name
-			AND u.updated_at > i.updated_at + interval '1 second'
-			AND (ABS(EXTRACT(EPOCH FROM m.created_at - i.updated_at)) < 5 OR ABS(EXTRACT(EPOCH FROM m.updated_at - i.updated_at)) < 5)))`).Error
+		WHERE u.id = m.user_id AND m.display_name <> '' AND m.display_name = TRIM(u.name)`).Error
 }

@@ -312,17 +312,39 @@ func takeOver(tx *gorm.DB, userID uint, passwordHash string, p proof) error {
 // а имя, полученное от Apple, приглашение не заменяет.
 // Приглашение уже забрано claimInvite — он идёт первым в транзакции, чтобы дом блокировался раньше строк аккаунта
 // (тот же порядок у удаления аккаунта). joined=false — человек и так в доме.
-func joinInvite(tx *gorm.DB, invite *models.Invite, userID uint, p proof) (joined bool, err error) {
+// Кто уже в доме, приглашение не тратит (INV-12).
+func joinInvite(tx *gorm.DB, invite *models.Invite, user *models.User, p proof) (joined bool, err error) {
+	if !inviteFits(invite, user, p) {
+		return false, errInviteOtherEmail
+	}
 	joinAs := *invite
+	if p.Provider == social.Apple && p.Name != "" {
+		joinAs.Name = ""
+	}
+	if joined, err = joinHome(tx, &joinAs, user.ID); err != nil {
+		return false, err
+	}
+	if !joined {
+		return false, reopenInvite(tx, invite)
+	}
 	if p.Provider == social.Apple {
 		if err := tx.Model(&models.Invite{}).Where("id = ?", invite.ID).Updates(map[string]any{"email": "", "name": ""}).Error; err != nil {
 			return false, err
 		}
-		if p.Name != "" {
-			joinAs.Name = ""
-		}
 	}
-	return joinHome(tx, &joinAs, userID)
+	return true, nil
+}
+
+var errInviteOtherEmail = errors.New("invite for another email")
+
+// inviteFits — приглашение на почту принимает только её хозяин, как в JoinInvite. Скрытая почта Apple с ней
+// не совпадёт никогда: помощнику и модератору верим ссылке, админу — нет.
+func inviteFits(invite *models.Invite, user *models.User, p proof) bool {
+	if invite.Email == "" || strings.EqualFold(invite.Email, user.Email) || p.Trusted && strings.EqualFold(invite.Email, p.Email) {
+		return true
+	}
+	relay := p.Provider == social.Apple && (appleRelay(p.Email) || appleRelay(user.Email))
+	return relay && invite.Role != models.RoleAdmin
 }
 
 func providerTitle(p string) string {
@@ -431,7 +453,7 @@ func shutOut(tx *gorm.DB, userID uint) error {
 		return err
 	}
 	// Неиспользованные приглашения: иначе по своей ссылке он вернулся бы в дом позже.
-	if err := tx.Model(&models.Invite{}).Where("invited_by = ? AND status = ?", userID, models.InvitePending).
+	if err := tx.Model(&models.Invite{}).Where("(invited_by = ? OR role_set_by = ?) AND status = ?", userID, userID, models.InvitePending).
 		Update("status", models.InviteRevoked).Error; err != nil {
 		return err
 	}
@@ -470,7 +492,7 @@ func (h *AuthHandler) finish(c *gin.Context, userID uint, p proof, invite *model
 			return nil
 		}
 		var err error
-		joined, err = joinInvite(tx, invite, userID, p)
+		joined, err = joinInvite(tx, invite, &user, p)
 		return err
 	})
 	if h.signInFailed(c, err) {
@@ -491,6 +513,8 @@ func (h *AuthHandler) signInFailed(c *gin.Context, err error) bool {
 		return false
 	case errors.Is(err, errInviteGone):
 		inviteError(c, http.StatusGone, "invite_used", "invite expired or already used")
+	case errors.Is(err, errInviteOtherEmail):
+		inviteError(c, http.StatusForbidden, "invite_other_email", "this invite is for another email")
 	case errors.Is(err, errTicketGone):
 		ticketExpired(c)
 	case errors.As(err, &pg) && pg.Code == "23505":
@@ -649,7 +673,7 @@ func (h *AuthHandler) signUp(c *gin.Context, p proof, invite *models.Invite, nam
 		}
 		var err error
 		if invite != nil {
-			joined, err = joinInvite(tx, invite, user.ID, p)
+			joined, err = joinInvite(tx, invite, &user, p)
 			return err
 		}
 		org, err = createHome(tx, user.ID, orgName, timezone)
