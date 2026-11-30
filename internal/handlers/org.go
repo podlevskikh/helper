@@ -229,10 +229,18 @@ func (h *OrgHandler) DeleteTaskCategory(c *gin.Context) {
 		return
 	}
 
-	// Обнуляем task_category_id у задач этой категории
-	h.db.Exec("UPDATE schedule_tasks SET task_category_id = NULL WHERE task_category_id = ? AND organization_id = ?", cat.ID, m.OrganizationID)
-
-	if err := h.db.Delete(&cat).Error; err != nil {
+	// Отвязываем всё, что стоит в этой категории: задачи дней, старые повторения и регулярные задачи
+	// (без этого регулярная задача пропадала из новых дней). Всё или ничего.
+	err := h.db.Transaction(func(tx *gorm.DB) error {
+		for _, table := range []string{"schedule_tasks", "recurring_tasks", "routines"} {
+			if err := tx.Exec("UPDATE "+table+" SET task_category_id = NULL WHERE task_category_id = ? AND organization_id = ?",
+				cat.ID, m.OrganizationID).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Delete(&cat).Error
+	})
+	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
