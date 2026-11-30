@@ -218,17 +218,16 @@ func (h *AdminHandler) refreshRoutine(orgID, routineID uint) {
 	// Еда на два раза, которой по новым правилам в этот день нет, — партия отменяется; остальные держатся.
 	var r models.Routine
 	if h.db.First(&r, routineID).Error == nil {
-		h.cancelBatches(orgID, routineID, func(t models.ScheduleTask, date time.Time) bool { return !routines.Stands(r, date, t.Time) })
+		// Правка уже сохранена; не отменилось — эти дни останутся как были (ClearFuture их не трогает).
+		if err := batches.CancelRoutine(h.db, orgID, routineID, func(t models.ScheduleTask, date time.Time) bool {
+			return !routines.Stands(r, date, t.Time)
+		}); err != nil {
+			log.Printf("batches: routine %d: %v", routineID, err)
+		}
 	}
 	routines.DropStash(h.db, routineID)
 	_ = routines.ClearFuture(h.db, orgID, routineID)
 	routines.EnsureDays(h.db, orgID, routines.Days)
-}
-
-func (h *AdminHandler) cancelBatches(orgID, routineID uint, match func(t models.ScheduleTask, date time.Time) bool) {
-	if err := batches.CancelRoutine(h.db, orgID, routineID, match); err != nil {
-		log.Printf("batches: routine %d: %v", routineID, err)
-	}
 }
 
 func saveParts(tx *gorm.DB, id uint, dishes []models.RoutineDish, items []models.RoutineChecklistItem) error {
@@ -362,7 +361,10 @@ func (h *AdminHandler) DeleteRoutine(c *gin.Context) {
 	if !ok {
 		return
 	}
-	h.cancelBatches(r.OrganizationID, r.ID, func(models.ScheduleTask, time.Time) bool { return true })
+	if err := batches.CancelRoutine(h.db, r.OrganizationID, r.ID, func(models.ScheduleTask, time.Time) bool { return true }); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
 	_ = routines.ClearFuture(h.db, r.OrganizationID, r.ID)
 	err := h.db.Transaction(func(tx *gorm.DB) error {
 		for _, m := range []any{&models.RoutineDish{}, &models.RoutineChecklistItem{}, &models.RoutineSkip{}, &models.RoutineDayDecision{}} {
@@ -704,11 +706,14 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 	everyN := r.RepeatKind == models.RepeatEveryN
 	stays := in.Action == models.DecisionMe || in.Action == models.DecisionUser
 	anchorMoved := false
-	// «Не делать» — до слепка задачи: вернётся она уже со своим блюдом, а партия «на два раза» отменена.
-	if in.Action == models.DecisionSkip {
-		h.cancelBatches(orgID, r.ID, func(_ models.ScheduleTask, d time.Time) bool { return d.Equal(date) })
-	}
 	err := h.db.Transaction(func(tx *gorm.DB) error {
+		// «Не делать» — до слепка задачи: вернётся она уже со своим блюдом, а партия «на два раза» отменена.
+		// Не отменилась — нет и решения: иначе в слепке осталось бы чужое блюдо.
+		if in.Action == models.DecisionSkip {
+			if err := batches.CancelRoutine(tx, orgID, r.ID, func(_ models.ScheduleTask, d time.Time) bool { return d.Equal(date) }); err != nil {
+				return err
+			}
+		}
 		if err := routines.LockDay(tx, orgID, date); err != nil {
 			return err
 		}

@@ -308,6 +308,19 @@ func TestTwiceSwapAndRemove(t *testing.T) {
 	s.must("POST", fmt.Sprintf("/tasks/%d/swap/undo", wed.ID), map[string]any{"recipe_id": fish})
 	s.wantDishes("вернули", wed.ID, "Курица")
 
+	// Замена, поверх которой встало готовое: «Вернуть» не добавляет второе блюдо; отменили готовое — замена на месте.
+	s.swap(wed.ID, chicken, fish)
+	s.set(mon.ID, beef, wed.ID)
+	if r := s.api(s.o, "POST", fmt.Sprintf("/tasks/%d/swap/undo", wed.ID), map[string]any{"recipe_id": fish}); r["_code"] != 404 || r["code"] != "no_swap" {
+		t.Errorf("вернуть под готовым: %v", r)
+	}
+	s.wantDishes("под готовым", wed.ID, "Говядина")
+	s.want2("партия держится", wed.ID, "4=2+2 planned")
+	s.cancel(s.batch(wed.ID)["id"])
+	s.wantDishes("замена на месте", wed.ID, "Рыба")
+	s.must("POST", fmt.Sprintf("/tasks/%d/swap/undo", wed.ID), map[string]any{"recipe_id": fish})
+	s.wantDishes("вернули исходное", wed.ID, "Курица")
+
 	// Заменили второе на то, что там и стояло.
 	s.set(mon.ID, beef, wed.ID)
 	s.swap(wed.ID, beef, chicken)
@@ -681,6 +694,25 @@ func TestTwiceDayOff(t *testing.T) {
 		t.Errorf("передали: %v", got.AssignedToUserID)
 	}
 	e.want2("партия держится", sun.ID, "4=2+2 planned")
+	// Партия не отменилась — нет и решения: ужин и вторая часть на месте.
+	fail := fmt.Sprintf("twice_fail_%d", e.o.Org)
+	e.db.Exec("CREATE FUNCTION " + fail + "() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'нельзя'; END $$")
+	e.db.Exec(fmt.Sprintf("CREATE TRIGGER %s BEFORE UPDATE ON batches FOR EACH ROW WHEN (NEW.organization_id = %d AND NEW.state = 'cancelled') EXECUTE FUNCTION %s()",
+		fail, e.o.Org, fail))
+	if r := e.api(e.o, "PUT", fmt.Sprintf("/routines/%.0f/day-decision", rid), map[string]any{"date": "2026-11-22", "action": "skip"}); r["_code"] != 500 {
+		t.Errorf("партия не отменилась: %v", r)
+	}
+	if r := e.api(e.o, "DELETE", fmt.Sprintf("/routines/%.0f", rid), nil); r["_code"] != 500 {
+		t.Errorf("удаление без отмены партии: %v", r)
+	}
+	e.db.Exec("DROP TRIGGER " + fail + " ON batches")
+	e.db.Exec("DROP FUNCTION " + fail + "()")
+	e.want2("ничего не поменялось", sun.ID, "4=2+2 planned")
+	var kept models.RoutineDayDecision
+	e.db.Where("routine_id = ? AND date = ?", uint(rid), mustDay("2026-11-22")).First(&kept)
+	if kept.Action != models.DecisionUser {
+		t.Errorf("решение: %+v", kept)
+	}
 	dec("skip", nil)
 	e.want2("не делать", sat.ID, "нет")
 	if l := e.dayTasks(e.o, "2026-11-22"); len(l) != 0 {

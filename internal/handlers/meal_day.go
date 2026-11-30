@@ -113,21 +113,36 @@ func syncBatches(tx *gorm.DB, orgID uint) error {
 	return batches.SyncTx(tx, orgID)
 }
 
+// errDishGone — пока ждали очереди, блюда в еде не стало (поставили готовое, заменили).
+var errDishGone = errors.New("the dish is not in this meal")
+
 // beforeReplace — блюдо from сейчас заменят: если оно на два раза, партия отменяется. Отвечает, какое блюдо теперь
-// на этом месте (0 — никакого), и перечитывает блюда задачи.
+// на этом месте (0 — никакого). Под блокировкой перечитывает блюда задачи: нет блюда — errDishGone.
 func beforeReplace(tx *gorm.DB, task *models.ScheduleTask, from uint) (uint, error) {
 	if err := batches.Lock(tx, task.OrganizationID); err != nil {
 		return from, err
+	}
+	reload := func() error {
+		var fresh models.ScheduleTask
+		if err := tx.Preload("Recipes").Preload("Recipe").First(&fresh, task.ID).Error; err != nil {
+			return err
+		}
+		*task = fresh
+		return nil
+	}
+	if err := reload(); err != nil {
+		return from, err
+	}
+	if !hasDish(task, from) {
+		return from, errDishGone
 	}
 	now, changed, err := batches.BeforeReplace(tx, task.ID, from)
 	if err != nil || !changed {
 		return now, err
 	}
-	var fresh models.ScheduleTask
-	if err := tx.Preload("Recipes").Preload("Recipe").First(&fresh, task.ID).Error; err != nil {
+	if err := reload(); err != nil {
 		return now, err
 	}
-	*task = fresh
 	if now != 0 && !hasDish(task, now) {
 		now = 0
 	}
@@ -204,6 +219,10 @@ func (h *AdminHandler) SwapTaskRecipe(c *gin.Context) {
 		}
 		return tx.Create(&sw).Error
 	})
+	if errors.Is(err, errDishGone) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "not_in_meal"})
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -255,6 +274,10 @@ func (h *AdminHandler) UndoTaskSwap(c *gin.Context) {
 		}
 		return tx.Delete(&sw).Error
 	})
+	if errors.Is(err, errDishGone) { // поверх замены стоит готовое: сначала отменяют его
+		c.JSON(http.StatusNotFound, gin.H{"error": "no swap for this dish", "code": "no_swap"})
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
