@@ -330,6 +330,11 @@ try:
     # Смоук не должен зависеть от дня недели: снимаем выходные (CAL-кейсы проверяют их отдельно).
     s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{uidH}/schedule-settings", {"days_off": [], "holiday_country": "-"}, tokA, orgA)
     expect("CAL-04 помощник без выходных (смоук в любой день)", s, 200)
+    s, js, _ = call("GET", f"/orgs/{orgA}/members/{uidH}/day-history", None, tokA, orgA)
+    expect("CAL-07 история дней: смена графика в журнале", s, 200)
+    check("CAL-07 смена выходных в журнале", any(e.get("kind") == "days_off" for e in (js or {}).get("events", [])))
+    s, _, _ = call("GET", f"/orgs/{orgA}/former-members", None, tokA, orgA)
+    expect("CAL-11 ушедшие", s, 200)
     s, _, _ = call("POST", f"/invites/{inv.get('token')}/accept", {"name": "ещё раз", "password": PW, "email": email("h")})
     expect("INV-05 повторное принятие", s, 410)
     s, js, _ = call("POST", f"/orgs/{orgA}/invites", {"role": "helper", "name": "Smoke Мария"}, tokA, orgA)
@@ -355,6 +360,8 @@ try:
     check("INV-17 своё новое имя видно команде", "Smoke Новое имя" in [m.get("name") for m in js or []], f"({s})")
     s, _, _ = call("POST", f"/invites/{inv2.get('token')}/join", {}, tokH)
     expect("INV-10 второй раз по ссылке нельзя", s, 410)
+    s, js, _ = call("GET", f"/invites/{inv2.get('token')}")
+    check("INV-30 ссылка говорит, что с ней, без имён", s == 410 and js == {"error": "invite expired or already used", "code": "invite_used", "reason": "used"}, f"({s} {js})")
     s, js, _ = call("GET", f"/orgs/{orgA}/invites", token=tokA, org=orgA)
     check("INV-15 никого больше не ждём", s == 200 and js == [], f"({s} {js})")
     s, _, _ = call("POST", f"/orgs/{orgA}/leave", {}, tokJ, orgA)
@@ -418,30 +425,80 @@ try:
     check("RT-07 на паузе — задачи нет в дне", s == 200 and all(t.get("title") != "Smoke обед" for t in (js or {}).get("tasks", [])), f"({s})")
     s, _, _ = call("DELETE", f"/admin/api/routines/{rid}", None, tokA, orgA)
     expect("RT-07 удалить регулярную задачу", s, 200)
+    s, js, _ = call("POST", f"/orgs/{orgA}/task-categories", {"name": "Smoke машина"}, tokA, orgA)
+    expect("RT-31 своя категория", s, 201)
+    cid = (js or {}).get("id")
+    s, js, _ = call("POST", "/admin/api/routines", {"kind": "other", "title": "Smoke мойка", "repeat_kind": "weekdays",
+                                                    "weekdays": [1, 2, 3, 4, 5, 6, 7], "start_date": today, "time_mode": "any",
+                                                    "assigned_to_user_id": uidH, "task_category_id": cid}, tokA, orgA)
+    check("RT-31 регулярная задача в своей категории", s == 201 and (js or {}).get("task_category_id") == cid, f"({s} {js})")
+    rid = (js or {}).get("id")
+    s, _, _ = call("DELETE", f"/orgs/{orgA}/task-categories/{cid}", None, tokA, orgA)
+    expect("RT-31 удалить категорию", s, 204)
+    for on in (False, True):
+        call("PATCH", f"/admin/api/routines/{rid}/active", {"active": on}, tokA, orgA)
+    s, js, _ = call("GET", "/helper/api/schedule/today", token=tokA, org=orgA)
+    wash = next((t for t in (js or {}).get("tasks", []) if t.get("title") == "Smoke мойка"), {})
+    check("RT-31 категорию удалили — задача в дне, в системной категории",
+          s == 200 and (wash.get("task_category") or {}).get("system_key") == "custom", f"({s} {wash})")
+    call("DELETE", f"/admin/api/routines/{rid}", None, tokA, orgA)
 
     section("Покупки")
-    s, js, _ = call("POST", "/helper/api/shopping-lists", {}, tokH, orgA)
-    expect("SHOP-01 черновик списка", s, 201)
-    lid = (js or {}).get("id")
-    for it in ("молоко", "хлеб"):
-        s, _, _ = call("POST", f"/helper/api/shopping-lists/{lid}/items", {"item": it}, tokH, orgA)
-        expect(f"SHOP-01 пункт «{it}»", s, 201)
-    s, _, _ = call("POST", f"/helper/api/shopping-lists/{lid}/send", {}, tokH, orgA)
-    expect("SHOP-01 отправить нанимателю", s, 200)
-    s, js, _ = call("GET", f"/helper/api/shopping-lists/{lid}", token=tokA, org=orgA)
-    items = (js or {}).get("items") or []
-    check("SHOP-02 наниматель видит отправленный список", s == 200 and (js or {}).get("status") == "open" and len(items) == 2,
-          f"({s} {(js or {}).get('status')} {len(items)})")
-    if items:
-        s, _, _ = call("PATCH", f"/helper/api/shopping-lists/{lid}/items/{items[0]['id']}", {"purchased": True}, tokA, orgA)
-        expect("SHOP-02 «в корзине»", s, 200)
-    s, _, _ = call("POST", f"/helper/api/shopping-lists/{lid}/close", {}, tokA, orgA)
-    expect("SHOP-04 закрыть список", s, 200)
-    s, js, _ = call("GET", "/helper/api/shopping-lists", token=tokA, org=orgA)
+    shop = "/helper/api/shopping"
+    op = lambda: str(uuid.uuid4())
+    s, js, _ = call("GET", shop, token=tokH, org=orgA)
+    check("SHOP-22 живой список пуст", s == 200 and (js or {}).get("items") == [] and (js or {}).get("trip") is None, f"({s} {js})")
+    cid = op()
+    s, milk, _ = call("POST", f"{shop}/items", {"client_id": cid, "item": "Молоко", "quantity": "1 л"}, tokH, orgA)
+    expect("SHOP-22 помощник добавил", s, 201)
+    s, js, _ = call("POST", f"{shop}/items", {"client_id": cid, "item": "Молоко", "quantity": "1 л"}, tokH, orgA)
+    check("SHOP-22 повтор client_id не создаёт второй", s == 200 and (js or {}).get("id") == (milk or {}).get("id"), f"({s})")
+    s, _, _ = call("POST", f"{shop}/items", {"client_id": op(), "item": "молоко", "quantity": "2 l"}, tokA, orgA)
+    expect("SHOP-22 такой уже есть", s, 409)
+    s, js, _ = call("POST", f"{shop}/items", {"client_id": op(), "item": "молоко", "quantity": "2 l", "merge": True}, tokA, orgA)
+    check("SHOP-22 количества складываются", s == 200 and (js or {}).get("parts") == [{"amount": 3, "unit": "л"}], f"({s} {js})")
+    s, bread, _ = call("POST", f"{shop}/items", {"client_id": op(), "item": "Хлеб"}, tokA, orgA)
+    expect("SHOP-22 хлеб", s, 201)
+    mid, bid = (milk or {}).get("id"), (bread or {}).get("id")
+    s, js, _ = call("PATCH", f"{shop}/items/{bid}", {"quantity": "2 шт"}, tokH, orgA)
+    check("SHOP-22 правка", s == 200 and (js or {}).get("quantity") == "2 шт" and (js or {}).get("item") == "Хлеб", f"({s} {js})")
+    tick = {"op_id": op(), "done": True, "at": datetime.now(timezone.utc).isoformat()}
+    s, _, _ = call("POST", f"{shop}/items/{mid}/tick", tick, tokA, orgA)
+    expect("SHOP-24 отметка", s, 200)
+    s, _, _ = call("POST", f"{shop}/items/{mid}/tick", tick, tokA, orgA)
+    expect("SHOP-24 повтор op_id", s, 200)
+    s, js, _ = call("POST", f"{shop}/items/{mid}/tick", {"op_id": op(), "done": True}, tokH, orgA)
+    check("SHOP-24 второй отмечает — кто первый", s == 409 and (js or {}).get("by_name"), f"({s} {js})")
+    s, _, _ = call("DELETE", f"{shop}/items/{mid}", None, tokH, orgA)
+    expect("SHOP-24 из чужой корзины не удаляется", s, 409)
+    s, js, _ = call("GET", shop, token=tokA, org=orgA)
+    check("SHOP-24 поход идёт, купленное внизу", s == 200 and (js or {}).get("trip") and [i["purchased"] for i in js["items"]] == [False, True], f"({s})")
+    # Сборки 3–5 и открытые вкладки.
+    s, js, _ = call("GET", "/helper/api/shopping-lists", token=tokH, org=orgA)
     lists = js if isinstance(js, list) else []
-    carried = [l for l in lists if l.get("parent_list_id") == lid]
-    check("SHOP-04 некупленное — в новом списке", len(carried) == 1 and carried[0].get("total") == 1,
-          f"({[(l.get('id'), l.get('parent_list_id'), l.get('total')) for l in lists]})")
+    check("SHOP-31 старым приложениям — одна открытая запись", s == 200 and len(lists) == 1 and lists[0].get("total") == 2, f"({s} {js})")
+    lid = lists[0]["id"] if lists else 0
+    s, _, _ = call("POST", f"/helper/api/shopping-lists/{lid}/send", {}, tokH, orgA)
+    expect("SHOP-31 «отправить» ничего не делает", s, 200)
+    s, js, _ = call("POST", f"/helper/api/shopping-lists/{lid}/items", {"item": "сыр"}, tokH, orgA)
+    expect("SHOP-31 пункт из старого приложения", s, 201)
+    s, js, _ = call("DELETE", f"/helper/api/shopping-lists/{lid}", None, tokA, orgA)
+    expect("SHOP-31 живой список не удаляется", s, 409)
+    s, f, _ = call("POST", f"{shop}/finish", {"op_id": op()}, tokA, orgA)
+    check("SHOP-24 «Закончить»", s == 200 and (f or {}).get("bought") == 1 and (f or {}).get("total") == 3 and f.get("trip_id"), f"({s} {f})")
+    s, js, _ = call("GET", f"{shop}/history", token=tokH, org=orgA)
+    rows = js if isinstance(js, list) else []
+    check("SHOP-24 история", s == 200 and len(rows) == 1 and rows[0].get("names") == ["Молоко"], f"({s} {js})")
+    s, js, _ = call("GET", f"{shop}/history/{(f or {}).get('trip_id')}", token=tokH, org=orgA)
+    check("SHOP-24 поход в истории", s == 200 and len((js or {}).get("other", [])) == 1 and len(js.get("left", [])) == 2, f"({s} {js})")
+    s, js, _ = call("GET", f"{shop}/menu?days=3", token=tokH, org=orgA)
+    check("SHOP-28 взять из меню: три дня", s == 200 and len((js or {}).get("days", [])) == 3 and "add" in js and "pantry" in js, f"({s})")
+    s, js, _ = call("POST", f"{shop}/menu", {"days": 3, "op_id": op()}, tokH, orgA)
+    check("SHOP-28 добавить дни", s == 200 and isinstance((js or {}).get("added_days"), list), f"({s} {js})")
+    s, js, _ = call("POST", f"{shop}/pantry", {"item": "Соль"}, tokH, orgA)
+    check("SHOP-30 «+ Соль»", s == 200 and (js or {}).get("item", "").lower().startswith("соль"), f"({s} {js})")
+    s, _, _ = call("DELETE", f"{shop}/items/{bid}", None, tokH, orgA)
+    expect("SHOP-22 удалить", s, 204)
 
     section("Загрузка рецептов")
     call("POST", "/admin/api/recipes", {"name": "Smoke импорт", "ingredients": "Рис — 80 г", "family_member": "all",
@@ -558,6 +615,10 @@ try:
     check("ROLE-11 админ меняет роль помощника", s == 200 and (js or {}).get("role") == "manager", f"({s} {js})")
     s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{helperId}", {"role": "helper"}, tokAdm, orgA)
     expect("ROLE-11 роль вернули", s, 200)
+    s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{helperId}", {"name": "Не своё имя"}, tokAdm, orgA)
+    expect("INV-31 чужое имя не поменять", s, 403)
+    s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{helperId}", {"name": ""}, tokAdm, orgA)
+    expect("INV-31 вернуть собственное имя можно", s, 200)
     s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{helperId}", {"role": "owner"}, tokAdm, orgA)
     expect("ROLE-11 роль owner не выдаётся", s, 400)
     # LANG-03: сервер принимает все языки приложения и отвергает незнакомые
@@ -715,6 +776,11 @@ try:
         print("  · PWD-01 полный сценарий пропущен: нужен --mail-log")
 
     section("Удаление аккаунтов")
+    tokA = created["a"][0]
+    s, js, _ = call("GET", "/auth/me/homes", token=tokA)
+    check("DEL-10 свои дома и люди в них", s == 200 and any(h["org_id"] == orgA and h["members"] >= 1 for h in js["homes"]), f"({s} {js})")
+    s, js, _ = call("DELETE", "/auth/me", {"password": created["a"][1], "homes": []}, tokA)
+    check("DEL-10 без решения про дом ничего не удаляется", s == 409 and js["homes"][0]["org_id"] == orgA, f"({s} {js})")
     s, _, _ = call("DELETE", "/auth/me", {"password": "wrong-pass"}, tokH)
     expect("DEL-03 неверный пароль при удалении", s, 403)
     ownTok = created["a"][0]

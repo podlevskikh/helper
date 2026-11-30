@@ -2,14 +2,13 @@ package menu
 
 import (
 	"encoding/json"
-	"math"
-	"sort"
 	"strings"
 	"time"
 
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/quantity"
 )
 
 // Source — для какого блюда нужен продукт: задача-приём пищи, рецепт, день, порции.
@@ -73,13 +72,28 @@ type Day struct {
 	Meals []DayMeal `json:"meals"`
 }
 
-// Need — продукт в сумме за дни.
+// Need — продукт блюда на одну порцию.
 type Need struct {
-	Name     string
-	Amount   float64 // уже округлено для покупки; 0 — без количества
-	Unit     string
-	Category string
-	Sources  []Source
+	Name   string
+	Amount float64 // 0 — без количества
+	Unit   string
+	Raw    string // как в рецепте: «100 г»
+	Pantry bool   // по словам «обычно есть дома»
+}
+
+// Dish — блюдо приёма пищи и сколько порций готовить.
+type Dish struct {
+	Recipe   models.Recipe
+	Servings int
+}
+
+// Dishes — блюда приёма пищи.
+func (m DayMeal) Dishes() []Dish {
+	out := make([]Dish, 0, len(m.recipes))
+	for _, r := range m.recipes {
+		out = append(out, Dish{Recipe: r, Servings: m.servingsOf(r.ID)})
+	}
+	return out
 }
 
 // MealLabel: «Обед - all» → «Обед».
@@ -176,249 +190,70 @@ func Menu(db *gorm.DB, orgID uint, from, to time.Time, now time.Time) ([]Day, er
 	return days, nil
 }
 
-// Needs складывает ингредиенты всех непрошедших приёмов пищи. Возвращает продукты для списка
-// (по отделам, внутри — по алфавиту) и «обычно есть дома» (без повторов).
-func Needs(days []Day) ([]Need, []string) {
-	acc := map[string]*Need{}
-	order := []string{}
-	pantrySeen := map[string]bool{}
-	pantry := []string{}
-	raw := map[string]float64{}
-	for _, d := range days {
-		for _, m := range d.Meals {
-			if m.Passed {
+// DishNeeds — продукты рецепта на одну порцию (воду не покупаем). Рецепт записан на r.Servings порций — делим.
+// Повторы одного продукта в одной единице складываются; «1 л + 2 уп.» — две строки.
+func DishNeeds(r models.Recipe) []Need {
+	out := []Need{}
+	at := map[string]int{}
+	base := float64(recipeBase(r))
+	for _, ing := range Parse(r.Ingredients) {
+		if Key(ing.Name) == "" || Skip(ing.Name) {
+			continue
+		}
+		parts := Parts(ing.Raw)
+		if len(parts) == 0 {
+			parts = []quantity.Part{{}}
+		}
+		for _, p := range parts {
+			k := Key(ing.Name) + "|" + p.Unit
+			if i, ok := at[k]; ok {
+				out[i].Amount += p.Amount / base
 				continue
 			}
-			for _, r := range m.recipes {
-				for _, ing := range Parse(r.Ingredients) {
-					if Skip(ing.Name) {
-						continue
-					}
-					if Pantry(ing.Name) {
-						k := Key(ing.Name)
-						if !pantrySeen[k] {
-							pantrySeen[k] = true
-							pantry = append(pantry, ing.Name)
-						}
-						continue
-					}
-					key := Key(ing.Name) + "|" + ing.Unit
-					n, ok := acc[key]
-					if !ok {
-						n = &Need{Name: ing.Name, Unit: ing.Unit, Category: Category(ing.Name)}
-						acc[key] = n
-						order = append(order, key)
-					}
-					// Рецепт записан на r.Servings порций (наши — на 1, старые — на 2–4): на порцию — делим.
-					sv := m.servingsOf(r.ID)
-					raw[key] += ing.Amount * float64(sv) / float64(recipeBase(r))
-					n.Sources = append(n.Sources, Source{TaskID: m.TaskID, RecipeID: r.ID, Recipe: r.Name, Date: d.Date,
-						Meal: m.Meal, Servings: sv, PerPortion: ing.Raw})
-				}
-			}
+			at[k] = len(out)
+			out = append(out, Need{Name: ing.Name, Amount: p.Amount / base, Unit: p.Unit, Raw: ing.Raw, Pantry: Pantry(ing.Name)})
 		}
 	}
-	// Один продукт в штуках и в граммах (картофель «1 шт» в борще и «200 г» в курице) — переводим граммы в штуки.
-	for _, k := range order {
-		n := acc[k]
-		if n == nil || n.Unit != "г" {
-			continue
-		}
-		w := PieceGrams(n.Name)
-		pk := strings.TrimSuffix(k, "|г") + "|шт"
-		if p, ok := acc[pk]; ok && w > 0 {
-			raw[pk] += raw[k] / w
-			p.Sources = append(p.Sources, n.Sources...)
-			delete(acc, k)
-		}
-	}
-	out := make([]Need, 0, len(order))
-	for _, k := range order {
-		if acc[k] == nil {
-			continue
-		}
-		n := acc[k]
-		n.Amount = Round(raw[k], n.Unit)
-		out = append(out, *n)
-	}
-	rank := map[string]int{CatProduce: 0, CatMeat: 1, CatDairy: 2, CatGrocery: 3, CatOther: 4}
-	sort.SliceStable(out, func(i, j int) bool {
-		if rank[out[i].Category] != rank[out[j].Category] {
-			return rank[out[i].Category] < rank[out[j].Category]
-		}
-		return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
-	})
-	return out, pantry
+	return out
 }
 
-func encodeSources(s []Source) string {
+// Total — сколько купить: одинаковые единицы сложены и округлены вверх до удобного. Один продукт в штуках и в граммах
+// (картофель «1 шт» в борще и «200 г» в курице) — граммы переводим в штуки.
+func Total(name string, amounts []quantity.Part) []quantity.Part {
+	sum := map[string]float64{}
+	order := []string{}
+	for _, p := range amounts {
+		if p.Amount <= 0 {
+			continue
+		}
+		if _, ok := sum[p.Unit]; !ok {
+			order = append(order, p.Unit)
+		}
+		sum[p.Unit] += p.Amount
+	}
+	if w := PieceGrams(name); w > 0 && sum[quantity.G] > 0 && sum[quantity.Pcs] > 0 {
+		sum[quantity.Pcs] += sum[quantity.G] / w
+		delete(sum, quantity.G)
+	}
+	out := []quantity.Part{}
+	for _, u := range order {
+		if v, ok := sum[u]; ok {
+			out = append(out, quantity.Large(quantity.Part{Amount: Round(v, u), Unit: u}))
+		}
+	}
+	return out
+}
+
+// EncodeSources и DecodeSources — поле shopping_list_items.sources.
+func EncodeSources(s []Source) string {
 	b, _ := json.Marshal(s)
 	return string(b)
 }
 
-func decodeSources(s string) []Source {
+func DecodeSources(s string) []Source {
 	var out []Source
 	if s != "" {
 		_ = json.Unmarshal([]byte(s), &out)
 	}
 	return out
-}
-
-// Item — пункт списка из продукта меню.
-func Item(orgID, listID uint, n Need, pos int, addedBy string, uid *uint) models.ShoppingListItem {
-	return models.ShoppingListItem{
-		OrganizationID: orgID,
-		ListID:         &listID,
-		Item:           n.Name,
-		Quantity:       Format(n.Amount, n.Unit),
-		Category:       n.Category,
-		AddedBy:        addedBy,
-		AddedByUserID:  uid,
-		Position:       pos,
-		FromMenu:       true,
-		NeedAmount:     n.Amount,
-		BuyAmount:      n.Amount,
-		Unit:           n.Unit,
-		Sources:        encodeSources(n.Sources),
-	}
-}
-
-// openMenuLists — несданные списки «под меню», которые покрывают день.
-func openMenuLists(tx *gorm.DB, orgID uint, date string) []models.ShoppingList {
-	var lists []models.ShoppingList
-	tx.Where("organization_id = ? AND status IN ? AND menu_from <> '' AND menu_from <= ? AND menu_to >= ?",
-		orgID, []string{models.ShoppingListDraft, models.ShoppingListOpen}, date, date).Find(&lists)
-	return lists
-}
-
-func taskDate(tx *gorm.DB, t models.ScheduleTask) string {
-	var s models.DailySchedule
-	if err := tx.First(&s, t.ScheduleID).Error; err != nil {
-		return ""
-	}
-	return s.Date.UTC().Format("2006-01-02")
-}
-
-// RecipeAdded — в приём пищи добавили блюдо (наниматель заменил блюдо): продукты для него
-// сами дописываются в открытые списки «под меню» на этот день. Помощнику ничего делать не нужно.
-func RecipeAdded(tx *gorm.DB, task models.ScheduleTask, recipe models.Recipe) error {
-	return applyNeeds(tx, task, []models.Recipe{recipe}, Servings(task), 1)
-}
-
-// applyNeeds прибавляет (sign = 1) или вычитает (sign = -1) продукты блюд × servings порций
-// в открытых списках «под меню» на день задачи. Купленное не трогаем; при вычитании строку
-// не удаляем и ниже нуля не опускаем; новых строк при вычитании не создаём.
-func applyNeeds(tx *gorm.DB, task models.ScheduleTask, recipes []models.Recipe, servings int, sign float64) error {
-	if servings <= 0 || len(recipes) == 0 {
-		return nil
-	}
-	date := taskDate(tx, task)
-	if date == "" {
-		return nil
-	}
-	lists := openMenuLists(tx, task.OrganizationID, date)
-	if len(lists) == 0 {
-		return nil
-	}
-	needs := taskNeeds(tx, task, date, recipes, servings)
-	for _, l := range lists {
-		if err := applyToList(tx, l, needs, sign); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func taskNeeds(tx *gorm.DB, task models.ScheduleTask, date string, recipes []models.Recipe, servings int) []Need {
-	day := Day{Date: date, Meals: []DayMeal{{TaskID: task.ID, Meal: MealLabel(task.Title), Servings: servings,
-		recipes: recipes, perRecipe: DishOverrides(tx, []uint{task.ID})[task.ID]}}}
-	needs, _ := Needs([]Day{day})
-	return needs
-}
-
-// applyToList — прибавить или вычесть продукты в одном открытом списке.
-func applyToList(tx *gorm.DB, l models.ShoppingList, needs []Need, sign float64) error {
-	var items []models.ShoppingListItem
-	tx.Where("list_id = ?", l.ID).Order("position ASC, id ASC").Find(&items)
-	maxPos := 0
-	for _, it := range items {
-		if it.Position > maxPos {
-			maxPos = it.Position
-		}
-	}
-	for _, n := range needs {
-		var hit *models.ShoppingListItem
-		for i := range items {
-			it := &items[i]
-			if it.FromMenu && !it.Purchased && Key(it.Item) == Key(n.Name) && it.Unit == n.Unit {
-				hit = it
-				break
-			}
-		}
-		add := n.Amount
-		if hit == nil && n.Unit == "г" && PieceGrams(n.Name) > 0 { // в списке этот продукт в штуках
-			for i := range items {
-				it := &items[i]
-				if it.FromMenu && !it.Purchased && Key(it.Item) == Key(n.Name) && it.Unit == "шт" {
-					hit, add = it, Round(n.Amount/PieceGrams(n.Name), "шт")
-					break
-				}
-			}
-		}
-		if hit != nil {
-			if sign > 0 {
-				// Добавляем к тому, что уже берём; лишнее не убираем — это решение того, кто заменил блюдо.
-				hit.NeedAmount += add
-				hit.BuyAmount += add
-				hit.Sources = encodeSources(append(decodeSources(hit.Sources), n.Sources...))
-			} else {
-				hit.NeedAmount = math.Max(0, hit.NeedAmount-add)
-				hit.BuyAmount = math.Max(0, hit.BuyAmount-add)
-			}
-			hit.Quantity = Format(hit.BuyAmount, hit.Unit)
-			if err := tx.Save(hit).Error; err != nil {
-				return err
-			}
-			continue
-		}
-		if sign < 0 {
-			continue
-		}
-		maxPos++
-		it := Item(l.OrganizationID, l.ID, n, maxPos, "menu", nil)
-		if err := tx.Create(&it).Error; err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// RecipeRemoved — блюдо убрали из приёма пищи: в открытых списках «под меню» источник
-// помечается убранным; количество не трогаем (лишнее купить не страшно).
-func RecipeRemoved(tx *gorm.DB, task models.ScheduleTask, recipeID uint) error {
-	date := taskDate(tx, task)
-	if date == "" {
-		return nil
-	}
-	for _, l := range openMenuLists(tx, task.OrganizationID, date) {
-		var items []models.ShoppingListItem
-		tx.Where("list_id = ? AND from_menu = ?", l.ID, true).Find(&items)
-		for _, it := range items {
-			src := decodeSources(it.Sources)
-			changed := false
-			for i := range src {
-				if src[i].TaskID == task.ID && src[i].RecipeID == recipeID && !src[i].Removed {
-					src[i].Removed = true
-					changed = true
-				}
-			}
-			if changed {
-				if err := tx.Model(&models.ShoppingListItem{}).Where("id = ?", it.ID).
-					Update("sources", encodeSources(src)).Error; err != nil {
-					return err
-				}
-			}
-		}
-	}
-	return nil
 }

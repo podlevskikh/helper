@@ -35,8 +35,18 @@ var homeTables = map[string]string{
 	"recurring_task_skips":    "recurring_task_id IN (SELECT id FROM recurring_tasks WHERE organization_id = @org)",
 	"shopping_lists":          "organization_id = @org",
 	"shopping_list_items":     "organization_id = @org",
+	"shopping_trips":          "organization_id = @org",
+	"shopping_ops":            "organization_id = @org",
+	"shopping_events":         "organization_id = @org",
+	"shopping_menu_dishes":    "organization_id = @org",
+	"shopping_needs":          "organization_id = @org",
+	"shopping_memories":       "organization_id = @org",
 	"settings":                "organization_id = @org",
 	"staff_day_overrides":     "organization_id = @org",
+	"staff_days":              "organization_id = @org",
+	"staff_day_events":        "organization_id = @org",
+	"staff_formers":           "organization_id = @org",
+	"staff_former_days":       "organization_id = @org",
 	"recipe_comments":         "organization_id = @org",
 	"dish_types":              "organization_id = @org",
 	"routines":                "organization_id = @org",
@@ -68,6 +78,8 @@ var personTables = map[string]string{
 	"auth_tickets":          "user_id = @user OR email = @email",
 	"email_codes":           "email = @email",
 	"staff_day_overrides":   "user_id = @user",
+	"staff_days":            "user_id = @user",
+	"staff_day_events":      "user_id = @user",
 	"push_devices":          "user_id = @user",
 	"notification_prefs":    "user_id = @user",
 	"notifications":         "user_id = @user",
@@ -78,6 +90,8 @@ var personTables = map[string]string{
 	"o_auth_tokens":         "grant_id IN (SELECT id FROM o_auth_grants WHERE user_id = @user)",
 	"recipe_imports":        "user_id = @user",
 	"routine_day_decisions": "user_id = @user",
+	"shopping_trips":        "user_id = @user",
+	"shopping_ops":          "user_id = @user",
 }
 
 // otherTables — не про людей и не про дома: почему можно не трогать.
@@ -163,6 +177,8 @@ func TestDeleteAccountInSomeoneElsesHome(t *testing.T) {
 			home := mkHome(t, db, owner, gone)
 			must(t, db.Model(&models.Membership{}).Where("organization_id = ? AND user_id = ?", home, gone.ID).Update("role", role).Error)
 			must(t, db.Model(&models.User{}).Where("id = ?", gone.ID).Update("email_verified_at", time.Now()).Error)
+			// В доме уже несколько дней: дни до вступления в историю не входят.
+			must(t, db.Model(&models.Membership{}).Where("organization_id = ? AND user_id = ?", home, gone.ID).UpdateColumn("created_at", time.Now().AddDate(0, 0, -5)).Error)
 			mkPersonal(t, db, gone, home)
 			// Всё, что можно, сделал он сам.
 			authored(t, db, home, gone, owner)
@@ -178,8 +194,15 @@ func TestDeleteAccountInSomeoneElsesHome(t *testing.T) {
 
 			requireForgotten(t, db, gone)
 			// Пропало только его личное; остальное у дома на месте.
-			sameRows(t, before, homeRows(t, db, home), map[string]bool{
-				"memberships": true, "staff_day_overrides": true, "notification_prefs": true, "notifications": true, "push_tickets": true,
+			// Его дни ещё месяц остаются без имени: на одного ушедшего больше (TestHistoryAfterAccountDeletion).
+			after := homeRows(t, db, home)
+			if after["staff_formers"] != before["staff_formers"]+1 || after["staff_former_days"] <= before["staff_former_days"] {
+				t.Errorf("дни удалённого не остались: %d, %d", after["staff_formers"], after["staff_former_days"])
+			}
+			after["staff_formers"], after["staff_former_days"] = before["staff_formers"], before["staff_former_days"]
+			sameRows(t, before, after, map[string]bool{
+				"shopping_trips": true, "shopping_ops": true,
+				"memberships": true, "staff_day_overrides": true, "staff_days": true, "staff_day_events": true, "notification_prefs": true, "notifications": true, "push_tickets": true,
 				"o_auth_codes": true, "o_auth_grants": true, "o_auth_tokens": true,
 				"routine_day_decisions": true, // решение «сделает он»
 			})
@@ -416,9 +439,23 @@ func mkHome(t *testing.T, db *gorm.DB, owner, helper person) uint {
 	create(&models.RecurringTaskSkip{RecurringTaskID: rec.ID, Date: today})
 	list := models.ShoppingList{OrganizationID: id, ListDate: "2026-11-30", CreatedByUserID: owner.ID, ClosedByUserID: &owner.ID}
 	create(&list)
-	create(&models.ShoppingListItem{OrganizationID: id, ListID: &list.ID, Item: "Молоко", AddedByUserID: &owner.ID})
+	item := models.ShoppingListItem{OrganizationID: id, ListID: &list.ID, Item: "Молоко", AddedByUserID: &owner.ID, PurchasedByUserID: &owner.ID, RemovedByUserID: &owner.ID}
+	create(&item)
+	create(&models.ShoppingTrip{OrganizationID: id, UserID: helper.ID, StartedAt: today, LastMarkAt: today, LastSeenAt: today})
+	create(&models.ShoppingOp{OrganizationID: id, UserID: helper.ID, OpID: "op-" + u, Kind: "tick", ItemID: &item.ID})
+	create(&models.ShoppingEvent{OrganizationID: id, ItemID: item.ID, UserID: &owner.ID, PrevQuantity: "1 л", CreatedAt: today})
+	dish := models.ShoppingMenuDish{OrganizationID: id, Date: "2026-11-30", Meal: "Обед", RecipeID: recipe.ID, Recipe: "Борщ", Servings: 2, AddedByUserID: &owner.ID}
+	create(&dish)
+	create(&models.ShoppingNeed{OrganizationID: id, DishID: dish.ID, Name: "Молоко", ItemID: &item.ID})
+	create(&models.ShoppingMemory{OrganizationID: id, Key: "молоко", Mode: models.ShoppingBuy})
 	create(&models.Settings{OrganizationID: id, Key: "k", Value: "v"})
 	create(&models.StaffDayOverride{OrganizationID: id, UserID: helper.ID, Kind: models.DayOverrideDayOff, StartDate: today, EndDate: today, CreatedBy: owner.ID})
+	create(&models.StaffDay{OrganizationID: id, UserID: helper.ID, Date: today.AddDate(0, 0, -1)})
+	create(&models.StaffDayEvent{OrganizationID: id, UserID: helper.ID, CreatedBy: owner.ID, Action: models.DayEventAdded, Kind: models.DayOverrideDayOff,
+		StartDate: &today, EndDate: &today, Note: "к врачу"})
+	former := models.StaffFormer{OrganizationID: id, FirstDate: today, LastDate: today, DeleteAfter: time.Now().AddDate(0, 0, 5)}
+	create(&former)
+	create(&models.StaffFormerDay{FormerID: former.ID, OrganizationID: id, Date: today})
 	create(&models.RecipeComment{OrganizationID: id, RecipeID: recipe.ID, Comment: "вкусно"})
 	create(&models.Invite{OrganizationID: id, Email: "guest" + u + "@example.test", Name: "Guest", Role: models.RoleHelper, Token: "other-" + u, Status: models.InvitePending, ExpiresAt: time.Now().Add(time.Hour), InvitedBy: owner.ID})
 	create(&models.NotificationPref{UserID: helper.ID, OrganizationID: id})
@@ -463,12 +500,15 @@ func authored(t *testing.T, db *gorm.DB, home uint, p, owner person) {
 		"UPDATE recipe_imports SET user_id = @user, user_name = @name WHERE organization_id = @org",
 		"UPDATE meal_swaps SET created_by_user_id = @user WHERE organization_id = @org",
 		"UPDATE staff_day_overrides SET created_by = @user WHERE organization_id = @org",
+		"UPDATE staff_day_events SET created_by = @user WHERE organization_id = @org",
 		"UPDATE routines SET created_by = @user, assigned_to_user_id = @user WHERE organization_id = @org",
 		"UPDATE routine_day_decisions SET decided_by = @user WHERE routine_id IN (SELECT id FROM routines WHERE organization_id = @org)",
 		"UPDATE schedule_tasks SET assigned_to_user_id = @user WHERE organization_id = @org",
 		"UPDATE recurring_tasks SET assigned_to_user_id = @user WHERE organization_id = @org",
 		"UPDATE shopping_lists SET created_by_user_id = @user, closed_by_user_id = @user WHERE organization_id = @org",
-		"UPDATE shopping_list_items SET added_by_user_id = @user WHERE organization_id = @org",
+		"UPDATE shopping_list_items SET added_by_user_id = @user, purchased_by_user_id = @user, removed_by_user_id = @user WHERE organization_id = @org",
+		"UPDATE shopping_events SET user_id = @user WHERE organization_id = @org",
+		"UPDATE shopping_menu_dishes SET added_by_user_id = @user WHERE organization_id = @org",
 		"UPDATE memberships SET invited_by = @user WHERE organization_id = @org AND user_id <> @user",
 		"UPDATE organizations SET owner_user_id = @user WHERE id = @org", // так бывало после передачи роли
 	} {

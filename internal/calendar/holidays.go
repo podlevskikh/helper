@@ -224,8 +224,19 @@ func Sync(db *gorm.DB, code string) error {
 		}
 	}
 
+	// Прошедшие дни записываем по прежнему списку; даты раньше полученных не удаляем: источник отдаёт не все годы.
+	if err := CloseCountry(db, code); err != nil {
+		return err
+	}
+	first := uniq[0].Date
+	for _, h := range uniq {
+		if h.Date.Before(first) {
+			first = h.Date
+		}
+	}
+
 	err = db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("country_code = ?", code).Delete(&models.PublicHoliday{}).Error; err != nil {
+		if err := tx.Where("country_code = ? AND date >= ?", code, first).Delete(&models.PublicHoliday{}).Error; err != nil {
 			return err
 		}
 		if err := tx.CreateInBatches(uniq, 200).Error; err != nil {

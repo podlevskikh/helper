@@ -85,10 +85,21 @@ func Initialize(databaseURL string) error {
 		&models.RecurringTaskSkip{},
 		&models.ShoppingList{}, // до ShoppingListItem (list_id)
 		&models.ShoppingListItem{},
+		&models.ShoppingTrip{},
+		&models.ShoppingOp{},
+		&models.ShoppingEvent{},
+		&models.ShoppingMenuDish{},
+		&models.ShoppingNeed{},
+		&models.ShoppingMemory{},
 		&models.Settings{},
 		&models.PublicHoliday{},
 		&models.HolidaySync{},
 		&models.StaffDayOverride{},
+		// История дней помощника
+		&models.StaffDay{},
+		&models.StaffDayEvent{},
+		&models.StaffFormer{},
+		&models.StaffFormerDay{},
 		&models.RecipeComment{},
 		// «Ритм дома»: регулярные задачи
 		&models.DishType{},

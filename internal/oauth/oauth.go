@@ -104,6 +104,7 @@ func (s *Server) Register(router *gin.Engine, authMw gin.HandlerFunc, registerLi
 	router.POST("/oauth/token", tokenLimit, s.token)
 	router.GET("/oauth/requests/:id", authMw, s.getRequest)
 	router.POST("/oauth/requests/:id/decision", authMw, s.decide)
+	router.POST("/oauth/requests/:id/release", authMw, s.release)
 	router.GET("/me/connections", authMw, s.listConnections)
 	router.DELETE("/me/connections/:id", authMw, s.revokeConnection)
 }
@@ -451,8 +452,26 @@ func (s *Server) getRequest(c *gin.Context) {
 		return
 	}
 	name := displayName(req.RedirectURI)
-	c.JSON(http.StatusOK, gin.H{"id": req.ID, "client_name": name, "local": name == LocalClientName, "scope": req.Scope, "homes": s.homes(uid),
+	// Чей это вход на самом деле: экран показывает его, а не то, что помнит вкладка.
+	var u models.User
+	s.DB.Select("id", "email").First(&u, uid)
+	c.JSON(http.StatusOK, gin.H{"account": u.Email, "id": req.ID, "client_name": name, "local": name == LocalClientName, "scope": req.Scope, "homes": s.homes(uid),
 		"expires_at": req.ExpiresAt})
+}
+
+// release — «Войти другим аккаунтом» на экране согласия: открывший отпускает запрос, и его берёт следующий вошедший.
+// Отпустить может только тот, чей он сейчас; срок (RequestTTL) не продлевается.
+func (s *Server) release(c *gin.Context) {
+	req, uid, ok := s.pending(c)
+	if !ok {
+		return
+	}
+	res := s.DB.Model(&models.OAuthRequest{}).Where("id = ? AND user_id = ?", req.ID, uid).Update("user_id", nil)
+	if res.Error != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 func (s *Server) decide(c *gin.Context) {
@@ -469,7 +488,7 @@ func (s *Server) decide(c *gin.Context) {
 		return
 	}
 	backErr := func(code string) {
-		s.DB.Delete(&models.OAuthRequest{}, "id = ?", req.ID)
+		s.DB.Delete(&models.OAuthRequest{}, "id = ? AND user_id = ?", req.ID, uid)
 		c.JSON(http.StatusOK, gin.H{"redirect": redirectWith(req.RedirectURI, url.Values{"error": {code}, "state": {req.State}, "iss": {Issuer(c.Request)}})})
 	}
 	if !in.Approve {
@@ -485,8 +504,8 @@ func (s *Server) decide(c *gin.Context) {
 	name := displayName(req.RedirectURI)
 	code := randomToken(32)
 	err := s.DB.Transaction(func(tx *gorm.DB) error {
-		// Запрос одноразовый: удалили — значит решение принято один раз.
-		if res := tx.Delete(&models.OAuthRequest{}, "id = ?", req.ID); res.Error != nil || res.RowsAffected == 0 {
+		// Запрос одноразовый: удалили — значит решение принято один раз. Отпущенный (release) за это время — уже не его.
+		if res := tx.Delete(&models.OAuthRequest{}, "id = ? AND user_id = ?", req.ID, uid); res.Error != nil || res.RowsAffected == 0 {
 			return errors.New("request already used")
 		}
 		g := models.OAuthGrant{ClientID: req.ClientID, ClientName: name, UserID: uid, OrgID: in.OrgID, Scope: req.Scope, Resource: req.Resource}

@@ -16,6 +16,9 @@ const retentionDays = 30
 // Меняете сроки — поправьте docs/app-store/privacy-policy.md во фронте.
 func RunRetention(db *gorm.DB) {
 	old := time.Now().AddDate(0, 0, -retentionDays)
+	if err := dropExpiredDevices(db, time.Now()); err != nil {
+		log.Printf("retention: devices: %v", err)
+	}
 	for _, s := range []struct {
 		what string
 		q    *gorm.DB
@@ -26,11 +29,25 @@ func RunRetention(db *gorm.DB) {
 		{"push_tickets", db.Where("created_at < ?", old), &models.PushTicket{}},
 		// Журнал пушей нужен от повторов в тот же день; ещё не отправленное не трогаем.
 		{"notifications", db.Where("status <> ? AND created_at < ? AND scheduled_for < ?", models.NotificationQueued, old, old), &models.Notification{}},
+		// Дни удаливших аккаунт: без имени, месяц.
+		{"staff_former_days", db.Where("former_id IN (?)", db.Model(&models.StaffFormer{}).Select("id").Where("delete_after < ?", time.Now())), &models.StaffFormerDay{}},
+		{"staff_formers", db.Where("delete_after < ?", time.Now()), &models.StaffFormer{}},
 		// Отзыв Apple не получился за месяц (например, вход через Apple выключен) — токен больше не храним.
 		{"apple_revocations", db.Where("created_at < ?", old), &models.AppleRevocation{}},
 	} {
 		if err := s.q.Delete(s.m).Error; err != nil {
 			log.Printf("retention: %s: %v", s.what, err)
+		}
+	}
+	// Дни и журнал без хозяина: аккаунт или дом удалила прежняя версия сервера (выкатка, откат) — она о них не знает.
+	for _, q := range []string{
+		"DELETE FROM staff_days d WHERE NOT EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = d.organization_id AND m.user_id = d.user_id)",
+		"DELETE FROM staff_day_events e WHERE NOT EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = e.organization_id AND m.user_id = e.user_id)",
+		"DELETE FROM staff_formers f WHERE NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = f.organization_id)",
+		"DELETE FROM staff_former_days d WHERE NOT EXISTS (SELECT 1 FROM staff_formers f WHERE f.id = d.former_id)",
+	} {
+		if err := db.Exec(q).Error; err != nil {
+			log.Printf("retention: day history: %v", err)
 		}
 	}
 }

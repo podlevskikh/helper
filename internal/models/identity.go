@@ -76,11 +76,15 @@ type Membership struct {
 	// DisplayName — как человека назвал админ в карточке («Бабушка»). Пусто — показываем имя из аккаунта.
 	DisplayName string `gorm:"size:80" json:"display_name"`
 	// Выходные и праздники (настраивает наниматель в карточке сотрудника)
-	DaysOff             string    `gorm:"default:'7'" json:"days_off"`                // ISO-дни недели через запятую: 1 = Пн … 7 = Вс
-	HolidayCountry      string    `gorm:"size:4;default:'CY'" json:"holiday_country"` // ISO-код страны праздников; "-" — без праздников
-	VacationDaysPerYear int       `gorm:"default:24" json:"vacation_days_per_year"`   // рабочих дней отпуска в году
-	CreatedAt           time.Time `json:"created_at"`
-	UpdatedAt           time.Time `json:"updated_at"`
+	DaysOff             string `gorm:"default:'7'" json:"days_off"`                // ISO-дни недели через запятую: 1 = Пн … 7 = Вс
+	HolidayCountry      string `gorm:"size:4;default:'CY'" json:"holiday_country"` // ISO-код страны праздников; "-" — без праздников
+	VacationDaysPerYear int    `gorm:"default:24" json:"vacation_days_per_year"`   // рабочих дней отпуска в году
+	// WorkStartedOn — с какого дня человек работает (ставит админ); nil — со дня вступления в команду.
+	WorkStartedOn *time.Time `gorm:"type:date" json:"work_started_on,omitempty"`
+	// HistoryFrom — с какого дня записываем дни без пропусков: вступил, вернулся, стал помощником.
+	HistoryFrom *time.Time `gorm:"type:date" json:"-"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
 }
 
 // Invite — приглашение в организацию (копируемая ссылка с токеном).
@@ -101,8 +105,11 @@ type Invite struct {
 
 // RefreshToken — серверный refresh-токен (хранится хэш) с ротацией и отзывом.
 type RefreshToken struct {
-	ID        uint       `gorm:"primaryKey" json:"id"`
-	UserID    uint       `gorm:"index;not null" json:"user_id"`
+	ID     uint `gorm:"primaryKey" json:"id"`
+	UserID uint `gorm:"index;not null" json:"user_id"`
+	// SessionID — вход: один и тот же у всех сменяющих друг друга токенов. Вход кончился — кончаются и уведомления
+	// на его устройстве (PushDevice.SessionID). Пусто — вход начался до этой версии.
+	SessionID string     `gorm:"type:varchar(32);index;not null;default:''" json:"-"`
 	TokenHash string     `gorm:"uniqueIndex;not null" json:"-"`
 	ExpiresAt time.Time  `json:"expires_at"`
 	RevokedAt *time.Time `json:"revoked_at,omitempty"`
@@ -116,7 +123,9 @@ type PasswordReset struct {
 	TokenHash string     `gorm:"uniqueIndex;not null" json:"-"`
 	ExpiresAt time.Time  `json:"expires_at"`
 	UsedAt    *time.Time `json:"used_at,omitempty"`
-	CreatedAt time.Time  `json:"created_at"`
+	// InviteID — «Забыли пароль?» нажали на экране приглашения: после нового пароля вернёмся к нему. Само не принимает.
+	InviteID  *uint     `json:"-"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // EmailChange — запрос на смену почты для входа. Почта меняется только после перехода по ссылке

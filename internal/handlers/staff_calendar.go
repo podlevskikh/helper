@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
@@ -70,18 +71,24 @@ type scheduleSettingsView struct {
 	Year                int    `json:"year"`
 	VacationUsed        int    `json:"vacation_used"`
 	HolidaysStatus      string `json:"holidays_status,omitempty"` // ok | error | loading
+	WorkStartedOn       string `json:"work_started_on,omitempty"` // пусто — со дня вступления
+	JoinedOn            string `json:"joined_on"`
 }
 
 func (h *StaffCalendarHandler) settingsView(m models.Membership) scheduleSettingsView {
 	p := calendar.PersonFrom(m)
-	year := time.Now().Year()
+	year := clock.OrgToday(h.db, m.OrganizationID).Year()
 	v := scheduleSettingsView{
+		JoinedOn:            ymd(clock.Day(m.CreatedAt.In(clock.OrgLocation(h.db, m.OrganizationID)))),
 		UserID:              m.UserID,
 		DaysOff:             daysOffList(m.DaysOff),
 		HolidayCountry:      p.Country,
 		VacationDaysPerYear: m.VacationDaysPerYear,
 		Year:                year,
 		VacationUsed:        calendar.VacationUsed(h.db, p, year),
+	}
+	if m.WorkStartedOn != nil {
+		v.WorkStartedOn = ymd(*m.WorkStartedOn)
 	}
 	if p.Country != calendar.NoHolidays {
 		var s models.HolidaySync
@@ -104,7 +111,8 @@ func (h *StaffCalendarHandler) GetSettings(c *gin.Context) {
 }
 
 // PATCH /orgs/:orgId/members/:userId/schedule-settings
-// {days_off?: [1..7], holiday_country?: "CY" | "-", vacation_days_per_year?: 0..60}
+// {days_off?: [1..7], holiday_country?: "CY" | "-", vacation_days_per_year?: 0..60, work_started_on?: "YYYY-MM-DD" | ""}
+// Действует с сегодняшнего дня: прошедшие дни записаны по прежнему графику и не меняются.
 func (h *StaffCalendarHandler) UpdateSettings(c *gin.Context) {
 	m, ok := h.targetMember(c)
 	if !ok {
@@ -114,6 +122,7 @@ func (h *StaffCalendarHandler) UpdateSettings(c *gin.Context) {
 		DaysOff             *[]int  `json:"days_off"`
 		HolidayCountry      *string `json:"holiday_country"`
 		VacationDaysPerYear *int    `json:"vacation_days_per_year"`
+		WorkStartedOn       *string `json:"work_started_on"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -148,8 +157,26 @@ func (h *StaffCalendarHandler) UpdateSettings(c *gin.Context) {
 		}
 		upd["vacation_days_per_year"] = *in.VacationDaysPerYear
 	}
+	if in.WorkStartedOn != nil {
+		upd["work_started_on"] = nil
+		if strings.TrimSpace(*in.WorkStartedOn) != "" {
+			d, err := parseDay(*in.WorkStartedOn)
+			today := clock.OrgToday(h.db, m.OrganizationID)
+			if err != nil || d.After(today) || d.Before(today.AddDate(0, 0, -maxHistoryDays)) {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "work_started_on: YYYY-MM-DD, not in the future, up to 10 years ago"})
+				return
+			}
+			upd["work_started_on"] = d
+			var n int64
+			h.db.Model(&models.StaffDay{}).Where("organization_id = ? AND user_id = ?", m.OrganizationID, m.UserID).Limit(1).Count(&n)
+			if m.Role != models.RoleHelper && n == 0 {
+				c.JSON(http.StatusBadRequest, gin.H{"error": "work_started_on: only for helpers"})
+				return
+			}
+		}
+	}
 	if len(upd) > 0 {
-		if err := h.db.Model(&models.Membership{}).Where("id = ?", m.ID).Updates(upd).Error; err != nil {
+		if err := h.saveSettings(m, upd, middleware.MustMembership(c).UserID); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		}
@@ -168,13 +195,73 @@ func (h *StaffCalendarHandler) UpdateSettings(c *gin.Context) {
 	c.JSON(http.StatusOK, h.settingsView(*m))
 }
 
-// GET /orgs/:orgId/members/:userId/day-overrides — отпуска и особые дни с начала года.
+// saveSettings — новый график с записью в журнал. Прошедшие дни сначала записываются по прежнему.
+func (h *StaffCalendarHandler) saveSettings(old *models.Membership, upd map[string]interface{}, actor uint) error {
+	return h.db.Transaction(func(tx *gorm.DB) error {
+		// Две правки сразу: вторая ждёт, иначе в журнале у обеих было бы одно и то же «было».
+		var m models.Membership
+		if err := tx.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).First(&m, old.ID).Error; err != nil {
+			return err
+		}
+		if err := calendar.CloseYesterday(tx, m); err != nil {
+			return err
+		}
+		started := func(t *time.Time) string {
+			if t == nil {
+				return ""
+			}
+			return ymd(*t)
+		}
+		before := map[string]string{"days_off": m.DaysOff, "holiday_country": calendar.PersonFrom(m).Country,
+			"vacation_days_per_year": strconv.Itoa(m.VacationDaysPerYear), "work_started_on": started(m.WorkStartedOn)}
+		for _, k := range []string{"days_off", "holiday_country", "vacation_days_per_year", "work_started_on"} {
+			v, ok := upd[k]
+			if !ok {
+				continue
+			}
+			after := ""
+			switch x := v.(type) {
+			case time.Time:
+				after = ymd(x)
+			case string:
+				after = x
+			case int:
+				after = strconv.Itoa(x)
+			}
+			if after == before[k] {
+				continue
+			}
+			if err := logSetting(tx, models.DayEventSchedule, m.OrganizationID, m.UserID, actor, k, before[k], after); err != nil {
+				return err
+			}
+		}
+		// UpdateColumns: по updated_at joinHome решает, пустит ли убранного человека его ссылка.
+		if err := tx.Model(&models.Membership{}).Where("id = ?", m.ID).UpdateColumns(upd).Error; err != nil {
+			return err
+		}
+		if d, ok := upd["work_started_on"].(time.Time); ok {
+			// График могли поменять тем же запросом: заполняем по новому.
+			if err := tx.First(&m, m.ID).Error; err != nil {
+				return err
+			}
+			return calendar.RestoreFrom(tx, m, d)
+		}
+		return nil
+	})
+}
+
+// GET /orgs/:orgId/members/:userId/day-overrides — отпуска и особые дни с начала года и за последние 3 месяца;
+// всё остальное — в истории дней.
 func (h *StaffCalendarHandler) ListOverrides(c *gin.Context) {
 	m, ok := h.targetMember(c)
 	if !ok {
 		return
 	}
-	from := time.Date(time.Now().Year(), 1, 1, 0, 0, 0, 0, time.UTC)
+	today := clock.OrgToday(h.db, m.OrganizationID)
+	from := time.Date(today.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
+	if d := today.AddDate(0, -3, 0); d.Before(from) {
+		from = d
+	}
 	var list []models.StaffDayOverride
 	if err := h.db.Where("organization_id = ? AND user_id = ? AND end_date >= ?", m.OrganizationID, m.UserID, from).
 		Order("start_date, id").Find(&list).Error; err != nil {
@@ -198,7 +285,7 @@ func (h *StaffCalendarHandler) ListOverrides(c *gin.Context) {
 }
 
 // POST /orgs/:orgId/members/:userId/day-overrides
-// {kind: vacation|day_off|work, start_date, end_date?, note?}
+// {kind: vacation|day_off|work, start_date, end_date?, note?, paid?} — можно и за прошедший день: он останется в журнале.
 func (h *StaffCalendarHandler) CreateOverride(c *gin.Context) {
 	m, ok := h.targetMember(c)
 	if !ok {
@@ -209,6 +296,7 @@ func (h *StaffCalendarHandler) CreateOverride(c *gin.Context) {
 		StartDate string `json:"start_date"`
 		EndDate   string `json:"end_date"`
 		Note      string `json:"note"`
+		Paid      *bool  `json:"paid"` // только отгул
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -223,6 +311,11 @@ func (h *StaffCalendarHandler) CreateOverride(c *gin.Context) {
 	start, err := parseDay(in.StartDate)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "start_date: YYYY-MM-DD"})
+		return
+	}
+	today := clock.OrgToday(h.db, m.OrganizationID)
+	if start.Before(today.AddDate(0, 0, -maxHistoryDays)) || start.After(today.AddDate(5, 0, 0)) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "start_date is out of range"})
 		return
 	}
 	end := start
@@ -250,22 +343,46 @@ func (h *StaffCalendarHandler) CreateOverride(c *gin.Context) {
 		Note:           strings.TrimSpace(in.Note),
 		CreatedBy:      middleware.MustMembership(c).UserID,
 	}
+	if in.Kind == models.DayOverrideDayOff {
+		o.Paid = in.Paid
+	}
+	actor := o.CreatedBy
 	err = h.db.Transaction(func(tx *gorm.DB) error {
+		// По одному на человека: две одинаковые отметки сразу не дадут двух записей на день.
+		if err := lockMember(tx, m.ID); err != nil {
+			return err
+		}
+		if err := calendar.CloseYesterday(tx, *m); err != nil {
+			return err
+		}
 		// Один день — одна договорённость: «рабочий» и «выходной» на ту же дату заменяют друг друга.
 		if in.Kind != models.DayOverrideVacation {
+			var replaced []models.StaffDayOverride
 			if err := tx.Where("organization_id = ? AND user_id = ? AND kind IN ? AND start_date = ? AND end_date = ?",
 				m.OrganizationID, m.UserID, []string{models.DayOverrideDayOff, models.DayOverrideWork}, start, start).
-				Delete(&models.StaffDayOverride{}).Error; err != nil {
+				Find(&replaced).Error; err != nil {
 				return err
 			}
+			for _, r := range replaced {
+				if err := tx.Delete(&models.StaffDayOverride{}, r.ID).Error; err != nil {
+					return err
+				}
+				if err := logOverride(tx, models.DayEventRemoved, r, actor); err != nil {
+					return err
+				}
+			}
 		}
-		return tx.Create(&o).Error
+		if err := tx.Create(&o).Error; err != nil {
+			return err
+		}
+		return logOverride(tx, models.DayEventAdded, o, actor)
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	if in.Kind == models.DayOverrideWork && h.EnsureSchedule != nil {
+	// Прошедший день сделали рабочим — задачи задним числом не собираем.
+	if in.Kind == models.DayOverrideWork && h.EnsureSchedule != nil && !start.Before(today) {
 		h.EnsureSchedule(start)
 	}
 	// Регулярные задачи уже собранных дней — к тому, кто теперь их делает.
@@ -285,14 +402,29 @@ func (h *StaffCalendarHandler) DeleteOverride(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 		return
 	}
-	res := h.db.Where("id = ? AND organization_id = ? AND user_id = ?", o.ID, m.OrganizationID, m.UserID).
-		Delete(&models.StaffDayOverride{})
-	if res.Error != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": res.Error.Error()})
+	err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := lockMember(tx, m.ID); err != nil {
+			return err
+		}
+		if err := calendar.CloseYesterday(tx, *m); err != nil {
+			return err
+		}
+		res := tx.Where("id = ? AND organization_id = ? AND user_id = ?", o.ID, m.OrganizationID, m.UserID).
+			Delete(&models.StaffDayOverride{})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		return logOverride(tx, models.DayEventRemoved, o, middleware.MustMembership(c).UserID)
+	})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 		return
 	}
-	if res.RowsAffected == 0 {
-		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 		return
 	}
 	routines.Reassign(h.db, m.OrganizationID, o.StartDate, o.EndDate)
@@ -334,11 +466,38 @@ func (h *StaffCalendarHandler) GetCalendar(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	// Ушедших и отметку об оплате видят только админы (как в истории дней); свои дни человек видит целиком.
+	team := middleware.Can(me, middleware.CapManageTeam)
+	if uid != me.UserID && !team {
+		var n int64
+		h.db.Model(&models.Membership{}).Where("organization_id = ? AND user_id = ? AND status = ?", me.OrganizationID, uid, models.MembershipActive).Count(&n)
+		if n == 0 {
+			c.JSON(http.StatusNotFound, gin.H{"error": "member not found"})
+			return
+		}
+	}
 	calendar.EnsureFresh(h.db, p.Country)
 	days, err := calendar.Range(h.db, p, from, to)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	if uid != me.UserID && !team {
+		for i := range days {
+			days[i].Paid = nil
+		}
+	}
+	// «Заметка для себя» — для тех, кто ведёт дом; помощнику её не отдаём.
+	if !middleware.Can(me, middleware.CapManageSchedule) {
+		for i := range days {
+			days[i].Note = ""
+		}
+	}
 	c.JSON(http.StatusOK, days)
+}
+
+// lockMember — правки особых дней и графика одного человека идут по очереди.
+func lockMember(tx *gorm.DB, id uint) error {
+	var m models.Membership
+	return tx.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).Select("id").First(&m, id).Error
 }

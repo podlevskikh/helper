@@ -7,22 +7,16 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/menu"
-	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/shopping"
 )
 
-// ── Покупки под меню ───────────────────────────────────────────────────────
-//
-// Помощник выбирает, на сколько дней покупаем (всегда с сегодня), и получает
-// черновик списка: продукты из рецептов (на 1 порцию) × порции приёма пищи,
-// одинаковые сложены, по отделам магазина. «Обычно есть дома» (соль, мука…)
-// в пункты не попадает — показывается «проверьте».
+// ── Покупки под меню: маршруты сборок 3–5 (новые — shopping.go) ─────────────
 
 // MenuMaxDays — на сколько дней вперёд планировщик собирает меню.
-const MenuMaxDays = 7
+const MenuMaxDays = shopping.MaxDays
 
 func menuDays(s string) (int, bool) {
 	n, err := strconv.Atoi(strings.TrimSpace(s))
@@ -63,8 +57,7 @@ func (h *HelperHandler) GetShoppingMenu(c *gin.Context) {
 	})
 }
 
-// POST /shopping-lists/from-menu {days} — список из меню. Помощник получает черновик,
-// наниматель — сразу открытый список (как с обычным списком).
+// POST /shopping-lists/from-menu {days} — сборки 3–5: ещё не добавленные дни — в живой список.
 func (h *HelperHandler) CreateShoppingListFromMenu(c *gin.Context) {
 	var body struct {
 		Days int `json:"days"`
@@ -78,49 +71,11 @@ func (h *HelperHandler) CreateShoppingListFromMenu(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "days must be 1..7"})
 		return
 	}
-	from, to, now := h.menuRange(c, n)
-	days, err := menu.Menu(h.db, h.orgID(c), from, to, now)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
+	h.shopFresh(c)
+	if h.shopDo(c, func(s *shopping.Session) error {
+		_, err := s.Collect(n, "old-"+strconv.FormatInt(time.Now().UnixNano(), 36))
+		return err
+	}) {
+		h.writeLive(c, http.StatusCreated)
 	}
-	needs, pantry := menu.Needs(days)
-
-	ts := time.Now()
-	l := models.ShoppingList{
-		OrganizationID:  h.orgID(c),
-		ListDate:        from.Format("2006-01-02"),
-		Status:          models.ShoppingListDraft,
-		CreatedByUserID: currentUserID(c),
-		MenuFrom:        from.Format("2006-01-02"),
-		MenuTo:          to.Format("2006-01-02"),
-		MenuPantry:      strings.Join(pantry, "\n"),
-	}
-	if !isHelperRole(c) {
-		l.Status = models.ShoppingListOpen
-		l.SentAt = &ts
-		l.ViewedAt = &ts
-	}
-	addedBy := "admin"
-	if isHelperRole(c) {
-		addedBy = "helper"
-	}
-	uid := currentUserID(c)
-	err = h.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(&l).Error; err != nil {
-			return err
-		}
-		for i, need := range needs {
-			it := menu.Item(l.OrganizationID, l.ID, need, i+1, addedBy, &uid)
-			if err := tx.Create(&it).Error; err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	h.writeList(c, http.StatusCreated, l.ID)
 }

@@ -115,6 +115,11 @@ func main() {
 			}
 			handlers.RunAuthJobs(db, socialLogin)
 			handlers.RunRetention(db)
+			handlers.RunShopping(db)
+			// Забытые походы в магазин заканчиваются сами — проверяем чаще, чем раз в час.
+			trips := time.NewTicker(10 * time.Minute)
+			defer trips.Stop()
+			calendar.CloseAll(db)
 			// Каждый час: у домов разные часовые пояса, новый день дома собирается вскоре после его полуночи.
 			ticker := time.NewTicker(time.Hour)
 			defer ticker.Stop()
@@ -122,9 +127,12 @@ func main() {
 				select {
 				case <-jobCtx.Done():
 					return
+				case <-trips.C:
+					handlers.RunShopping(db)
 				case <-ticker.C:
 					handlers.RunAuthJobs(db, socialLogin)
 					handlers.RunRetention(db)
+					calendar.CloseAll(db)
 					// Копии задач, которые могла поставить версия без блокировки дня (во время выкатки).
 					if _, err := database.DedupeRoutineTasks(db, time.Now().AddDate(0, 0, -2)); err != nil {
 						log.Printf("dedupe routine tasks: %v", err)

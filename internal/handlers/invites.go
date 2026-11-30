@@ -219,6 +219,7 @@ func (h *InviteHandler) createOrRenewInvite(m *models.Membership, role models.Ro
 func inviteView(c *gin.Context, inv models.Invite) gin.H {
 	return gin.H{
 		"id": inv.ID, "email": inv.Email, "name": inv.Name, "role": inv.Role, "expires_at": inv.ExpiresAt, "created_at": inv.CreatedAt,
+		"invited_by": inv.InvitedBy, // кто пригласил: в карточке видно, если это другой админ
 		"invite_url": fmt.Sprintf("%s/invite?token=%s", webOrigin(c), inv.Token),
 	}
 }
@@ -296,11 +297,10 @@ func (h *InviteHandler) GetInvite(c *gin.Context) {
 
 	var invite models.Invite
 	if err := h.db.Where("token = ?", token).First(&invite).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "invite not found"})
+		inviteError(c, http.StatusNotFound, "invite_not_found", "invite not found")
 		return
 	}
-	if invite.Status != models.InvitePending || time.Now().After(invite.ExpiresAt) {
-		c.JSON(http.StatusGone, gin.H{"error": "invite expired or already used"})
+	if deadInvite(c, &invite) {
 		return
 	}
 
@@ -334,6 +334,25 @@ func inviteError(c *gin.Context, status int, code, msg string) {
 	c.JSON(status, gin.H{"error": msg, "code": code})
 }
 
+// deadInvite — по ссылке уже не войти: отвечает 410 и говорит почему (true — ответ отправлен).
+// Причина и больше ничего: ни дома, ни имён — ссылку могли отозвать именно затем, чтобы их не видели.
+// code прежний (invite_used): по нему судят приложения, которые причину не знают.
+func deadInvite(c *gin.Context, inv *models.Invite) bool {
+	reason := ""
+	switch {
+	case inv.Status == models.InviteAccepted:
+		reason = "used"
+	case inv.Status == models.InviteExpired, inv.Status == models.InvitePending && time.Now().After(inv.ExpiresAt):
+		reason = "expired"
+	case inv.Status != models.InvitePending:
+		reason = "revoked"
+	default:
+		return false
+	}
+	c.JSON(http.StatusGone, gin.H{"error": "invite expired or already used", "code": "invite_used", "reason": reason})
+	return true
+}
+
 func (h *InviteHandler) AcceptInvite(c *gin.Context) {
 	token := c.Param("token")
 
@@ -357,8 +376,7 @@ func (h *InviteHandler) AcceptInvite(c *gin.Context) {
 		inviteError(c, http.StatusNotFound, "invite_not_found", "invite not found")
 		return
 	}
-	if invite.Status != models.InvitePending || time.Now().After(invite.ExpiresAt) {
-		inviteError(c, http.StatusGone, "invite_used", "invite expired or already used")
+	if deadInvite(c, &invite) {
 		return
 	}
 
@@ -391,6 +409,15 @@ func (h *InviteHandler) AcceptInvite(c *gin.Context) {
 		if err := claimInvite(tx, &invite); err != nil {
 			return err
 		}
+		if existing {
+			// Пароль проверили до замка: его могли сменить или сбросить.
+			if err := lockUser(tx, user.ID); err != nil {
+				return err
+			}
+			if err := sameUser(tx, &user); err != nil {
+				return err
+			}
+		}
 		if !existing {
 			user = models.User{
 				Email:        email,
@@ -415,6 +442,10 @@ func (h *InviteHandler) AcceptInvite(c *gin.Context) {
 		inviteError(c, http.StatusGone, "invite_used", "invite expired or already used")
 		return
 	}
+	if errors.Is(err, errSessionEnded) {
+		inviteError(c, http.StatusConflict, "account_exists", "this email is already registered; use its password")
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to accept invite"})
 		return
@@ -425,7 +456,7 @@ func (h *InviteHandler) AcceptInvite(c *gin.Context) {
 
 	// Используем authHandler helper через прямой вызов
 	ah := &AuthHandler{db: h.db}
-	access, refreshToken, err := ah.issueTokenPair(user.ID)
+	access, refreshToken, err := ah.signInChecked(&user)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to issue tokens"})
 		return
@@ -457,8 +488,7 @@ func (h *InviteHandler) JoinInvite(c *gin.Context) {
 		inviteError(c, http.StatusNotFound, "invite_not_found", "invite not found")
 		return
 	}
-	if invite.Status != models.InvitePending || time.Now().After(invite.ExpiresAt) {
-		inviteError(c, http.StatusGone, "invite_used", "invite expired or already used")
+	if deadInvite(c, &invite) {
 		return
 	}
 	var member int64
@@ -578,6 +608,12 @@ func joinHome(tx *gorm.DB, invite *models.Invite, userID uint) (joined bool, err
 		}).Error
 	}
 	if err != nil {
+		return false, err
+	}
+	if err := beginHistory(tx, invite.OrganizationID, userID); err != nil {
+		return false, err
+	}
+	if err := logSetting(tx, models.DayEventJoined, invite.OrganizationID, userID, userID, "role", "", string(invite.Role)); err != nil {
 		return false, err
 	}
 	if err := revokeDuplicates(tx, invite, user.Email); err != nil {

@@ -35,12 +35,15 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 	e.db.Create(&rec)
 	var cat models.TaskCategory
 	e.db.Where("organization_id = ?", a.Org).First(&cat)
-	list := models.ShoppingList{OrganizationID: a.Org, ListDate: day.Format("2006-01-02"), Status: "draft", CreatedByUserID: helperA.UserID}
+	list := models.ShoppingList{OrganizationID: a.Org, ListDate: day.Format("2006-01-02"), Status: "closed", CreatedByUserID: helperA.UserID}
 	e.db.Create(&list)
 	item := models.ShoppingListItem{OrganizationID: a.Org, ListID: &list.ID, Item: "молоко"}
 	e.db.Create(&item)
 	ov := models.StaffDayOverride{OrganizationID: a.Org, UserID: helperA.UserID, Kind: "day_off", StartDate: day, EndDate: day}
 	e.db.Create(&ov)
+	former := models.StaffFormer{OrganizationID: a.Org, FirstDate: day, LastDate: day, DeleteAfter: time.Now().Add(24 * time.Hour)}
+	e.db.Create(&former)
+	e.db.Create(&models.StaffFormerDay{FormerID: former.ID, OrganizationID: a.Org, Date: day})
 	dish := models.DishType{OrganizationID: a.Org, Name: "Обед-idor"}
 	e.db.Create(&dish)
 	routine := models.Routine{OrganizationID: a.Org, Kind: "other", Title: "полить цветы", Active: true, RepeatKind: "weekdays",
@@ -69,8 +72,12 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 			return fmt.Sprint(rec.ID)
 		case strings.Contains(path, "/task-categories/:id"):
 			return fmt.Sprint(cat.ID)
-		case strings.Contains(path, "/shopping-lists/:id"):
+		case strings.Contains(path, "/shopping/items/:id"):
+			return fmt.Sprint(item.ID)
+		case strings.Contains(path, "/shopping-lists/:id"), strings.Contains(path, "/shopping/history/:id"):
 			return fmt.Sprint(list.ID)
+		case strings.Contains(path, "/former-staff/:id"):
+			return fmt.Sprint(former.ID)
 		case strings.Contains(path, "/day-overrides/:id"):
 			return fmt.Sprint(ov.ID)
 		case strings.Contains(path, "/routines/:id"):
@@ -84,7 +91,7 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 	snapshot := func() string {
 		var parts []string
 		for _, tbl := range []string{"recipes", "recipe_comments", "meal_times", "cleaning_zones", "childcare_schedules",
-			"schedule_tasks", "recurring_tasks", "task_categories", "shopping_lists", "shopping_list_items", "staff_day_overrides",
+			"schedule_tasks", "recurring_tasks", "task_categories", "shopping_lists", "shopping_list_items", "shopping_trips", "shopping_ops", "shopping_needs", "staff_day_overrides", "staff_days", "staff_day_events", "staff_formers", "staff_former_days",
 			"routines", "dish_types", "recipe_imports"} {
 			var h string
 			e.db.Raw(fmt.Sprintf("SELECT coalesce(md5(string_agg(t::text, ',' ORDER BY t.id)), '') FROM %s t WHERE t.organization_id = ?", tbl), a.Org).Scan(&h)
@@ -93,6 +100,12 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 		return strings.Join(parts, ";")
 	}
 	before := snapshot()
+	// Вместо номера — не число.
+	for _, p := range []string{"/helper/api/shopping-lists/1=0", "/helper/api/shopping/items/1=0", "/helper/api/shopping/history/1=0"} {
+		if w := e.do(req{method: "GET", path: p, token: a.Token, org: a.Org}); w.Code != 404 {
+			t.Errorf("%s: %d, ждали 404", p, w.Code)
+		}
+	}
 
 	tested := 0
 	for _, rt := range e.r.Routes() {

@@ -17,6 +17,8 @@ type AccessTokenClaims struct {
 	UserID uint `json:"user_id"`
 	// TokenVersion — версия пользователя: смена/сброс пароля и удаление аккаунта сразу гасят старые токены.
 	TokenVersion int `json:"tv"`
+	// SessionID — вход, которому принадлежит токен (models.RefreshToken.SessionID); у токенов прежней версии пусто.
+	SessionID string `json:"sid,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -39,10 +41,11 @@ func jwtSecret() []byte {
 }
 
 // GenerateAccessToken выпускает JWT access-токен (HS256, ~15м).
-func GenerateAccessToken(userID uint, tokenVersion int) (string, error) {
+func GenerateAccessToken(userID uint, tokenVersion int, sessionID string) (string, error) {
 	claims := AccessTokenClaims{
 		UserID:       userID,
 		TokenVersion: tokenVersion,
+		SessionID:    sessionID,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(accessTokenDuration)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
@@ -81,6 +84,15 @@ func GenerateRefreshToken() (raw, hash string, expiresAt time.Time, err error) {
 	hash = HashToken(raw)
 	expiresAt = time.Now().Add(refreshTokenDuration)
 	return
+}
+
+// NewSessionID — номер нового входа.
+func NewSessionID() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
 }
 
 // MAC — HMAC-SHA256 на секрете сервера: короткие коды нельзя подобрать по дампу базы.

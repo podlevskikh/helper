@@ -28,6 +28,8 @@ type DayStatus struct {
 	Holiday    string `json:"holiday,omitempty"` // название праздника, если он в этот день
 	OverrideID *uint  `json:"override_id,omitempty"`
 	Note       string `json:"note,omitempty"`
+	Paid       *bool  `json:"paid,omitempty"` // отгул: оплачивается или нет
+	Usual      bool   `json:"-"`              // рабочий ли день по обычному графику, без особых дней
 }
 
 // Person — то, что нужно, чтобы посчитать рабочие дни сотрудника.
@@ -125,10 +127,25 @@ func Range(db *gorm.DB, p *Person, from, to time.Time) ([]DayStatus, error) {
 		return nil, err
 	}
 
+	// Прошедшие дни — какими их записали (StaffDay), а не по сегодняшнему графику.
+	var recorded []models.StaffDay
+	if err := db.Where("organization_id = ? AND user_id = ? AND date >= ? AND date <= ?", p.OrgID, p.UserID, from, to).
+		Find(&recorded).Error; err != nil {
+		return nil, err
+	}
+	past := make(map[string]*models.StaffDay, len(recorded))
+	for i := range recorded {
+		past[recorded[i].Date.UTC().Format("2006-01-02")] = &recorded[i]
+	}
+
 	var out []DayStatus
 	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
 		k := d.Format("2006-01-02")
 		s := DayStatus{Date: k, Working: true, Holiday: holidays[k]}
+		weekly := p.DaysOff[ISOWeekday(d)]
+		if r := past[k]; r != nil {
+			s.Holiday, weekly = r.Holiday, r.Weekly
+		}
 
 		// Особые дни: «рабочий» важнее отпуска и отгула.
 		var work, off *models.StaffDayOverride
@@ -147,9 +164,10 @@ func Range(db *gorm.DB, p *Person, from, to time.Time) ([]DayStatus, error) {
 		switch {
 		case s.Holiday != "":
 			s.Working, s.Reason = false, ReasonHoliday
-		case p.DaysOff[ISOWeekday(d)]:
+		case weekly:
 			s.Working, s.Reason = false, ReasonWeekly
 		}
+		s.Usual = s.Working
 		switch {
 		case work != nil:
 			s.Working, s.Reason, s.OverrideID, s.Note = true, ReasonWorkOverride, &work.ID, work.Note
@@ -159,6 +177,8 @@ func Range(db *gorm.DB, p *Person, from, to time.Time) ([]DayStatus, error) {
 			s.Reason = ReasonDayOff
 			if off.Kind == models.DayOverrideVacation {
 				s.Reason = ReasonVacation
+			} else {
+				s.Paid = off.Paid
 			}
 		}
 		out = append(out, s)

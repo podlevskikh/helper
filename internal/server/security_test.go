@@ -66,7 +66,7 @@ func TestLoginUniformResponse(t *testing.T) {
 }
 
 // ROLE-03, ROLE-04, SHOP-05, ROLE-07: помощник не меняет распорядок ребёнка, не удаляет комментарии,
-// старых /helper/api/shopping нет, личные задачи нанимателя ему не видны.
+// личные задачи нанимателя ему не видны.
 func TestHelperRestrictions(t *testing.T) {
 	e := newEnv(t, 1000)
 	o := e.owner("help")
@@ -75,7 +75,6 @@ func TestHelperRestrictions(t *testing.T) {
 	e.expect("помощник: DELETE childcare/today", e.do(req{method: "DELETE", path: "/helper/api/childcare/today", token: h.Token, org: o.Org}), 403)
 	e.expect("помощник: DELETE comment", e.do(req{method: "DELETE", path: "/admin/api/comments/1", token: h.Token, org: o.Org}), 403)
 	e.expect("наниматель: DELETE несуществующего comment", e.do(req{method: "DELETE", path: "/admin/api/comments/999999999", token: o.Token, org: o.Org}), 404)
-	e.expect("старый /helper/api/shopping", e.do(req{method: "GET", path: "/helper/api/shopping", token: h.Token, org: o.Org}), 404)
 
 	today := time.Now().UTC().Format("2006-01-02")
 	mk := func(title string, assignee *uint) float64 {

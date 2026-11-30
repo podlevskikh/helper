@@ -324,8 +324,8 @@ func TestUpdateInvite(t *testing.T) {
 	e.expect("принятое не правится", e.do(req{method: "PATCH", path: path, token: o.Token, org: o.Org, body: map[string]string{"role": "admin"}}), 404)
 }
 
-// INV-17: чьё имя главнее. Команда видит имя, которое человек указал сам (и его смену), пока админ не переименует
-// его в карточке; имя из приглашения — только подсказка. Пуш «присоединился» и /auth/me говорят то же.
+// INV-17, INV-31: чьё имя главнее. Команда видит имя, которое человек указал сам (и его смену); имя из приглашения —
+// только подсказка; админ чужое имя не меняет, может лишь вернуть собственное тому, кого назвали иначе раньше. Пуш «присоединился» и /auth/me говорят то же.
 func TestTeamNameRules(t *testing.T) {
 	e := newEnv(t, 1000)
 	o, p := e.owner("names"), e.owner("namesp")
@@ -371,15 +371,27 @@ func TestTeamNameRules(t *testing.T) {
 	if got := teamName(q.UserID); got != "Лан" {
 		t.Errorf("без своего имени: %v", got)
 	}
-	// Админ переименовал — видно сразу; стёр имя — снова имя из аккаунта.
-	for _, c := range [][2]string{{"Мари", "Мари"}, {"", "Maria S."}} {
-		e.expect("админ переименовал", e.do(req{method: "PATCH", path: memberPath(o, p.UserID), token: o.Token, org: o.Org, body: map[string]string{"name": c[0]}}), 200)
-		if got := teamName(p.UserID); got != c[1] {
-			t.Errorf("имя %v, ждали %s", got, c[1])
-		}
+	// Имя, которое админ дал раньше (до запрета, прямо в базе): видно команде; вернуть собственное можно, дать другое — нет.
+	named := func(uid uint, name string) {
+		e.t.Helper()
+		e.db.Model(&models.Membership{}).Where("user_id = ? AND organization_id = ?", uid, o.Org).Update("display_name", name)
 	}
-	// Переименованного админом своё новое имя не перебивает; в /auth/me видно, как зовут в доме.
-	e.do(req{method: "PATCH", path: memberPath(o, p.UserID), token: o.Token, org: o.Org, body: map[string]string{"name": "Мари"}})
+	rename := func(uid uint, name string, want int) {
+		e.t.Helper()
+		e.expect("имя "+name, e.do(req{method: "PATCH", path: memberPath(o, uid), token: o.Token, org: o.Org, body: map[string]string{"name": name}}), want)
+	}
+	named(p.UserID, "Мари")
+	rename(p.UserID, "Бабушка", 403)
+	rename(p.UserID, "Мари", 200)
+	if got := teamName(p.UserID); got != "Мари" {
+		t.Errorf("прежнее имя: %v", got)
+	}
+	rename(p.UserID, "", 200)
+	if got := teamName(p.UserID); got != "Maria S." {
+		t.Errorf("собственное имя не вернулось: %v", got)
+	}
+	// Переименованного раньше своё новое имя не перебивает; в /auth/me видно, как зовут в доме.
+	named(p.UserID, "Мари")
 	me(p, "Maria Q.")
 	if got := teamName(p.UserID); got != "Мари" {
 		t.Errorf("имя от админа потерялось: %v", got)
@@ -388,15 +400,15 @@ func TestTeamNameRules(t *testing.T) {
 		t.Errorf("/auth/me: %s", w.Body.String())
 	}
 	me(p, "Maria S.")
-	// Имя от админа совпадает с именем аккаунта — своё новое имя видно команде.
-	e.do(req{method: "PATCH", path: memberPath(o, p.UserID), token: o.Token, org: o.Org, body: map[string]string{"name": "Maria S."}})
+	// Прислали собственное имя — то же, что вернуть его: своё новое имя видно команде.
+	rename(p.UserID, "Maria S.", 200)
 	me(p, "Mariya")
 	if got := teamName(p.UserID); got != "Mariya" {
 		t.Errorf("новое имя не дошло до команды: %v", got)
 	}
 	// Админ сам себе хозяин своего имени.
 	a := e.member(o, "admin", "names")
-	e.do(req{method: "PATCH", path: memberPath(o, a.UserID), token: o.Token, org: o.Org, body: map[string]string{"name": "Петя"}})
+	named(a.UserID, "Петя")
 	me(a, "Пётр")
 	if got := teamName(a.UserID); got != "Пётр" {
 		t.Errorf("имя админа: %v", got)
@@ -452,13 +464,13 @@ func TestRemovedAdminLeavesNoInvites(t *testing.T) {
 	}
 }
 
-// SEC-21: помощник не обходит имя, данное админом, подгонкой своего имени под него.
+// SEC-21: помощник не обходит имя, данное админом раньше (до INV-31), подгонкой своего имени под него.
 func TestTeamNameCannotBeBypassed(t *testing.T) {
 	e := newEnv(t, 1000)
 	o, p := e.owner("bypass"), e.owner("bypassp")
 	_, inv := e.invite(o, map[string]string{"role": "helper", "name": "Бабушка"})
 	e.join(inv["token"], p)
-	e.expect("админ назвал", e.do(req{method: "PATCH", path: memberPath(o, p.UserID), token: o.Token, org: o.Org, body: map[string]string{"name": "Бабушка"}}), 200)
+	e.db.Model(&models.Membership{}).Where("user_id = ? AND organization_id = ?", p.UserID, o.Org).Update("display_name", "Бабушка")
 	for _, n := range []string{"Бабушка", "Анна"} {
 		e.expect("имя", e.do(req{method: "PATCH", path: "/auth/me", token: p.Token, body: map[string]string{"name": n}}), 200)
 	}
