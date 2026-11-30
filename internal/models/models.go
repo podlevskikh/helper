@@ -155,6 +155,9 @@ type ScheduleTask struct {
 	UsualServings int            `gorm:"-" json:"usual_servings,omitempty"`
 	Dishes        []TaskDishView `gorm:"-" json:"dishes,omitempty"`
 	Swaps         []MealSwapView `gorm:"-" json:"swaps,omitempty"`
+	// Задача «Ритма дома» перешла к другому (исполнитель отдыхает): чья она обычно.
+	UsualUserID uint   `gorm:"-" json:"usual_user_id,omitempty"`
+	UsualName   string `gorm:"-" json:"usual_name,omitempty"`
 
 	// Relations
 	Recipe       *Recipe        `gorm:"foreignKey:RecipeID" json:"recipe,omitempty"` // deprecated, use Recipes

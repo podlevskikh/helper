@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"regexp"
 	"sort"
@@ -213,6 +214,7 @@ func (h *AdminHandler) loadRoutine(c *gin.Context) (*models.Routine, bool) {
 
 // refreshRoutine — после правки: будущие невыполненные задачи — заново по новым правилам.
 func (h *AdminHandler) refreshRoutine(orgID, routineID uint) {
+	routines.DropStash(h.db, routineID)
 	_ = routines.ClearFuture(h.db, orgID, routineID)
 	routines.EnsureDays(h.db, orgID, routines.Days)
 }
@@ -508,7 +510,13 @@ func parseDayParam(c *gin.Context, raw string) (time.Time, bool) {
 	return clock.Day(d), true
 }
 
-// GET /admin/api/routines/day-off?date= — регулярные задачи отдыхающих в этот день и работающие помощники.
+// canTake — может ли человек взять задачу в этот день. Выходные есть у помощников;
+// тем, кто ведёт дом, и модераторам можно передать всегда.
+func canTake(db *gorm.DB, m models.Membership, date time.Time) bool {
+	return m.Role != models.RoleHelper || calendar.IsWorking(db, m.OrganizationID, m.UserID, date)
+}
+
+// GET /admin/api/routines/day-off?date= — регулярные задачи отдыхающих в этот день и кому их можно передать.
 func (h *AdminHandler) GetRoutinesDayOff(c *gin.Context) {
 	date, ok := parseDayParam(c, c.Query("date"))
 	if !ok {
@@ -517,29 +525,58 @@ func (h *AdminHandler) GetRoutinesDayOff(c *gin.Context) {
 	orgID := h.orgID(c)
 	list := []models.Routine{}
 	h.db.Where("organization_id = ? AND active = ? AND start_date <= ?", orgID, true, date).Order("id").Find(&list)
+	ids := make([]uint, len(list))
+	for i, r := range list {
+		ids[i] = r.ID
+	}
+	var decs []models.RoutineDayDecision
+	h.db.Where("routine_id IN ? AND date = ?", ids, date).Find(&decs)
+	decision := map[uint]models.RoutineDayDecision{}
+	for _, d := range decs {
+		decision[d.RoutineID] = d
+	}
+	var skipIDs []uint
+	h.db.Model(&models.RoutineSkip{}).Where("routine_id IN ? AND date = ?", ids, date).Pluck("routine_id", &skipIDs)
+	removed := map[uint]bool{}
+	for _, id := range skipIDs {
+		removed[id] = true
+	}
+	status := map[uint]calendar.DayStatus{}
+	next := map[uint]*time.Time{}
 	items := []dayOffItem{}
 	for _, r := range list {
-		if !routines.DueByRule(r, date) {
+		dec, decided := decision[r.ID]
+		// После переноса «каждые N дней» день по правилу уже не подходит, но решение можно отменить.
+		if !routines.DueByRule(r, date) && !(decided && dec.Action == models.DecisionMove) {
 			continue
 		}
-		st, _ := calendar.StatusOn(h.db, orgID, r.AssignedToUserID, date)
+		st, ok := status[r.AssignedToUserID]
+		if !ok {
+			st, _ = calendar.StatusOn(h.db, orgID, r.AssignedToUserID, date)
+			status[r.AssignedToUserID] = st
+			if d, ok := nextWorkday(h.db, orgID, r.AssignedToUserID, date); ok {
+				next[r.AssignedToUserID] = &d
+			}
+		}
 		if st.Working {
 			continue
 		}
+		owner := routines.Owner(h.db, r)
 		it := dayOffItem{RoutineID: r.ID, Title: r.Title, Kind: r.Kind, TimeMode: r.TimeMode, Times: r.TimeList(),
 			AssigneeID: r.AssignedToUserID, Assignee: notify.MemberName(h.db, orgID, r.AssignedToUserID), Reason: st.Reason,
-			OwnerID: r.CreatedBy, Owner: notify.MemberName(h.db, orgID, r.CreatedBy),
-			Holiday: st.Holiday, Action: models.DecisionMe, CanMove: r.Kind != models.RoutineFood}
+			OwnerID: owner, Owner: notify.MemberName(h.db, orgID, owner),
+			Holiday: st.Holiday, Action: models.DecisionMe}
 		if it.Times == nil {
 			it.Times = []string{}
 		}
-		if d, ok := nextWorkday(h.db, orgID, r.AssignedToUserID, date); ok && it.CanMove {
-			it.MoveDate = d.Format("2006-01-02")
-		} else {
-			it.CanMove = false
+		// Еду не переносим; в тот день, где задача и так стоит, второй не будет.
+		if d := next[r.AssignedToUserID]; d != nil && r.Kind != models.RoutineFood && (decided && dec.Action == models.DecisionMove || !routines.DueByRule(r, *d)) {
+			it.CanMove, it.MoveDate = true, d.Format("2006-01-02")
 		}
-		var dec models.RoutineDayDecision
-		if h.db.Where("routine_id = ? AND date = ?", r.ID, date).First(&dec).Error == nil {
+		if removed[r.ID] {
+			it.Action = models.DecisionSkip // «Убрать на этот день» — то же «не делаем»
+		}
+		if decided {
 			it.Action, it.UserID = dec.Action, dec.UserID
 			if dec.TargetDate != nil {
 				it.TargetDate = dec.TargetDate.Format("2006-01-02")
@@ -547,17 +584,20 @@ func (h *AdminHandler) GetRoutinesDayOff(c *gin.Context) {
 		}
 		items = append(items, it)
 	}
-	// Кто работает в этот день — кому можно передать.
 	var ms []models.Membership
-	h.db.Where("organization_id = ? AND status = ? AND role IN ?", orgID, models.MembershipActive,
-		[]models.Role{models.RoleHelper, models.RoleManager}).Order("id").Find(&ms)
-	working := []personRef{}
+	h.db.Where("organization_id = ? AND status = ?", orgID, models.MembershipActive).Order("id").Find(&ms)
+	// working — для сборок, которые знают только его: помощники и модераторы по календарю.
+	working, people := []personRef{}, []personRef{}
 	for _, m := range ms {
-		if calendar.IsWorking(h.db, orgID, m.UserID, date) {
-			working = append(working, personRef{ID: m.UserID, Name: notify.MemberName(h.db, orgID, m.UserID)})
+		ref := personRef{ID: m.UserID, Name: notify.MemberName(h.db, orgID, m.UserID)}
+		if (m.Role == models.RoleHelper || m.Role == models.RoleManager) && calendar.IsWorking(h.db, orgID, m.UserID, date) {
+			working = append(working, ref)
+		}
+		if canTake(h.db, m, date) {
+			people = append(people, ref)
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{"date": date.Format("2006-01-02"), "items": items, "working": working})
+	c.JSON(http.StatusOK, gin.H{"date": date.Format("2006-01-02"), "items": items, "working": working, "people": people})
 }
 
 // PUT /admin/api/routines/:id/day-decision {date, action, user_id} — что делать в день, когда исполнитель отдыхает.
@@ -584,13 +624,26 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 		bad(c, "past_date", "the day has passed")
 		return
 	}
-	if !routines.DueByRule(*r, date) {
+	var old models.RoutineDayDecision
+	hadOld := h.db.Where("routine_id = ? AND date = ?", r.ID, date).First(&old).Error == nil
+	wasMoved := hadOld && old.Action == models.DecisionMove && old.TargetDate != nil
+	if !routines.DueByRule(*r, date) && !wasMoved {
 		bad(c, "not_due", "the routine is not scheduled on this day")
 		return
 	}
 	if calendar.IsWorking(h.db, orgID, r.AssignedToUserID, date) {
 		bad(c, "assignee_works", "the assignee works on this day")
 		return
+	}
+	// Перенесли и уже сделали — решать нечего.
+	if wasMoved {
+		var done int64
+		h.db.Model(&models.ScheduleTask{}).Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
+			Where("schedule_tasks.routine_id = ? AND schedule_tasks.completed = true AND ds.date = ?", r.ID, *old.TargetDate).Count(&done)
+		if done > 0 {
+			bad(c, "already_done", "the moved task is already done")
+			return
+		}
 	}
 	dec := models.RoutineDayDecision{RoutineID: r.ID, Date: date, Action: in.Action,
 		DecidedBy: middleware.MustMembership(c).UserID}
@@ -601,12 +654,15 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 			bad(c, "bad_user", "user_id is required")
 			return
 		}
-		var n int64
-		h.db.Model(&models.Membership{}).Where("user_id = ? AND organization_id = ? AND status = ?",
-			*in.UserID, orgID, models.MembershipActive).Count(&n)
-		if n == 0 || !calendar.IsWorking(h.db, orgID, *in.UserID, date) {
+		var m models.Membership
+		if h.db.Where("user_id = ? AND organization_id = ? AND status = ?", *in.UserID, orgID, models.MembershipActive).
+			First(&m).Error != nil || !canTake(h.db, m, date) {
 			bad(c, "bad_user", "the person is not in this home or does not work on this day")
 			return
+		}
+		if *in.UserID == routines.Owner(h.db, *r) {
+			in.Action, dec.Action = models.DecisionMe, models.DecisionMe // тот, кто поставил, — это «мне»
+			break
 		}
 		dec.UserID = in.UserID
 	case models.DecisionMove:
@@ -619,29 +675,70 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 			bad(c, "no_workday", "no working day in the next two weeks")
 			return
 		}
+		if wasMoved && day10(*old.TargetDate) == day10(t) {
+			c.JSON(http.StatusOK, gin.H{"routine_id": r.ID, "date": day10(date), "action": old.Action, "target_date": old.TargetDate})
+			return
+		}
+		if routines.DueByRule(*r, t) {
+			bad(c, "already_there", "the routine is already scheduled on that day")
+			return
+		}
 		dec.TargetDate = &t
 	default:
 		bad(c, "bad_action", "action must be me|user|move|skip")
 		return
 	}
-	var old models.RoutineDayDecision
-	hadOld := h.db.Where("routine_id = ? AND date = ?", r.ID, date).First(&old).Error == nil
+	everyN := r.RepeatKind == models.RepeatEveryN
+	stays := in.Action == models.DecisionMe || in.Action == models.DecisionUser
+	anchorMoved := false
 	err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := routines.LockDay(tx, orgID, date); err != nil {
+			return err
+		}
 		if hadOld {
+			dec.Kept, dec.PrevAnchor = old.Kept, nil
 			if err := tx.Delete(&old).Error; err != nil {
+				return err
+			}
+			if wasMoved {
+				// Передумали переносить: копия в новом дне уходит, отсчёт «каждые N дней» — прежний.
+				if _, err := routines.Stash(tx, r.ID, *old.TargetDate); err != nil {
+					return err
+				}
+				if everyN && old.PrevAnchor != nil && day10(r.AnchorDate) == day10(*old.TargetDate) {
+					anchorMoved = true
+					r.AnchorDate = *old.PrevAnchor
+					if err := tx.Model(&models.Routine{}).Where("id = ?", r.ID).Update("anchor_date", r.AnchorDate).Error; err != nil {
+						return err
+					}
+				}
+			}
+		}
+		if !stays {
+			kept, err := routines.Stash(tx, r.ID, date)
+			if err != nil {
+				return err
+			}
+			if kept != "" {
+				dec.Kept = kept
+			}
+		}
+		// «Каждые N дней»: после переноса следующий раз считается от нового дня.
+		if in.Action == models.DecisionMove && everyN {
+			prev := r.AnchorDate
+			dec.PrevAnchor, anchorMoved = &prev, true
+			if err := tx.Model(&models.Routine{}).Where("id = ?", r.ID).Update("anchor_date", *dec.TargetDate).Error; err != nil {
+				return err
+			}
+		}
+		if stays {
+			// «Убрали на этот день» и передумали — снова в дне.
+			if err := tx.Where("routine_id = ? AND date = ?", r.ID, date).Delete(&models.RoutineSkip{}).Error; err != nil {
 				return err
 			}
 		}
 		if in.Action != models.DecisionMe {
-			if err := tx.Create(&dec).Error; err != nil {
-				return err
-			}
-		}
-		// «Каждые N дней»: после переноса следующий раз считается от нового дня.
-		if in.Action == models.DecisionMove && r.RepeatKind == models.RepeatEveryN {
-			if err := tx.Model(&models.Routine{}).Where("id = ?", r.ID).Update("anchor_date", *dec.TargetDate).Error; err != nil {
-				return err
-			}
+			return tx.Create(&dec).Error
 		}
 		return nil
 	})
@@ -649,14 +746,19 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	_ = routines.ClearDay(h.db, r.ID, date)
-	if hadOld && old.TargetDate != nil {
-		_ = routines.ClearDay(h.db, r.ID, *old.TargetDate)
+	if anchorMoved {
+		// Следующие дни собираем заново; сам день решения — нет: там та же задача (или её слепок).
+		_ = routines.ClearAfter(h.db, r.ID, date)
 	}
-	if in.Action == models.DecisionMove && r.RepeatKind == models.RepeatEveryN {
-		_ = routines.ClearFuture(h.db, orgID, r.ID)
+	if stays {
+		if err := routines.Unstash(h.db, dec.Kept); err != nil {
+			log.Printf("routines: unstash routine %d, %s: %v", r.ID, day10(date), err)
+		}
+		if dec.ID != 0 && dec.Kept != "" {
+			h.db.Model(&models.RoutineDayDecision{}).Where("id = ?", dec.ID).Update("kept", "")
+		}
 	}
-	for _, d := range []*time.Time{&date, dec.TargetDate} {
+	for _, d := range []*time.Time{&date, dec.TargetDate, old.TargetDate} {
 		if d == nil {
 			continue
 		}
@@ -664,10 +766,22 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 			routines.MaterializeDay(h.db, orgID, &s, *d)
 		}
 	}
+	if stays {
+		who := routines.Owner(h.db, *r)
+		if dec.UserID != nil {
+			who = *dec.UserID
+		}
+		if err := routines.AssignDay(h.db, r.ID, date, who); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+	}
 	routines.EnsureDays(h.db, orgID, routines.Days)
-	c.JSON(http.StatusOK, gin.H{"routine_id": r.ID, "date": date.Format("2006-01-02"), "action": in.Action,
+	c.JSON(http.StatusOK, gin.H{"routine_id": r.ID, "date": day10(date), "action": in.Action,
 		"user_id": dec.UserID, "target_date": dec.TargetDate})
 }
+
+func day10(t time.Time) string { return t.Format("2006-01-02") }
 
 // ── «Что входит» в задаче дня ────────────────────────────────────────────────
 
