@@ -274,6 +274,13 @@ func (h *TeamHandler) TransferOwnership(c *gin.Context) {
 		return
 	}
 	err := h.db.Transaction(func(tx *gorm.DB) error {
+		// Дом раньше билета подтверждения — тот же порядок, что у удаления аккаунта.
+		if err := lockHome(tx, me.OrganizationID); err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return errTeamChanged
+			}
+			return err
+		}
 		if err := useReauth(tx, &user, body.confirmation); err != nil {
 			return err
 		}
@@ -306,6 +313,13 @@ var errNotAdmin = errors.New("successor is not an active admin")
 func transferOwnership(tx *gorm.DB, orgID, from, to uint) error {
 	if from == to {
 		return errNotAdmin
+	}
+	// Дом — первым, как в deactivateMember и DeleteAccount: иначе встречная блокировка с выходом из команды.
+	if err := lockHome(tx, orgID); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errTeamChanged
+		}
+		return err
 	}
 	res := tx.Model(&models.Membership{}).
 		Where("organization_id = ? AND user_id = ? AND status = ? AND role = ?", orgID, from, models.MembershipActive, models.RoleOwner).

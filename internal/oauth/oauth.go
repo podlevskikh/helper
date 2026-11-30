@@ -418,7 +418,10 @@ func (s *Server) getRequest(c *gin.Context) {
 		return
 	}
 	name := displayName(req.RedirectURI)
-	c.JSON(http.StatusOK, gin.H{"id": req.ID, "client_name": name, "local": name != ClientName, "scope": req.Scope, "homes": s.homes(uid),
+	// Чей это вход на самом деле: экран показывает его, а не то, что помнит вкладка.
+	var u models.User
+	s.DB.Select("id", "email").First(&u, uid)
+	c.JSON(http.StatusOK, gin.H{"account": u.Email, "id": req.ID, "client_name": name, "local": name != ClientName, "scope": req.Scope, "homes": s.homes(uid),
 		"expires_at": req.ExpiresAt})
 }
 
@@ -451,7 +454,7 @@ func (s *Server) decide(c *gin.Context) {
 		return
 	}
 	backErr := func(code string) {
-		s.DB.Delete(&models.OAuthRequest{}, "id = ?", req.ID)
+		s.DB.Delete(&models.OAuthRequest{}, "id = ? AND user_id = ?", req.ID, uid)
 		c.JSON(http.StatusOK, gin.H{"redirect": redirectWith(req.RedirectURI, url.Values{"error": {code}, "state": {req.State}})})
 	}
 	if !in.Approve {
@@ -467,8 +470,8 @@ func (s *Server) decide(c *gin.Context) {
 	name := displayName(req.RedirectURI)
 	code := randomToken(32)
 	err := s.DB.Transaction(func(tx *gorm.DB) error {
-		// Запрос одноразовый: удалили — значит решение принято один раз.
-		if res := tx.Delete(&models.OAuthRequest{}, "id = ?", req.ID); res.Error != nil || res.RowsAffected == 0 {
+		// Запрос одноразовый: удалили — значит решение принято один раз. Отпущенный (release) за это время — уже не его.
+		if res := tx.Delete(&models.OAuthRequest{}, "id = ? AND user_id = ?", req.ID, uid); res.Error != nil || res.RowsAffected == 0 {
 			return errors.New("request already used")
 		}
 		g := models.OAuthGrant{ClientID: req.ClientID, ClientName: name, UserID: uid, OrgID: in.OrgID, Scope: req.Scope, Resource: req.Resource}

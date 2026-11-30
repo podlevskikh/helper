@@ -163,7 +163,7 @@ func TestDeleteAccountPerHome(t *testing.T) {
 // DEL-11: дом, который передают человеку в ту же секунду, когда он удаляет аккаунт, без решения не удаляется.
 func TestDeleteAccountVersusTransfer(t *testing.T) {
 	e := newEnv(t, 1000)
-	for i := range 6 {
+	for i := range 12 {
 		a := e.owner(fmt.Sprintf("race%d", i))
 		o := e.owner(fmt.Sprintf("racer%d", i))
 		e.member(o, "helper", "race")
@@ -178,6 +178,9 @@ func TestDeleteAccountVersusTransfer(t *testing.T) {
 				body: map[string]any{"user_id": a.UserID, "password": o.Password}})
 		}()
 		wg.Wait()
+		if del.Code == 500 || give.Code == 500 {
+			t.Errorf("встречная блокировка: удаление %d, передача %d", del.Code, give.Code)
+		}
 		if !e.homeExists(o.Org) {
 			t.Fatalf("дом удалён без решения: удаление %d, передача %d", del.Code, give.Code)
 		}
@@ -204,6 +207,9 @@ func TestConsentRelease(t *testing.T) {
 	e.expect("чужой не отпустит", release(thief), 404)
 	if get(b) != 404 {
 		t.Fatal("чужой отпустил запрос")
+	}
+	if w := e.do(req{method: "GET", path: "/oauth/requests/" + id, token: a.Token}); e.json(w)["account"] != a.Email {
+		t.Errorf("чей вход: %v", e.json(w)["account"])
 	}
 	var before, after models.OAuthRequest
 	e.db.First(&before, "id = ?", id)

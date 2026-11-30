@@ -224,7 +224,7 @@ func ownedHomes(tx *gorm.DB, userID uint) ([]homeDecision, error) {
 			}
 		}
 		var org models.Organization
-		if err := tx.First(&org, o.OrganizationID).Error; err != nil {
+		if err := tx.First(&org, o.OrganizationID).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, err
 		}
 		d.OrgName = org.Name
