@@ -755,6 +755,15 @@ func (h *AuthHandler) TicketLink(c *gin.Context) {
 	}
 	added := false
 	ok = h.finish(c, user.ID, p, invite, func(tx *gorm.DB) (err error) {
+		if err := lockUser(tx, user.ID); err != nil {
+			return err
+		}
+		// Пароль проверили до замка: его могли сменить или сбросить.
+		if err := sameUser(tx, &user); errors.Is(err, errSessionEnded) {
+			return errTicketGone
+		} else if err != nil {
+			return err
+		}
 		if err := claimTicket(tx, t.ID); err != nil {
 			return err
 		}

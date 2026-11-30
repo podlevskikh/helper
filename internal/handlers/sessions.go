@@ -35,6 +35,35 @@ func shareUser(tx *gorm.DB, userID uint) error {
 	return tx.Raw("SELECT id FROM users WHERE id = ? FOR SHARE", userID).Scan(&id).Error
 }
 
+// sameUser — пароль проверили до замка, а с тех пор аккаунт не закрывали (смена и сброс пароля, смена почты меняют
+// версию): иначе знающий прежний пароль вошёл бы или сменил пароль уже после сброса. Звать под shareUser или lockUser.
+func sameUser(tx *gorm.DB, user *models.User) error {
+	var now models.User
+	if err := tx.Select("id", "token_version", "password_hash").First(&now, user.ID).Error; err != nil {
+		return err
+	}
+	if now.TokenVersion != user.TokenVersion || now.PasswordHash != user.PasswordHash {
+		return errSessionEnded
+	}
+	return nil
+}
+
+// signInChecked — новый вход человеку, чей пароль только что проверили.
+func (h *AuthHandler) signInChecked(user *models.User) (access, refresh string, err error) {
+	err = h.db.Transaction(func(tx *gorm.DB) error {
+		if err := shareUser(tx, user.ID); err != nil {
+			return err
+		}
+		if err := sameUser(tx, user); err != nil {
+			return err
+		}
+		var err error
+		access, refresh, err = issueTokens(tx, user.ID, "")
+		return err
+	})
+	return
+}
+
 // endSession заканчивает вход по отпечатку любого его токена, хоть уже сменённого (ответ с новым мог не дойти).
 func endSession(tx *gorm.DB, tokenHash string, now time.Time) error {
 	var rt models.RefreshToken

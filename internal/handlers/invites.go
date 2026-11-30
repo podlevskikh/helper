@@ -408,6 +408,15 @@ func (h *InviteHandler) AcceptInvite(c *gin.Context) {
 		if err := claimInvite(tx, &invite); err != nil {
 			return err
 		}
+		if existing {
+			// Пароль проверили до замка: его могли сменить или сбросить.
+			if err := shareUser(tx, user.ID); err != nil {
+				return err
+			}
+			if err := sameUser(tx, &user); err != nil {
+				return err
+			}
+		}
 		if !existing {
 			user = models.User{
 				Email:        email,
@@ -432,6 +441,10 @@ func (h *InviteHandler) AcceptInvite(c *gin.Context) {
 		inviteError(c, http.StatusGone, "invite_used", "invite expired or already used")
 		return
 	}
+	if errors.Is(err, errSessionEnded) {
+		inviteError(c, http.StatusConflict, "account_exists", "this email is already registered; use its password")
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to accept invite"})
 		return
@@ -442,7 +455,7 @@ func (h *InviteHandler) AcceptInvite(c *gin.Context) {
 
 	// Используем authHandler helper через прямой вызов
 	ah := &AuthHandler{db: h.db}
-	access, refreshToken, err := ah.issueTokenPair(user.ID)
+	access, refreshToken, err := ah.signInChecked(&user)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to issue tokens"})
 		return

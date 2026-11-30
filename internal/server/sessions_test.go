@@ -277,3 +277,56 @@ func TestDeviceLoopDoesNotBlockReset(t *testing.T) {
 		<-done
 	}
 }
+
+// SEC-32: вход или смена пароля прежним паролем, начатые до сброса, его не переживают и новый пароль не перезаписывают.
+func TestOldPasswordRacesReset(t *testing.T) {
+	e := newEnv(t, 1000)
+	a := e.owner("oldpw")
+	for i := range 8 {
+		oldPw, newPw := a.Password, "victim-pass-"+uniq()
+		s := e.login(a)
+		stop := make(chan struct{})
+		var wg sync.WaitGroup
+		var mu sync.Mutex
+		var got []string
+		keep := func(w *httptest.ResponseRecorder) {
+			if w.Code == 200 {
+				mu.Lock()
+				got = append(got, e.json(w)["refresh"].(string))
+				mu.Unlock()
+			}
+		}
+		for k := range 4 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for {
+					select {
+					case <-stop:
+						return
+					default:
+					}
+					if k%2 == 0 {
+						keep(e.do(req{method: "POST", path: "/auth/login", body: map[string]string{"email": a.Email, "password": oldPw}}))
+					} else {
+						keep(e.do(req{method: "POST", path: "/auth/password", token: s.Token, body: map[string]string{"current_password": oldPw, "new_password": oldPw}}))
+					}
+				}
+			}()
+		}
+		time.Sleep(time.Duration(60+i*7) * time.Millisecond)
+		raw := uniq()
+		e.db.Create(&models.PasswordReset{UserID: a.UserID, TokenHash: auth.HashToken(raw), ExpiresAt: time.Now().Add(time.Hour)})
+		e.expect("сброс", e.do(req{method: "POST", path: "/auth/password/reset", body: map[string]string{"token": raw, "password": newPw}}), 200)
+		time.Sleep(150 * time.Millisecond) // начатое до сброса успевает закончиться
+		close(stop)
+		wg.Wait()
+		for _, r := range got {
+			if w := e.do(req{method: "POST", path: "/auth/refresh", body: map[string]string{"refresh": r}}); w.Code != 401 {
+				t.Fatalf("прогон %d: вход прежним паролем пережил сброс", i)
+			}
+		}
+		a.Password = newPw
+		e.expect("новый пароль действует", e.do(req{method: "POST", path: "/auth/login", body: map[string]string{"email": a.Email, "password": newPw}}), 200)
+	}
+}

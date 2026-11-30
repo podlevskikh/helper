@@ -142,6 +142,9 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		if err := lockUser(tx, user.ID); err != nil {
 			return err
 		}
+		if err := sameUser(tx, user); err != nil {
+			return err
+		}
 		if err := useReauth(tx, user, conf); err != nil {
 			return err
 		}
@@ -178,6 +181,10 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 	})
 	if errors.Is(err, errReauthGone) {
 		reauthRequired(c)
+		return
+	}
+	if errors.Is(err, errSessionEnded) { // пока проверяли, пароль сменили или сбросили — и этот вход кончился
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired token"})
 		return
 	}
 	if err != nil {

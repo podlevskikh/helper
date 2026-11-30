@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/auth"
@@ -311,6 +312,15 @@ func (h *AuthHandler) CheckEmailChange(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"new_email": shown, "expires_at": ec.ExpiresAt})
 }
 
+// takenOr — уникальный индекс: адрес заняли в эту же секунду; прочее — сбой, а не «адрес занят».
+func takenOr(err, taken error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "23505" {
+		return taken
+	}
+	return err
+}
+
 // endSessions — все входы пользователя завершаются (версия токена + отзыв refresh-токенов).
 func endSessions(tx *gorm.DB, userID uint, now time.Time) error {
 	if err := tx.Model(&models.User{}).Where("id = ?", userID).Update("token_version", gorm.Expr("token_version + 1")).Error; err != nil {
@@ -343,6 +353,10 @@ func (h *AuthHandler) ConfirmEmailChange(c *gin.Context) {
 		if ec, ok = h.findEmailChange(tx, "token_hash", body.Token); !ok {
 			return errEmailChangeGone
 		}
+		// Человек раньше своих строк — как при удалении аккаунта и завершении входов.
+		if err := lockUser(tx, ec.UserID); err != nil {
+			return err
+		}
 		now := time.Now()
 		// Ссылку «забираем» условным UPDATE: два одновременных перехода не пройдут.
 		claim := tx.Model(&models.EmailChange{}).Where("id = ? AND confirmed_at IS NULL AND canceled_at IS NULL", ec.ID).
@@ -365,7 +379,7 @@ func (h *AuthHandler) ConfirmEmailChange(c *gin.Context) {
 		// Новая почта для автоматического связывания не доказана: запросить смену мог тот, кто заранее завёл аккаунт,
 		// а хозяин ящика — просто нажать «Подтвердить». Первый вход через Apple, Google или код спросит «Это ваш аккаунт?».
 		if err := tx.Model(&user).Updates(map[string]any{"email": ec.NewEmail, "email_verified_at": nil}).Error; err != nil {
-			return errTaken // уникальный индекс: адрес заняли в эту же секунду
+			return takenOr(err, errTaken)
 		}
 		revertUntil := now.Add(emailRevertTTL)
 		if err := tx.Model(&models.EmailChange{}).Where("id = ?", ec.ID).Updates(map[string]any{
@@ -408,6 +422,10 @@ func (h *AuthHandler) CancelEmailChange(c *gin.Context) {
 		ec, ok := h.findEmailChange(tx, "cancel_token_hash", body.Token)
 		if !ok {
 			return errEmailChangeGone
+		}
+		// Человек раньше своих строк — как при удалении аккаунта и завершении входов.
+		if err := lockUser(tx, ec.UserID); err != nil {
+			return err
 		}
 		now := time.Now()
 		claim := tx.Model(&models.EmailChange{}).Where("id = ? AND confirmed_at IS NULL AND canceled_at IS NULL", ec.ID).
@@ -452,6 +470,10 @@ func (h *AuthHandler) RevertEmailChange(c *gin.Context) {
 		if !ok {
 			return errEmailChangeGone
 		}
+		// Человек раньше своих строк — как при удалении аккаунта и завершении входов.
+		if err := lockUser(tx, ec.UserID); err != nil {
+			return err
+		}
 		now := time.Now()
 		claim := tx.Model(&models.EmailChange{}).Where("id = ? AND reverted_at IS NULL", ec.ID).Update("reverted_at", now)
 		if claim.Error != nil {
@@ -467,7 +489,7 @@ func (h *AuthHandler) RevertEmailChange(c *gin.Context) {
 		}
 		if err := tx.Model(&models.User{}).Where("id = ?", ec.UserID).
 			Updates(map[string]any{"email": ec.OldEmail, "password_hash": noPassword, "email_verified_at": now}).Error; err != nil {
-			return errTaken
+			return takenOr(err, errTaken)
 		}
 		if err := shutOut(tx, ec.UserID); err != nil {
 			return err

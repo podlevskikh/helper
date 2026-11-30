@@ -249,7 +249,11 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 
-	access, refresh, err := h.issueTokenPair(user.ID)
+	access, refresh, err := h.signInChecked(&user)
+	if errors.Is(err, errSessionEnded) { // пока проверяли, пароль сменили или сбросили
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to issue tokens"})
 		return
