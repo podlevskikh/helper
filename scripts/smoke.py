@@ -593,6 +593,10 @@ try:
     check("ROLE-11 админ меняет роль помощника", s == 200 and (js or {}).get("role") == "manager", f"({s} {js})")
     s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{helperId}", {"role": "helper"}, tokAdm, orgA)
     expect("ROLE-11 роль вернули", s, 200)
+    s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{helperId}", {"name": "Не своё имя"}, tokAdm, orgA)
+    expect("INV-31 чужое имя не поменять", s, 403)
+    s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{helperId}", {"name": ""}, tokAdm, orgA)
+    expect("INV-31 вернуть собственное имя можно", s, 200)
     s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{helperId}", {"role": "owner"}, tokAdm, orgA)
     expect("ROLE-11 роль owner не выдаётся", s, 400)
     # LANG-03: сервер принимает все языки приложения и отвергает незнакомые
