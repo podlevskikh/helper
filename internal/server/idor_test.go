@@ -95,6 +95,12 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 		return strings.Join(parts, ";")
 	}
 	before := snapshot()
+	// Вместо номера — не число.
+	for _, p := range []string{"/helper/api/shopping-lists/1=0", "/helper/api/shopping/items/1=0", "/helper/api/shopping/history/1=0"} {
+		if w := e.do(req{method: "GET", path: p, token: a.Token, org: a.Org}); w.Code != 404 {
+			t.Errorf("%s: %d, ждали 404", p, w.Code)
+		}
+	}
 
 	tested := 0
 	for _, rt := range e.r.Routes() {

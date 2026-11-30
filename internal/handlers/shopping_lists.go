@@ -94,8 +94,12 @@ func (h *HelperHandler) listViews(lists []models.ShoppingList) []shoppingListVie
 
 // loadList — список дома по номеру. Слитые списки — это живой; черновиков больше нет.
 func (h *HelperHandler) loadList(c *gin.Context) (*models.ShoppingList, bool) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return nil, false
+	}
 	var l models.ShoppingList
-	err := h.orgDB(c).First(&l, c.Param("id")).Error
+	err := h.orgDB(c).First(&l, id).Error
 	if err == nil && l.Status == models.ShoppingListMerged {
 		l = models.ShoppingList{}
 		err = h.orgDB(c).Where("status = ?", models.ShoppingListOpen).First(&l).Error
@@ -215,6 +219,10 @@ func (h *HelperHandler) CreateShoppingList(c *gin.Context) {
 	}
 	if body.ListDate != "" && !validListDate(body.ListDate) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "list_date must be YYYY-MM-DD"})
+		return
+	}
+	if len(body.Items) > 300 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "too many items"})
 		return
 	}
 	if h.shopDo(c, func(s *shopping.Session) error {

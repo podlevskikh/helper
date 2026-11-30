@@ -68,6 +68,14 @@ func digitValue(r rune) rune {
 
 // number — число из найденного куска. Тысячи: «1.000» и «1,000» — ровно три цифры после каждого знака и перед ним не 0.
 func number(s string) (float64, bool) {
+	v, ok := rawNumber(s)
+	return v, ok && sane(v)
+}
+
+// sane — таких количеств не бывает: дальше — текст как есть.
+func sane(v float64) bool { return !math.IsNaN(v) && v >= 0 && v <= 1e9 }
+
+func rawNumber(s string) (float64, bool) {
 	s = strings.TrimSpace(s)
 	if a, b, ok := strings.Cut(s, "/"); ok {
 		whole := 0.0
@@ -99,10 +107,7 @@ func number(s string) (float64, bool) {
 		s = strings.NewReplacer(".", "", ",", "").Replace(s[:i]) + "." + s[i+1:]
 	}
 	v, err := strconv.ParseFloat(strings.Replace(s, ",", ".", 1), 64)
-	if err != nil || math.IsInf(v, 0) || v > 1e9 {
-		return 0, false
-	}
-	return v, true
+	return v, err == nil
 }
 
 // lead — число в начале строки (уже clean): значение и остаток. Диапазон → верхняя граница, «2 x 400» → 800.
@@ -111,7 +116,7 @@ func lead(s string) (float64, string, bool) {
 	if m := multRe.FindStringSubmatch(s); m != nil {
 		a, ok1 := number(m[1])
 		b, ok2 := number(m[2])
-		if ok1 && ok2 {
+		if ok1 && ok2 && sane(a*b) {
 			return a * b, s[len(m[0]):], true
 		}
 	}

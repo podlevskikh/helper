@@ -191,6 +191,38 @@ func TestMigrateToOneList(t *testing.T) {
 	if len(live) != 6 {
 		t.Errorf("после черновика пунктов %d, ждали 6", len(live))
 	}
+	// Прежняя версия во время выкатки: вписала пункт в уже слитый список и сохранила отметку строкой целиком.
+	item(open2, "Поздний", "1 шт", false)
+	tea := item(open2, "Поздний чай", "", true)
+	if err := db.Exec("UPDATE shopping_list_items SET list_id = ? WHERE organization_id = ? AND item = 'Мыло' AND removed_at IS NOT NULL", draftB.ID, org.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, drafts := shopping.Stale(db); len(drafts) == 0 {
+		t.Error("фоновый проход не видит поздние пункты")
+	}
+	if err := shopping.Absorb(db, org.ID); err != nil {
+		t.Fatal(err)
+	}
+	db.Where("list_id = ?", open1.ID).Order("id").Find(&live)
+	db.First(tea, tea.ID)
+	var teaList models.ShoppingList
+	db.First(&teaList, *tea.ListID)
+	if len(live) != 7 || teaList.Status != models.ShoppingListClosed {
+		t.Errorf("поздние пункты: в живом %d, ждали 7; купленное — %s", len(live), teaList.Status)
+	}
+	// Пункт, вписанный прежней версией прямо в живой список: меню прибавляет к нему и не убирает его.
+	var old models.ShoppingListItem
+	db.Where("list_id = ? AND item = 'Поздний'", open1.ID).First(&old)
+	db.Model(&old).Updates(map[string]any{"manual": false, "manual_qty": ""})
+	if err := shopping.Do(db, org.ID, nil, func(s *shopping.Session) error {
+		_, _, err := s.Add("", "Поздний", "2 шт", true)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if db.First(&old, old.ID); !old.Manual || old.ManualQty != "3 шт" {
+		t.Errorf("пункт прежней версии: %+v", old)
+	}
 	// Дом без списков: живой появляется при первом обращении.
 	if err := shopping.Do(db, empty.ID, nil, func(s *shopping.Session) error { return nil }); err != nil {
 		t.Error(err)

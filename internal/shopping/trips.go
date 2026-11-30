@@ -30,9 +30,12 @@ type Finished struct {
 func (s *Session) Tick(opID string, id uint, done bool, at time.Time, force bool) (models.ShoppingListItem, error) {
 	var it models.ShoppingListItem
 	if opID != "" {
-		if _, ok, err := s.op(opID); err != nil {
+		if op, ok, err := s.op(opID); err != nil {
 			return it, err
 		} else if ok {
+			if op.Kind != "tick" || op.ItemID == nil || *op.ItemID != id {
+				return it, ErrOpReused
+			}
 			err := s.tx.Where("organization_id = ?", s.Org).First(&it, id).Error
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				err = ErrNotFound
@@ -134,7 +137,10 @@ func (s *Session) Finish(opID string) (Finished, error) {
 		if op, ok, err := s.op(opID); err != nil {
 			return f, err
 		} else if ok {
-			return f, json.Unmarshal([]byte(orEmpty(op.Result)), &f)
+			if op.Kind != "finish" {
+				return f, ErrOpReused
+			}
+			return f, json.Unmarshal([]byte(op.Result), &f)
 		}
 	}
 	f, err := s.finish(s.Actor, s.Now)
@@ -143,13 +149,6 @@ func (s *Session) Finish(opID string) (Finished, error) {
 	}
 	raw, _ := json.Marshal(f)
 	return f, s.saveOp(opID, "finish", nil, string(raw))
-}
-
-func orEmpty(s string) string {
-	if s == "" {
-		return "{}"
-	}
-	return s
 }
 
 // finish закрывает поход человека who (nil — отметки, автора которых уже нет).
@@ -332,7 +331,8 @@ func Expire(db *gorm.DB, org uint) ([]Finished, error) {
 	return out, err
 }
 
-// Stale — дома, где есть что заканчивать (для фонового прохода), и дома с черновиками прежней версии.
+// Stale — дома, где есть что заканчивать (для фонового прохода), и дома, куда прежняя версия во время выкатки успела
+// записать черновик или пункт в уже слитый список.
 func Stale(db *gorm.DB) (expire, drafts []uint) {
 	old := clock.Now().Add(-TripIdle)
 	db.Raw(`SELECT DISTINCT organization_id FROM (
@@ -340,7 +340,8 @@ func Stale(db *gorm.DB) (expire, drafts []uint) {
 		UNION ALL
 		SELECT i.organization_id FROM shopping_list_items i JOIN shopping_lists l ON l.id = i.list_id AND l.status = 'open'
 		WHERE i.purchased AND COALESCE(i.purchased_at, i.updated_at) <= ?) x ORDER BY 1`, old, old).Scan(&expire)
-	db.Raw(`SELECT DISTINCT organization_id FROM shopping_lists WHERE status = 'draft' ORDER BY 1`).Scan(&drafts)
+	db.Raw(`SELECT DISTINCT organization_id FROM shopping_lists l WHERE status = 'draft'
+		OR (status = 'merged' AND EXISTS (SELECT 1 FROM shopping_list_items i WHERE i.list_id = l.id)) ORDER BY 1`).Scan(&drafts)
 	return expire, drafts
 }
 
@@ -348,14 +349,17 @@ func Stale(db *gorm.DB) (expire, drafts []uint) {
 func Prune(db *gorm.DB) {
 	old := clock.Now().AddDate(0, 0, -30)
 	day := old.Format(dateFormat)
+	// Продукт ещё в живом списке — доля блюда нужна, чтобы количество считалось верно.
+	const notLive = `NOT EXISTS (SELECT 1 FROM shopping_list_items i JOIN shopping_lists l ON l.id = i.list_id AND l.status = 'open'
+		WHERE i.id = shopping_needs.item_id)`
 	for _, q := range []struct {
 		sql string
 		arg any
 	}{
 		{"DELETE FROM shopping_ops WHERE created_at < ?", old},
 		{"DELETE FROM shopping_events WHERE created_at < ?", old},
-		{"DELETE FROM shopping_needs WHERE dish_id IN (SELECT id FROM shopping_menu_dishes WHERE date < ?)", day},
-		{"DELETE FROM shopping_menu_dishes WHERE date < ?", day},
+		{"DELETE FROM shopping_needs WHERE dish_id IN (SELECT id FROM shopping_menu_dishes WHERE date < ?) AND " + notLive, day},
+		{"DELETE FROM shopping_menu_dishes d WHERE date < ? AND NOT EXISTS (SELECT 1 FROM shopping_needs n WHERE n.dish_id = d.id)", day},
 		{"DELETE FROM shopping_list_items WHERE list_id IS NULL AND removed_at < ?", old},
 	} {
 		if err := db.Exec(q.sql, q.arg).Error; err != nil {

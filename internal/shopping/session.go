@@ -23,6 +23,8 @@ var (
 	ErrNotFound = errors.New("not found")
 	ErrNotHere  = errors.New("not a member of this home anymore")
 	ErrEmpty    = errors.New("item is required")
+	ErrTooLong  = errors.New("quantity is too long")
+	ErrOpReused = errors.New("op_id was already used for another request")
 )
 
 // TakenError — пункт уже отметил другой человек (или купил и закончил поход).
@@ -108,7 +110,26 @@ const dateFormat = "2006-01-02"
 
 func (s *Session) load() error {
 	s.items = nil
-	return s.tx.Where("list_id = ?", s.Live.ID).Order("id ASC").Find(&s.items).Error
+	if err := s.tx.Where("list_id = ?", s.Live.ID).Order("id ASC").Find(&s.items).Error; err != nil {
+		return err
+	}
+	// Пункт, который не держится ни на одном блюде: вписан прежней версией сервера во время выкатки или собран из меню
+	// давно. Его количество — человеческое: подстройка прибавляет к нему, а не переписывает его.
+	var linked []uint
+	if err := s.tx.Model(&models.ShoppingNeed{}).Where("organization_id = ? AND item_id IS NOT NULL", s.Org).
+		Distinct().Pluck("item_id", &linked).Error; err != nil {
+		return err
+	}
+	has := map[uint]bool{}
+	for _, id := range linked {
+		has[id] = true
+	}
+	for _, it := range s.items {
+		if !it.Manual && !it.Edited && !has[it.ID] {
+			it.Manual, it.ManualQty = true, it.Quantity
+		}
+	}
+	return nil
 }
 
 func (s *Session) save(it *models.ShoppingListItem) error { return s.tx.Save(it).Error }
@@ -146,6 +167,7 @@ func (s *Session) drop(it *models.ShoppingListItem) {
 const (
 	maxItem = 200
 	maxQty  = 100
+	maxSum  = 400 // сложенное количество
 )
 
 func oneLine(s string, max int) string {
@@ -215,7 +237,7 @@ func (s *Session) Add(opID, name, qty string, merge bool) (it models.ShoppingLis
 			return it, false, err
 		} else if ok {
 			if op.ItemID == nil || op.Kind != "add" {
-				return it, false, ErrNotFound
+				return it, false, ErrOpReused
 			}
 			err := s.tx.Where("organization_id = ?", s.Org).First(&it, *op.ItemID).Error
 			if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -236,7 +258,11 @@ func (s *Session) Add(opID, name, qty string, merge bool) (it models.ShoppingLis
 		p.ManualQty = quantity.Format(quantity.Sum(quantity.Parse(p.ManualQty), quantity.Parse(qty)))
 		p.Manual = true
 		if qty != "" {
-			if err := s.setQuantity(p, quantity.Format(quantity.Sum(quantity.Parse(p.Quantity), quantity.Parse(qty)))); err != nil {
+			sum := quantity.Format(quantity.Sum(quantity.Parse(p.Quantity), quantity.Parse(qty)))
+			if len([]rune(sum)) > maxSum {
+				return it, false, ErrTooLong
+			}
+			if err := s.setQuantity(p, sum); err != nil {
 				return it, false, err
 			}
 		}

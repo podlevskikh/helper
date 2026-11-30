@@ -1,10 +1,13 @@
 package shopping
 
 import (
+	"errors"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/clock"
@@ -16,7 +19,7 @@ import (
 // Migrate — открытые списки и черновики сливаются в один живой список на дом; уникальность — на уровне базы.
 // Таблицы закрыты от записи до конца транзакции: старый сервер, который ещё отвечает во время выкатки, ждёт.
 func Migrate(tx *gorm.DB) error {
-	if err := tx.Exec("LOCK TABLE shopping_lists, shopping_list_items IN SHARE ROW EXCLUSIVE MODE").Error; err != nil {
+	if err := lockTables(tx); err != nil {
 		return err
 	}
 	// Пункты, которые вписали руками: подстройка под меню их не убирает.
@@ -39,12 +42,31 @@ func Migrate(tx *gorm.DB) error {
 	return tx.Exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_shopping_lists_live ON shopping_lists (organization_id) WHERE status = 'open'").Error
 }
 
+// lockTables — прежний сервер пишет эти таблицы в разном порядке, и ожидание может замкнуться: тогда отпускаем и пробуем
+// снова (точка сохранения), а не роняем старт.
+func lockTables(tx *gorm.DB) error {
+	var err error
+	for i := 0; i < 10; i++ {
+		err = tx.Transaction(func(sp *gorm.DB) error {
+			return sp.Exec("LOCK TABLE shopping_lists, shopping_list_items IN SHARE ROW EXCLUSIVE MODE").Error
+		})
+		var pg *pgconn.PgError
+		if err == nil || !errors.As(err, &pg) || pg.Code != "40P01" {
+			return err
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return err
+}
+
 // Merge сливает открытые списки и черновики дома в живой. Одинаковое складывается, купленное — в закрытые записи
 // (по одной на список), прежние списки остаются строками со статусом merged. Можно повторять.
 func Merge(tx *gorm.DB, org uint) error {
 	var lists []models.ShoppingList
-	if err := tx.Where("organization_id = ? AND status IN ?", org, []string{models.ShoppingListOpen, models.ShoppingListDraft}).
-		Order("CASE status WHEN 'open' THEN 0 ELSE 1 END, id").Find(&lists).Error; err != nil {
+	if err := tx.Where(`organization_id = ? AND (status IN ? OR (status = ? AND EXISTS
+		(SELECT 1 FROM shopping_list_items i WHERE i.list_id = shopping_lists.id)))`, org,
+		[]string{models.ShoppingListOpen, models.ShoppingListDraft}, models.ShoppingListMerged).
+		Order("CASE status WHEN 'open' THEN 0 WHEN 'draft' THEN 1 ELSE 2 END, id").Find(&lists).Error; err != nil {
 		return err
 	}
 	if len(lists) == 0 {
@@ -64,6 +86,12 @@ func Merge(tx *gorm.DB, org uint) error {
 		var items []*models.ShoppingListItem
 		if err := tx.Where("list_id = ?", l.ID).Order("position, id").Find(&items).Error; err != nil {
 			return err
+		}
+		if l.ID != live.ID {
+			var err error
+			if items, err = late(tx, items); err != nil {
+				return err
+			}
 		}
 		// В живом списке отметка с известным автором — идущий поход; остальное куплено до переезда.
 		var bought []*models.ShoppingListItem
@@ -90,7 +118,7 @@ func Merge(tx *gorm.DB, org uint) error {
 				it.SortAt = &at
 			}
 			it.ListID = &live.ID
-			if w := find(winners, menu.Key(it.Item)); w != nil {
+			if w := find(winners, it.Item); w != nil {
 				if err := fold(tx, w, it, now); err != nil {
 					return err
 				}
@@ -121,9 +149,38 @@ func Absorb(db *gorm.DB, org uint) error {
 	return Do(db, org, nil, func(s *Session) error { return Merge(s.tx, org) })
 }
 
-func find(items []*models.ShoppingListItem, key string) *models.ShoppingListItem {
+// late — прежняя версия сохранила строку целиком и вернула её в слитый список. Сложенная строка (removed_at) уже учтена
+// в живом пункте: некупленная уходит обратно, купленная остаётся купленной.
+func late(tx *gorm.DB, items []*models.ShoppingListItem) ([]*models.ShoppingListItem, error) {
+	out := []*models.ShoppingListItem{}
 	for _, it := range items {
-		if menu.Key(it.Item) == key {
+		if it.RemovedAt != nil {
+			to := map[string]any{"list_id": nil}
+			if it.Purchased {
+				to = map[string]any{"removed_at": nil}
+				it.RemovedAt = nil
+			}
+			if err := tx.Model(it).UpdateColumns(to).Error; err != nil {
+				return nil, err
+			}
+			if it.RemovedAt != nil {
+				continue
+			}
+		}
+		out = append(out, it)
+	}
+	return out, nil
+}
+
+// exact — название без регистра и ё, но с уточнением в скобках: при переезде «Сыр (пармезан)» и «Сыр (моцарелла)» не
+// складываем — уточнение потерялось бы.
+func exact(name string) string {
+	return strings.ReplaceAll(strings.ToLower(strings.Join(strings.Fields(name), " ")), "ё", "е")
+}
+
+func find(items []*models.ShoppingListItem, name string) *models.ShoppingListItem {
+	for _, it := range items {
+		if exact(it.Item) == exact(name) {
 			return it
 		}
 	}
@@ -199,7 +256,7 @@ func recordOld(tx *gorm.DB, org uint) error {
 	}
 	var lists []models.ShoppingList
 	if err := tx.Where("organization_id = ? AND status <> ? AND menu_to >= ? AND menu_from <> ''", org, models.ShoppingListDraft, today).
-		Order("id").Find(&lists).Error; err != nil || len(lists) == 0 {
+		Order("id").Find(&lists).Error; err != nil {
 		return err
 	}
 	dishes := map[dishKey]*models.ShoppingMenuDish{}
@@ -220,7 +277,11 @@ func recordOld(tx *gorm.DB, org uint) error {
 	add := func(l models.ShoppingList, items []models.ShoppingListItem) error {
 		for _, it := range items {
 			for _, src := range menu.DecodeSources(it.Sources) {
-				if src.Date < today || src.Removed || src.RecipeID == 0 {
+				// Прошедшие дни — только у живого списка: количество пункта складывается из всех его блюд.
+				if src.Removed || src.RecipeID == 0 || (src.Date < today && l.Status == models.ShoppingListClosed) {
+					continue
+				}
+				if _, err := time.Parse(dateFormat, src.Date); err != nil {
 					continue
 				}
 				d, err := dish(l, dishKey{src.Date, src.Meal, src.RecipeID}, src.Recipe, src.Servings)

@@ -41,6 +41,10 @@ func (h *HelperHandler) shopOK(c *gin.Context, err error) bool {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 	case errors.Is(err, shopping.ErrNotHere):
 		c.JSON(http.StatusForbidden, gin.H{"error": "not a member of this organization"})
+	case errors.Is(err, shopping.ErrOpReused):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": "op_reused"})
+	case errors.Is(err, shopping.ErrTooLong):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "too_long"})
 	case errors.Is(err, shopping.ErrEmpty):
 		c.JSON(http.StatusBadRequest, gin.H{"error": "item is required"})
 	default:

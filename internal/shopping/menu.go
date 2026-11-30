@@ -112,10 +112,7 @@ func diff(db *gorm.DB, org uint) ([]change, error) {
 	if err != nil || len(recs) == 0 {
 		return nil, err
 	}
-	last, err := time.Parse(dateFormat, recs[0].Date)
-	if err != nil {
-		return nil, err
-	}
+	last := today
 	added := map[string]bool{}
 	byKey := map[dishKey]*models.ShoppingMenuDish{}
 	for _, r := range recs {
@@ -691,7 +688,7 @@ func (s *Session) CollectOnce(opID string, n int) ([]string, error) {
 	} else if ok {
 		var days []string
 		if op.Kind != "menu" {
-			return nil, ErrNotFound
+			return nil, ErrOpReused
 		}
 		return days, json.Unmarshal([]byte(op.Result), &days)
 	}
