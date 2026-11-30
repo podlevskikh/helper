@@ -137,7 +137,11 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		return
 	}
 	now := time.Now()
+	var access, refresh string
 	err = h.db.Transaction(func(tx *gorm.DB) error {
+		if err := lockUser(tx, user.ID); err != nil {
+			return err
+		}
 		if err := useReauth(tx, user, conf); err != nil {
 			return err
 		}
@@ -154,8 +158,23 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 			Update("revoked_at", now).Error; err != nil {
 			return err
 		}
-		// Остальные входы кончились — и уведомления там; этот продолжается.
-		return dropOtherDevices(tx, user.ID, currentSessionID(c))
+		// Остальные входы кончились — и уведомления там. Этот продолжается новым входом: отпечатки прежних его
+		// токенов (после выхода без сети их помнит телефон) закончить его не смогут. Его устройство переезжает.
+		next, err := auth.NewSessionID()
+		if err != nil {
+			return err
+		}
+		if old := currentSessionID(c); old != "" {
+			if err := tx.Model(&models.PushDevice{}).Where("user_id = ? AND session_id = ?", user.ID, old).
+				UpdateColumn("session_id", next).Error; err != nil {
+				return err
+			}
+		}
+		if err := dropOtherDevices(tx, user.ID, next); err != nil {
+			return err
+		}
+		access, refresh, err = issueTokens(tx, user.ID, next)
+		return err
 	})
 	if errors.Is(err, errReauthGone) {
 		reauthRequired(c)
@@ -163,11 +182,6 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
-		return
-	}
-	access, refresh, err := issueTokens(h.db, user.ID, currentSessionID(c))
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "token error"})
 		return
 	}
 	mail.SendAsync(mail.PasswordChanged(user.Email, user.Locale, webOrigin(c)))

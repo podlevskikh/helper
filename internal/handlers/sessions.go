@@ -15,11 +15,25 @@ import (
 // вышел (в том числе без сети — телефон дошлёт позже), сменил пароль или почту на другом устройстве, вход истёк —
 // на этом устройстве уведомлений больше нет, и следующий человек подключает свои сразу.
 //
-// Порядок блокировок: сначала refresh-токены, потом устройства.
+// Порядок блокировок: дом → человек → refresh-токены → устройства. Строка человека нужна не для порядка, а по делу:
+// обновление токена гасит старый и выдаёт новый, а «закончить все входы» новый мог не увидеть (он появился после
+// начала запроса) — и вход переживал выход, смену и сброс пароля. Теперь они идут по очереди.
 
 var errSessionEnded = errors.New("session ended")
 
 func currentSessionID(c *gin.Context) string { return c.GetString(middleware.ContextKeySessionID) }
+
+// lockUser — до конца транзакции входы человека не выдаются и не обновляются. Звать первым (после дома).
+func lockUser(tx *gorm.DB, userID uint) error {
+	var id uint
+	return tx.Raw("SELECT id FROM users WHERE id = ? FOR NO KEY UPDATE", userID).Scan(&id).Error
+}
+
+// shareUser — обновления одного человека друг другу не мешают, но ждут lockUser (и он ждёт их).
+func shareUser(tx *gorm.DB, userID uint) error {
+	var id uint
+	return tx.Raw("SELECT id FROM users WHERE id = ? FOR SHARE", userID).Scan(&id).Error
+}
 
 // endSession заканчивает вход по отпечатку любого его токена, хоть уже сменённого (ответ с новым мог не дойти).
 func endSession(tx *gorm.DB, tokenHash string, now time.Time) error {
@@ -29,6 +43,9 @@ func endSession(tx *gorm.DB, tokenHash string, now time.Time) error {
 		return nil
 	}
 	if err != nil {
+		return err
+	}
+	if err := lockUser(tx, rt.UserID); err != nil {
 		return err
 	}
 	if rt.SessionID == "" { // вход до этой версии: о других токенах и устройствах не знаем
@@ -46,9 +63,14 @@ func liveSession(tx *gorm.DB, sessionID string, lock bool) (bool, error) {
 	if lock {
 		q += " FOR SHARE"
 	}
-	var ids []uint
-	err := tx.Raw(q, sessionID, time.Now()).Scan(&ids).Error
-	return len(ids) > 0, err
+	// Пока ждали, токен мог смениться: новый виден только следующему запросу.
+	for range 2 {
+		var ids []uint
+		if err := tx.Raw(q, sessionID, time.Now()).Scan(&ids).Error; err != nil || len(ids) > 0 {
+			return len(ids) > 0, err
+		}
+	}
+	return false, nil
 }
 
 // dropDevices — устройства без входа вместе с квитанциями их пушей.

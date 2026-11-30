@@ -413,8 +413,12 @@ func dropIdentities(tx *gorm.DB, userID, keep uint) error {
 
 // shutOut закрывает всё, чем мог пользоваться прежний распорядитель аккаунта: входы, способы входа, подключения
 // Claude, устройства для пушей, неиспользованные приглашения, незавершённые и обратимые смены почты, ссылки сброса.
+// Устройства отвязывает endSessions — после токенов, как все.
 func shutOut(tx *gorm.DB, userID uint) error {
 	now := time.Now()
+	if err := lockUser(tx, userID); err != nil {
+		return err
+	}
 	if err := dropIdentities(tx, userID, 0); err != nil {
 		return err
 	}
@@ -436,12 +440,6 @@ func shutOut(tx *gorm.DB, userID uint) error {
 		if err := models.RevokeOAuthGrants(tx, userID, org); err != nil {
 			return err
 		}
-	}
-	if err := tx.Where("device_id IN (?)", tx.Model(&models.PushDevice{}).Select("id").Where("user_id = ?", userID)).Delete(&models.PushTicket{}).Error; err != nil {
-		return err
-	}
-	if err := tx.Where("user_id = ?", userID).Delete(&models.PushDevice{}).Error; err != nil {
-		return err
 	}
 	if err := dropTickets(tx, "user_id = ?", userID); err != nil {
 		return err

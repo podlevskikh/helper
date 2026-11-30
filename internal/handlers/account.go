@@ -53,6 +53,9 @@ func (h *AuthHandler) DeleteMe(c *gin.Context) {
 		if err := lockHomesOf(tx, user.ID); err != nil {
 			return err
 		}
+		if err := lockUser(tx, user.ID); err != nil {
+			return err
+		}
 		// Пока решаем и удаляем, роль человека ни в одном доме не меняется: дом, переданный ему в эту секунду,
 		// удалился бы без всякого решения.
 		if err := lockMembershipsOf(tx, user.ID); err != nil {
@@ -253,6 +256,9 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 	if err := lockHomesOf(tx, userID); err != nil {
 		return err
 	}
+	if err := lockUser(tx, userID); err != nil {
+		return err
+	}
 	// Дома, которыми владеет пользователь, удаляются целиком — если в доме нет другого владельца.
 	// Владельца определяем по членству с ролью owner — так же, как права в middleware.
 	var owned []uint
@@ -310,6 +316,8 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 			return tx.Model(&models.Membership{}).Where("invited_by = ?", userID).UpdateColumn("invited_by", nil).Error
 		},
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.StaffDayOverride{}).Error },
+		// Входы раньше устройств (sessions.go).
+		func() error { return tx.Where("user_id = ?", userID).Delete(&models.RefreshToken{}).Error },
 		func() error {
 			return tx.Where("notification_id IN (?)", tx.Model(&models.Notification{}).Select("id").Where("user_id = ?", userID)).
 				Delete(&models.PushTicket{}).Error
@@ -324,7 +332,6 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 		func() error {
 			return tx.Where("(invited_by = ? OR role_set_by = ?) AND status = ?", userID, userID, models.InvitePending).Delete(&models.Invite{}).Error
 		},
-		func() error { return tx.Where("user_id = ?", userID).Delete(&models.RefreshToken{}).Error },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.PasswordReset{}).Error },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.EmailChange{}).Error },
 		func() error { return dropOAuth(tx, "user_id = ?", userID) },

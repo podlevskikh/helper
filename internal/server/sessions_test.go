@@ -91,8 +91,13 @@ func TestDeviceFollowsSession(t *testing.T) {
 		if e.deviceOwner(here) != c.UserID || e.deviceOwner(there) != 0 {
 			t.Errorf("здесь %d, там %d", e.deviceOwner(here), e.deviceOwner(there))
 		}
-		c.Token = e.json(w)["access"].(string)
+		old := c.Refresh
+		c.Token, c.Refresh = e.json(w)["access"].(string), e.json(w)["refresh"].(string)
 		e.expect("вход продолжается", e.phone(c, here), 200)
+		e.expect("отпечаток прежнего токена", e.do(req{method: "POST", path: "/auth/logout", body: map[string]string{"refresh_hash": auth.HashToken(old)}}), 204)
+		if e.deviceOwner(here) != c.UserID {
+			t.Error("старый отпечаток закончил новый вход")
+		}
 	})
 
 	t.Run("вход истёк сам", func(t *testing.T) {
@@ -176,5 +181,99 @@ func TestResetRemembersInvite(t *testing.T) {
 	})
 	if m["invite_token"] != nil {
 		t.Error("отозванное приглашение вернулось")
+	}
+}
+
+// SEC-30: обновление токена навстречу выходу, смене и сбросу пароля входа не оставляет.
+func TestRefreshDoesNotOutliveEnd(t *testing.T) {
+	e := newEnv(t, 1000)
+	a := e.owner("race")
+	// loop обновляет токен без остановки, пока действует; возвращает последний полученный.
+	loop := func(refresh string, stop <-chan struct{}) string {
+		for {
+			w := e.do(req{method: "POST", path: "/auth/refresh", body: map[string]string{"refresh": refresh}})
+			if w.Code != 200 {
+				return refresh
+			}
+			refresh = e.json(w)["refresh"].(string)
+			select {
+			case <-stop:
+				return refresh
+			default:
+			}
+		}
+	}
+	run := func(end func(s acct)) {
+		t.Helper()
+		for i := range 15 {
+			s := e.login(a)
+			stop, last := make(chan struct{}), make(chan string, 1)
+			go func() { last <- loop(s.Refresh, stop) }()
+			time.Sleep(time.Duration(i) * time.Millisecond)
+			end(s)
+			close(stop)
+			if w := e.do(req{method: "POST", path: "/auth/refresh", body: map[string]string{"refresh": <-last}}); w.Code != 401 {
+				t.Fatalf("прогон %d: вход пережил свой конец: %d", i, w.Code)
+			}
+		}
+	}
+	t.Run("выход", func(t *testing.T) {
+		run(func(s acct) {
+			e.expect("выход", e.do(req{method: "POST", path: "/auth/logout", body: map[string]string{"refresh": s.Refresh}}), 204)
+		})
+	})
+	t.Run("сброс пароля", func(t *testing.T) {
+		run(func(s acct) {
+			raw := uniq()
+			e.db.Create(&models.PasswordReset{UserID: a.UserID, TokenHash: auth.HashToken(raw), ExpiresAt: time.Now().Add(time.Hour)})
+			e.expect("сброс", e.do(req{method: "POST", path: "/auth/password/reset", body: map[string]string{"token": raw, "password": a.Password}}), 200)
+		})
+	})
+	t.Run("смена пароля", func(t *testing.T) {
+		run(func(acct) {
+			w := e.do(req{method: "POST", path: "/auth/password", token: e.login(a).Token, body: map[string]string{"current_password": a.Password, "new_password": a.Password}})
+			e.expect("смена", w, 200)
+		})
+	})
+}
+
+// SEC-31: частая регистрация устройства не мешает сбросу пароля и удалению аккаунта (раньше — взаимная блокировка).
+func TestDeviceLoopDoesNotBlockReset(t *testing.T) {
+	e := newEnv(t, 1000)
+	a := e.owner("block")
+	for i := range 15 {
+		e.db.Exec("UPDATE users SET email_verified_at = NULL WHERE id = ?", a.UserID)
+		s := e.login(a)
+		stop, done := make(chan struct{}), make(chan struct{})
+		var wg sync.WaitGroup
+		for range 3 {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				tok := pushToken()
+				for {
+					select {
+					case <-stop:
+						return
+					default:
+						e.phone(s, tok)
+					}
+				}
+			}()
+		}
+		go func() { wg.Wait(); close(done) }()
+		time.Sleep(time.Duration(i) * time.Millisecond)
+		var w *httptest.ResponseRecorder
+		if i < 14 {
+			raw := uniq()
+			e.db.Create(&models.PasswordReset{UserID: a.UserID, TokenHash: auth.HashToken(raw), ExpiresAt: time.Now().Add(time.Hour)})
+			w = e.do(req{method: "POST", path: "/auth/password/reset", body: map[string]string{"token": raw, "password": a.Password}})
+			e.expect("сброс", w, 200)
+		} else {
+			w = e.deleteMe(s, a.Org, map[string]any{"homes": []any{}})
+			e.expect("удаление", w, 204)
+		}
+		close(stop)
+		<-done
 	}
 }

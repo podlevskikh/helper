@@ -3,6 +3,7 @@ package handlers
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -17,6 +18,8 @@ import (
 )
 
 const passwordResetTTL = time.Hour
+
+var errResetUsed = errors.New("reset link already used")
 
 // ForgotPassword godoc
 // POST /auth/password/forgot  {email}
@@ -99,10 +102,17 @@ func (h *AuthHandler) ResetPassword(c *gin.Context) {
 		return
 	}
 	now := time.Now()
+	var access, refresh string
 	err = h.db.Transaction(func(tx *gorm.DB) error {
+		if err := lockUser(tx, reset.UserID); err != nil {
+			return err
+		}
 		res := tx.Model(&models.PasswordReset{}).Where("id = ? AND used_at IS NULL", reset.ID).Update("used_at", now)
-		if res.Error != nil || res.RowsAffected == 0 {
-			return gorm.ErrRecordNotFound // ссылку успели использовать параллельно
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return errResetUsed // ссылку успели использовать параллельно
 		}
 		if err := tx.Model(&models.User{}).Where("id = ?", reset.UserID).Updates(map[string]interface{}{
 			"password_hash": hash, "token_version": gorm.Expr("token_version + 1")}).Error; err != nil {
@@ -126,8 +136,18 @@ func (h *AuthHandler) ResetPassword(c *gin.Context) {
 		if err := tx.Model(&models.RefreshToken{}).Where("user_id = ? AND revoked_at IS NULL", reset.UserID).Update("revoked_at", now).Error; err != nil {
 			return err
 		}
-		return dropOtherDevices(tx, reset.UserID, "")
+		if err := dropOtherDevices(tx, reset.UserID, ""); err != nil {
+			return err
+		}
+		var err error
+		access, refresh, err = issueTokens(tx, reset.UserID, "")
+		return err
 	})
+	if err != nil && !errors.Is(err, errResetUsed) {
+		// Сбой, а не ссылка: её можно нажать ещё раз.
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
+		return
+	}
 	if err != nil {
 		c.JSON(http.StatusGone, gin.H{"error": "link expired or already used"})
 		return
@@ -137,11 +157,6 @@ func (h *AuthHandler) ResetPassword(c *gin.Context) {
 	h.db.First(&user, reset.UserID)
 	mail.SendAsync(mail.PasswordChanged(user.Email, user.Locale, webOrigin(c)))
 
-	access, refresh, err := h.issueTokenPair(user.ID)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "token error"})
-		return
-	}
 	memberships, _ := h.loadMemberships(user.ID)
 	resp := gin.H{"access": access, "refresh": refresh, "user": &user, "memberships": memberships}
 	// Пришли из приглашения, и оно ещё ждёт этого человека, — экран вернётся к нему; присоединиться нужно самому.
