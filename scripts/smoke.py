@@ -425,6 +425,23 @@ try:
     check("RT-07 на паузе — задачи нет в дне", s == 200 and all(t.get("title") != "Smoke обед" for t in (js or {}).get("tasks", [])), f"({s})")
     s, _, _ = call("DELETE", f"/admin/api/routines/{rid}", None, tokA, orgA)
     expect("RT-07 удалить регулярную задачу", s, 200)
+    s, js, _ = call("POST", f"/orgs/{orgA}/task-categories", {"name": "Smoke машина"}, tokA, orgA)
+    expect("RT-31 своя категория", s, 201)
+    cid = (js or {}).get("id")
+    s, js, _ = call("POST", "/admin/api/routines", {"kind": "other", "title": "Smoke мойка", "repeat_kind": "weekdays",
+                                                    "weekdays": [1, 2, 3, 4, 5, 6, 7], "start_date": today, "time_mode": "any",
+                                                    "assigned_to_user_id": uidH, "task_category_id": cid}, tokA, orgA)
+    check("RT-31 регулярная задача в своей категории", s == 201 and (js or {}).get("task_category_id") == cid, f"({s} {js})")
+    rid = (js or {}).get("id")
+    s, _, _ = call("DELETE", f"/orgs/{orgA}/task-categories/{cid}", None, tokA, orgA)
+    expect("RT-31 удалить категорию", s, 204)
+    for on in (False, True):
+        call("PATCH", f"/admin/api/routines/{rid}/active", {"active": on}, tokA, orgA)
+    s, js, _ = call("GET", "/helper/api/schedule/today", token=tokA, org=orgA)
+    wash = next((t for t in (js or {}).get("tasks", []) if t.get("title") == "Smoke мойка"), {})
+    check("RT-31 категорию удалили — задача в дне, в системной категории",
+          s == 200 and (wash.get("task_category") or {}).get("system_key") == "custom", f"({s} {wash})")
+    call("DELETE", f"/admin/api/routines/{rid}", None, tokA, orgA)
 
     section("Покупки")
     shop = "/helper/api/shopping"
