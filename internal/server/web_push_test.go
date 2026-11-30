@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -145,12 +146,15 @@ func (r *recordSender) Send(m []notify.Message) ([]notify.Ticket, error) {
 func (r *recordSender) Receipts([]string) (map[string]notify.Receipt, error) { return nil, nil }
 
 type recordWeb struct {
+	mu   sync.Mutex // отправщик зовёт SendWeb из нескольких потоков
 	res  map[string]notify.WebResult
 	seen []string
 	msg  notify.Message
 }
 
 func (r *recordWeb) SendWeb(d models.PushDevice, m notify.Message) (notify.WebResult, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	r.seen = append(r.seen, d.Endpoint)
 	r.msg = m
 	if res := r.res[d.Endpoint]; res != notify.WebSent {
