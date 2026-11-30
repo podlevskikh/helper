@@ -78,6 +78,8 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	}
 
 	recipe := input.Recipe
+	// Номер и связи из тела не берём: gorm записал бы вложенное как есть, в обход своего дома. Связи — meal_time_ids.
+	recipe.ID, recipe.MealTimes = 0, nil
 	recipe.OrganizationID = h.orgID(c)
 	recipe.ImportID = nil
 	src, ok := cleanSource(recipe.SourceURL)
@@ -271,7 +273,7 @@ func (h *AdminHandler) CreateMealTime(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	mealTime.ID = 0
+	mealTime.ID, mealTime.Recipes = 0, nil // вложенное из тела не пишем, см. CreateRecipe
 	mealTime.OrganizationID = h.orgID(c)
 
 	if err := h.db.Create(&mealTime).Error; err != nil {
@@ -303,7 +305,7 @@ func (h *AdminHandler) UpdateMealTime(c *gin.Context) {
 		return
 	}
 
-	input.MealTime.ID = mealTime.ID
+	input.MealTime.ID, input.MealTime.Recipes = mealTime.ID, nil // вложенное из тела не пишем; связи — recipe_ids
 	input.MealTime.OrganizationID = mealTime.OrganizationID
 	if err := h.db.Save(&input.MealTime).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})

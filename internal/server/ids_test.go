@@ -100,3 +100,42 @@ func TestHandlersParseIDs(t *testing.T) {
 		}
 	}
 }
+
+// SEC-34: вложенные строки в теле рецепта и приёма пищи не пишутся и не связываются: ни в чужом доме, ни в своём.
+func TestNestedRowsInBodyIgnored(t *testing.T) {
+	e := newEnv(t, 1000)
+	a, b := e.owner("nestA"), e.owner("nestB")
+	recipe := models.Recipe{OrganizationID: a.Org, Name: "Рецепт А", Ingredients: "тайна"}
+	e.db.Create(&recipe)
+	meal := models.MealTime{OrganizationID: a.Org, Name: "Приём А", DefaultTime: "13:00"}
+	e.db.Create(&meal)
+	own := models.MealTime{OrganizationID: b.Org, Name: "Приём Б", DefaultTime: "13:00"}
+	e.db.Create(&own)
+	rows := func() (n int64) {
+		e.db.Raw(`SELECT (SELECT count(*) FROM recipes WHERE organization_id = @o) + (SELECT count(*) FROM meal_times WHERE organization_id = @o)
+			+ (SELECT count(*) FROM recipe_meal_times WHERE recipe_id = @r OR meal_time_id = @m)`,
+			map[string]any{"o": a.Org, "r": recipe.ID, "m": meal.ID}).Scan(&n)
+		return n
+	}
+	before := rows()
+	nested := func(key string, id uint, name string) []map[string]any {
+		return []map[string]any{{"id": id, "name": name, "organization_id": a.Org, "default_time": "13:00"}, {"name": key, "organization_id": a.Org, "default_time": "13:00"}}
+	}
+	e.expect("новый приём пищи", e.do(req{method: "POST", path: "/admin/api/mealtimes", token: b.Token, org: b.Org, body: map[string]any{
+		"name": "Новый", "default_time": "10:00", "recipes": nested("r", recipe.ID, "x")}}), 201)
+	e.expect("правка приёма пищи", e.do(req{method: "PUT", path: fmt.Sprintf("/admin/api/mealtimes/%d", own.ID), token: b.Token, org: b.Org, body: map[string]any{
+		"name": "Приём Б", "default_time": "13:00", "recipes": nested("r", recipe.ID, "x")}}), 200)
+	w := e.do(req{method: "POST", path: "/admin/api/recipes", token: b.Token, org: b.Org, body: map[string]any{
+		"id": recipe.ID, "name": "Новый рецепт", "family_member": "all", "meal_times": nested("m", meal.ID, "x"), "meal_time_ids": []uint{own.ID, meal.ID}}})
+	e.expect("новый рецепт", w, 201)
+	if mt, _ := e.json(w)["meal_times"].([]any); len(mt) != 1 {
+		t.Errorf("свой приём пищи связан, чужой — нет: %v", mt)
+	}
+	if after := rows(); after != before {
+		t.Errorf("дом А: было %d, стало %d", before, after)
+	}
+	w = e.do(req{method: "GET", path: "/admin/api/mealtimes", token: b.Token, org: b.Org})
+	if strings.Contains(w.Body.String(), "тайна") || strings.Contains(w.Body.String(), "Рецепт А") {
+		t.Error("рецепт чужого дома виден")
+	}
+}
