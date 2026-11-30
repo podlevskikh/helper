@@ -275,7 +275,7 @@ func (h *StaffCalendarHandler) UpdateOverride(c *gin.Context) {
 	}
 	var in map[string]*bool
 	var o models.StaffDayOverride
-	if err := h.db.Where("id = ? AND organization_id = ? AND user_id = ?", c.Param("id"), m.OrganizationID, m.UserID).First(&o).Error; err != nil {
+	if err := h.db.Where("id = ? AND organization_id = ? AND user_id = ?", middleware.ID(c, "id"), m.OrganizationID, m.UserID).First(&o).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 		return
 	}
