@@ -656,6 +656,12 @@ func TestShoppingOldClients(t *testing.T) {
 	if lists := s.jsonList(w); len(lists) != 1 || lists[0]["total"] != 2.0 || lists[0]["status"] != "open" {
 		t.Errorf("открытые: %s", w.Body.String())
 	}
+	// Список, уже переехавший без viewed_at: старым приложениям он всё равно не «новый».
+	s.db.Exec("UPDATE shopping_lists SET viewed_at = NULL WHERE id = ?", uint(l["id"].(float64)))
+	w = s.do(req{method: "GET", path: "/helper/api/shopping-lists", token: s.o.Token, org: s.o.Org})
+	if lists := s.jsonList(w); len(lists) != 1 || lists[0]["viewed_at"] == nil || old(s.o, "GET", id, nil, 200)["viewed_at"] == nil {
+		t.Errorf("метка «новый список» не гаснет: %s", w.Body.String())
+	}
 	iid := fmt.Sprintf("%s/items/%.0f", id, it["id"])
 	if p := old(s.o, "PATCH", iid, map[string]any{"purchased": true}, 200); p["purchased"] != true {
 		t.Errorf("отметка: %v", p)
