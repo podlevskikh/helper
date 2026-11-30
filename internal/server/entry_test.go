@@ -163,11 +163,21 @@ func TestDeleteAccountPerHome(t *testing.T) {
 // DEL-11: дом, который передают человеку в ту же секунду, когда он удаляет аккаунт, без решения не удаляется.
 func TestDeleteAccountVersusTransfer(t *testing.T) {
 	e := newEnv(t, 1000)
-	for i := range 12 {
+	for i := range 16 {
 		a := e.owner(fmt.Sprintf("race%d", i))
 		o := e.owner(fmt.Sprintf("racer%d", i))
 		e.member(o, "helper", "race")
-		e.joinAs(o, a, "admin")
+		if i%2 == 0 {
+			e.joinAs(o, a, "admin")
+		} else {
+			// Того, кто передаёт, позвал удаляющийся: удаление правит и его членство — здесь и была встречная блокировка.
+			a2 := e.owner("racea")
+			e.member(a2, "helper", "race")
+			e.joinAs(a2, o, "admin")
+			e.expect("передать", e.do(req{method: "POST", path: fmt.Sprintf("/orgs/%d/transfer-ownership", a2.Org), token: a2.Token, org: a2.Org,
+				body: map[string]any{"user_id": o.UserID, "password": a2.Password}}), 204)
+			a, o.Org = a2, a2.Org
+		}
 		var wg sync.WaitGroup
 		var del, give *httptest.ResponseRecorder
 		wg.Add(2)
