@@ -204,7 +204,7 @@ func (h *AdminHandler) loadRoutine(c *gin.Context) (*models.Routine, bool) {
 	var r models.Routine
 	if err := h.orgDB(c).Preload("Dishes", func(q *gorm.DB) *gorm.DB { return q.Order("position") }).
 		Preload("Checklist", func(q *gorm.DB) *gorm.DB { return q.Order("position") }).
-		First(&r, c.Param("id")).Error; err != nil {
+		First(&r, middleware.ID(c, "id")).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Routine not found"})
 		return nil, false
 	}
@@ -422,7 +422,7 @@ func (h *AdminHandler) CreateDishType(c *gin.Context) {
 // PUT /admin/api/dish-types/:id {name}
 func (h *AdminHandler) UpdateDishType(c *gin.Context) {
 	var t models.DishType
-	if err := h.orgDB(c).First(&t, c.Param("id")).Error; err != nil {
+	if err := h.orgDB(c).First(&t, middleware.ID(c, "id")).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Dish type not found"})
 		return
 	}
@@ -444,7 +444,7 @@ func (h *AdminHandler) UpdateDishType(c *gin.Context) {
 // DELETE /admin/api/dish-types/:id — только неиспользуемый тип.
 func (h *AdminHandler) DeleteDishType(c *gin.Context) {
 	var t models.DishType
-	if err := h.orgDB(c).First(&t, c.Param("id")).Error; err != nil {
+	if err := h.orgDB(c).First(&t, middleware.ID(c, "id")).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Dish type not found"})
 		return
 	}
@@ -674,7 +674,7 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 // POST /helper/api/tasks/:id/checklist/:index {done} — отметить пункт. Исполнитель или тот, кто ведёт расписание.
 func (h *HelperHandler) SetChecklistItem(c *gin.Context) {
 	var task models.ScheduleTask
-	if err := h.orgDB(c).First(&task, c.Param("id")).Error; err != nil || hiddenFromMember(c, &task) {
+	if err := h.orgDB(c).First(&task, middleware.ID(c, "id")).Error; err != nil || hiddenFromMember(c, &task) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Task not found"})
 		return
 	}
