@@ -121,7 +121,10 @@ func (h *TeamHandler) UpdateMember(c *gin.Context) {
 			c.JSON(http.StatusForbidden, gin.H{"error": "people change their own name", "code": "own_name"})
 			return
 		}
-		updates["display_name"] = display
+		// Непустое здесь — прежнее имя: не пишем, иначе вернули бы то, что параллельно уже сняли.
+		if display == "" {
+			updates["display_name"] = ""
+		}
 	}
 	if len(updates) > 0 {
 		// Роль могла поменяться между чтением и записью (передача роли основного админа, выход) —
