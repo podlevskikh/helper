@@ -46,7 +46,7 @@ var routePolicy = map[string]policy{
 	"GET /admin2/": pub(), "GET /helper2/": pub(), "GET /admin/": pub(), "GET /helper/": pub(),
 	"GET /static/*filepath": pub(), "HEAD /static/*filepath": pub(), "GET /static2/*filepath": pub(), "HEAD /static2/*filepath": pub(),
 	// вошедший, без дома
-	"GET /auth/me": authOnly(), "PATCH /auth/me": authOnly(), "DELETE /auth/me": authOnly(), "POST /auth/password": authOnly(), "POST /auth/email": authOnly(), "GET /auth/email": authOnly(), "DELETE /auth/email": authOnly(),
+	"GET /auth/me": authOnly(), "PATCH /auth/me": authOnly(), "DELETE /auth/me": authOnly(), "GET /auth/me/homes": authOnly(), "POST /auth/password": authOnly(), "POST /auth/email": authOnly(), "GET /auth/email": authOnly(), "DELETE /auth/email": authOnly(),
 	"POST /auth/email/resend": authOnly(), "POST /auth/email/check": pub(), "POST /auth/email/confirm": pub(), "POST /auth/email/cancel": pub(), "POST /auth/email/revert": pub(),
 	// Вход через Apple, Google и код из письма
 	"GET /auth/providers": pub(), "POST /auth/nonce": pub(), "POST /auth/social/:provider": pub(), "POST /auth/apple/callback": pub(),
@@ -58,7 +58,7 @@ var routePolicy = map[string]policy{
 	"GET /.well-known/oauth-protected-resource": pub(), "GET /.well-known/oauth-protected-resource/mcp": pub(),
 	"GET /.well-known/apple-app-site-association": pub(), // универсальные ссылки iOS
 	"GET /.well-known/oauth-authorization-server": pub(), "POST /oauth/register": pub(), "GET /oauth/authorize": pub(),
-	"POST /oauth/token": pub(), "GET /oauth/requests/:id": authOnly(), "POST /oauth/requests/:id/decision": authOnly(),
+	"POST /oauth/token": pub(), "GET /oauth/requests/:id": authOnly(), "POST /oauth/requests/:id/decision": authOnly(), "POST /oauth/requests/:id/release": authOnly(),
 	"GET /me/connections": authOnly(), "DELETE /me/connections/:id": authOnly(),
 	"POST /mcp": authOnly(), "GET /mcp": authOnly(), "DELETE /mcp": authOnly(), "POST /me/client-errors": authOnly(),
 	// дом
@@ -106,6 +106,11 @@ var routePolicy = map[string]policy{
 	"GET /helper/api/schedule/today": org(all), "GET /helper/api/schedule/date/:date": org(all),
 	"GET /helper/api/schedule/upcoming":   org(all),
 	"POST /helper/api/tasks/:id/complete": org(all), "POST /helper/api/tasks/:id/uncomplete": org(all),
+	"GET /helper/api/shopping": org(all), "POST /helper/api/shopping/items": org(all),
+	"PATCH /helper/api/shopping/items/:id": org(all), "DELETE /helper/api/shopping/items/:id": org(all),
+	"POST /helper/api/shopping/items/:id/tick": org(all), "POST /helper/api/shopping/finish": org(all),
+	"GET /helper/api/shopping/history": org(all), "GET /helper/api/shopping/history/:id": org(all),
+	"GET /helper/api/shopping/menu": org(all), "POST /helper/api/shopping/menu": org(all), "POST /helper/api/shopping/pantry": org(all),
 	"GET /helper/api/shopping-lists": org(all), "POST /helper/api/shopping-lists": org(all),
 	"GET /helper/api/shopping-lists/suggestions": org(all), "GET /helper/api/shopping-lists/:id": org(all),
 	"GET /helper/api/shopping-lists/menu": org(all), "POST /helper/api/shopping-lists/from-menu": org(all),

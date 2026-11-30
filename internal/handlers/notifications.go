@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"os"
 	"strings"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // NotificationsHandler — устройства для пушей и настройки уведомлений.
@@ -79,18 +81,57 @@ func (h *NotificationsHandler) RegisterDevice(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": msg, "code": code})
 		return
 	}
-	uid := currentUserID(c)
-	now := time.Now()
 	var d models.PushDevice
-	if h.db.Where("token = ?", req.Token).First(&d).Error != nil {
-		d = models.PushDevice{Token: req.Token}
-	} else if d.UserID != uid && (d.DisabledAt == nil || d.Platform == notify.PlatformWeb) && now.Sub(d.LastSeenAt) < 30*24*time.Hour {
-		// Токен уже у другого активного пользователя: перехват запрещён. На общем телефоне приложение
-		// при выходе отвязывает токен (DELETE /me/devices/:token), и тогда новый вход его заберёт.
+	err := h.db.Transaction(func(tx *gorm.DB) error { return saveDevice(tx, &d, &req, currentUserID(c), currentSessionID(c)) })
+	switch {
+	case errors.Is(err, errSessionEnded):
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "session ended"})
+		return
+	case errors.Is(err, errDeviceTaken):
 		c.JSON(http.StatusConflict, gin.H{"error": "device registered to another account", "code": "device_taken"})
 		return
+	case err != nil:
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"id": d.ID, "token": d.Token})
+}
+
+var errDeviceTaken = errors.New("device registered to another account")
+
+// saveDevice привязывает устройство к человеку и его входу (внутри транзакции).
+func saveDevice(tx *gorm.DB, d *models.PushDevice, req *registerDeviceRequest, uid uint, session string) error {
+	now := time.Now()
+	if session != "" {
+		// Вход закончили, а токен доступа ещё жив: устройство осталось бы привязанным уже без входа.
+		if live, err := liveSession(tx, session, true); err != nil || !live {
+			if err == nil {
+				err = errSessionEnded
+			}
+			return err
+		}
+	}
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("token = ?", req.Token).First(d).Error
+	switch {
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		*d = models.PushDevice{Token: req.Token}
+	case err != nil:
+		return err
+	case d.UserID != uid && (d.DisabledAt == nil || d.Platform == notify.PlatformWeb) && now.Sub(d.LastSeenAt) < 30*24*time.Hour:
+		// Устройство другого человека, и его вход на нём ещё действует: перехват запрещён. На общем телефоне
+		// прежний вход сначала заканчивается (выход, в том числе досланный позже), и тогда новый его заберёт.
+		if d.SessionID == "" {
+			return errDeviceTaken
+		}
+		if live, err := liveSession(tx, d.SessionID, false); err != nil || live {
+			if err == nil {
+				err = errDeviceTaken
+			}
+			return err
+		}
 	}
 	d.UserID = uid
+	d.SessionID = session
 	d.Platform = req.Platform
 	if s := req.Subscription; req.Platform == notify.PlatformWeb {
 		d.Endpoint, d.P256dh, d.Auth = s.Endpoint, s.Keys.P256dh, s.Keys.Auth
@@ -104,17 +145,16 @@ func (h *NotificationsHandler) RegisterDevice(c *gin.Context) {
 	if d.Platform == notify.PlatformWeb {
 		d.DisabledAt = &now // не для Expo, см. models.PushDevice
 	}
-	if err := h.db.Save(&d).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
+	if err := tx.Save(d).Error; err != nil {
+		return err
 	}
 	if d.Platform == notify.PlatformWeb {
 		// Каждая новая подписка — новая строка; забытые браузеры не копим.
-		keep := h.db.Model(&models.PushDevice{}).Select("id").Where("user_id = ? AND platform = ?", uid, notify.PlatformWeb).
+		keep := tx.Model(&models.PushDevice{}).Select("id").Where("user_id = ? AND platform = ?", uid, notify.PlatformWeb).
 			Order("last_seen_at DESC, id DESC").Limit(notify.MaxWebDevices)
-		h.db.Where("user_id = ? AND platform = ? AND id NOT IN (?)", uid, notify.PlatformWeb, keep).Delete(&models.PushDevice{})
+		return tx.Where("user_id = ? AND platform = ? AND id NOT IN (?)", uid, notify.PlatformWeb, keep).Delete(&models.PushDevice{}).Error
 	}
-	c.JSON(http.StatusOK, gin.H{"id": d.ID, "token": d.Token})
+	return nil
 }
 
 // UnregisterDevice — DELETE /me/devices/:token (при выходе из аккаунта).

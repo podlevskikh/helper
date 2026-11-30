@@ -35,6 +35,12 @@ var homeTables = map[string]string{
 	"recurring_task_skips":    "recurring_task_id IN (SELECT id FROM recurring_tasks WHERE organization_id = @org)",
 	"shopping_lists":          "organization_id = @org",
 	"shopping_list_items":     "organization_id = @org",
+	"shopping_trips":          "organization_id = @org",
+	"shopping_ops":            "organization_id = @org",
+	"shopping_events":         "organization_id = @org",
+	"shopping_menu_dishes":    "organization_id = @org",
+	"shopping_needs":          "organization_id = @org",
+	"shopping_memories":       "organization_id = @org",
 	"settings":                "organization_id = @org",
 	"staff_day_overrides":     "organization_id = @org",
 	"recipe_comments":         "organization_id = @org",
@@ -78,6 +84,8 @@ var personTables = map[string]string{
 	"o_auth_tokens":         "grant_id IN (SELECT id FROM o_auth_grants WHERE user_id = @user)",
 	"recipe_imports":        "user_id = @user",
 	"routine_day_decisions": "user_id = @user",
+	"shopping_trips":        "user_id = @user",
+	"shopping_ops":          "user_id = @user",
 }
 
 // otherTables — не про людей и не про дома: почему можно не трогать.
@@ -179,6 +187,7 @@ func TestDeleteAccountInSomeoneElsesHome(t *testing.T) {
 			requireForgotten(t, db, gone)
 			// Пропало только его личное; остальное у дома на месте.
 			sameRows(t, before, homeRows(t, db, home), map[string]bool{
+				"shopping_trips": true, "shopping_ops": true,
 				"memberships": true, "staff_day_overrides": true, "notification_prefs": true, "notifications": true, "push_tickets": true,
 				"o_auth_codes": true, "o_auth_grants": true, "o_auth_tokens": true,
 				"routine_day_decisions": true, // решение «сделает он»
@@ -416,7 +425,15 @@ func mkHome(t *testing.T, db *gorm.DB, owner, helper person) uint {
 	create(&models.RecurringTaskSkip{RecurringTaskID: rec.ID, Date: today})
 	list := models.ShoppingList{OrganizationID: id, ListDate: "2026-11-30", CreatedByUserID: owner.ID, ClosedByUserID: &owner.ID}
 	create(&list)
-	create(&models.ShoppingListItem{OrganizationID: id, ListID: &list.ID, Item: "Молоко", AddedByUserID: &owner.ID})
+	item := models.ShoppingListItem{OrganizationID: id, ListID: &list.ID, Item: "Молоко", AddedByUserID: &owner.ID, PurchasedByUserID: &owner.ID, RemovedByUserID: &owner.ID}
+	create(&item)
+	create(&models.ShoppingTrip{OrganizationID: id, UserID: helper.ID, StartedAt: today, LastMarkAt: today, LastSeenAt: today})
+	create(&models.ShoppingOp{OrganizationID: id, UserID: helper.ID, OpID: "op-" + u, Kind: "tick", ItemID: &item.ID})
+	create(&models.ShoppingEvent{OrganizationID: id, ItemID: item.ID, UserID: &owner.ID, PrevQuantity: "1 л", CreatedAt: today})
+	dish := models.ShoppingMenuDish{OrganizationID: id, Date: "2026-11-30", Meal: "Обед", RecipeID: recipe.ID, Recipe: "Борщ", Servings: 2, AddedByUserID: &owner.ID}
+	create(&dish)
+	create(&models.ShoppingNeed{OrganizationID: id, DishID: dish.ID, Name: "Молоко", ItemID: &item.ID})
+	create(&models.ShoppingMemory{OrganizationID: id, Key: "молоко", Mode: models.ShoppingBuy})
 	create(&models.Settings{OrganizationID: id, Key: "k", Value: "v"})
 	create(&models.StaffDayOverride{OrganizationID: id, UserID: helper.ID, Kind: models.DayOverrideDayOff, StartDate: today, EndDate: today, CreatedBy: owner.ID})
 	create(&models.RecipeComment{OrganizationID: id, RecipeID: recipe.ID, Comment: "вкусно"})
@@ -468,7 +485,9 @@ func authored(t *testing.T, db *gorm.DB, home uint, p, owner person) {
 		"UPDATE schedule_tasks SET assigned_to_user_id = @user WHERE organization_id = @org",
 		"UPDATE recurring_tasks SET assigned_to_user_id = @user WHERE organization_id = @org",
 		"UPDATE shopping_lists SET created_by_user_id = @user, closed_by_user_id = @user WHERE organization_id = @org",
-		"UPDATE shopping_list_items SET added_by_user_id = @user WHERE organization_id = @org",
+		"UPDATE shopping_list_items SET added_by_user_id = @user, purchased_by_user_id = @user, removed_by_user_id = @user WHERE organization_id = @org",
+		"UPDATE shopping_events SET user_id = @user WHERE organization_id = @org",
+		"UPDATE shopping_menu_dishes SET added_by_user_id = @user WHERE organization_id = @org",
 		"UPDATE memberships SET invited_by = @user WHERE organization_id = @org AND user_id <> @user",
 		"UPDATE organizations SET owner_user_id = @user WHERE id = @org", // так бывало после передачи роли
 	} {

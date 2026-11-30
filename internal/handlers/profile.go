@@ -137,7 +137,14 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		return
 	}
 	now := time.Now()
+	var access, refresh string
 	err = h.db.Transaction(func(tx *gorm.DB) error {
+		if err := lockUser(tx, user.ID); err != nil {
+			return err
+		}
+		if err := sameUser(tx, user); err != nil {
+			return err
+		}
 		if err := useReauth(tx, user, conf); err != nil {
 			return err
 		}
@@ -149,24 +156,39 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		if err := CancelPendingEmailChanges(tx, user.ID, now); err != nil {
 			return err
 		}
-		if err := dropBrowsers(tx, user.ID); err != nil {
+		if err := tx.Model(&models.RefreshToken{}).
+			Where("user_id = ? AND revoked_at IS NULL", user.ID).
+			Update("revoked_at", now).Error; err != nil {
 			return err
 		}
-		return tx.Model(&models.RefreshToken{}).
-			Where("user_id = ? AND revoked_at IS NULL", user.ID).
-			Update("revoked_at", now).Error
+		// Остальные входы кончились — и уведомления там. Этот продолжается новым входом: отпечатки прежних его
+		// токенов (после выхода без сети их помнит телефон) закончить его не смогут. Его устройство переезжает.
+		next, err := auth.NewSessionID()
+		if err != nil {
+			return err
+		}
+		if old := currentSessionID(c); old != "" {
+			if err := tx.Model(&models.PushDevice{}).Where("user_id = ? AND session_id = ?", user.ID, old).
+				UpdateColumn("session_id", next).Error; err != nil {
+				return err
+			}
+		}
+		if err := dropOtherDevices(tx, user.ID, next); err != nil {
+			return err
+		}
+		access, refresh, err = issueTokens(tx, user.ID, next)
+		return err
 	})
 	if errors.Is(err, errReauthGone) {
 		reauthRequired(c)
 		return
 	}
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
+	if errors.Is(err, errSessionEnded) { // пока проверяли, пароль сменили или сбросили — и этот вход кончился
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired token"})
 		return
 	}
-	access, refresh, err := h.issueTokenPair(user.ID)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "token error"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 		return
 	}
 	mail.SendAsync(mail.PasswordChanged(user.Email, user.Locale, webOrigin(c)))

@@ -16,6 +16,9 @@ const retentionDays = 30
 // Меняете сроки — поправьте docs/app-store/privacy-policy.md во фронте.
 func RunRetention(db *gorm.DB) {
 	old := time.Now().AddDate(0, 0, -retentionDays)
+	if err := dropExpiredDevices(db, time.Now()); err != nil {
+		log.Printf("retention: devices: %v", err)
+	}
 	for _, s := range []struct {
 		what string
 		q    *gorm.DB

@@ -197,8 +197,7 @@ func (h *AuthHandler) openInvite(c *gin.Context, token string) (*models.Invite, 
 		inviteError(c, http.StatusNotFound, "invite_not_found", "invite not found")
 		return nil, false
 	}
-	if inv.Status != models.InvitePending || time.Now().After(inv.ExpiresAt) {
-		inviteError(c, http.StatusGone, "invite_used", "invite expired or already used")
+	if deadInvite(c, &inv) {
 		return nil, false
 	}
 	return &inv, true
@@ -414,8 +413,12 @@ func dropIdentities(tx *gorm.DB, userID, keep uint) error {
 
 // shutOut закрывает всё, чем мог пользоваться прежний распорядитель аккаунта: входы, способы входа, подключения
 // Claude, устройства для пушей, неиспользованные приглашения, незавершённые и обратимые смены почты, ссылки сброса.
+// Устройства отвязывает endSessions — после токенов, как все.
 func shutOut(tx *gorm.DB, userID uint) error {
 	now := time.Now()
+	if err := lockUser(tx, userID); err != nil {
+		return err
+	}
 	if err := dropIdentities(tx, userID, 0); err != nil {
 		return err
 	}
@@ -437,12 +440,6 @@ func shutOut(tx *gorm.DB, userID uint) error {
 		if err := models.RevokeOAuthGrants(tx, userID, org); err != nil {
 			return err
 		}
-	}
-	if err := tx.Where("device_id IN (?)", tx.Model(&models.PushDevice{}).Select("id").Where("user_id = ?", userID)).Delete(&models.PushTicket{}).Error; err != nil {
-		return err
-	}
-	if err := tx.Where("user_id = ?", userID).Delete(&models.PushDevice{}).Error; err != nil {
-		return err
 	}
 	if err := dropTickets(tx, "user_id = ?", userID); err != nil {
 		return err
@@ -735,6 +732,9 @@ func (h *AuthHandler) TicketLink(c *gin.Context) {
 			}
 		}
 		ok := h.finish(c, user.ID, p, invite, func(tx *gorm.DB) error {
+			if err := lockUser(tx, user.ID); err != nil {
+				return err
+			}
 			if err := claimTicket(tx, t.ID); err != nil {
 				return err
 			}
@@ -758,6 +758,15 @@ func (h *AuthHandler) TicketLink(c *gin.Context) {
 	}
 	added := false
 	ok = h.finish(c, user.ID, p, invite, func(tx *gorm.DB) (err error) {
+		if err := lockUser(tx, user.ID); err != nil {
+			return err
+		}
+		// Пароль проверили до замка: его могли сменить или сбросить.
+		if err := sameUser(tx, &user); errors.Is(err, errSessionEnded) {
+			return errTicketGone
+		} else if err != nil {
+			return err
+		}
 		if err := claimTicket(tx, t.ID); err != nil {
 			return err
 		}

@@ -163,6 +163,7 @@ func NewRouter(d Deps) *gin.Engine {
 		authGroup.GET("/me", authMw, authHandler.Me)
 		authGroup.PATCH("/me", authMw, authHandler.UpdateMe)
 		authGroup.DELETE("/me", authMw, loginLimit, authHandler.DeleteMe)
+		authGroup.GET("/me/homes", authMw, authHandler.MyHomes)
 		authGroup.POST("/password", authMw, loginLimit, authHandler.ChangePassword)
 		// Смена почты — с подтверждением по ссылке (internal/handlers/email_change.go).
 		authGroup.GET("/email", authMw, authHandler.GetEmailChange)
@@ -442,6 +443,19 @@ func NewRouter(d Deps) *gin.Engine {
 			// Списки покупок (раздел «Входящие»)
 			viewShop := middleware.Require(middleware.CapViewShopping)
 			manageShop := middleware.Require(middleware.CapManageShopping)
+			// Один живой список (договор — docs/work/shopping/PRD.md во фронте).
+			api.GET("/shopping", viewShop, helperHandler.GetShopping)
+			api.POST("/shopping/items", manageShop, helperHandler.AddShoppingItem)
+			api.PATCH("/shopping/items/:id", manageShop, helperHandler.EditShoppingItem)
+			api.DELETE("/shopping/items/:id", manageShop, helperHandler.DeleteShoppingItem)
+			api.POST("/shopping/items/:id/tick", manageShop, helperHandler.TickShoppingItem)
+			api.POST("/shopping/finish", manageShop, helperHandler.FinishShopping)
+			api.GET("/shopping/history", viewShop, helperHandler.GetShoppingHistory)
+			api.GET("/shopping/history/:id", viewShop, helperHandler.GetShoppingTrip)
+			api.GET("/shopping/menu", viewShop, helperHandler.GetMenuPlan)
+			api.POST("/shopping/menu", manageShop, helperHandler.AddMenuDays)
+			api.POST("/shopping/pantry", manageShop, helperHandler.TakeFromPantry)
+			// Сборки 3–5.
 			api.GET("/shopping-lists", viewShop, helperHandler.GetShoppingLists)
 			api.POST("/shopping-lists", manageShop, helperHandler.CreateShoppingList)
 			api.GET("/shopping-lists/suggestions", viewShop, helperHandler.GetShoppingSuggestions)

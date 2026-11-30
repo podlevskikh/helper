@@ -10,8 +10,8 @@ import (
 	"podlevskikh/awesomeProject/internal/models"
 )
 
-// MEALDAY-01, MEALDAY-02: порции на день и замена блюда с «Вернуть»; открытый список под меню
-// пересчитывается сам, закрытый — нет; блюдо планировщика (старое поле recipe_id) тоже меняется.
+// MEALDAY-01, MEALDAY-02: порции на день и замена блюда с «Вернуть»; список покупок
+// подстраивается сам, купленное не трогает; блюдо планировщика (старое поле recipe_id) тоже меняется.
 func TestMealDayServingsAndSwap(t *testing.T) {
 	e := newEnv(t, 1100)
 	o := e.owner("mealday")
@@ -83,7 +83,7 @@ func TestMealDayServingsAndSwap(t *testing.T) {
 	if b["need_amount"] != 250.0 || b["buy_amount"] != 250.0 {
 		t.Errorf("свёкла на 3 порции (210 → 250 г, как при сборке): %v", b)
 	}
-	if src := b["sources"].(string); strings.Count(src, `"task_id"`) != 1 || !strings.Contains(src, `"servings":3`) {
+	if src := b["sources"].(string); strings.Count(src, `"recipe_id"`) != 1 || !strings.Contains(src, `"servings":3`) {
 		t.Errorf("источники после роста порций: %s", src)
 	}
 	servings(1, o.Token, o.Org)
@@ -129,8 +129,8 @@ func TestMealDayServingsAndSwap(t *testing.T) {
 		t.Errorf("замена: %v", sw)
 	}
 	it := items()
-	if it["Курица (бёдра)"] == nil || !strings.Contains(it["Свёкла"]["sources"].(string), `"removed":true`) {
-		t.Errorf("покупки после замены: %v", it)
+	if it["Курица (бёдра)"] == nil || it["Свёкла"] != nil {
+		t.Errorf("покупки после замены: свёкла нужна была только борщу — уходит сама: %v", it)
 	}
 	tk = swap(chicken, plov)
 	if sw := swapOf(tk); sw["original_recipe_id"] != float64(borsch) || sw["current_recipe_id"] != float64(plov) {
@@ -145,8 +145,8 @@ func TestMealDayServingsAndSwap(t *testing.T) {
 		t.Errorf("после «Вернуть»: блюда %v, замены %v", d, tk["swaps"])
 	}
 	it = items()
-	if strings.Contains(it["Свёкла"]["sources"].(string), `"removed":true`) || it["Свёкла"]["need_amount"] != 150.0 {
-		t.Errorf("свёкла после «Вернуть»: %v", it["Свёкла"])
+	if it["Свёкла"] == nil || it["Свёкла"]["need_amount"] != 150.0 || it["Рис"] != nil {
+		t.Errorf("покупки после «Вернуть»: %v", it)
 	}
 
 	// День у помощника: обычные порции видны.
@@ -163,11 +163,18 @@ func TestMealDayServingsAndSwap(t *testing.T) {
 		t.Errorf("в дне помощника нет usual_servings у обеда")
 	}
 
-	// Закрытый список не пересчитываем.
-	e.db.Model(&models.ShoppingList{}).Where("id = ?", uint(listID)).Update("status", models.ShoppingListClosed)
+	// Купленное не пересчитываем: докупить нужно только разницу.
+	beet := items()["Свёкла"]
+	e.expect("купили", e.do(req{method: "PATCH", path: fmt.Sprintf("/helper/api/shopping-lists/%.0f/items/%.0f", listID, beet["id"]),
+		token: h.Token, org: h.Org, body: map[string]any{"purchased": true}}), 200)
+	e.expect("закрыть", e.do(req{method: "POST", path: fmt.Sprintf("/helper/api/shopping-lists/%.0f/close", listID), token: h.Token, org: h.Org}), 200)
 	servings(5, o.Token, o.Org)
-	if b := items()["Свёкла"]; b["need_amount"] != 150.0 {
-		t.Errorf("закрытый список изменился: %v", b)
+	if b := items()["Свёкла"]; b == nil || b["need_amount"] != 250.0 { // 70 × 5 − 70 × 2 = 210 → 250
+		t.Errorf("после покупки порций больше: %v", b)
+	}
+	servings(1, o.Token, o.Org)
+	if b := items()["Свёкла"]; b != nil {
+		t.Errorf("порций меньше купленного: %v", b)
 	}
 }
 
