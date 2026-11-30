@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -29,6 +30,23 @@ func TestLandingPages(t *testing.T) {
 		for _, link := range []string{"/app/privacy", "/app/terms", "/app/support"} {
 			if !strings.Contains(body, `href="`+link+c.hash+`"`) { // язык сохраняется: на английской — #en
 				t.Errorf("%s: нет ссылки %s", c.path, link)
+			}
+		}
+	}
+
+	// PUB-11: шрифты со своего сервера — адреса посетителей не уходят в Google.
+	for _, path := range []string{"/", "/en/"} {
+		body := get(path).Body.String()
+		if strings.Contains(body, "fonts.googleapis") || strings.Contains(body, "fonts.gstatic") {
+			t.Errorf("%s: шрифт грузится с серверов Google", path)
+		}
+		fonts := regexp.MustCompile(`/site/fonts/[^)]+`).FindAllString(body, -1)
+		if len(fonts) != 5 {
+			t.Errorf("%s: шрифтов %d, ждали 5", path, len(fonts))
+		}
+		for _, f := range fonts {
+			if w := get(f); w.Code != http.StatusOK || !strings.HasPrefix(w.Header().Get("Content-Type"), "font/") {
+				t.Errorf("%s: %d %s", f, w.Code, w.Header().Get("Content-Type"))
 			}
 		}
 	}

@@ -78,6 +78,9 @@ func dataMigrations(st migrationsState) []dataMigration {
 		// Различаются — не узнать, скопировано оно или выбрано админом («Бабушка» и «Галина»; users.updated_at
 		// меняют и язык, и пароль), а стёртое не вернуть: такое админ очищает в карточке сам. updated_at не трогаем.
 		{id: "2026-11-team-names-own", run: clearInviteTeamNames},
+		// Личное, что больше не нужно: имя и почта в принятых приглашениях, текст отправленных пушей,
+		// номера основных админов, которых в доме уже нет.
+		{id: "2026-11-drop-stale-personal-data", run: dropStalePersonalData},
 	}
 }
 
@@ -278,3 +281,57 @@ func clearInviteTeamNames(tx *gorm.DB) error {
 	return tx.Exec(`UPDATE memberships m SET display_name = '' FROM users u
 		WHERE u.id = m.user_id AND m.display_name <> '' AND m.display_name = TRIM(u.name)`).Error
 }
+
+// dropStalePersonalData — то же, что с этой версии делается сразу: joinHome стирает имя и почту принятого приглашения,
+// отправщик — текст ушедшего пуша, удаление аккаунта — следы удалённого человека. Здесь — накопившееся раньше.
+func dropStalePersonalData(tx *gorm.DB) error {
+	const gone = " NOT EXISTS (SELECT 1 FROM users u WHERE u.id = "
+	for _, q := range []string{
+		"UPDATE invites SET email = '', name = '' WHERE status = 'accepted' AND (email <> '' OR name <> '')",
+		"UPDATE notifications SET params = '' WHERE status <> 'queued' AND params <> ''",
+		// Передача роли раньше не меняла owner_user_id.
+		`UPDATE organizations o SET owner_user_id = m.user_id
+			FROM (SELECT DISTINCT ON (organization_id) organization_id, user_id FROM memberships
+			      WHERE role = 'owner' AND status = 'active' ORDER BY organization_id, id) m
+			WHERE m.organization_id = o.id AND o.owner_user_id IS DISTINCT FROM m.user_id`,
+		// Аккаунты, удалённые до этой версии.
+		"UPDATE recipes SET updated_by_id = NULL, updated_by_name = '' WHERE updated_by_id IS NOT NULL AND" + gone + "recipes.updated_by_id)",
+		"UPDATE recipe_imports SET user_id = 0, user_name = '' WHERE user_id <> 0 AND" + gone + "recipe_imports.user_id)",
+		"DELETE FROM o_auth_tokens t WHERE NOT EXISTS (SELECT 1 FROM o_auth_grants g JOIN users u ON u.id = g.user_id JOIN organizations o ON o.id = g.org_id WHERE g.id = t.grant_id)",
+		"DELETE FROM o_auth_codes WHERE" + gone + "o_auth_codes.user_id)",
+		"DELETE FROM o_auth_grants WHERE" + gone + "o_auth_grants.user_id) OR NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = o_auth_grants.org_id)",
+		"UPDATE meal_swaps SET created_by_user_id = NULL WHERE created_by_user_id IS NOT NULL AND" + gone + "meal_swaps.created_by_user_id)",
+		"UPDATE staff_day_overrides SET created_by = 0 WHERE created_by <> 0 AND" + gone + "staff_day_overrides.created_by)",
+		"UPDATE routine_day_decisions SET decided_by = 0 WHERE decided_by <> 0 AND" + gone + "routine_day_decisions.decided_by)",
+		"DELETE FROM routine_day_decisions WHERE user_id IS NOT NULL AND" + gone + "routine_day_decisions.user_id)",
+		"UPDATE invites SET invited_by = 0 WHERE status <> 'pending' AND invited_by <> 0 AND" + gone + "invites.invited_by)",
+		"UPDATE invites SET role_set_by = 0 WHERE status <> 'pending' AND role_set_by <> 0 AND" + gone + "invites.role_set_by)",
+		// Их регулярные задачи: исполнителя нет, и новые дни собирались ни для кого.
+		models.ReassignOrphanRoutinesSQL,
+		`UPDATE routines r SET created_by = COALESCE((SELECT m.user_id FROM memberships m
+			WHERE m.organization_id = r.organization_id AND m.role = 'owner' AND m.status = 'active' ORDER BY m.id LIMIT 1), 0)
+			WHERE created_by <> 0 AND` + gone + "r.created_by)",
+		"UPDATE schedule_tasks t SET assigned_to_user_id = r.assigned_to_user_id FROM routines r WHERE r.id = t.routine_id AND NOT t.completed AND t.assigned_to_user_id IS NOT NULL AND" + gone + "t.assigned_to_user_id)",
+		"UPDATE schedule_tasks SET assigned_to_user_id = NULL WHERE assigned_to_user_id IS NOT NULL AND" + gone + "schedule_tasks.assigned_to_user_id)",
+		// Дома, удалённые до этой версии.
+		"DELETE FROM task_dishes WHERE NOT EXISTS (SELECT 1 FROM schedule_tasks t WHERE t.id = task_dishes.task_id)",
+		"DELETE FROM routine_dishes WHERE routine_id IN (" + orphanRoutines + ")",
+		"DELETE FROM routine_checklist_items WHERE routine_id IN (" + orphanRoutines + ")",
+		"DELETE FROM routine_skips WHERE routine_id IN (" + orphanRoutines + ")",
+		"DELETE FROM routine_day_decisions WHERE routine_id IN (" + orphanRoutines + ")",
+		"DELETE FROM routines WHERE id IN (" + orphanRoutines + ")",
+		"DELETE FROM dish_types WHERE NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = dish_types.organization_id)",
+		"DELETE FROM recipe_imports WHERE NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = recipe_imports.organization_id)",
+	} {
+		res := tx.Exec(q)
+		if res.Error != nil {
+			return fmt.Errorf("%s: %w", q, res.Error)
+		}
+		if res.RowsAffected > 0 {
+			log.Printf("drop-stale-personal-data: %d строк: %.60s", res.RowsAffected, q)
+		}
+	}
+	return nil
+}
+
+const orphanRoutines = "SELECT r.id FROM routines r WHERE NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = r.organization_id)"

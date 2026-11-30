@@ -218,18 +218,23 @@ func deactivateMember(tx *gorm.DB, m *models.Membership) error {
 		Update("status", models.InviteRevoked).Error; err != nil {
 		return err
 	}
+	return releaseMemberWork(tx, m.OrganizationID, m.UserID)
+}
+
+// releaseMemberWork — дела человека, которого больше нет в команде (членство уже выключено или удалено).
+func releaseMemberWork(tx *gorm.DB, orgID, userID uint) error {
 	if err := tx.Model(&models.RecurringTask{}).
-		Where("organization_id = ? AND assigned_to_user_id = ?", m.OrganizationID, m.UserID).
+		Where("organization_id = ? AND assigned_to_user_id = ?", orgID, userID).
 		Update("assigned_to_user_id", nil).Error; err != nil {
 		return err
 	}
 	// Даты дней хранятся то с UTC-, то с местной полуночью — берём со вчерашнего дня с запасом.
 	since := clock.Now().AddDate(0, 0, -1)
-	days := tx.Model(&models.DailySchedule{}).Select("id").Where("organization_id = ? AND date >= ?", m.OrganizationID, since)
+	days := tx.Model(&models.DailySchedule{}).Select("id").Where("organization_id = ? AND date >= ?", orgID, since)
 	// «Ритм дома»: его регулярные задачи — тому, кто их поставил, или основному админу (решение 22.11.2026).
 	// Уже собранные несделанные задачи этих рутин с сегодняшнего дня — туда же, а не «без исполнителя».
 	var rs []models.Routine
-	if err := tx.Where("organization_id = ? AND assigned_to_user_id = ?", m.OrganizationID, m.UserID).Find(&rs).Error; err != nil {
+	if err := tx.Where("organization_id = ? AND assigned_to_user_id = ?", orgID, userID).Find(&rs).Error; err != nil {
 		return err
 	}
 	if len(rs) > 0 {
@@ -238,18 +243,26 @@ func deactivateMember(tx *gorm.DB, m *models.Membership) error {
 		}
 		for _, r := range rs {
 			var now models.Routine
-			if err := tx.First(&now, r.ID).Error; err != nil || now.AssignedToUserID == m.UserID {
+			if err := tx.First(&now, r.ID).Error; err != nil || now.AssignedToUserID == userID {
 				continue
 			}
 			if err := tx.Model(&models.ScheduleTask{}).
-				Where("routine_id = ? AND assigned_to_user_id = ? AND completed = ? AND schedule_id IN (?)", r.ID, m.UserID, false, days).
+				Where("routine_id = ? AND assigned_to_user_id = ? AND completed = ? AND schedule_id IN (?)", r.ID, userID, false, days).
 				Update("assigned_to_user_id", now.AssignedToUserID).Error; err != nil {
 				return err
 			}
 		}
 	}
+	// Чужие регулярные задачи, которые на день отдали ему (решение на выходной): тому, кто поставил, или основному админу.
+	if err := tx.Exec(`UPDATE schedule_tasks t SET assigned_to_user_id = COALESCE(
+			(SELECT m.user_id FROM memberships m WHERE m.organization_id = r.organization_id AND m.user_id = r.created_by AND m.status = 'active'),
+			(SELECT m.user_id FROM memberships m WHERE m.organization_id = r.organization_id AND m.role = 'owner' AND m.status = 'active' ORDER BY m.id LIMIT 1))
+		FROM routines r WHERE r.id = t.routine_id AND t.organization_id = ? AND t.assigned_to_user_id = ?
+			AND NOT t.completed AND t.schedule_id IN (?)`, orgID, userID, days).Error; err != nil {
+		return err
+	}
 	return tx.Model(&models.ScheduleTask{}).
-		Where("organization_id = ? AND assigned_to_user_id = ? AND completed = ? AND schedule_id IN (?)", m.OrganizationID, m.UserID, false, days).
+		Where("organization_id = ? AND assigned_to_user_id = ? AND completed = ? AND schedule_id IN (?)", orgID, userID, false, days).
 		Update("assigned_to_user_id", nil).Error
 }
 
@@ -274,6 +287,13 @@ func (h *TeamHandler) TransferOwnership(c *gin.Context) {
 		return
 	}
 	err := h.db.Transaction(func(tx *gorm.DB) error {
+		// Дом раньше билета подтверждения — тот же порядок, что у удаления аккаунта.
+		if err := lockHome(tx, me.OrganizationID); err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return errTeamChanged
+			}
+			return err
+		}
 		if err := useReauth(tx, &user, body.confirmation); err != nil {
 			return err
 		}
@@ -307,6 +327,13 @@ func transferOwnership(tx *gorm.DB, orgID, from, to uint) error {
 	if from == to {
 		return errNotAdmin
 	}
+	// Дом — первым, как в deactivateMember и DeleteAccount: иначе встречная блокировка с выходом из команды.
+	if err := lockHome(tx, orgID); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errTeamChanged
+		}
+		return err
+	}
 	res := tx.Model(&models.Membership{}).
 		Where("organization_id = ? AND user_id = ? AND status = ? AND role = ?", orgID, from, models.MembershipActive, models.RoleOwner).
 		Update("role", models.RoleAdmin)
@@ -325,5 +352,6 @@ func transferOwnership(tx *gorm.DB, orgID, from, to uint) error {
 	if res.RowsAffected != 1 {
 		return errNotAdmin
 	}
-	return nil
+	// Основной админ по членству, но это поле читает «Ритм дома» (кому достаются задачи ушедших).
+	return tx.Model(&models.Organization{}).Where("id = ?", orgID).UpdateColumn("owner_user_id", to).Error
 }

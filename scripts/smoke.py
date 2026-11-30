@@ -672,8 +672,24 @@ try:
     section("Удаление аккаунтов")
     s, _, _ = call("DELETE", "/auth/me", {"password": "wrong-pass"}, tokH)
     expect("DEL-03 неверный пароль при удалении", s, 403)
+    ownTok = created["a"][0]
+    _, meH, _ = call("GET", "/auth/me", token=tokH)
+    idH = ((meH or {}).get("user") or meH or {}).get("id")
+    inHome = any(m.get("organization_id") == orgA for m in (meH or {}).get("memberships") or [])
+    rdel = None
+    if inHome:
+        s, js, _ = call("POST", "/admin/api/routines", {"kind": "other", "title": "Smoke дело помощника", "repeat_kind": "weekdays",
+            "weekdays": [1, 2, 3, 4, 5, 6, 7], "start_date": today, "time_mode": "any", "assigned_to_user_id": idH}, ownTok, orgA)
+        rdel = (js or {}).get("id")
+        check("DEL-07 регулярная задача помощника создана", s in (200, 201) and bool(rdel), f"({s} {js})")
     s, _, _ = call("DELETE", "/auth/me", {"password": PW}, tokH)
     expect("DEL-02 удаление помощника", s, 204)
+    if rdel:  # чужой дом не пострадал: дело перешло к тому, кто его поставил
+        _, js, _ = call("GET", "/admin/api/routines", token=ownTok, org=orgA)
+        left = next((r for r in js or [] if r.get("id") == rdel), None)
+        check("DEL-07 дело удалённого помощника не потерялось", bool(left) and left.get("assigned_to_user_id") not in (0, None, idH), f"({left})")
+    elif not args.quiet:
+        print("  · DEL-07: помощник уже не в доме")
     s, _, _ = call("POST", "/auth/login", {"email": email("h"), "password": PW})
     expect("DEL-02 после удаления вход невозможен", s, 401)
     s, _, _ = call("GET", "/auth/me", token=tokH)
