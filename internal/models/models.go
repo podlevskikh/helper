@@ -187,6 +187,22 @@ type ShoppingListItem struct {
 	Sources    string    `gorm:"type:text" json:"sources,omitempty"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
+	// Живой список (пакет shopping).
+	// Кто отметил купленным: «Закончить» уносит в историю только свои отметки.
+	PurchasedByUserID *uint `gorm:"index" json:"-"`
+	// Manual — пункт вписали руками (ManualQty — сколько); без этого пункт живёт, пока он нужен блюдам меню.
+	Manual    bool   `gorm:"default:false" json:"-"`
+	ManualQty string `json:"-"`
+	// Edited — название или количество поправили руками: подстройка под меню его не трогает.
+	Edited bool `gorm:"default:false" json:"-"`
+	// Убран из списка: строка остаётся (изменения в походе, память дома), но list_id пуст.
+	// RemovedAuto — убрала подстройка под меню, а не человек.
+	RemovedAt       *time.Time `gorm:"index" json:"-"`
+	RemovedByUserID *uint      `json:"-"`
+	RemovedAuto     bool       `gorm:"default:false" json:"-"`
+	// SortAt — место в списке (новое сверху, один сбор вместе); Collect — op_id сбора из меню.
+	SortAt  *time.Time `json:"-"`
+	Collect string     `gorm:"type:varchar(64)" json:"-"`
 }
 
 // DefaultMealServings — порций в приёме пищи, пока у задачи не задано своё число.
@@ -254,9 +270,10 @@ func FillMealInfo(db *gorm.DB, tasks []ScheduleTask) {
 
 // Статусы списка покупок.
 const (
-	ShoppingListDraft  = "draft"  // помощник собирает, нанимателю не виден
-	ShoppingListOpen   = "open"   // во входящих у нанимателя
-	ShoppingListClosed = "closed" // съездили в магазин, список закрыт
+	ShoppingListDraft  = "draft"  // черновик сборок 3–5; новых не бывает
+	ShoppingListOpen   = "open"   // живой список дома, ровно один (idx_shopping_lists_live)
+	ShoppingListClosed = "closed" // поход в магазин: купленное (и копии того, что осталось)
+	ShoppingListMerged = "merged" // прежний список, слитый в живой (parent_list_id)
 )
 
 // ShoppingList — чек-лист покупок с датой, автором и статусом (раздел «Входящие»).

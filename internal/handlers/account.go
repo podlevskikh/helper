@@ -244,6 +244,15 @@ func lockHomesOf(tx *gorm.DB, userID uint) error {
 		ORDER BY id FOR NO KEY UPDATE`, userID).Scan(&ids).Error
 }
 
+// lockShoppingOf — живые списки домов человека: правки покупок идут под этой блокировкой (пакет shopping) и ждут конца
+// удаления; после него членства уже нет, и запоздавшая отметка не запишет номер удалённого.
+func lockShoppingOf(tx *gorm.DB, userID uint) error {
+	var ids []uint
+	return tx.Raw(`SELECT id FROM shopping_lists WHERE status = 'open'
+		AND organization_id IN (SELECT organization_id FROM memberships WHERE user_id = ?)
+		ORDER BY id FOR UPDATE`, userID).Scan(&ids).Error
+}
+
 // lockMembershipsOf — роли и членства человека не меняются до конца транзакции. Звать после lockHomesOf.
 func lockMembershipsOf(tx *gorm.DB, userID uint) error {
 	var ids []uint
@@ -257,6 +266,9 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 		return err
 	}
 	if err := lockUser(tx, userID); err != nil {
+		return err
+	}
+	if err := lockShoppingOf(tx, userID); err != nil {
 		return err
 	}
 	// Дома, которыми владеет пользователь, удаляются целиком — если в доме нет другого владельца.
@@ -305,6 +317,22 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 		func() error {
 			return tx.Model(&models.ShoppingListItem{}).Where("added_by_user_id = ?", userID).Update("added_by_user_id", nil).Error
 		},
+		func() error {
+			for _, f := range []string{"purchased_by_user_id", "removed_by_user_id"} {
+				if err := tx.Model(&models.ShoppingListItem{}).Where(f+" = ?", userID).UpdateColumn(f, nil).Error; err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+		func() error {
+			return tx.Model(&models.ShoppingEvent{}).Where("user_id = ?", userID).Update("user_id", nil).Error
+		},
+		func() error {
+			return tx.Model(&models.ShoppingMenuDish{}).Where("added_by_user_id = ?", userID).Update("added_by_user_id", nil).Error
+		},
+		func() error { return tx.Where("user_id = ?", userID).Delete(&models.ShoppingTrip{}).Error },
+		func() error { return tx.Where("user_id = ?", userID).Delete(&models.ShoppingOp{}).Error },
 		func() error {
 			return tx.Model(&models.ShoppingList{}).Where("closed_by_user_id = ?", userID).Update("closed_by_user_id", nil).Error
 		},
@@ -459,6 +487,12 @@ func deleteOrganization(tx *gorm.DB, orgID uint) error {
 		&models.NotificationPref{},
 		&models.StaffDayOverride{},
 		&models.RecipeComment{},
+		&models.ShoppingTrip{},
+		&models.ShoppingOp{},
+		&models.ShoppingEvent{},
+		&models.ShoppingNeed{},
+		&models.ShoppingMenuDish{},
+		&models.ShoppingMemory{},
 		&models.ShoppingListItem{},
 		&models.ShoppingList{},
 		&models.MealSwap{},

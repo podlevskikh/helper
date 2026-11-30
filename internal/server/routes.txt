@@ -16,6 +16,7 @@ DELETE /auth/methods/:provider
 DELETE /helper/api/childcare/today
 DELETE /helper/api/shopping-lists/:id
 DELETE /helper/api/shopping-lists/:id/items/:itemId
+DELETE /helper/api/shopping/items/:id
 DELETE /mcp
 DELETE /me/connections/:id
 DELETE /me/devices/:token
@@ -63,10 +64,14 @@ GET /helper/api/recipes/:id
 GET /helper/api/schedule/date/:date
 GET /helper/api/schedule/today
 GET /helper/api/schedule/upcoming
+GET /helper/api/shopping
 GET /helper/api/shopping-lists
 GET /helper/api/shopping-lists/:id
 GET /helper/api/shopping-lists/menu
 GET /helper/api/shopping-lists/suggestions
+GET /helper/api/shopping/history
+GET /helper/api/shopping/history/:id
+GET /helper/api/shopping/menu
 GET /helper2/
 GET /invites/:token
 GET /mcp
@@ -97,6 +102,7 @@ HEAD /static2/*filepath
 PATCH /admin/api/routines/:id/active
 PATCH /auth/me
 PATCH /helper/api/shopping-lists/:id/items/:itemId
+PATCH /helper/api/shopping/items/:id
 PATCH /orgs/:orgId/invites/:id
 PATCH /orgs/:orgId/members/:userId
 PATCH /orgs/:orgId/members/:userId/schedule-settings
@@ -149,6 +155,11 @@ POST /helper/api/shopping-lists/:id/items
 POST /helper/api/shopping-lists/:id/send
 POST /helper/api/shopping-lists/:id/viewed
 POST /helper/api/shopping-lists/from-menu
+POST /helper/api/shopping/finish
+POST /helper/api/shopping/items
+POST /helper/api/shopping/items/:id/tick
+POST /helper/api/shopping/menu
+POST /helper/api/shopping/pantry
 POST /helper/api/tasks/:id/checklist/:index
 POST /helper/api/tasks/:id/complete
 POST /helper/api/tasks/:id/uncomplete

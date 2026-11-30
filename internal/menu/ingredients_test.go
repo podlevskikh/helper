@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/quantity"
 )
 
 func TestParseQty(t *testing.T) {
@@ -65,27 +66,28 @@ func TestRoundFormat(t *testing.T) {
 	if f := Format(1500, "г"); f != "1,5 кг" {
 		t.Errorf("1500 г → %q", f)
 	}
+	if f := Format(0.25, "л"); f != "0,25 л" { // до двух знаков, а не 0,3
+		t.Errorf("0,25 л → %q", f)
+	}
 	if f := Format(1000, "мл"); f != "1 л" {
 		t.Errorf("1000 мл → %q", f)
 	}
 }
 
-func TestNeedsMergesPiecesAndGrams(t *testing.T) {
-	day := Day{Date: "2026-11-21", Meals: []DayMeal{{TaskID: 1, Meal: "Обед", Servings: 2, recipes: []models.Recipe{
-		{ID: 1, Name: "Борщ", Ingredients: "Картофель — 1 шт (небольшой)\nЛук — 25 г\nВода — 400 мл"},
-		{ID: 2, Name: "Курица", Ingredients: "Картофель — 200 г\nЛук — ½ шт\nСоль"},
-	}}}}
-	needs, pantry := Needs([]Day{day})
-	got := map[string]string{}
-	for _, n := range needs {
-		got[n.Name] = Format(n.Amount, n.Unit)
-	}
-	// картофель: 1×2 шт + 200 г×2 / 100 г = 6 шт; лук: ½×2 шт + 25 г×2 / 100 г → 2 шт
-	if len(needs) != 2 || got["Картофель"] != "6 шт" || got["Лук"] != "2 шт" {
-		t.Errorf("сложение штук и граммов: %v", got)
-	}
-	if len(pantry) != 1 || pantry[0] != "Соль" {
-		t.Errorf("есть дома: %v", pantry)
+func TestTotalMergesPiecesAndGrams(t *testing.T) {
+	for name, c := range map[string]struct {
+		in   []quantity.Part
+		want string
+	}{
+		// 1×2 шт + 200 г×2 / 100 г = 6 шт; ½×2 шт + 25 г×2 / 100 г → 2 шт
+		"Картофель": {[]quantity.Part{{Amount: 2, Unit: "шт"}, {Amount: 400, Unit: "г"}}, "6 шт"},
+		"Лук":       {[]quantity.Part{{Amount: 50, Unit: "г"}, {Amount: 1, Unit: "шт"}}, "2 шт"},
+		"Молоко":    {[]quantity.Part{{Amount: 600, Unit: "мл"}, {Amount: 600, Unit: "мл"}, {Amount: 1, Unit: "стакан"}}, "1,2 л + 1 стакан"},
+		"Соль":      {[]quantity.Part{{}}, ""},
+	} {
+		if got := quantity.Format(Total(name, c.in)); got != c.want {
+			t.Errorf("%s: %q, ждали %q", name, got, c.want)
+		}
 	}
 }
 
@@ -139,11 +141,10 @@ func TestParseLeadingQuantity(t *testing.T) {
 	}
 }
 
-// Рецепт на 2 порции, готовим 3 → продукты × 1,5.
-func TestNeedsDividesByRecipeServings(t *testing.T) {
-	r := models.Recipe{ID: 1, Name: "Old", Servings: 2, Ingredients: "Рис — 200 г"}
-	needs, _ := Needs([]Day{{Date: "2026-11-21", Meals: []DayMeal{{TaskID: 1, Servings: 3, recipes: []models.Recipe{r}}}}})
-	if len(needs) != 1 || needs[0].Amount != 300 {
-		t.Fatalf("рис на 3 порции из рецепта на 2: %+v", needs)
+// Рецепт на 2 порции — продукты делим; вода не покупается, повторы складываются.
+func TestDishNeeds(t *testing.T) {
+	got := DishNeeds(models.Recipe{ID: 1, Servings: 2, Ingredients: "Рис — 200 г\nВода — 1 л\nСоль\nРис — 0,1 кг"})
+	if len(got) != 2 || got[0].Amount != 150 || got[0].Unit != "г" || !got[1].Pantry || got[1].Amount != 0 {
+		t.Fatalf("продукты на порцию: %+v", got)
 	}
 }
