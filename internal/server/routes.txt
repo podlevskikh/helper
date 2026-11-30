@@ -70,6 +70,7 @@ GET /helper2/
 GET /invites/:token
 GET /mcp
 GET /me/connections
+GET /me/web-push
 GET /oauth/authorize
 GET /oauth/requests/:id
 GET /orgs/:orgId/calendar

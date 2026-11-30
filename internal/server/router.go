@@ -11,6 +11,7 @@ import (
 	"podlevskikh/awesomeProject/internal/handlers"
 	"podlevskikh/awesomeProject/internal/mcpserver"
 	"podlevskikh/awesomeProject/internal/middleware"
+	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/oauth"
 	"podlevskikh/awesomeProject/internal/scheduler"
 	"podlevskikh/awesomeProject/internal/social"
@@ -26,6 +27,8 @@ type Deps struct {
 	Sched *scheduler.Scheduler
 	// Social — вход через Apple и Google; nil — из окружения.
 	Social *social.Service
+	// WebPush — уведомления в браузере; nil — выключены (нет ключа VAPID).
+	WebPush *notify.WebPush
 }
 
 // NewRouter собирает все маршруты приложения.
@@ -112,6 +115,7 @@ func NewRouter(d Deps) *gin.Engine {
 	}
 	staffCalHandler.RefreshCleaning = refreshCleaning
 	notificationsHandler := handlers.NewNotificationsHandler(db)
+	notificationsHandler.Web = d.WebPush
 
 	// Auth routes
 	middleware.TokenVersionLookup = func(userID uint) (int, bool) {
@@ -188,6 +192,7 @@ func NewRouter(d Deps) *gin.Engine {
 	// Устройства для пушей (без контекста дома: токен — на пользователя)
 	meGroup := router.Group("/me", authMw)
 	{
+		meGroup.GET("/web-push", notificationsHandler.WebPushKey)
 		meGroup.POST("/devices", notificationsHandler.RegisterDevice)
 		meGroup.DELETE("/devices/:token", notificationsHandler.UnregisterDevice)
 		// Экран приложения упал — коротко что случилось (лог и Sentry сервера).

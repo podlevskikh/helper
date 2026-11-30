@@ -2,13 +2,19 @@ package models
 
 import "time"
 
-// PushDevice — телефон, на который можно слать пуши (Expo push token).
+// PushDevice — телефон (Expo push token) или браузер (подписка web push), куда можно слать пуши.
 // Один токен = одно устройство; при входе другим пользователем токен переезжает к нему.
 type PushDevice struct {
-	ID         uint       `gorm:"primaryKey" json:"id"`
-	UserID     uint       `gorm:"index;not null" json:"user_id"`
-	Token      string     `gorm:"uniqueIndex;not null" json:"token"`
-	Platform   string     `json:"platform"` // ios | android
+	ID       uint   `gorm:"primaryKey" json:"id"`
+	UserID   uint   `gorm:"index;not null" json:"user_id"`
+	Token    string `gorm:"uniqueIndex;not null" json:"token"`
+	Platform string `json:"platform"` // ios | android | web
+	// Браузер: token — отпечаток адреса подписки (notify.WebToken), остальное — сама подписка. disabled_at у него
+	// заполнен всегда: прежняя версия сервера (выкатка, откат) шлёт всё включённое в Expo, и одна такая строка
+	// срывала бы отправку на все телефоны. Погасшая подписка удаляется.
+	Endpoint   string     `gorm:"type:text" json:"-"`
+	P256dh     string     `json:"-"`
+	Auth       string     `json:"-"`
 	DeviceName string     `json:"device_name,omitempty"`
 	Locale     string     `json:"locale,omitempty"`
 	Timezone   string     `json:"timezone,omitempty"`

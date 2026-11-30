@@ -118,6 +118,9 @@ func (h *AuthHandler) ResetPassword(c *gin.Context) {
 		if err := CancelPendingEmailChanges(tx, reset.UserID, now); err != nil {
 			return err
 		}
+		if err := dropBrowsers(tx, reset.UserID); err != nil {
+			return err
+		}
 		return tx.Model(&models.RefreshToken{}).Where("user_id = ? AND revoked_at IS NULL", reset.UserID).Update("revoked_at", now).Error
 	})
 	if err != nil {
