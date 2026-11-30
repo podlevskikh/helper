@@ -9,10 +9,11 @@ import (
 
 	"podlevskikh/awesomeProject/internal/menu"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/shopping"
 )
 
 // Еда в дне: порции на один день, замена блюда и «Вернуть». Меняет тот, у кого manage_schedule.
-// Открытые списки покупок «под меню» на этот день пересчитываются в той же транзакции.
+// Список покупок подстраивается в той же транзакции.
 
 // mealTask — задача еды этого дома с блюдами (и старым полем recipe_id).
 func (h *AdminHandler) mealTask(c *gin.Context) (*models.ScheduleTask, bool) {
@@ -67,12 +68,14 @@ func (h *AdminHandler) SetTaskServings(c *gin.Context) {
 			n = models.StandardServings(dishes)
 		}
 	}
-	old := task.Servings
 	err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := shopping.LockLive(tx, task.OrganizationID); err != nil {
+			return err
+		}
 		if err := tx.Model(&models.ScheduleTask{}).Where("id = ?", task.ID).Update("servings", n).Error; err != nil {
 			return err
 		}
-		return menu.ServingsChanged(tx, *task, old, n)
+		return syncShopping(c, tx, task.OrganizationID)
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -135,7 +138,13 @@ func replaceDish(tx *gorm.DB, task *models.ScheduleTask, from uint, to models.Re
 			return err
 		}
 	}
-	return menu.RecipeRemoved(tx, *task, from)
+	return nil
+}
+
+// syncShopping — меню поменяли: собранное в списке покупок подстраивается в той же транзакции.
+func syncShopping(c *gin.Context, tx *gorm.DB, orgID uint) error {
+	uid := currentUserID(c)
+	return shopping.SyncTx(tx, orgID, &uid)
 }
 
 // SwapTaskRecipe — POST /admin/api/tasks/:id/swap {from_recipe_id, to_recipe_id}: заменить блюдо на этот день.
@@ -167,10 +176,13 @@ func (h *AdminHandler) SwapTaskRecipe(c *gin.Context) {
 	}
 	uid := currentUserID(c)
 	err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := shopping.LockLive(tx, task.OrganizationID); err != nil {
+			return err
+		}
 		if err := replaceDish(tx, task, input.From, to); err != nil {
 			return err
 		}
-		if err := menu.RecipeAdded(tx, *task, to); err != nil {
+		if err := syncShopping(c, tx, task.OrganizationID); err != nil {
 			return err
 		}
 		// Повторная замена: исходное блюдо дня остаётся прежним.
@@ -220,20 +232,20 @@ func (h *AdminHandler) UndoTaskSwap(c *gin.Context) {
 		return
 	}
 	err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := shopping.LockLive(tx, task.OrganizationID); err != nil {
+			return err
+		}
 		if hasDish(task, original.ID) { // исходное блюдо уже стоит в задаче — только убираем замену
 			if err := tx.Exec("DELETE FROM meal_recipes WHERE schedule_task_id = ? AND recipe_id = ?", task.ID, input.RecipeID).Error; err != nil {
-				return err
-			}
-			if err := menu.RecipeRemoved(tx, *task, input.RecipeID); err != nil {
 				return err
 			}
 		} else {
 			if err := replaceDish(tx, task, input.RecipeID, original); err != nil {
 				return err
 			}
-			if err := menu.RecipeRestored(tx, *task, original); err != nil {
-				return err
-			}
+		}
+		if err := syncShopping(c, tx, task.OrganizationID); err != nil {
+			return err
 		}
 		return tx.Delete(&sw).Error
 	})

@@ -9,12 +9,12 @@ import (
 
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
-	"podlevskikh/awesomeProject/internal/menu"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/recipeimport"
 	"podlevskikh/awesomeProject/internal/recipestore"
+	"podlevskikh/awesomeProject/internal/shopping"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -719,34 +719,10 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 			return
 		}
 	}
-	oldRecipes := map[uint]bool{}
-	for _, r := range task.Recipes {
-		oldRecipes[r.ID] = true
-	}
 	if err := h.db.Model(&task).Association("Recipes").Replace(recipes); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update recipes"})
 		return
 	}
-	// Блюдо заменили — открытые списки «под меню» на этот день обновляются сами.
-	if task.TaskType == "meal" {
-		kept := map[uint]bool{}
-		for _, r := range recipes {
-			kept[r.ID] = true
-			if !oldRecipes[r.ID] {
-				if err := menu.RecipeAdded(h.db, task, r); err != nil {
-					log.Printf("shopping from menu: add recipe %d to task %d: %v", r.ID, task.ID, err)
-				}
-			}
-		}
-		for id := range oldRecipes {
-			if !kept[id] {
-				if err := menu.RecipeRemoved(h.db, task, id); err != nil {
-					log.Printf("shopping from menu: remove recipe %d from task %d: %v", id, task.ID, err)
-				}
-			}
-		}
-	}
-
 	// Also update the legacy RecipeID FK: set to first recipe if any
 	if len(recipes) > 0 {
 		task.RecipeID = &recipes[0].ID
@@ -754,6 +730,12 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 		task.RecipeID = nil
 	}
 	h.db.Save(&task)
+	// Блюдо, день или приём пищи поменялись — список покупок подстраивается.
+	if task.TaskType == "meal" {
+		if err := syncShopping(c, h.db, task.OrganizationID); err != nil {
+			log.Printf("shopping: sync after task %d: %v", task.ID, err)
+		}
+	}
 
 	h.db.Preload("Recipes").Preload("Recipe").First(&task, id)
 	notify.TaskUpdated(h.db, currentUserID(c), &before, &task)
@@ -811,13 +793,15 @@ func (h *AdminHandler) AddRecipeToTask(c *gin.Context) {
 		return
 	}
 
-	// Add recipe to task using Association; продукты нового блюда сами дописываются
-	// в открытые списки «под меню» на этот день.
+	// Add recipe to task using Association; список покупок подстраивается сам.
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := shopping.LockLive(tx, task.OrganizationID); err != nil {
+			return err
+		}
 		if err := tx.Model(&task).Association("Recipes").Append(&recipe); err != nil {
 			return err
 		}
-		return menu.RecipeAdded(tx, task, recipe)
+		return syncShopping(c, tx, task.OrganizationID)
 	}); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -851,12 +835,15 @@ func (h *AdminHandler) RemoveRecipeFromTask(c *gin.Context) {
 		return
 	}
 
-	// Remove recipe from task; в списках «под меню» продукты этого блюда помечаются «можно убрать».
+	// Remove recipe from task; список покупок подстраивается сам.
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := shopping.LockLive(tx, task.OrganizationID); err != nil {
+			return err
+		}
 		if err := tx.Model(&task).Association("Recipes").Delete(&recipe); err != nil {
 			return err
 		}
-		return menu.RecipeRemoved(tx, task, recipe.ID)
+		return syncShopping(c, tx, task.OrganizationID)
 	}); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

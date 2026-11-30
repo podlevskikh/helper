@@ -365,70 +365,16 @@ func TaskCompleted(db *gorm.DB, actorID uint, t *models.ScheduleTask) {
 
 // ── Покупки ─────────────────────────────────────────────────────────────────
 
-func listItems(db *gorm.DB, listID uint) []models.ShoppingListItem {
-	var items []models.ShoppingListItem
-	db.Where("list_id = ?", listID).Order("position ASC, id ASC").Find(&items)
-	return items
-}
-
-func listURL(id uint) string { return fmt.Sprintf("/shopping/%d", id) }
-
-// ListSent — помощник отправил список (Н1).
-func ListSent(db *gorm.DB, actorID uint, l *models.ShoppingList) {
-	items := listItems(db, l.ID)
-	names := make([]string, 0, len(items))
-	for _, it := range items {
-		names = append(names, it.Item)
+// TripFinished — поход закончен: помощникам дома, кроме самого покупателя. Единственный пуш покупок.
+func TripFinished(db *gorm.DB, orgID uint, buyer *uint, tripID uint, bought, total int) {
+	to := helpers(db, orgID)
+	if buyer != nil {
+		to = without(to, *buyer)
 	}
-	actor := MemberName(db, l.OrganizationID, actorID)
-	for _, uid := range without(employers(db, l.OrganizationID), actorID) {
-		Enqueue(db, Item{OrgID: l.OrganizationID, UserID: uid, Kind: KindListSent,
-			DedupKey: fmt.Sprintf("list-sent:%d:%d", l.ID, uid),
-			Params:   Params{Actor: actor, Count: len(names), Items: names}, URL: listURL(l.ID)})
-	}
-}
-
-// listAddDelay — сколько копим дописанные пункты, прежде чем прислать один пуш.
-const listAddDelay = 5 * time.Minute
-
-// ListItemAdded — помощник дописал пункт в уже отправленный список (Н2).
-// Пункты копятся 5 минут в одной строке очереди.
-func ListItemAdded(db *gorm.DB, actorID uint, l *models.ShoppingList, item string) {
-	actor := MemberName(db, l.OrganizationID, actorID)
-	for _, uid := range without(employers(db, l.OrganizationID), actorID) {
-		group := fmt.Sprintf("list-add:%d:%d", l.ID, uid)
-		var n models.Notification
-		err := db.Where("group_key = ? AND status = ?", group, models.NotificationQueued).First(&n).Error
-		if err == nil {
-			var p Params
-			_ = json.Unmarshal([]byte(n.Params), &p)
-			p.Items = append(p.Items, item)
-			raw, _ := json.Marshal(p)
-			// Успело уйти — дописывать некуда (и текст в отправленное не возвращаем): ниже новая строка.
-			if db.Model(&n).Where("status = ?", models.NotificationQueued).Update("params", string(raw)).RowsAffected == 1 {
-				continue
-			}
-		}
-		raw, _ := json.Marshal(Params{Actor: actor, Items: []string{item}})
-		db.Create(&models.Notification{
-			OrganizationID: l.OrganizationID, UserID: uid, Kind: string(KindListAdded),
-			DedupKey: fmt.Sprintf("%s:%d", group, Now().UnixNano()), GroupKey: group,
-			Params: string(raw), URL: listURL(l.ID), ScheduledFor: Now().Add(listAddDelay),
-			Status: models.NotificationQueued,
-		})
-	}
-}
-
-// ListClosed — наниматель закрыл список (П6): помощникам дома.
-func ListClosed(db *gorm.DB, actorID uint, l *models.ShoppingList, bought, total int, nextID *uint) {
-	url := "/inbox"
-	if nextID != nil {
-		url = listURL(*nextID)
-	}
-	for _, uid := range without(helpers(db, l.OrganizationID), actorID) {
-		Enqueue(db, Item{OrgID: l.OrganizationID, UserID: uid, Kind: KindListClosed,
-			DedupKey: fmt.Sprintf("list-closed:%d:%d", l.ID, uid),
-			Params:   Params{Done: bought, Total: total, Left: total - bought}, URL: url})
+	for _, uid := range to {
+		Enqueue(db, Item{OrgID: orgID, UserID: uid, Kind: KindListClosed,
+			DedupKey: fmt.Sprintf("list-closed:%d:%d", tripID, uid),
+			Params:   Params{Done: bought, Total: total}, URL: "/inbox"})
 	}
 }
 

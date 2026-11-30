@@ -1,8 +1,6 @@
 package handlers
 
 import (
-	"errors"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -10,19 +8,16 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
-	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/menu"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
-	"podlevskikh/awesomeProject/internal/notify"
+	"podlevskikh/awesomeProject/internal/shopping"
 )
 
-// ── Списки покупок (раздел «Входящие») ──────────────────────────────────────
+// ── Старые маршруты /shopping-lists (сборки 3–5 и открытые вкладки) ─────────
 //
-// Помощник собирает список (draft) и отправляет нанимателю (open). Наниматель
-// в магазине отмечает купленное, может дописать пункты и закрывает список
-// (closed). При закрытии некупленное переносится в новый открытый список
-// с той же датой — ничего не теряется.
+// Список теперь один живой на дом (shopping.go). Здесь он показан одной открытой записью: создание и сбор из меню
+// кладут пункты в него, «Отправить» и «Посмотрел» ничего не делают, «Закрыть» заканчивает поход. Закрытые — история.
 
 type shoppingListView struct {
 	models.ShoppingList
@@ -47,27 +42,9 @@ func validListDate(s string) bool {
 	return err == nil
 }
 
-// userNames — как людей зовут в этом доме (имя в команде, иначе из аккаунта; пусто → часть email до @).
+// userNames — как людей зовут в этом доме.
 func (h *HelperHandler) userNames(orgID uint, ids []uint) map[uint]string {
-	out := map[uint]string{}
-	if len(ids) == 0 {
-		return out
-	}
-	var users []models.User
-	h.db.Where("id IN ?", ids).Find(&users)
-	for _, u := range users {
-		name := strings.TrimSpace(u.Name)
-		if name == "" {
-			name = strings.Split(u.Email, "@")[0]
-		}
-		out[u.ID] = name
-	}
-	var named []models.Membership
-	h.db.Select("user_id", "display_name").Where("organization_id = ? AND user_id IN ? AND display_name <> ''", orgID, ids).Find(&named)
-	for _, m := range named {
-		out[m.UserID] = m.DisplayName
-	}
-	return out
+	return shopping.Names(h.db, orgID, ids)
 }
 
 func (h *HelperHandler) listViews(lists []models.ShoppingList) []shoppingListView {
@@ -115,21 +92,29 @@ func (h *HelperHandler) listViews(lists []models.ShoppingList) []shoppingListVie
 	return out
 }
 
-// loadList находит список организации; хелпер не видит чужие черновики,
-// наниматель — черновики вообще.
+// loadList — список дома по номеру. Слитые списки — это живой; черновиков больше нет.
 func (h *HelperHandler) loadList(c *gin.Context) (*models.ShoppingList, bool) {
 	var l models.ShoppingList
-	if err := h.orgDB(c).First(&l, c.Param("id")).Error; err != nil {
+	err := h.orgDB(c).First(&l, c.Param("id")).Error
+	if err == nil && l.Status == models.ShoppingListMerged {
+		l = models.ShoppingList{}
+		err = h.orgDB(c).Where("status = ?", models.ShoppingListOpen).First(&l).Error
+	}
+	if err != nil || l.Status == models.ShoppingListDraft {
 		c.JSON(http.StatusNotFound, gin.H{"error": "list not found"})
 		return nil, false
 	}
-	if l.Status == models.ShoppingListDraft {
-		if !isHelperRole(c) || l.CreatedByUserID != currentUserID(c) {
-			c.JSON(http.StatusNotFound, gin.H{"error": "list not found"})
-			return nil, false
-		}
-	}
 	return &l, true
+}
+
+// openList — живой список по номеру из адреса; закрытый — 409.
+func (h *HelperHandler) openList(c *gin.Context) (*models.ShoppingList, bool) {
+	l, ok := h.loadList(c)
+	if ok && l.Status == models.ShoppingListClosed {
+		c.JSON(http.StatusConflict, gin.H{"error": "list is closed"})
+		return nil, false
+	}
+	return l, ok
 }
 
 func (h *HelperHandler) writeList(c *gin.Context, status int, id uint) {
@@ -140,26 +125,76 @@ func (h *HelperHandler) writeList(c *gin.Context, status int, id uint) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	if l.Status == models.ShoppingListOpen {
+		if err := h.fillLive(c, &l); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+	}
 	c.JSON(status, h.listViews([]models.ShoppingList{l})[0])
 }
 
+// fillLive — живой список глазами сборок 3–5: порядок, «есть дома», дни меню; у пункта «из меню» там одно число,
+// поэтому составное количество («1 л + 2 уп.») показываем обычным пунктом — текстом.
+func (h *HelperHandler) fillLive(c *gin.Context, l *models.ShoppingList) error {
+	items, err := shopping.Live(h.db, l.OrganizationID, currentUserID(c))
+	if err != nil {
+		return err
+	}
+	l.MenuFrom, l.MenuTo = "", ""
+	for i := range items {
+		it := &items[i]
+		for _, src := range menu.DecodeSources(it.Sources) {
+			if l.MenuFrom == "" || src.Date < l.MenuFrom {
+				l.MenuFrom = src.Date
+			}
+			if src.Date > l.MenuTo {
+				l.MenuTo = src.Date
+			}
+		}
+		if it.FromMenu && it.BuyAmount == 0 && it.Quantity != "" {
+			it.FromMenu = false
+		}
+	}
+	names, err := shopping.Pantry(h.db, l.OrganizationID, items)
+	if err != nil {
+		return err
+	}
+	l.MenuPantry = strings.Join(names, "\n")
+	l.Items = items
+	return nil
+}
+
+func (h *HelperHandler) writeLive(c *gin.Context, status int) {
+	id, err := shopping.LiveID(h.db, h.orgID(c), currentUserID(c))
+	if h.shopOK(c, err) {
+		h.writeList(c, status, id)
+	}
+}
+
 // GET /shopping-lists?status=open|closed
-// open: черновики автора (только помощнику) + открытые; closed: последние 50 закрытых.
+// open: живой список одной записью; closed: последние 50 походов.
 func (h *HelperHandler) GetShoppingLists(c *gin.Context) {
-	q := h.orgDB(c)
+	h.shopFresh(c)
+	q := h.orgDB(c).Where("status = ?", models.ShoppingListOpen)
 	if c.Query("status") == models.ShoppingListClosed {
-		q = q.Where("status = ?", models.ShoppingListClosed).Order("closed_at DESC").Limit(50)
-	} else if isHelperRole(c) {
-		q = q.Where("status = ? OR (status = ? AND created_by_user_id = ?)",
-			models.ShoppingListOpen, models.ShoppingListDraft, currentUserID(c)).
-			Order("list_date DESC, id DESC")
-	} else {
-		q = q.Where("status = ?", models.ShoppingListOpen).Order("list_date DESC, id DESC")
+		q = h.orgDB(c).Where("status = ?", models.ShoppingListClosed).Order("closed_at DESC").Limit(50)
+	} else if _, err := shopping.LiveID(h.db, h.orgID(c), currentUserID(c)); !h.shopOK(c, err) {
+		return
 	}
 	var lists []models.ShoppingList
 	if err := q.Find(&lists).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
+	}
+	for i := range lists {
+		if lists[i].Status == models.ShoppingListOpen {
+			if err := h.fillLive(c, &lists[i]); err != nil {
+				c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+				return
+			}
+			lists[i].Items = nil
+		}
 	}
 	c.JSON(http.StatusOK, h.listViews(lists))
 }
@@ -169,74 +204,31 @@ type newListItem struct {
 	Quantity string `json:"quantity"`
 }
 
-// POST /shopping-lists {list_date?, items?}
-// Помощник создаёт черновик; наниматель — сразу открытый список.
+// POST /shopping-lists {list_date?, items?} — пункты в живой список.
 func (h *HelperHandler) CreateShoppingList(c *gin.Context) {
 	var body struct {
 		ListDate string        `json:"list_date"`
 		Items    []newListItem `json:"items"`
 	}
-	if err := c.ShouldBindJSON(&body); err != nil && !errors.Is(err, io.EOF) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+	if !bindOptional(c, &body) {
 		return
 	}
-	if body.ListDate == "" {
-		body.ListDate = clock.OrgToday(h.db, middleware.MustMembership(c).OrganizationID).Format("2006-01-02")
-	}
-	if !validListDate(body.ListDate) {
+	if body.ListDate != "" && !validListDate(body.ListDate) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "list_date must be YYYY-MM-DD"})
 		return
 	}
-	now := time.Now()
-	l := models.ShoppingList{
-		OrganizationID:  h.orgID(c),
-		ListDate:        body.ListDate,
-		Status:          models.ShoppingListDraft,
-		CreatedByUserID: currentUserID(c),
-	}
-	if !isHelperRole(c) {
-		l.Status = models.ShoppingListOpen
-		l.SentAt = &now
-		l.ViewedAt = &now
-	}
-	err := h.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(&l).Error; err != nil {
-			return err
-		}
-		pos := 0
+	if h.shopDo(c, func(s *shopping.Session) error {
 		for _, it := range body.Items {
-			text := strings.TrimSpace(it.Item)
-			if text == "" {
+			if menu.Key(it.Item) == "" {
 				continue
 			}
-			pos++
-			if err := tx.Create(h.newItem(c, l.ID, text, it.Quantity, pos)).Error; err != nil {
+			if _, _, err := s.Add("", it.Item, it.Quantity, true); err != nil {
 				return err
 			}
 		}
 		return nil
-	})
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	h.writeList(c, http.StatusCreated, l.ID)
-}
-
-func (h *HelperHandler) newItem(c *gin.Context, listID uint, text, qty string, pos int) *models.ShoppingListItem {
-	uid := currentUserID(c)
-	addedBy := "admin"
-	if isHelperRole(c) {
-		addedBy = "helper"
-	}
-	return &models.ShoppingListItem{
-		OrganizationID: h.orgID(c),
-		ListID:         &listID,
-		Item:           text,
-		Quantity:       strings.TrimSpace(qty),
-		AddedBy:        addedBy,
-		AddedByUserID:  &uid,
-		Position:       pos,
+	}) {
+		h.writeLive(c, http.StatusCreated)
 	}
 }
 
@@ -246,88 +238,51 @@ func (h *HelperHandler) GetShoppingListByID(c *gin.Context) {
 	if !ok {
 		return
 	}
+	if l.Status == models.ShoppingListOpen {
+		h.shopFresh(c)
+	}
 	h.writeList(c, http.StatusOK, l.ID)
 }
 
-// POST /shopping-lists/:id/send — черновик уходит нанимателю во «Входящие».
+// POST /shopping-lists/:id/send — отправлять больше нечего.
 func (h *HelperHandler) SendShoppingList(c *gin.Context) {
-	l, ok := h.loadList(c)
-	if !ok {
-		return
+	if l, ok := h.loadList(c); ok {
+		h.writeList(c, http.StatusOK, l.ID)
 	}
-	if l.Status == models.ShoppingListDraft {
-		now := time.Now()
-		res := h.db.Model(&models.ShoppingList{}).Where("id = ? AND status = ?", l.ID, models.ShoppingListDraft).
-			Updates(map[string]any{"status": models.ShoppingListOpen, "sent_at": now})
-		if res.Error == nil && res.RowsAffected > 0 {
-			notify.ListSent(h.db, currentUserID(c), l)
-		}
-	}
-	h.writeList(c, http.StatusOK, l.ID)
 }
 
-// POST /shopping-lists/:id/viewed — наниматель открыл список (снимает «новое»).
+// POST /shopping-lists/:id/viewed
 func (h *HelperHandler) MarkShoppingListViewed(c *gin.Context) {
-	l, ok := h.loadList(c)
-	if !ok {
-		return
+	if _, ok := h.loadList(c); ok {
+		c.JSON(http.StatusOK, gin.H{"ok": true})
 	}
-	if !isHelperRole(c) && l.ViewedAt == nil && l.Status == models.ShoppingListOpen {
-		h.db.Model(l).Update("viewed_at", time.Now())
-	}
-	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-func rejectClosed(c *gin.Context, l *models.ShoppingList) bool {
-	if l.Status == models.ShoppingListClosed {
-		c.JSON(http.StatusConflict, gin.H{"error": "list is closed"})
-		return true
-	}
-	return false
-}
-
-// POST /shopping-lists/:id/items {item, quantity}
+// POST /shopping-lists/:id/items {item, quantity} — такой же пункт уже есть: количества складываются.
 func (h *HelperHandler) AddShoppingListEntry(c *gin.Context) {
-	l, ok := h.loadList(c)
-	if !ok || rejectClosed(c, l) {
+	if _, ok := h.openList(c); !ok {
 		return
 	}
 	var body newListItem
-	if err := c.ShouldBindJSON(&body); err != nil || strings.TrimSpace(body.Item) == "" {
+	if err := c.ShouldBindJSON(&body); err != nil || menu.Key(body.Item) == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "item is required"})
 		return
 	}
-	var maxPos int
-	h.db.Model(&models.ShoppingListItem{}).Where("list_id = ?", l.ID).
-		Select("COALESCE(MAX(position), 0)").Scan(&maxPos)
-	item := h.newItem(c, l.ID, strings.TrimSpace(body.Item), body.Quantity, maxPos+1)
-	if err := h.db.Create(item).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
+	var it models.ShoppingListItem
+	if h.shopDo(c, func(s *shopping.Session) (err error) {
+		it, _, err = s.Add("", body.Item, body.Quantity, true)
+		return err
+	}) {
+		c.JSON(http.StatusCreated, it)
 	}
-	// Помощник дописал в уже отправленный список — нанимателю (копится 5 минут).
-	if l.Status == models.ShoppingListOpen && isHelperRole(c) {
-		notify.ListItemAdded(h.db, currentUserID(c), l, item.Item)
-	}
-	c.JSON(http.StatusCreated, item)
 }
 
-func (h *HelperHandler) loadEntry(c *gin.Context, l *models.ShoppingList) (*models.ShoppingListItem, bool) {
-	var item models.ShoppingListItem
-	if err := h.db.Where("list_id = ?", l.ID).First(&item, c.Param("itemId")).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "item not found"})
-		return nil, false
-	}
-	return &item, true
-}
-
-// PATCH /shopping-lists/:id/items/:itemId {item?, quantity?, purchased?}
+// PATCH /shopping-lists/:id/items/:itemId {item?, quantity?, purchased?, buy_amount?}
 func (h *HelperHandler) UpdateShoppingListEntry(c *gin.Context) {
-	l, ok := h.loadList(c)
-	if !ok || rejectClosed(c, l) {
+	if _, ok := h.openList(c); !ok {
 		return
 	}
-	item, ok := h.loadEntry(c, l)
+	id, ok := pathID(c, "itemId")
 	if !ok {
 		return
 	}
@@ -341,156 +296,83 @@ func (h *HelperHandler) UpdateShoppingListEntry(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if body.Item != nil {
-		t := strings.TrimSpace(*body.Item)
-		if t == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "item is required"})
-			return
-		}
-		item.Item = t
-	}
-	if body.Quantity != nil {
-		item.Quantity = strings.TrimSpace(*body.Quantity)
-	}
-	if body.BuyAmount != nil {
-		if *body.BuyAmount < 0 || *body.BuyAmount > 1e6 {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "buy_amount out of range"})
-			return
-		}
-		item.BuyAmount = *body.BuyAmount
-		item.Quantity = menu.Format(item.BuyAmount, item.Unit)
-	}
-	if body.Purchased != nil && *body.Purchased != item.Purchased {
-		item.Purchased = *body.Purchased
-		if item.Purchased {
-			now := time.Now()
-			item.PurchasedAt = &now
-		} else {
-			item.PurchasedAt = nil
-		}
-	}
-	if err := h.db.Save(item).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	if body.BuyAmount != nil && (*body.BuyAmount < 0 || *body.BuyAmount > 1e6) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "buy_amount out of range"})
 		return
 	}
-	c.JSON(http.StatusOK, item)
+	var it models.ShoppingListItem
+	if h.shopDo(c, func(s *shopping.Session) (err error) {
+		if body.BuyAmount != nil {
+			q, err := s.OldAmount(id, *body.BuyAmount)
+			if err != nil {
+				return err
+			}
+			body.Quantity = &q
+		}
+		if it, err = s.Edit(id, body.Item, body.Quantity); err != nil {
+			return err
+		}
+		if body.Purchased != nil {
+			// Чужую отметку сборки 3–5 снимали без вопроса; поставленную другим считали своей.
+			it, err = s.OldTick(id, *body.Purchased)
+		}
+		return err
+	}) {
+		c.JSON(http.StatusOK, it)
+	}
 }
 
 // DELETE /shopping-lists/:id/items/:itemId
 func (h *HelperHandler) DeleteShoppingListEntry(c *gin.Context) {
-	l, ok := h.loadList(c)
-	if !ok || rejectClosed(c, l) {
+	if _, ok := h.openList(c); !ok {
 		return
 	}
-	item, ok := h.loadEntry(c, l)
+	id, ok := pathID(c, "itemId")
 	if !ok {
 		return
 	}
-	if err := h.db.Delete(item).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
+	if h.shopDo(c, func(s *shopping.Session) error { return s.Delete(id) }) {
+		c.JSON(http.StatusOK, gin.H{"ok": true})
 	}
-	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-// POST /shopping-lists/:id/close — закрыть список. Некупленные пункты копируются
-// в новый открытый список с той же датой; в закрытом остаются для истории.
+// POST /shopping-lists/:id/close — «Закончить» для всех отметок живого списка.
 func (h *HelperHandler) CloseShoppingList(c *gin.Context) {
-	l, ok := h.loadList(c)
-	if !ok || rejectClosed(c, l) {
+	l, ok := h.openList(c)
+	if !ok {
 		return
 	}
-	if l.Status == models.ShoppingListDraft {
-		c.JSON(http.StatusConflict, gin.H{"error": "draft cannot be closed"})
+	var done []shopping.Finished
+	left := 0
+	if !h.shopDo(c, func(s *shopping.Session) (err error) {
+		done, err = s.FinishAll()
+		left = len(s.Items())
+		return err
+	}) {
 		return
 	}
-	uid := currentUserID(c)
-	now := time.Now()
-	var next *models.ShoppingList
-	err := h.db.Transaction(func(tx *gorm.DB) error {
-		res := tx.Model(&models.ShoppingList{}).
-			Where("id = ? AND status = ?", l.ID, models.ShoppingListOpen).
-			Updates(map[string]any{"status": models.ShoppingListClosed, "closed_at": now, "closed_by_user_id": uid})
-		if res.Error != nil {
-			return res.Error
-		}
-		if res.RowsAffected == 0 {
-			return errAlreadyClosed
-		}
-		var left []models.ShoppingListItem
-		if err := tx.Where("list_id = ? AND purchased = ?", l.ID, false).
-			Order("position ASC, id ASC").Find(&left).Error; err != nil {
-			return err
-		}
-		if len(left) == 0 {
-			return nil
-		}
-		parent := l.ID
-		n := models.ShoppingList{
-			OrganizationID:  l.OrganizationID,
-			ListDate:        l.ListDate,
-			Status:          models.ShoppingListOpen,
-			CreatedByUserID: l.CreatedByUserID,
-			SentAt:          &now,
-			ViewedAt:        &now,
-			ParentListID:    &parent,
-			MenuFrom:        l.MenuFrom,
-			MenuTo:          l.MenuTo,
-		}
-		if err := tx.Create(&n).Error; err != nil {
-			return err
-		}
-		for i, it := range left {
-			copyItem := models.ShoppingListItem{
-				OrganizationID: it.OrganizationID,
-				ListID:         &n.ID,
-				Item:           it.Item,
-				Quantity:       it.Quantity,
-				Category:       it.Category,
-				AddedBy:        it.AddedBy,
-				AddedByUserID:  it.AddedByUserID,
-				Position:       i + 1,
-				FromMenu:       it.FromMenu,
-				NeedAmount:     it.NeedAmount,
-				BuyAmount:      it.BuyAmount,
-				Unit:           it.Unit,
-				Sources:        it.Sources,
-			}
-			if err := tx.Create(&copyItem).Error; err != nil {
-				return err
-			}
-		}
-		next = &n
-		return nil
-	})
-	if errors.Is(err, errAlreadyClosed) {
-		c.JSON(http.StatusConflict, gin.H{"error": "list is closed"})
-		return
-	}
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
+	notifyTrips(h.db, h.orgID(c), done)
 	resp := gin.H{"closed_id": l.ID}
-	var nextID *uint
-	if next != nil {
-		resp["next_id"] = next.ID
-		nextID = &next.ID
+	if len(done) > 0 {
+		resp["closed_id"] = *done[0].TripID
 	}
-	var total, bought int64
-	h.db.Model(&models.ShoppingListItem{}).Where("list_id = ?", l.ID).Count(&total)
-	h.db.Model(&models.ShoppingListItem{}).Where("list_id = ? AND purchased = ?", l.ID, true).Count(&bought)
-	notify.ListClosed(h.db, uid, l, int(bought), int(total), nextID)
+	if left > 0 {
+		resp["next_id"] = l.ID
+	}
 	c.JSON(http.StatusOK, resp)
 }
 
-// DELETE /shopping-lists/:id — удалить черновик (автор) или любой список (наниматель).
+// DELETE /shopping-lists/:id — живой список не удаляется; запись истории — только не помощник.
 func (h *HelperHandler) DeleteShoppingList(c *gin.Context) {
 	l, ok := h.loadList(c)
 	if !ok {
 		return
 	}
-	if isHelperRole(c) && l.Status != models.ShoppingListDraft {
+	if l.Status != models.ShoppingListClosed {
+		c.JSON(http.StatusConflict, gin.H{"error": "the shopping list is shared and cannot be deleted", "code": "live_list"})
+		return
+	}
+	if isHelperRole(c) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "only drafts can be deleted"})
 		return
 	}
@@ -507,8 +389,6 @@ func (h *HelperHandler) DeleteShoppingList(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
-var errAlreadyClosed = errors.New("already closed")
-
 // GET /shopping-lists/suggestions — «Часто берём»: самые частые пункты организации
 // за последние 90 дней (по тексту без учёта регистра).
 func (h *HelperHandler) GetShoppingSuggestions(c *gin.Context) {
@@ -521,6 +401,8 @@ func (h *HelperHandler) GetShoppingSuggestions(c *gin.Context) {
 	if err := h.db.Model(&models.ShoppingListItem{}).
 		Select("MIN(item) AS item, COUNT(*) AS n").
 		Where("organization_id = ? AND list_id IS NOT NULL AND created_at >= ?", h.orgID(c), since).
+		// Копии «осталось в списке» в походах — не новые пункты.
+		Where("purchased OR list_id IN (?)", h.db.Model(&models.ShoppingList{}).Select("id").Where("status = ?", models.ShoppingListOpen)).
 		Group("LOWER(TRIM(item))").Order("n DESC, item ASC").Limit(12).
 		Scan(&rows).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
