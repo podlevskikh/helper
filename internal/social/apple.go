@@ -11,12 +11,12 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
-	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -26,14 +26,21 @@ import (
 // ErrCodeRejected — Apple не принял код или токен (истёк, уже использован): повтор не поможет.
 var ErrCodeRejected = errors.New("social: apple rejected")
 
-// parseAppleKey — ключ .p8 (PKCS#8, EC P-256). Переносы строк могут прийти как «\n».
+var pemEdge = regexp.MustCompile(`-----[A-Z ]+-----`)
+
+// parseAppleKey — ключ .p8 (PKCS#8, EC P-256). Панель переменных портит переносы: вместо них приходят «\n» или
+// пробелы, а строки BEGIN/END теряются при копировании. Поэтому берём только base64 между ними.
 func parseAppleKey(s string) (*ecdsa.PrivateKey, []byte, error) {
-	s = strings.TrimSpace(strings.ReplaceAll(s, `\n`, "\n"))
-	b, _ := pem.Decode([]byte(s))
-	if b == nil {
+	s = pemEdge.ReplaceAllString(strings.NewReplacer(`\n`, "", `\r`, "").Replace(s), "")
+	s = strings.Join(strings.Fields(strings.Trim(strings.TrimSpace(s), `"'`)), "")
+	if s == "" {
 		return nil, nil, errors.New("social: нет ключа Apple")
 	}
-	k, err := x509.ParsePKCS8PrivateKey(b.Bytes)
+	der, err := base64.StdEncoding.DecodeString(s)
+	if err != nil {
+		return nil, nil, errors.New("social: ключ Apple не base64") // сам текст ключа в лог не попадает
+	}
+	k, err := x509.ParsePKCS8PrivateKey(der)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -41,7 +48,7 @@ func parseAppleKey(s string) (*ecdsa.PrivateKey, []byte, error) {
 	if !ok || ec.Curve.Params().BitSize != 256 {
 		return nil, nil, errors.New("social: ключ Apple не P-256")
 	}
-	return ec, b.Bytes, nil
+	return ec, der, nil
 }
 
 // clientSecret — JWT, которым мы представляемся Apple (5 минут).
