@@ -503,7 +503,7 @@ func TestShoppingFromMenu(t *testing.T) {
 	w = e.do(req{method: "POST", path: "/helper/api/shopping-lists/from-menu", token: h.Token, org: h.Org, body: map[string]any{"days": 3}})
 	e.expect("список из меню", w, 201)
 	l := e.json(w)
-	if l["status"] != "draft" || l["menu_from"] != today.Format("2006-01-02") || l["menu_pantry"] != "Соль" {
+	if l["status"] != "open" || l["menu_from"] != today.AddDate(0, 0, 1).Format("2006-01-02") || l["menu_pantry"] != "Соль" {
 		t.Errorf("список: статус %v, с %v, есть дома %q", l["status"], l["menu_from"], l["menu_pantry"])
 	}
 	listID := l["id"].(float64)
@@ -543,18 +543,15 @@ func TestShoppingFromMenu(t *testing.T) {
 	if ch := items["Курица (бёдра)"]; ch == nil || ch["quantity"] != "500 г" {
 		t.Errorf("курица не дописалась сама: %v", ch)
 	}
-	if items["Свёкла"]["quantity"] != "100 г" || !strings.Contains(items["Свёкла"]["sources"].(string), `"removed":true`) {
-		t.Errorf("свёкла после замены: %v", items["Свёкла"])
+	if items["Свёкла"]["quantity"] != "100 г" || items["Сметана"] != nil {
+		t.Errorf("после замены: правленая руками свёкла остаётся, сметана уходит: %v", items)
 	}
 
 	// Так меняет блюдо приложение («Меню на завтра → Другое»): PUT задачи с recipe_ids.
 	e.expect("вернуть борщ", e.do(req{method: "PUT", path: fmt.Sprintf("/admin/api/tasks/%d", lunch.ID), token: o.Token, org: o.Org,
 		body: map[string]any{"time": "13:00", "end_time": "", "title": "Обед - all", "description": "", "recipe_ids": []uint{borsch}}}), 200)
 	items = byName(e.json(e.do(req{method: "GET", path: fmt.Sprintf("/helper/api/shopping-lists/%.0f", listID), token: h.Token, org: h.Org})))
-	if items["Свёкла"]["quantity"] != "250 г" {
-		t.Errorf("свёкла после возврата борща (100 + 150): %v", items["Свёкла"]["quantity"])
-	}
-	if !strings.Contains(items["Курица (бёдра)"]["sources"].(string), `"removed":true`) {
-		t.Errorf("курица после замены на борщ: %v", items["Курица (бёдра)"])
+	if items["Свёкла"]["quantity"] != "100 г" || items["Сметана"]["quantity"] != "2 ст. л." || items["Курица (бёдра)"] != nil {
+		t.Errorf("после возврата борща: %v", items)
 	}
 }
