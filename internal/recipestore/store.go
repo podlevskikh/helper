@@ -1,5 +1,5 @@
 // Package recipestore — рецепты дома как действия: загрузка списком (предпросмотр, сохранение, отмена),
-// правка, удаление. Общее для API приложения (/admin/api/recipe-imports) и MCP-коннектора для Claude (/mcp).
+// правка, удаление. Общее для API приложения (/admin/api/recipe-imports) и MCP-сервера (/mcp).
 // Права (manage_recipes) и дом проверяет вызывающий; здесь — только данные одного дома.
 package recipestore
 
@@ -22,8 +22,9 @@ const UndoWindow = 24 * time.Hour
 
 // Источники загрузки.
 const (
-	SourceText = "text" // «Загрузить списком» в приложении
-	SourceMCP  = "mcp"  // из чата с Claude
+	SourceText = "text" // «Загрузить списком» в старых версиях приложения
+	SourceCSV  = "csv"  // файл CSV
+	SourceMCP  = "mcp"  // из чата с подключённым ИИ-приложением
 )
 
 // Error — ошибка для ответа: HTTP-код, машинный код и (необязательно) подробности.
@@ -38,7 +39,7 @@ func (e *Error) Error() string { return e.Msg }
 
 func fail(status int, code, msg string) *Error { return &Error{Status: status, Code: code, Msg: msg} }
 
-// dbFail — ошибка базы: подробности — в журнал, наружу (приложению и Claude) — только «server error».
+// dbFail — ошибка базы: подробности — в журнал, наружу — только «server error».
 func dbFail(err error) *Error {
 	log.Printf("recipestore: %v", err)
 	return fail(http.StatusInternalServerError, "server_error", "server error")
@@ -56,7 +57,7 @@ const (
 // Actor — кто делает: человек и как его показывать в «Изменено: …».
 type Actor struct {
 	UserID uint
-	Name   string // уже с пометкой источника, например «Татьяна · Claude»
+	Name   string // уже с пометкой источника, например «Татьяна · ChatGPT»
 }
 
 // Decision — решение по рецепту из загрузки.
@@ -114,6 +115,55 @@ type house struct {
 	typeIDs map[uint]models.DishType
 }
 
+// loadHome — типы блюд дома и рецепты по нормализованному названию.
+func loadHome(db *gorm.DB, orgID uint) (*house, map[string]models.Recipe, *Error) {
+	h := &house{types: map[string]models.DishType{}, typeIDs: map[uint]models.DishType{}}
+	byName := map[string]models.Recipe{}
+	var recipes []models.Recipe
+	if err := db.Where("organization_id = ?", orgID).Select("id", "name").Order("id").Find(&recipes).Error; err != nil {
+		return nil, nil, dbFail(err)
+	}
+	for _, r := range recipes {
+		k := recipeimport.NormalizeName(r.Name)
+		if _, ok := byName[k]; !ok {
+			byName[k] = r
+		}
+	}
+	var types []models.DishType
+	if err := db.Where("organization_id = ?", orgID).Order("position, id").Find(&types).Error; err != nil {
+		return nil, nil, dbFail(err)
+	}
+	for _, t := range types {
+		h.types[recipeimport.NormalizeName(t.Name)] = t
+		h.typeIDs[t.ID] = t
+	}
+	return h, byName, nil
+}
+
+// typeByName — тип блюда дома по названию; нет такого — создать.
+func (h *house) typeByName(tx *gorm.DB, orgID uint, name string) (*uint, error) {
+	k := recipeimport.NormalizeName(name)
+	if t, ok := h.types[k]; ok {
+		return &t.ID, nil
+	}
+	var pos int
+	tx.Model(&models.DishType{}).Where("organization_id = ?", orgID).Select("coalesce(max(position), 0)").Scan(&pos)
+	t := models.DishType{OrganizationID: orgID, Name: name, Position: pos + 1}
+	if err := tx.Create(&t).Error; err != nil {
+		return nil, err
+	}
+	h.types[k] = t
+	return &t.ID, nil
+}
+
+// newRecipe — рецепт из загрузки: сразу «готовим сейчас», на всех.
+func newRecipe(orgID uint, who Actor, it recipeimport.Item, typeID *uint, importID uint) models.Recipe {
+	return models.Recipe{OrganizationID: orgID, Name: it.Name, Description: it.Description,
+		Ingredients: it.Ingredients, Instructions: it.Instructions, PrepTime: it.PrepTime, CookTime: it.CookTime,
+		Servings: it.Servings, FamilyMember: "all", Tags: it.Tags, VideoURL: it.VideoURL, SourceURL: it.SourceURL,
+		IsActive: true, DishTypeID: typeID, ImportID: &importID, UpdatedByID: &who.UserID, UpdatedByName: who.Name}
+}
+
 func load(db *gorm.DB, orgID uint, in ImportInput) (*house, *Error) {
 	if strings.TrimSpace(in.Text) == "" {
 		return nil, fail(http.StatusBadRequest, "empty", "text is empty")
@@ -133,25 +183,9 @@ func load(db *gorm.DB, orgID uint, in ImportInput) (*house, *Error) {
 		return nil, e
 	}
 
-	h := &house{types: map[string]models.DishType{}, typeIDs: map[uint]models.DishType{}}
-	byName := map[string]models.Recipe{}
-	var recipes []models.Recipe
-	if err := db.Where("organization_id = ?", orgID).Select("id", "name").Order("id").Find(&recipes).Error; err != nil {
-		return nil, dbFail(err)
-	}
-	for _, r := range recipes {
-		k := recipeimport.NormalizeName(r.Name)
-		if _, ok := byName[k]; !ok {
-			byName[k] = r
-		}
-	}
-	var types []models.DishType
-	if err := db.Where("organization_id = ?", orgID).Order("position, id").Find(&types).Error; err != nil {
-		return nil, dbFail(err)
-	}
-	for _, t := range types {
-		h.types[recipeimport.NormalizeName(t.Name)] = t
-		h.typeIDs[t.ID] = t
+	h, byName, e := loadHome(db, orgID)
+	if e != nil {
+		return nil, e
 	}
 	var def *IDName
 	if in.DefaultDishTypeID != nil && *in.DefaultDishTypeID != 0 {
@@ -261,18 +295,7 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 				name = it.NewDishType
 			}
 			if name != "" {
-				k := recipeimport.NormalizeName(name)
-				if t, ok := h.types[k]; ok {
-					return &t.ID, nil
-				}
-				var pos int
-				tx.Model(&models.DishType{}).Where("organization_id = ?", orgID).Select("coalesce(max(position), 0)").Scan(&pos)
-				t := models.DishType{OrganizationID: orgID, Name: name, Position: pos + 1}
-				if err := tx.Create(&t).Error; err != nil {
-					return nil, err
-				}
-				h.types[k] = t
-				return &t.ID, nil
+				return h.typeByName(tx, orgID, name)
 			}
 			if d.DishTypeID == nil && it.DishType != nil {
 				return &it.DishType.ID, nil
@@ -319,10 +342,7 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 				saved = append(saved, IDName{r.ID, r.Name})
 				continue
 			}
-			r := models.Recipe{OrganizationID: orgID, Name: it.Name, Description: it.Description,
-				Ingredients: it.Ingredients, Instructions: it.Instructions, PrepTime: it.PrepTime, CookTime: it.CookTime,
-				Servings: it.Servings, FamilyMember: "all", Tags: it.Tags, VideoURL: it.VideoURL, SourceURL: it.SourceURL,
-				IsActive: true, DishTypeID: typeID, ImportID: &imp.ID, UpdatedByID: &who.UserID, UpdatedByName: who.Name}
+			r := newRecipe(orgID, who, it.Item, typeID, imp.ID)
 			if err := tx.Create(&r).Error; err != nil {
 				return err
 			}
