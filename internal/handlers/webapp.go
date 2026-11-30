@@ -82,6 +82,10 @@ func RegisterWebApp(router *gin.Engine, dir string) bool {
 			return
 		}
 		c.Header("Cache-Control", webAppCacheControl(root, target))
+		// В образе (alpine) этого типа нет в системе: без заголовка браузер получил бы text/plain вместе с nosniff.
+		if filepath.Ext(target) == ".webmanifest" {
+			c.Header("Content-Type", "application/manifest+json")
+		}
 		c.File(target)
 	}
 	router.GET(WebAppPrefix, func(c *gin.Context) { c.Redirect(http.StatusFound, WebAppPrefix+"/") })

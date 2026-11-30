@@ -149,6 +149,20 @@ for path, icon in [("/app/", "favicon.ico?v="), ("/app/privacy", "site-icon.png?
     except Exception as e:
         html = str(e)
     check(f"PUB-07 версия иконки {icon.split('?')[0]} в {path}", icon in html)
+# PWA-01: установка на экран — манифест, иконки, service worker без долгого кэша
+s, man, h = call("GET", "/app/manifest.webmanifest")
+icons = {(i.get("sizes"), i.get("purpose", "any")) for i in (man or {}).get("icons", [])} if isinstance(man, dict) else set()
+check("PWA-01 манифест", s == 200 and (h.get("Content-Type") or "").startswith("application/manifest+json") and isinstance(man, dict)
+      and man.get("name") == "Helper's Day" and man.get("display") == "standalone" and man.get("id") == "/app/"
+      and {("192x192", "any"), ("512x512", "any"), ("512x512", "maskable")} <= icons, f"({s} {h.get('Content-Type')} {icons})")
+for i in (man or {}).get("icons", []) if isinstance(man, dict) else []:
+    s, _, h = call("GET", "/app/" + i["src"])
+    check(f"PWA-01 {i['src'].split('?')[0]}", s == 200 and h.get("Content-Type") == "image/png" and "?v=" in i["src"], f"({s} {h.get('Content-Type')})")
+s, html, _ = page("/app/")
+check("PWA-01 ссылка на манифест в /app/", 'rel="manifest"' in html and "/app/manifest.webmanifest" in html)
+s, _, h = page("/app/sw.js")
+check("PWA-01 /app/sw.js", s == 200 and "javascript" in (h.get("Content-Type") or "") and h.get("Cache-Control") == "no-cache",
+      f"({s} {h.get('Content-Type')} {h.get('Cache-Control')})")
 # PUB-08: заголовок вкладки приложения; документы — бренд, английская секция с lang="en",
 # mailto без точки в конце, ссылки на главную и на соседние документы с языком.
 s, html, _ = page("/app/")
@@ -358,6 +372,15 @@ try:
     ]:
         s, _, _ = call(method, path, body, tokH, orgA)
         expect(case, s, 403)
+
+    # WEBPUSH-01: ключ VAPID — есть или нет, ответ понятный; на произвольный адрес сервер не подписывается
+    s, js, _ = call("GET", "/me/web-push")
+    expect("WEBPUSH-01 ключ без входа", s, 401)
+    s, js, _ = call("GET", "/me/web-push", token=tokH)
+    webKey = (js or {}).get("public_key")
+    check("WEBPUSH-01 открытый ключ", s == 200 and webKey is not None and len(webKey) in (0, 87), f"({s} {js})")
+    s, js, _ = call("POST", "/me/devices", {"platform": "web", "subscription": {"endpoint": "https://127.0.0.1/x", "keys": {"p256dh": "AA", "auth": "AA"}}}, tokH)
+    check("WEBPUSH-05 чужой адрес подписки", s == 400 and (js or {}).get("code") == ("bad_subscription" if webKey else "web_push_off"), f"({s} {js})")
 
     section("Ритм дома")
     s, js, _ = call("POST", "/admin/api/dish-types", {"name": "Smoke суп"}, tokA, orgA)

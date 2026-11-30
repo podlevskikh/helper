@@ -16,6 +16,7 @@ import (
 	"podlevskikh/awesomeProject/internal/auth"
 	"podlevskikh/awesomeProject/internal/mail"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/notify"
 )
 
 // Смена почты для входа — как в обычных приложениях:
@@ -316,7 +317,16 @@ func endSessions(tx *gorm.DB, userID uint, now time.Time) error {
 	if err := tx.Model(&models.User{}).Where("id = ?", userID).Update("token_version", gorm.Expr("token_version + 1")).Error; err != nil {
 		return err
 	}
+	if err := dropBrowsers(tx, userID); err != nil {
+		return err
+	}
 	return tx.Model(&models.RefreshToken{}).Where("user_id = ? AND revoked_at IS NULL", userID).Update("revoked_at", now).Error
+}
+
+// dropBrowsers: входы завершены — уведомления дома не остаются в браузерах (они бывают чужими и общими).
+// Где вход есть, приложение подпишется снова само; телефонов это не касается.
+func dropBrowsers(tx *gorm.DB, userID uint) error {
+	return tx.Where("user_id = ? AND platform = ?", userID, notify.PlatformWeb).Delete(&models.PushDevice{}).Error
 }
 
 // ConfirmEmailChange — POST /auth/email/confirm {token}.

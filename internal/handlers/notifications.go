@@ -18,6 +18,8 @@ import (
 // NotificationsHandler — устройства для пушей и настройки уведомлений.
 type NotificationsHandler struct {
 	db *gorm.DB
+	// Web — уведомления в браузере; nil — ключа VAPID нет (см. notify.WebPushFromEnv).
+	Web *notify.WebPush
 }
 
 func NewNotificationsHandler(db *gorm.DB) *NotificationsHandler {
@@ -31,18 +33,50 @@ type registerDeviceRequest struct {
 	Locale     string `json:"locale"`
 	Timezone   string `json:"timezone"`
 	AppVersion string `json:"app_version"`
+	// Subscription — подписка браузера (platform: web, тогда token не нужен).
+	Subscription *notify.WebSubscription `json:"subscription"`
+}
+
+// WebPushKey — GET /me/web-push: открытый ключ для подписки браузера; пусто — уведомлений в браузере нет.
+func (h *NotificationsHandler) WebPushKey(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"public_key": h.Web.PublicKey()})
+}
+
+// checkDevice — что прислал клиент: токен Expo телефона или подписка браузера.
+func (h *NotificationsHandler) checkDevice(req *registerDeviceRequest) (msg, code string) {
+	if req.Platform == notify.PlatformWeb {
+		if h.Web == nil {
+			return "web push is off", "web_push_off"
+		}
+		if req.Subscription == nil {
+			return "subscription required", ""
+		}
+		if err := h.Web.Check(req.Subscription); err != nil {
+			return err.Error(), "bad_subscription"
+		}
+		req.Token = notify.WebToken(req.Subscription.Endpoint)
+		return "", ""
+	}
+	if !strings.HasPrefix(req.Token, "ExponentPushToken[") && !strings.HasPrefix(req.Token, "ExpoPushToken[") {
+		return "expo push token required", ""
+	}
+	if req.Platform != "ios" && req.Platform != "android" {
+		return "platform must be ios, android or web", ""
+	}
+	return "", ""
 }
 
 // RegisterDevice — POST /me/devices. Токен один на устройство: если им уже
 // пользовался другой аккаунт, устройство переходит к текущему.
 func (h *NotificationsHandler) RegisterDevice(c *gin.Context) {
 	var req registerDeviceRequest
-	if err := c.ShouldBindJSON(&req); err != nil || !strings.HasPrefix(req.Token, "ExponentPushToken[") && !strings.HasPrefix(req.Token, "ExpoPushToken[") {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 16<<10)
+	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "expo push token required"})
 		return
 	}
-	if req.Platform != "ios" && req.Platform != "android" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "platform must be ios or android"})
+	if msg, code := h.checkDevice(&req); msg != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": msg, "code": code})
 		return
 	}
 	uid := currentUserID(c)
@@ -50,7 +84,7 @@ func (h *NotificationsHandler) RegisterDevice(c *gin.Context) {
 	var d models.PushDevice
 	if h.db.Where("token = ?", req.Token).First(&d).Error != nil {
 		d = models.PushDevice{Token: req.Token}
-	} else if d.UserID != uid && d.DisabledAt == nil && now.Sub(d.LastSeenAt) < 30*24*time.Hour {
+	} else if d.UserID != uid && (d.DisabledAt == nil || d.Platform == notify.PlatformWeb) && now.Sub(d.LastSeenAt) < 30*24*time.Hour {
 		// Токен уже у другого активного пользователя: перехват запрещён. На общем телефоне приложение
 		// при выходе отвязывает токен (DELETE /me/devices/:token), и тогда новый вход его заберёт.
 		c.JSON(http.StatusConflict, gin.H{"error": "device registered to another account", "code": "device_taken"})
@@ -58,17 +92,29 @@ func (h *NotificationsHandler) RegisterDevice(c *gin.Context) {
 	}
 	d.UserID = uid
 	d.Platform = req.Platform
+	if s := req.Subscription; req.Platform == notify.PlatformWeb {
+		d.Endpoint, d.P256dh, d.Auth = s.Endpoint, s.Keys.P256dh, s.Keys.Auth
+	}
 	d.DeviceName = clipStr(req.DeviceName, 80)
 	d.Locale = clipStr(req.Locale, 16)
 	d.Timezone = clipStr(req.Timezone, 64)
 	d.AppVersion = clipStr(req.AppVersion, 32)
 	d.LastSeenAt = now
 	d.DisabledAt = nil
+	if d.Platform == notify.PlatformWeb {
+		d.DisabledAt = &now // не для Expo, см. models.PushDevice
+	}
 	if err := h.db.Save(&d).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"id": d.ID})
+	if d.Platform == notify.PlatformWeb {
+		// Каждая новая подписка — новая строка; забытые браузеры не копим.
+		keep := h.db.Model(&models.PushDevice{}).Select("id").Where("user_id = ? AND platform = ?", uid, notify.PlatformWeb).
+			Order("last_seen_at DESC, id DESC").Limit(notify.MaxWebDevices)
+		h.db.Where("user_id = ? AND platform = ? AND id NOT IN (?)", uid, notify.PlatformWeb, keep).Delete(&models.PushDevice{})
+	}
+	c.JSON(http.StatusOK, gin.H{"id": d.ID, "token": d.Token})
 }
 
 // UnregisterDevice — DELETE /me/devices/:token (при выходе из аккаунта).
@@ -81,7 +127,7 @@ func (h *NotificationsHandler) UnregisterDevice(c *gin.Context) {
 func (h *NotificationsHandler) GetPrefs(c *gin.Context) {
 	m := middleware.MustMembership(c)
 	var devices int64
-	h.db.Model(&models.PushDevice{}).Where("user_id = ? AND disabled_at IS NULL", m.UserID).Count(&devices)
+	notify.ActiveDevices(h.db, h.Web != nil, m.UserID).Count(&devices)
 	c.JSON(http.StatusOK, gin.H{
 		"prefs":   notify.LoadPrefs(h.db, m.UserID, m.OrganizationID),
 		"devices": devices,
