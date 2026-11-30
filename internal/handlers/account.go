@@ -394,6 +394,8 @@ func forgetAuthor(tx *gorm.DB, userID uint) error {
 		"UPDATE recipes SET updated_by_id = NULL, updated_by_name = '' WHERE updated_by_id = ?",
 		"UPDATE recipe_imports SET user_id = 0, user_name = '' WHERE user_id = ?",
 		"UPDATE meal_swaps SET created_by_user_id = NULL WHERE created_by_user_id = ?",
+		"UPDATE batches SET created_by_user_id = NULL WHERE created_by_user_id = ?",
+		"UPDATE batches SET thaw_user_id = NULL WHERE thaw_user_id = ?",
 		"UPDATE staff_day_overrides SET created_by = 0 WHERE created_by = ?",
 		"UPDATE routine_day_decisions SET decided_by = 0 WHERE decided_by = ?",
 		// Решение «сделает он» больше некому выполнить: ещё не собранный день вернётся к тому, кто поставил задачу, или к основному админу
@@ -496,6 +498,7 @@ func deleteOrganization(tx *gorm.DB, orgID uint) error {
 		&models.ShoppingListItem{},
 		&models.ShoppingList{},
 		&models.MealSwap{},
+		&models.Batch{},
 		&models.ScheduleTask{},
 		&models.DailySchedule{},
 		&models.RecurringTask{},

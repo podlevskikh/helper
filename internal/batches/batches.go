@@ -1,0 +1,673 @@
+// Package batches — «на два раза»: блюдо готовят один раз, вторую часть откладывают на другой день.
+// Правила — helper/docs/work/meal-prep/step-1-twice.md.
+//
+// Партия помнит еду, где готовят, и еду, для которой отложено. Отменили или заменили что-то без нас (удалили задачу,
+// поменяли «Распорядок», отметили готовку) — Sync приводит партии к задачам, как покупки к меню.
+package batches
+
+import (
+	"errors"
+	"sort"
+	"strings"
+	"time"
+
+	"gorm.io/gorm"
+
+	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/menu"
+	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/routines"
+	"podlevskikh/awesomeProject/internal/shopping"
+)
+
+// Days — вторую часть можно поставить в ближайшие дни, которые уже собраны (вместе с сегодняшним).
+const Days = routines.Days
+
+const dateFormat = "2006-01-02"
+
+// Ошибки выбора — машинные коды ответа.
+var (
+	ErrNotInMeal = errors.New("not_in_meal") // блюда нет в этой еде
+	ErrReady     = errors.New("is_ready")    // блюдо здесь готовое
+	ErrCompleted = errors.New("completed")   // еду уже отметили
+	ErrPast      = errors.New("past_date")   // день прошёл
+	ErrBadDay    = errors.New("bad_day")     // в эту еду поставить нельзя
+	ErrAnswered  = errors.New("answered")    // уже ответили или готовку отметили
+)
+
+// Lock — партии дома меняет один запрос за раз. Список покупок блокируем раньше, как и правки меню.
+func Lock(tx *gorm.DB, org uint) error {
+	if err := shopping.LockLive(tx, org); err != nil {
+		return err
+	}
+	return tx.Exec("SELECT pg_advisory_xact_lock(?::int, 1)", int32(org)).Error
+}
+
+// ── Блюда еды ────────────────────────────────────────────────────────────────
+
+// loadMeal — задача еды с блюдами (nil — задачи нет).
+func loadMeal(tx *gorm.DB, org, id uint) (*models.ScheduleTask, error) {
+	var t models.ScheduleTask
+	err := tx.Preload("Recipes").Preload("Recipe").Where("organization_id = ? AND task_type = ?", org, "meal").First(&t, id).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	return &t, err
+}
+
+func dateOf(tx *gorm.DB, scheduleID uint) (time.Time, error) {
+	var s models.DailySchedule
+	err := tx.Select("id", "date").First(&s, scheduleID).Error
+	return clock.Day(s.Date.UTC()), err
+}
+
+func has(t *models.ScheduleTask, recipe uint) bool {
+	for _, r := range menu.TaskRecipes(*t) {
+		if r.ID == recipe {
+			return true
+		}
+	}
+	return false
+}
+
+// slot — блюдо по номеру; пустое — типа блюда без рецептов.
+type slot struct {
+	row    *models.TaskDish
+	recipe uint
+}
+
+// slots — блюда еды по порядку: номера «Распорядка», дальше — добавленные (у старой еды — по номеру рецепта,
+// как их показывает приложение: заменённое стоит на месте исходного).
+func slots(tx *gorm.DB, t *models.ScheduleTask) ([]slot, error) {
+	var rows []models.TaskDish
+	if err := tx.Where("task_id = ?", t.ID).Order("position, id").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	out := []slot{}
+	seen := map[uint]bool{}
+	for i := range rows {
+		s := slot{row: &rows[i]}
+		if rows[i].RecipeID != nil && has(t, *rows[i].RecipeID) {
+			s.recipe = *rows[i].RecipeID
+			seen[s.recipe] = true
+		}
+		out = append(out, s)
+	}
+	var swaps []models.MealSwap
+	if err := tx.Where("task_id = ?", t.ID).Find(&swaps).Error; err != nil {
+		return nil, err
+	}
+	place := map[uint]uint{}
+	for _, s := range swaps {
+		place[s.CurrentRecipeID] = s.OriginalRecipeID
+	}
+	rest := []uint{}
+	for _, r := range menu.TaskRecipes(*t) {
+		if !seen[r.ID] {
+			rest = append(rest, r.ID)
+		}
+	}
+	key := func(id uint) uint {
+		if o, ok := place[id]; ok {
+			return o
+		}
+		return id
+	}
+	sort.Slice(rest, func(i, j int) bool { return key(rest[i]) < key(rest[j]) })
+	for _, id := range rest {
+		out = append(out, slot{recipe: id})
+	}
+	return out, nil
+}
+
+// target — номер блюда второй еды, вместо которого встанет recipe: тот же номер, что и в первой; если recipe там уже
+// есть — его место; нет такого номера — добавится (len).
+func target(cook, eat []slot, recipe uint) int {
+	for i, s := range eat {
+		if s.recipe == recipe {
+			return i
+		}
+	}
+	for i, s := range cook {
+		if s.recipe == recipe && i < len(eat) {
+			return i
+		}
+	}
+	return len(eat)
+}
+
+// MoveLegacyDish — блюдо, выбранное планировщиком, лежит только в recipe_id; переносим его в meal_recipes,
+// чтобы дальше менять блюда одним способом.
+func MoveLegacyDish(tx *gorm.DB, task *models.ScheduleTask) error {
+	if len(task.Recipes) > 0 || task.Recipe == nil {
+		return nil
+	}
+	if err := addDish(tx, task.ID, task.Recipe.ID); err != nil {
+		return err
+	}
+	task.Recipes = []models.Recipe{*task.Recipe}
+	return nil
+}
+
+// Связь пишем напрямую: Association().Append сохранил бы и прежние блюда из task.Recipes.
+func addDish(tx *gorm.DB, task, recipe uint) error {
+	return tx.Exec("INSERT INTO meal_recipes (schedule_task_id, recipe_id) VALUES (?, ?) ON CONFLICT DO NOTHING", task, recipe).Error
+}
+
+func dropDish(tx *gorm.DB, task, recipe uint) error {
+	return tx.Exec("DELETE FROM meal_recipes WHERE schedule_task_id = ? AND recipe_id = ?", task, recipe).Error
+}
+
+// names — описание, которое сервер сам написал из названий блюд («Борщ · Котлеты»); порядок не важен.
+func names(recipes []models.Recipe) string {
+	out := make([]string, 0, len(recipes))
+	for _, r := range recipes {
+		out = append(out, r.Name)
+	}
+	return strings.Join(out, " · ")
+}
+
+func sortedNames(s string) string {
+	p := strings.Split(s, " · ")
+	sort.Strings(p)
+	return strings.Join(p, " · ")
+}
+
+// setDishes приводит задачу к новым блюдам: recipe_id — на первое, описание из названий — на новые названия.
+func setDishes(tx *gorm.DB, task *models.ScheduleTask, dishes []models.Recipe) error {
+	upd := map[string]any{}
+	first := func(id uint) bool { return task.RecipeID != nil && *task.RecipeID == id }
+	kept := false
+	for _, r := range dishes {
+		kept = kept || first(r.ID)
+	}
+	if !kept {
+		var id *uint
+		if len(dishes) > 0 {
+			id = &dishes[0].ID
+		}
+		upd["recipe_id"] = id
+		task.RecipeID, task.Recipe = id, nil
+	}
+	if task.Description != "" && sortedNames(task.Description) == sortedNames(names(task.Recipes)) {
+		upd["description"] = names(dishes)
+		task.Description = names(dishes)
+	}
+	task.Recipes = dishes
+	if len(upd) == 0 {
+		return nil
+	}
+	return tx.Model(&models.ScheduleTask{}).Where("id = ?", task.ID).Updates(upd).Error
+}
+
+// ReplaceDish — убрать блюдо from, поставить to: тот же номер и порции, другой рецепт.
+func ReplaceDish(tx *gorm.DB, task *models.ScheduleTask, from uint, to models.Recipe) error {
+	if err := MoveLegacyDish(tx, task); err != nil {
+		return err
+	}
+	if err := dropDish(tx, task.ID, from); err != nil {
+		return err
+	}
+	if err := addDish(tx, task.ID, to.ID); err != nil {
+		return err
+	}
+	if err := tx.Model(&models.TaskDish{}).Where("task_id = ? AND recipe_id = ?", task.ID, from).
+		Update("recipe_id", to.ID).Error; err != nil {
+		return err
+	}
+	list := []models.Recipe{}
+	for _, r := range task.Recipes {
+		switch {
+		case r.ID == from:
+			list = append(list, to)
+		case r.ID != to.ID:
+			list = append(list, r)
+		}
+	}
+	return setDishes(tx, task, list)
+}
+
+// AddDish — поставить ещё одно блюдо.
+func AddDish(tx *gorm.DB, task *models.ScheduleTask, rec models.Recipe) error {
+	if err := MoveLegacyDish(tx, task); err != nil {
+		return err
+	}
+	if err := addDish(tx, task.ID, rec.ID); err != nil {
+		return err
+	}
+	return setDishes(tx, task, append(append([]models.Recipe{}, task.Recipes...), rec))
+}
+
+// removeDish — убрать блюдо, ничего не ставя вместо.
+func removeDish(tx *gorm.DB, task *models.ScheduleTask, recipe uint) error {
+	if err := dropDish(tx, task.ID, recipe); err != nil {
+		return err
+	}
+	list := []models.Recipe{}
+	for _, r := range task.Recipes {
+		if r.ID != recipe {
+			list = append(list, r)
+		}
+	}
+	return setDishes(tx, task, list)
+}
+
+// ── Выбор дня ────────────────────────────────────────────────────────────────
+
+// Option — еда, на которую можно оставить вторую часть.
+type Option struct {
+	TaskID   uint   `json:"task_id"`
+	Date     string `json:"date"`
+	Time     string `json:"time"`
+	Meal     string `json:"meal"`
+	Servings int    `json:"servings"` // сколько отложим для неё
+	Place    string `json:"place"`
+	// Вместо чего; пусто — добавится.
+	Replaces string `json:"replaces,omitempty"`
+	Current  bool   `json:"current,omitempty"`
+}
+
+// cookMeal — еда, где готовим recipe: сегодня или позже, не отмечена, блюдо в ней есть и оно не готовое.
+func cookMeal(tx *gorm.DB, org, taskID, recipe uint) (*models.ScheduleTask, time.Time, error) {
+	t, err := loadMeal(tx, org, taskID)
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+	if t == nil {
+		return nil, time.Time{}, gorm.ErrRecordNotFound
+	}
+	day, err := dateOf(tx, t.ScheduleID)
+	switch {
+	case err != nil:
+		return nil, day, err
+	case t.Completed:
+		return nil, day, ErrCompleted
+	case day.Before(clock.OrgToday(tx, org)):
+		return nil, day, ErrPast
+	case !has(t, recipe):
+		return nil, day, ErrNotInMeal
+	}
+	if b, err := eatBatch(tx, taskID, recipe); err != nil || b != nil {
+		return nil, day, errors.Join(err, boolErr(b != nil, ErrReady))
+	}
+	return t, day, nil
+}
+
+func boolErr(v bool, err error) error {
+	if v {
+		return err
+	}
+	return nil
+}
+
+func active(tx *gorm.DB) *gorm.DB {
+	return tx.Where("state IN ?", []string{models.BatchPlanned, models.BatchCooked})
+}
+
+func one(q *gorm.DB) (*models.Batch, error) {
+	var b models.Batch
+	err := q.Order("id DESC").First(&b).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	return &b, err
+}
+
+// eatBatch — партия, из которой это блюдо в этой еде (nil — готовим).
+func eatBatch(tx *gorm.DB, task, recipe uint) (*models.Batch, error) {
+	return one(tx.Where("state <> ? AND eat_task_id = ? AND recipe_id = ?", models.BatchCancelled, task, recipe))
+}
+
+// cookBatch — задуманная партия этого блюда в этой еде (nil — готовим на один раз или уже приготовили).
+func cookBatch(tx *gorm.DB, task, recipe uint) (*models.Batch, error) {
+	return one(tx.Where("state = ? AND cook_task_id = ? AND recipe_id = ?", models.BatchPlanned, task, recipe))
+}
+
+// spot — куда именно в еде eat встанет recipe. ok=false — там уже готовое.
+func spot(tx *gorm.DB, cook []slot, eat *models.ScheduleTask, recipe uint, mine *models.Batch) (slot, bool, error) {
+	list, err := slots(tx, eat)
+	if err != nil {
+		return slot{}, false, err
+	}
+	i := target(cook, list, recipe)
+	if i == len(list) {
+		return slot{}, true, nil
+	}
+	if list[i].recipe == 0 {
+		return list[i], true, nil
+	}
+	b, err := eatBatch(tx, eat.ID, list[i].recipe)
+	if err != nil {
+		return slot{}, false, err
+	}
+	return list[i], b == nil || (mine != nil && b.ID == mine.ID), nil
+}
+
+// Options — на какую еду можно оставить вторую часть блюда recipe из еды taskID: другой день из ближайших семи, еда не
+// отмечена и на этом месте не готовое.
+func Options(db *gorm.DB, org, taskID, recipe uint) (*models.ScheduleTask, []Option, error) {
+	cook, day, err := cookMeal(db, org, taskID, recipe)
+	if err != nil {
+		return nil, nil, err
+	}
+	mine, err := cookBatch(db, taskID, recipe)
+	if err != nil {
+		return nil, nil, err
+	}
+	from, err := slots(db, cook)
+	if err != nil {
+		return nil, nil, err
+	}
+	var tasks []models.ScheduleTask
+	if err := db.Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
+		Where("schedule_tasks.organization_id = ? AND schedule_tasks.task_type = 'meal' AND schedule_tasks.completed = false AND ds.date > ? AND ds.date < ?",
+			org, day, clock.OrgToday(db, org).AddDate(0, 0, Days)).
+		Preload("Recipes").Preload("Recipe").Order("ds.date, schedule_tasks.time, schedule_tasks.id").Find(&tasks).Error; err != nil {
+		return nil, nil, err
+	}
+	out := []Option{}
+	for i := range tasks {
+		t := &tasks[i]
+		s, ok, err := spot(db, from, t, recipe, mine)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !ok {
+			continue
+		}
+		d, err := dateOf(db, t.ScheduleID)
+		if err != nil {
+			return nil, nil, err
+		}
+		o := Option{TaskID: t.ID, Date: d.Format(dateFormat), Time: t.Time, Meal: models.MealTitle(t.Title),
+			Place: models.PlaceFor(day, d), Servings: slotServings(t, s)}
+		o.Current = mine != nil && mine.EatTaskID == t.ID
+		was := s.recipe
+		if o.Current {
+			was = 0
+			if mine.PrevRecipeID != nil {
+				was = *mine.PrevRecipeID
+			}
+		}
+		if was != 0 && was != recipe {
+			var r models.Recipe
+			if db.Select("id", "name").First(&r, was).Error == nil {
+				o.Replaces = r.Name
+			}
+		}
+		out = append(out, o)
+	}
+	return cook, out, nil
+}
+
+// slotServings — порции блюда на этом месте: свои или как у всей еды.
+func slotServings(t *models.ScheduleTask, s slot) int {
+	if s.row != nil && s.row.Servings > 0 {
+		return s.row.Servings
+	}
+	return menu.Servings(*t)
+}
+
+// ── Поставить, изменить, отменить ────────────────────────────────────────────
+
+// Set — приготовить recipe в еде taskID и на еду eatID. Уже была другая — переносим.
+func Set(tx *gorm.DB, org, taskID, recipe, eatID uint, actor *uint) error {
+	cook, day, err := cookMeal(tx, org, taskID, recipe)
+	if err != nil {
+		return err
+	}
+	old, err := cookBatch(tx, taskID, recipe)
+	if err != nil {
+		return err
+	}
+	if old != nil {
+		if old.EatTaskID == eatID {
+			return nil
+		}
+		if err := cancel(tx, old); err != nil {
+			return err
+		}
+	}
+	eat, err := loadMeal(tx, org, eatID)
+	if err != nil {
+		return err
+	}
+	if eat == nil || eat.Completed {
+		return ErrBadDay
+	}
+	eatDay, err := dateOf(tx, eat.ScheduleID)
+	if err != nil {
+		return err
+	}
+	if !eatDay.After(day) || !eatDay.Before(clock.OrgToday(tx, org).AddDate(0, 0, Days)) {
+		return ErrBadDay
+	}
+	from, err := slots(tx, cook)
+	if err != nil {
+		return err
+	}
+	s, ok, err := spot(tx, from, eat, recipe, nil)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrBadDay
+	}
+	// Вместо блюда, которое там готовили на два раза: его вторая часть тоже возвращается.
+	if s.recipe != 0 {
+		if b, err := cookBatch(tx, eat.ID, s.recipe); err != nil {
+			return err
+		} else if b != nil {
+			if err := cancel(tx, b); err != nil {
+				return err
+			}
+		}
+	}
+	var rec models.Recipe
+	if err := tx.Where("organization_id = ?", org).First(&rec, recipe).Error; err != nil {
+		return err
+	}
+	b := models.Batch{OrganizationID: org, RecipeID: recipe, CookTaskID: cook.ID, CookDate: day, EatTaskID: eat.ID, EatDate: eatDay,
+		Servings: slotServings(eat, s), Place: models.PlaceFor(day, eatDay), State: models.BatchPlanned, CreatedByUserID: actor}
+	if s.recipe != 0 {
+		b.PrevRecipeID = &s.recipe
+	}
+	b.EatAdded = s.recipe == 0 && s.row == nil
+	if err := tx.Create(&b).Error; err != nil {
+		return err
+	}
+	if err := place(tx, eat, s, rec, &b); err != nil {
+		return err
+	}
+	return syncThaw(tx, &b)
+}
+
+// place ставит блюдо из пакета на место s второй еды.
+func place(tx *gorm.DB, eat *models.ScheduleTask, s slot, rec models.Recipe, b *models.Batch) error {
+	switch {
+	case s.recipe == rec.ID: // то же блюдо стояло и само
+		if err := MoveLegacyDish(tx, eat); err != nil {
+			return err
+		}
+	case s.recipe != 0:
+		if err := ReplaceDish(tx, eat, s.recipe, rec); err != nil {
+			return err
+		}
+	default:
+		if err := AddDish(tx, eat, rec); err != nil {
+			return err
+		}
+	}
+	if s.row != nil {
+		return tx.Model(&models.TaskDish{}).Where("id = ?", s.row.ID).
+			Updates(map[string]any{"recipe_id": rec.ID, "batch_id": b.ID}).Error
+	}
+	// Добавленное блюдо в еде «Распорядка» — своим номером: круг рецептов считает его приготовленным.
+	var last models.TaskDish
+	err := tx.Where("task_id = ?", eat.ID).Order("position DESC").First(&last).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) || !b.EatAdded {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return tx.Create(&models.TaskDish{TaskID: eat.ID, Position: last.Position + 1, RecipeID: &rec.ID, BatchID: &b.ID}).Error
+}
+
+// Cancel — отменить партию: на втором дне снова прежнее блюдо, «Достать из морозилки» уходит.
+func Cancel(tx *gorm.DB, org, id uint) (*models.Batch, error) {
+	var b models.Batch
+	if err := tx.Where("organization_id = ? AND state IN ?", org, []string{models.BatchPlanned, models.BatchCooked}).First(&b, id).Error; err != nil {
+		return nil, err
+	}
+	return &b, cancel(tx, &b)
+}
+
+func cancel(tx *gorm.DB, b *models.Batch) error {
+	eat, err := loadMeal(tx, b.OrganizationID, b.EatTaskID)
+	if err != nil {
+		return err
+	}
+	if eat != nil && has(eat, b.RecipeID) && !eat.Completed {
+		if err := restore(tx, eat, b); err != nil {
+			return err
+		}
+	}
+	if err := tx.Model(&models.TaskDish{}).Where("batch_id = ?", b.ID).Update("batch_id", nil).Error; err != nil {
+		return err
+	}
+	if err := dropThaw(tx, b); err != nil {
+		return err
+	}
+	b.State = models.BatchCancelled
+	return tx.Save(b).Error
+}
+
+// restore возвращает во вторую еду то, что там стояло.
+func restore(tx *gorm.DB, eat *models.ScheduleTask, b *models.Batch) error {
+	var row models.TaskDish
+	hasRow := tx.Where("task_id = ? AND batch_id = ?", eat.ID, b.ID).First(&row).Error == nil
+	if b.PrevRecipeID != nil && *b.PrevRecipeID == b.RecipeID {
+		return nil
+	}
+	if b.PrevRecipeID != nil && !has(eat, *b.PrevRecipeID) {
+		var prev models.Recipe
+		err := tx.Where("organization_id = ?", b.OrganizationID).First(&prev, *b.PrevRecipeID).Error
+		if err == nil {
+			return ReplaceDish(tx, eat, b.RecipeID, prev)
+		}
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+	}
+	if err := removeDish(tx, eat, b.RecipeID); err != nil {
+		return err
+	}
+	switch {
+	case hasRow && b.EatAdded:
+		return tx.Delete(&row).Error
+	case hasRow:
+		return tx.Model(&models.TaskDish{}).Where("id = ?", row.ID).Update("recipe_id", nil).Error
+	}
+	return nil
+}
+
+// Answer — на втором дне спросили «приготовили?». Да — греем; нет — возвращается прежнее блюдо.
+func Answer(tx *gorm.DB, org, id uint, cooked bool) (*models.Batch, error) {
+	var b models.Batch
+	if err := tx.Where("organization_id = ?", org).First(&b, id).Error; err != nil {
+		return nil, err
+	}
+	if cooked && b.State == models.BatchCooked {
+		return &b, nil
+	}
+	if b.State != models.BatchPlanned || b.CookDate.After(clock.OrgToday(tx, org)) {
+		return nil, ErrAnswered
+	}
+	if !cooked {
+		return &b, cancel(tx, &b)
+	}
+	b.Answered = true
+	return &b, markCooked(tx, &b)
+}
+
+// BeforeReplace — блюдо from в еде taskID сейчас заменят. Готовили на два раза — второй день возвращает прежнее;
+// было готовым — возвращается то, что стояло. Отвечает, какое блюдо теперь на этом месте (0 — никакого).
+func BeforeReplace(tx *gorm.DB, taskID, from uint) (uint, bool, error) {
+	b, err := cookBatch(tx, taskID, from)
+	if err != nil {
+		return from, false, err
+	}
+	if b != nil {
+		if err := cancel(tx, b); err != nil {
+			return from, false, err
+		}
+	}
+	if b, err = one(active(tx).Where("eat_task_id = ? AND recipe_id = ?", taskID, from)); err != nil || b == nil {
+		return from, false, err
+	}
+	if err := cancel(tx, b); err != nil {
+		return from, false, err
+	}
+	if b.PrevRecipeID == nil {
+		return 0, true, nil
+	}
+	return *b.PrevRecipeID, true, nil
+}
+
+// DropRecipe — рецепт удаляют: его партии отменяются, вместо удалённого на второй день возвращать нечего.
+func DropRecipe(tx *gorm.DB, recipe uint) error {
+	var list []models.Batch
+	if err := active(tx).Where("recipe_id = ?", recipe).Find(&list).Error; err != nil {
+		return err
+	}
+	for i := range list {
+		if err := cancel(tx, &list[i]); err != nil {
+			return err
+		}
+	}
+	if err := tx.Where("recipe_id = ?", recipe).Delete(&models.Batch{}).Error; err != nil {
+		return err
+	}
+	return tx.Model(&models.Batch{}).Where("prev_recipe_id = ?", recipe).Update("prev_recipe_id", nil).Error
+}
+
+// CancelRoutine отменяет партии, в которых участвует еда регулярной задачи в подходящие дни (её удаляют, ставят на
+// паузу или не делают в этот день). match — какие задачи уходят.
+func CancelRoutine(db *gorm.DB, org, routineID uint, match func(t models.ScheduleTask, date time.Time) bool) error {
+	var n int64
+	if err := active(db.Model(&models.Batch{})).Where("organization_id = ?", org).Count(&n).Error; err != nil || n == 0 {
+		return err
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := Lock(tx, org); err != nil {
+			return err
+		}
+		var tasks []models.ScheduleTask
+		if err := tx.Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
+			Where("schedule_tasks.routine_id = ? AND schedule_tasks.completed = false AND ds.date >= ?", routineID, clock.OrgToday(tx, org)).
+			Find(&tasks).Error; err != nil {
+			return err
+		}
+		for _, t := range tasks {
+			d, err := dateOf(tx, t.ScheduleID)
+			if err != nil {
+				return err
+			}
+			if !match(t, d) {
+				continue
+			}
+			var list []models.Batch
+			if err := tx.Where("(state = ? AND cook_task_id = ?) OR (state IN ? AND eat_task_id = ?)", models.BatchPlanned, t.ID,
+				[]string{models.BatchPlanned, models.BatchCooked}, t.ID).Find(&list).Error; err != nil {
+				return err
+			}
+			for i := range list {
+				if err := cancel(tx, &list[i]); err != nil {
+					return err
+				}
+			}
+		}
+		return shopping.SyncTx(tx, org, nil)
+	})
+}

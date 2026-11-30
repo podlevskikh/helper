@@ -1,3 +1,4 @@
+DELETE /admin/api/batches/:id
 DELETE /admin/api/childcare/:id
 DELETE /admin/api/comments/:id
 DELETE /admin/api/custom-tasks/:id
@@ -44,6 +45,7 @@ GET /admin/api/routines
 GET /admin/api/routines/:id
 GET /admin/api/routines/day-off
 GET /admin/api/tasks/:id
+GET /admin/api/tasks/:id/batch-days
 GET /admin/api/zones
 GET /admin/api/zones/:id
 GET /admin2/
@@ -106,6 +108,7 @@ PATCH /helper/api/shopping/items/:id
 PATCH /orgs/:orgId/invites/:id
 PATCH /orgs/:orgId/members/:userId
 PATCH /orgs/:orgId/members/:userId/schedule-settings
+POST /admin/api/batches/:id/answer
 POST /admin/api/childcare
 POST /admin/api/custom-tasks
 POST /admin/api/dish-types
@@ -184,6 +187,7 @@ PUT /admin/api/recipes/:id
 PUT /admin/api/routines/:id
 PUT /admin/api/routines/:id/day-decision
 PUT /admin/api/tasks/:id
+PUT /admin/api/tasks/:id/batch
 PUT /admin/api/tasks/:id/servings
 PUT /admin/api/zones/:id
 PUT /orgs/:orgId/notification-prefs

@@ -387,6 +387,7 @@ func (s *Session) newDish(c *current, collect string) (*models.ShoppingMenuDish,
 		return nil, nil, err
 	}
 	out := []*models.ShoppingNeed{}
+	// Готовое (на два раза, порций 0): помним блюдо, чтобы день считался собранным, но продуктов не берём.
 	for _, n := range menu.DishNeeds(c.recipe) {
 		row := &models.ShoppingNeed{OrganizationID: s.Org, DishID: d.ID, Name: oneLine(n.Name, maxItem), Per: n.Amount,
 			Amount: n.Amount * float64(c.servings), Unit: n.Unit, Raw: n.Raw, Pantry: atHome(mem, n)}
@@ -394,6 +395,9 @@ func (s *Session) newDish(c *current, collect string) (*models.ShoppingMenuDish,
 			return nil, nil, err
 		}
 		out = append(out, row)
+	}
+	if c.servings == 0 {
+		out = nil
 	}
 	return d, out, nil
 }

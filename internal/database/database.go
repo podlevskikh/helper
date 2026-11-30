@@ -104,6 +104,7 @@ func Initialize(databaseURL string) error {
 		&models.RoutineSkip{},
 		&models.RoutineDayDecision{},
 		&models.TaskDish{},
+		&models.Batch{},        // на два раза: отложенные части блюд
 		&models.RecipeImport{}, // загрузка рецептов списком
 		// Коннектор для Claude (OAuth)
 		&models.OAuthClient{},

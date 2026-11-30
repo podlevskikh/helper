@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"podlevskikh/awesomeProject/internal/batches"
 	"podlevskikh/awesomeProject/internal/menu"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
@@ -76,6 +77,9 @@ func (h *AdminHandler) SetTaskServings(c *gin.Context) {
 		if err := tx.Model(&models.ScheduleTask{}).Where("id = ?", task.ID).Update("servings", n).Error; err != nil {
 			return err
 		}
+		if err := syncBatches(tx, task.OrganizationID); err != nil {
+			return err
+		}
 		return syncShopping(c, tx, task.OrganizationID)
 	})
 	if err != nil {
@@ -95,57 +99,39 @@ func hasDish(task *models.ScheduleTask, recipeID uint) bool {
 	return false
 }
 
-// moveLegacyDish — блюдо, выбранное планировщиком, лежит только в recipe_id; переносим его в
-// meal_recipes, чтобы дальше менять блюда одним способом.
-func moveLegacyDish(tx *gorm.DB, task *models.ScheduleTask) error {
-	if len(task.Recipes) > 0 || task.Recipe == nil {
-		return nil
-	}
-	if err := tx.Exec("INSERT INTO meal_recipes (schedule_task_id, recipe_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
-		task.ID, task.Recipe.ID).Error; err != nil {
-		return err
-	}
-	task.Recipes = []models.Recipe{*task.Recipe}
-	return nil
-}
-
-// replaceDish — убрать блюдо from, поставить to; recipe_id указывает на первое блюдо, как в UpdateTask.
-func replaceDish(tx *gorm.DB, task *models.ScheduleTask, from uint, to models.Recipe) error {
-	if err := moveLegacyDish(tx, task); err != nil {
-		return err
-	}
-	if err := tx.Exec("DELETE FROM meal_recipes WHERE schedule_task_id = ? AND recipe_id = ?", task.ID, from).Error; err != nil {
-		return err
-	}
-	// Связь пишем напрямую: Association().Append сохранил бы и прежние блюда из task.Recipes.
-	if err := tx.Exec("INSERT INTO meal_recipes (schedule_task_id, recipe_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
-		task.ID, to.ID).Error; err != nil {
-		return err
-	}
-	// Блюдо «Ритма дома» на своём номере — тот же номер и порции, другой рецепт.
-	if err := tx.Model(&models.TaskDish{}).Where("task_id = ? AND recipe_id = ?", task.ID, from).
-		Update("recipe_id", to.ID).Error; err != nil {
-		return err
-	}
-	kept := []models.Recipe{to}
-	for _, r := range task.Recipes {
-		if r.ID != from {
-			kept = append(kept, r)
-		}
-	}
-	task.Recipes = kept
-	if task.RecipeID != nil && *task.RecipeID == from {
-		if err := tx.Model(&models.ScheduleTask{}).Where("id = ?", task.ID).Update("recipe_id", to.ID).Error; err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // syncShopping — меню поменяли: собранное в списке покупок подстраивается в той же транзакции.
 func syncShopping(c *gin.Context, tx *gorm.DB, orgID uint) error {
 	uid := currentUserID(c)
 	return shopping.SyncTx(tx, orgID, &uid)
+}
+
+// syncBatches — порции или блюда поменяли: партии «на два раза» приводятся к задачам.
+func syncBatches(tx *gorm.DB, orgID uint) error {
+	if err := batches.Lock(tx, orgID); err != nil {
+		return err
+	}
+	return batches.SyncTx(tx, orgID)
+}
+
+// beforeReplace — блюдо from сейчас заменят: если оно на два раза, партия отменяется. Отвечает, какое блюдо теперь
+// на этом месте (0 — никакого), и перечитывает блюда задачи.
+func beforeReplace(tx *gorm.DB, task *models.ScheduleTask, from uint) (uint, error) {
+	if err := batches.Lock(tx, task.OrganizationID); err != nil {
+		return from, err
+	}
+	now, changed, err := batches.BeforeReplace(tx, task.ID, from)
+	if err != nil || !changed {
+		return now, err
+	}
+	var fresh models.ScheduleTask
+	if err := tx.Preload("Recipes").Preload("Recipe").First(&fresh, task.ID).Error; err != nil {
+		return now, err
+	}
+	*task = fresh
+	if now != 0 && !hasDish(task, now) {
+		now = 0
+	}
+	return now, nil
 }
 
 // SwapTaskRecipe — POST /admin/api/tasks/:id/swap {from_recipe_id, to_recipe_id}: заменить блюдо на этот день.
@@ -180,7 +166,23 @@ func (h *AdminHandler) SwapTaskRecipe(c *gin.Context) {
 		if err := shopping.LockLive(tx, task.OrganizationID); err != nil {
 			return err
 		}
-		if err := replaceDish(tx, task, input.From, to); err != nil {
+		from, err := beforeReplace(tx, task, input.From)
+		if err != nil {
+			return err
+		}
+		switch {
+		case from == to.ID: // вернулось то, чем и заменяли
+			return syncShopping(c, tx, task.OrganizationID)
+		case from == 0: // готовое было лишним блюдом — просто ставим новое
+			if err := batches.AddDish(tx, task, to); err != nil {
+				return err
+			}
+			return syncShopping(c, tx, task.OrganizationID)
+		}
+		if err := batches.ReplaceDish(tx, task, from, to); err != nil {
+			return err
+		}
+		if err := syncBatches(tx, task.OrganizationID); err != nil {
 			return err
 		}
 		if err := syncShopping(c, tx, task.OrganizationID); err != nil {
@@ -188,7 +190,7 @@ func (h *AdminHandler) SwapTaskRecipe(c *gin.Context) {
 		}
 		// Повторная замена: исходное блюдо дня остаётся прежним.
 		var sw models.MealSwap
-		err := tx.Where("task_id = ? AND current_recipe_id = ?", task.ID, input.From).First(&sw).Error
+		err = tx.Where("task_id = ? AND current_recipe_id = ?", task.ID, from).First(&sw).Error
 		if err == nil {
 			return tx.Model(&sw).Update("current_recipe_id", to.ID).Error
 		}
@@ -196,7 +198,7 @@ func (h *AdminHandler) SwapTaskRecipe(c *gin.Context) {
 			return err
 		}
 		sw = models.MealSwap{OrganizationID: task.OrganizationID, TaskID: task.ID,
-			OriginalRecipeID: input.From, CurrentRecipeID: to.ID}
+			OriginalRecipeID: from, CurrentRecipeID: to.ID}
 		if uid != 0 {
 			sw.CreatedByUserID = &uid
 		}
@@ -236,12 +238,15 @@ func (h *AdminHandler) UndoTaskSwap(c *gin.Context) {
 		if err := shopping.LockLive(tx, task.OrganizationID); err != nil {
 			return err
 		}
+		if _, err := beforeReplace(tx, task, input.RecipeID); err != nil {
+			return err
+		}
 		if hasDish(task, original.ID) { // исходное блюдо уже стоит в задаче — только убираем замену
 			if err := tx.Exec("DELETE FROM meal_recipes WHERE schedule_task_id = ? AND recipe_id = ?", task.ID, input.RecipeID).Error; err != nil {
 				return err
 			}
 		} else {
-			if err := replaceDish(tx, task, input.RecipeID, original); err != nil {
+			if err := batches.ReplaceDish(tx, task, input.RecipeID, original); err != nil {
 				return err
 			}
 		}

@@ -31,6 +31,7 @@ var homeTables = map[string]string{
 	"task_categories":         "organization_id = @org",
 	"schedule_tasks":          "organization_id = @org",
 	"meal_swaps":              "organization_id = @org",
+	"batches":                 "organization_id = @org",
 	"recurring_tasks":         "organization_id = @org",
 	"recurring_task_skips":    "recurring_task_id IN (SELECT id FROM recurring_tasks WHERE organization_id = @org)",
 	"shopping_lists":          "organization_id = @org",

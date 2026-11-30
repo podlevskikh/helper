@@ -160,6 +160,10 @@ var catalogEn = map[string]string{
 	"summary.list_sent":       "shopping list from {actor}",
 	"task_title.cleaning":     "Cleaning: {zone}",
 	"task_title.childcare":    "Childcare",
+	"thaw.title":              "Take out of the freezer",
+	"thaw.note":               "{dish} for tomorrow, {n} serving. Move it to the fridge.|{dish} for tomorrow, {n} servings. Move it to the fridge.",
+	"thaw.push_title":         "Take it out of the freezer",
+	"thaw.push_body":          "{dish}, for {meal} tomorrow. Move it to the fridge.",
 }
 
 var catalogRu = map[string]string{
@@ -215,4 +219,8 @@ var catalogRu = map[string]string{
 	"summary.list_sent":       "список покупок ({actor})",
 	"task_title.cleaning":     "Уборка: {zone}",
 	"task_title.childcare":    "Уход за ребёнком",
+	"thaw.title":              "Достать из морозилки",
+	"thaw.note":               "{dish} на завтра, {n} порция. Переложить в холодильник.|{dish} на завтра, {n} порции. Переложить в холодильник.|{dish} на завтра, {n} порций. Переложить в холодильник.",
+	"thaw.push_title":         "Достаньте из морозилки",
+	"thaw.push_body":          "{dish}, завтра на {meal}. Переложите в холодильник.",
 }

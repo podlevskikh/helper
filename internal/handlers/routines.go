@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"regexp"
 	"sort"
@@ -13,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"podlevskikh/awesomeProject/internal/batches"
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/middleware"
@@ -213,8 +215,19 @@ func (h *AdminHandler) loadRoutine(c *gin.Context) (*models.Routine, bool) {
 
 // refreshRoutine — после правки: будущие невыполненные задачи — заново по новым правилам.
 func (h *AdminHandler) refreshRoutine(orgID, routineID uint) {
+	// Еда на два раза, которой по новым правилам в этот день нет, — партия отменяется; остальные держатся.
+	var r models.Routine
+	if h.db.First(&r, routineID).Error == nil {
+		h.cancelBatches(orgID, routineID, func(t models.ScheduleTask, date time.Time) bool { return !routines.Stands(r, date, t.Time) })
+	}
 	_ = routines.ClearFuture(h.db, orgID, routineID)
 	routines.EnsureDays(h.db, orgID, routines.Days)
+}
+
+func (h *AdminHandler) cancelBatches(orgID, routineID uint, match func(t models.ScheduleTask, date time.Time) bool) {
+	if err := batches.CancelRoutine(h.db, orgID, routineID, match); err != nil {
+		log.Printf("batches: routine %d: %v", routineID, err)
+	}
 }
 
 func saveParts(tx *gorm.DB, id uint, dishes []models.RoutineDish, items []models.RoutineChecklistItem) error {
@@ -348,6 +361,7 @@ func (h *AdminHandler) DeleteRoutine(c *gin.Context) {
 	if !ok {
 		return
 	}
+	h.cancelBatches(r.OrganizationID, r.ID, func(models.ScheduleTask, time.Time) bool { return true })
 	_ = routines.ClearFuture(h.db, r.OrganizationID, r.ID)
 	err := h.db.Transaction(func(tx *gorm.DB) error {
 		for _, m := range []any{&models.RoutineDish{}, &models.RoutineChecklistItem{}, &models.RoutineSkip{}, &models.RoutineDayDecision{}} {
@@ -649,6 +663,9 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	if in.Action == models.DecisionSkip {
+		h.cancelBatches(orgID, r.ID, func(_ models.ScheduleTask, d time.Time) bool { return d.Equal(date) })
+	}
 	_ = routines.ClearDay(h.db, r.ID, date)
 	if hadOld && old.TargetDate != nil {
 		_ = routines.ClearDay(h.db, r.ID, *old.TargetDate)
@@ -665,6 +682,7 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 		}
 	}
 	routines.EnsureDays(h.db, orgID, routines.Days)
+	routines.Reassign(h.db, orgID, date, date) // задачу с партией не пересобираем — меняем исполнителя
 	c.JSON(http.StatusOK, gin.H{"routine_id": r.ID, "date": date.Format("2006-01-02"), "action": in.Action,
 		"user_id": dec.UserID, "target_date": dec.TargetDate})
 }

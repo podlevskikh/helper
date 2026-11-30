@@ -28,6 +28,8 @@ type Params struct {
 	Left      int      `json:"left,omitempty"`
 	At        string   `json:"at,omitempty"` // время отметки HH:MM
 	Titles    []string `json:"titles,omitempty"`
+	Dish      string   `json:"dish,omitempty"`   // что достать из морозилки
+	Meal      string   `json:"meal,omitempty"`   // для какой еды
 	Reason    string   `json:"reason,omitempty"` // почему помощник отдыхает: weekly | holiday | vacation | day_off
 }
 
@@ -98,6 +100,22 @@ func upperFirst(s string) string {
 	return strings.ToUpper(string(r[:1])) + string(r[1:])
 }
 
+func lowerFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	r := []rune(s)
+	return strings.ToLower(string(r[:1])) + string(r[1:])
+}
+
+// ThawTitle и ThawNote — задача «Достать из морозилки» словами, для приложений, которые ещё не умеют показать её сами.
+func ThawTitle(locale string) string { return tr(Lang(locale), "thaw.title") }
+
+func ThawNote(locale, dish string, servings int) string {
+	l := Lang(locale)
+	return trN(l, "thaw.note", servings, "dish", quote(l, dish))
+}
+
 // Render собирает заголовок и текст пуша на языке получателя (см. Lang; незнакомый язык — английский).
 func Render(kind Kind, locale string, p Params) (title, body string) {
 	l := Lang(locale)
@@ -117,7 +135,10 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 			}
 		}
 	case KindReminder:
-		if p.StartAt != "" {
+		if p.Dish != "" {
+			title = tr(l, "thaw.push_title")
+			body = tr(l, "thaw.push_body", "dish", quote(l, clip(p.Dish, maxTitle)), "meal", lowerFirst(p.Meal))
+		} else if p.StartAt != "" {
 			title = tr(l, "reminder.cook_title", "task", task, "time", p.StartAt)
 			body = tr(l, "reminder.cook_body", "time", p.Time)
 		} else {

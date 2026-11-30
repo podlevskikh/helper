@@ -146,15 +146,20 @@ type ScheduleTask struct {
 	// «Что входит»: пункты на момент сборки дня и отметки — JSON [{"text":"Плита","done":false}].
 	Checklist string `gorm:"type:text" json:"checklist,omitempty"`
 	// Сколько порций готовить в этот приём пищи; 0 — по умолчанию (DefaultMealServings).
-	Servings  int       `gorm:"default:0" json:"servings"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	Servings int `gorm:"default:0" json:"servings"`
+	// «Достать из морозилки» для партии «на два раза».
+	ThawBatchID *uint     `gorm:"index" json:"thaw_batch_id,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 
 	// Только в ответе (в базе нет): обычное число порций приёма пищи и замены блюд на этот день.
 	// Заполняет FillMealInfo.
 	UsualServings int            `gorm:"-" json:"usual_servings,omitempty"`
 	Dishes        []TaskDishView `gorm:"-" json:"dishes,omitempty"`
 	Swaps         []MealSwapView `gorm:"-" json:"swaps,omitempty"`
+	// На два раза: партии, в которых участвует еда, и что достать из морозилки (FillBatches).
+	Batches []BatchView `gorm:"-" json:"batches,omitempty"`
+	Thaw    *ThawView   `gorm:"-" json:"thaw,omitempty"`
 
 	// Relations
 	Recipe       *Recipe        `gorm:"foreignKey:RecipeID" json:"recipe,omitempty"` // deprecated, use Recipes
@@ -233,6 +238,7 @@ const MaxMealServings = 20
 
 // FillMealInfo дописывает задачам еды обычное число порций и замены блюд (для ответа API).
 func FillMealInfo(db *gorm.DB, tasks []ScheduleTask) {
+	FillBatches(db, tasks)
 	ids := []uint{}
 	idx := map[uint]int{}
 	for i := range tasks {

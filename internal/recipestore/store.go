@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"podlevskikh/awesomeProject/internal/batches"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/recipeimport"
 
@@ -387,6 +388,10 @@ func RecentImports(db *gorm.DB, orgID uint) ([]models.RecipeImport, error) {
 // Delete удаляет рецепт и всё, что на него ссылается: ротации приёмов пищи, блюда задач (meal_recipes),
 // замены на день, старое поле schedule_tasks.recipe_id, блюда «Ритма дома» на день, заметки.
 func Delete(tx *gorm.DB, recipe models.Recipe) error {
+	// На два раза: партии этого блюда отменяются, пока у задач ещё видно, что стояло.
+	if err := batches.DropRecipe(tx, recipe.ID); err != nil {
+		return err
+	}
 	if err := tx.Model(&recipe).Association("MealTimes").Clear(); err != nil {
 		return err
 	}

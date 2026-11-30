@@ -295,3 +295,31 @@ func TestExpoClientChunksBy100(t *testing.T) {
 		t.Errorf("chunks = %v", sizes)
 	}
 }
+
+// TWICE-08: готовое начинают за 20 минут; «Достаньте из морозилки» — своим текстом на всех языках.
+func TestStartAtReady(t *testing.T) {
+	meal := &models.ScheduleTask{TaskType: "meal", Time: "19:00",
+		Recipes: []models.Recipe{{ID: 1, PrepTime: 10, CookTime: 80}, {ID: 2, CookTime: 15}}}
+	if got := StartAt(meal); got != "17:30" {
+		t.Errorf("готовим: %s", got)
+	}
+	meal.Batches = []models.BatchView{{Role: models.BatchEat, RecipeID: 1}}
+	if got := StartAt(meal); got != "18:40" {
+		t.Errorf("греем: %s", got)
+	}
+	meal.Batches = []models.BatchView{{Role: models.BatchCook, RecipeID: 1}}
+	if got := StartAt(meal); got != "17:30" {
+		t.Errorf("готовим на два раза: %s", got)
+	}
+	title, body := Render(KindReminder, "ru", Params{Title: "Достать из морозилки", Time: "20:00", Dish: "Тушёная говядина", Meal: "Ужин"})
+	if title != "Достаньте из морозилки" || body != "«Тушёная говядина», завтра на ужин. Переложите в холодильник." {
+		t.Errorf("%q %q", title, body)
+	}
+	for l := range catalogs {
+		for _, k := range []string{"thaw.title", "thaw.note", "thaw.push_title", "thaw.push_body"} {
+			if catalogs[l][k] == "" || strings.Contains(catalogs[l][k], "—") {
+				t.Errorf("%s %s: %q", l, k, catalogs[l][k])
+			}
+		}
+	}
+}

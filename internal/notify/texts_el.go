@@ -55,5 +55,9 @@ func init() {
 		"summary.list_sent":       "λίστα αγορών ({actor})",
 		"task_title.cleaning":     "Καθάρισμα: {zone}",
 		"task_title.childcare":    "Φροντίδα παιδιού",
+		"thaw.title":              "Βγάλτε από την κατάψυξη",
+		"thaw.note":               "{dish} για αύριο, {n} μερίδα. Βάλτε το στο ψυγείο.|{dish} για αύριο, {n} μερίδες. Βάλτε το στο ψυγείο.",
+		"thaw.push_title":         "Βγάλτε το από την κατάψυξη",
+		"thaw.push_body":          "{dish}, αύριο για {meal}. Βάλτε το στο ψυγείο.",
 	}
 }

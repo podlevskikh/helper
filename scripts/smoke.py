@@ -24,7 +24,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 ap = argparse.ArgumentParser()
 ap.add_argument("base", nargs="?", default="http://localhost:8080")
@@ -407,6 +407,31 @@ try:
     check("RT-01 в дне — обед из двух блюд с порциями и подобранными рецептами",
           s == 200 and [d.get("servings") for d in dishes] == [1, 2] and all(d.get("recipe_id") for d in dishes)
           and lunch.get("assigned_to_user_id") is not None, f"({s} {lunch})")
+    # TWICE-01: блюдо на два раза — порции, «готовое» на другой день, отмена возвращает прежнее
+    def smoke_lunch(n):
+        _, d, _ = call("GET", f"/helper/api/schedule/date/{(date.fromisoformat(today) + timedelta(days=n)).isoformat()}", token=tokA, org=orgA)
+        return next((t for t in (d or {}).get("tasks", []) if t.get("title") == "Smoke обед"), {})
+    first, second = smoke_lunch(1), smoke_lunch(5)
+    dish = ((first.get("dishes") or [{}])[0]).get("recipe_id")
+    was = ((second.get("dishes") or [{}])[0]).get("recipe_id")
+    s, js, _ = call("GET", f"/admin/api/tasks/{first.get('id')}/batch-days?recipe_id={dish}", token=tokA, org=orgA)
+    opt = next((o for o in (js or {}).get("days", []) if o.get("task_id") == second.get("id")), {})
+    check("TWICE-01 на какой день оставить", s == 200 and opt.get("place") == "freezer", f"({s} {js})")
+    body = {"recipe_id": dish, "eat_task_id": second.get("id")}
+    s, _, _ = call("PUT", f"/admin/api/tasks/{first.get('id')}/batch", body, tokH, orgA)
+    expect("TWICE-03 помощник не меняет", s, 403)
+    s, js, _ = call("PUT", f"/admin/api/tasks/{first.get('id')}/batch", body, tokA, orgA)
+    b = ((js or {}).get("batches") or [{}])[0]
+    check("TWICE-01 приготовить и на другой день", s == 200 and b.get("total") == b.get("cook_servings", 0) + b.get("eat_servings", 0)
+          and b.get("state") == "planned", f"({s} {js})")
+    ready = [x for x in smoke_lunch(5).get("batches") or [] if x.get("role") == "eat"]
+    check("TWICE-02 второй день — готовое", len(ready) == 1 and ready[0].get("recipe_id") == dish, f"({ready})")
+    _, d, _ = call("GET", f"/helper/api/schedule/date/{(date.fromisoformat(today) + timedelta(days=4)).isoformat()}", token=tokA, org=orgA)
+    check("TWICE-08 накануне — достать из морозилки", any(t.get("thaw") and t.get("time") == "20:00" for t in (d or {}).get("tasks", [])))
+    s, _, _ = call("DELETE", f"/admin/api/batches/{b.get('id')}", None, tokA, orgA)
+    expect("TWICE-05 отмена", s, 200)
+    check("TWICE-05 второй день — прежнее блюдо", ((smoke_lunch(5).get("dishes") or [{}])[0]).get("recipe_id") == was)
+
     s, _, _ = call("POST", "/admin/api/routines", {"kind": "other", "title": "нельзя", "repeat_kind": "every_n", "every_n": 2,
                                                    "time_mode": "any", "assigned_to_user_id": uidH}, tokH, orgA)
     expect("RT-08 помощник не меняет «Ритм дома»", s, 403)
