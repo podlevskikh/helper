@@ -169,6 +169,8 @@ func TestDeleteAccountInSomeoneElsesHome(t *testing.T) {
 			home := mkHome(t, db, owner, gone)
 			must(t, db.Model(&models.Membership{}).Where("organization_id = ? AND user_id = ?", home, gone.ID).Update("role", role).Error)
 			must(t, db.Model(&models.User{}).Where("id = ?", gone.ID).Update("email_verified_at", time.Now()).Error)
+			// В доме уже несколько дней: дни до вступления в историю не входят.
+			must(t, db.Model(&models.Membership{}).Where("organization_id = ? AND user_id = ?", home, gone.ID).UpdateColumn("created_at", time.Now().AddDate(0, 0, -5)).Error)
 			mkPersonal(t, db, gone, home)
 			// Всё, что можно, сделал он сам.
 			authored(t, db, home, gone, owner)
