@@ -119,7 +119,7 @@ func (h *HelperHandler) listViews(lists []models.ShoppingList) []shoppingListVie
 // наниматель — черновики вообще.
 func (h *HelperHandler) loadList(c *gin.Context) (*models.ShoppingList, bool) {
 	var l models.ShoppingList
-	if err := h.orgDB(c).First(&l, c.Param("id")).Error; err != nil {
+	if err := h.orgDB(c).First(&l, middleware.ID(c, "id")).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "list not found"})
 		return nil, false
 	}
@@ -314,7 +314,7 @@ func (h *HelperHandler) AddShoppingListEntry(c *gin.Context) {
 
 func (h *HelperHandler) loadEntry(c *gin.Context, l *models.ShoppingList) (*models.ShoppingListItem, bool) {
 	var item models.ShoppingListItem
-	if err := h.db.Where("list_id = ?", l.ID).First(&item, c.Param("itemId")).Error; err != nil {
+	if err := h.db.Where("list_id = ?", l.ID).First(&item, middleware.ID(c, "itemId")).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "item not found"})
 		return nil, false
 	}

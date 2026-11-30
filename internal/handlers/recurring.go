@@ -12,6 +12,7 @@ import (
 
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/routines"
 )
@@ -220,7 +221,7 @@ func (h *AdminHandler) CreateRecurringTask(c *gin.Context) {
 // Прошлые и уже выполненные задачи остаются, будущие невыполненные удаляются.
 func (h *AdminHandler) DeleteRecurringTask(c *gin.Context) {
 	var r models.RecurringTask
-	if err := h.orgDB(c).First(&r, c.Param("id")).Error; err != nil {
+	if err := h.orgDB(c).First(&r, middleware.ID(c, "id")).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Recurring task not found"})
 		return
 	}

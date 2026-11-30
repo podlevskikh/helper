@@ -282,7 +282,7 @@ func (h *HelperHandler) GetUpcomingSchedules(c *gin.Context) {
 
 // CompleteTask marks a task as completed
 func (h *HelperHandler) CompleteTask(c *gin.Context) {
-	taskID := c.Param("id")
+	taskID := middleware.ID(c, "id")
 
 	var task models.ScheduleTask
 	if err := h.orgDB(c).First(&task, taskID).Error; err != nil || hiddenFromMember(c, &task) {
@@ -307,7 +307,7 @@ func (h *HelperHandler) CompleteTask(c *gin.Context) {
 
 // UncompleteTask marks a task as not completed
 func (h *HelperHandler) UncompleteTask(c *gin.Context) {
-	taskID := c.Param("id")
+	taskID := middleware.ID(c, "id")
 
 	var task models.ScheduleTask
 	if err := h.orgDB(c).First(&task, taskID).Error; err != nil || hiddenFromMember(c, &task) {
@@ -325,85 +325,9 @@ func (h *HelperHandler) UncompleteTask(c *gin.Context) {
 	c.JSON(http.StatusOK, task)
 }
 
-// Shopping list handlers
-
-func (h *HelperHandler) GetShoppingList(c *gin.Context) {
-	var items []models.ShoppingListItem
-	// Совместимость со старым плоским списком: свободные пункты + пункты открытых списков.
-	openLists := h.db.Model(&models.ShoppingList{}).Select("id").
-		Where("organization_id = ? AND status = ?", h.orgID(c), models.ShoppingListOpen)
-	if err := h.orgDB(c).Where("purchased = ?", false).
-		Where("list_id IS NULL OR list_id IN (?)", openLists).
-		Order("category, item").Find(&items).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	c.JSON(http.StatusOK, items)
-}
-
-func (h *HelperHandler) AddShoppingListItem(c *gin.Context) {
-	var item models.ShoppingListItem
-	if err := c.ShouldBindJSON(&item); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-
-	item.AddedBy = "helper"
-	item.OrganizationID = h.orgID(c)
-	item.ID = 0
-	item.ListID = nil
-	// Старый клиент добавляет в самый свежий открытый список, если он есть —
-	// чтобы новые экраны «Входящих» тоже видели пункт.
-	var latest models.ShoppingList
-	if err := h.orgDB(c).Where("status = ?", models.ShoppingListOpen).
-		Order("list_date DESC, id DESC").First(&latest).Error; err == nil {
-		var maxPos int
-		h.db.Model(&models.ShoppingListItem{}).Where("list_id = ?", latest.ID).
-			Select("COALESCE(MAX(position), 0)").Scan(&maxPos)
-		item.ListID = &latest.ID
-		item.Position = maxPos + 1
-	}
-
-	if err := h.db.Create(&item).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-
-	c.JSON(http.StatusCreated, item)
-}
-
-func (h *HelperHandler) MarkItemPurchased(c *gin.Context) {
-	itemID := c.Param("id")
-
-	var item models.ShoppingListItem
-	if err := h.orgDB(c).First(&item, itemID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Item not found"})
-		return
-	}
-
-	item.Purchased = true
-	now := time.Now()
-	item.PurchasedAt = &now
-	if err := h.db.Save(&item).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-
-	c.JSON(http.StatusOK, item)
-}
-
-func (h *HelperHandler) DeleteShoppingListItem(c *gin.Context) {
-	itemID := c.Param("id")
-	if err := h.orgDB(c).Delete(&models.ShoppingListItem{}, itemID).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"message": "Item deleted"})
-}
-
 // GetRecipeDetails returns full recipe details for a specific recipe
 func (h *HelperHandler) GetRecipeDetails(c *gin.Context) {
-	recipeID := c.Param("id")
+	recipeID := middleware.ID(c, "id")
 
 	var recipe models.Recipe
 	if err := h.orgDB(c).First(&recipe, recipeID).Error; err != nil {
