@@ -685,7 +685,7 @@ func (s *Server) listConnections(c *gin.Context) {
 func (s *Server) revokeConnection(c *gin.Context) {
 	uid := c.GetUint(middleware.ContextKeyUserID)
 	var g models.OAuthGrant
-	if s.DB.Where("id = ? AND user_id = ? AND revoked_at IS NULL", c.Param("id"), uid).First(&g).Error != nil {
+	if s.DB.Where("id = ? AND user_id = ? AND revoked_at IS NULL", middleware.ID(c, "id"), uid).First(&g).Error != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "connection not found"})
 		return
 	}

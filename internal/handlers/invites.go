@@ -624,7 +624,7 @@ func (h *InviteHandler) ListInvites(c *gin.Context) {
 // RevokeInvite — DELETE /orgs/:orgId/invites/:id: ссылка перестаёт работать.
 func (h *InviteHandler) RevokeInvite(c *gin.Context) {
 	orgID := middleware.MustMembership(c).OrganizationID
-	res := h.db.Model(&models.Invite{}).Where("id = ? AND organization_id = ? AND status = ?", c.Param("id"), orgID, models.InvitePending).
+	res := h.db.Model(&models.Invite{}).Where("id = ? AND organization_id = ? AND status = ?", middleware.ID(c, "id"), orgID, models.InvitePending).
 		Update("status", models.InviteRevoked)
 	if res.RowsAffected == 0 {
 		c.JSON(http.StatusNotFound, gin.H{"error": "invite not found"})

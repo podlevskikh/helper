@@ -72,6 +72,9 @@ func NewRouter(d Deps) *gin.Engine {
 		AllowCredentials: true,
 	}))
 
+	// После CORS: и отказ браузер должен прочитать.
+	router.Use(middleware.NumericIDs())
+
 	// Load HTML templates from both web and web2 directories
 	router.LoadHTMLGlob("web*/templates/*")
 

@@ -8,6 +8,7 @@ import (
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/menu"
+	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 )
 
@@ -17,7 +18,7 @@ import (
 // mealTask — задача еды этого дома с блюдами (и старым полем recipe_id).
 func (h *AdminHandler) mealTask(c *gin.Context) (*models.ScheduleTask, bool) {
 	var task models.ScheduleTask
-	if err := h.orgDB(c).Preload("Recipes").Preload("Recipe").First(&task, c.Param("id")).Error; err != nil {
+	if err := h.orgDB(c).Preload("Recipes").Preload("Recipe").First(&task, middleware.ID(c, "id")).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Task not found"})
 		return nil, false
 	}
