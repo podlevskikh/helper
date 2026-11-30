@@ -170,3 +170,54 @@ func TestMealDayServingsAndSwap(t *testing.T) {
 		t.Errorf("закрытый список изменился: %v", b)
 	}
 }
+
+// MEALDAY-06, регрессия 30.11.2026: правка важности, времени или комментария приёма пищи (recipe_ids нет в теле)
+// не трогает блюда и покупки под меню. [] — убрать все блюда.
+func TestUpdateMealKeepsDishes(t *testing.T) {
+	e := newEnv(t, 1150)
+	o := e.owner("mealkeep")
+	w := e.do(req{method: "POST", path: "/admin/api/recipes", token: o.Token, org: o.Org, body: map[string]any{
+		"name": "Овсянка правка", "ingredients": "Хлопья — 50 г", "family_member": "all", "is_active": true, "servings": 1}})
+	e.expect("рецепт", w, 201)
+	oat := uint(e.json(w)["id"].(float64))
+
+	day := clock.OrgToday(e.db, o.Org).AddDate(0, 0, 1)
+	s, err := models.EnsureDailySchedule(e.db, o.Org, day, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	meal := models.ScheduleTask{OrganizationID: o.Org, ScheduleID: s.ID, TaskType: "meal", Title: "Завтрак", Time: "08:00", RecipeID: &oat}
+	e.db.Create(&meal)
+	e.expect("блюдо", e.do(req{method: "POST", path: fmt.Sprintf("/admin/api/tasks/%d/recipes", meal.ID), token: o.Token, org: o.Org,
+		body: map[string]any{"recipe_id": oat}}), 200)
+	path := fmt.Sprintf("/admin/api/tasks/%d", meal.ID)
+	put := func(extra map[string]any) map[string]any {
+		body := map[string]any{"title": "Завтрак", "description": "", "time": "08:00", "end_time": "", "priority": "mid"}
+		for k, v := range extra {
+			body[k] = v
+		}
+		w := e.do(req{method: "PUT", path: path, token: o.Token, org: o.Org, body: body})
+		e.expect("правка", w, 200)
+		return e.json(w)
+	}
+	count := func() (n int64) {
+		e.db.Table("meal_recipes").Where("schedule_task_id = ?", meal.ID).Count(&n)
+		return n
+	}
+
+	tk := put(nil)
+	if list, _ := tk["recipes"].([]any); len(list) != 1 || count() != 1 {
+		t.Fatalf("правка важности стёрла блюда: %v, в базе %d", tk["recipes"], count())
+	}
+	if tk["priority"] != "mid" || tk["recipe_id"] != float64(oat) || tk["usual_servings"] == nil {
+		t.Errorf("ответ: важность %v, recipe_id %v, порции %v", tk["priority"], tk["recipe_id"], tk["usual_servings"])
+	}
+	tk = put(map[string]any{"recipe_ids": []uint{}})
+	if list, _ := tk["recipes"].([]any); len(list) != 0 || count() != 0 || tk["recipe_id"] != nil {
+		t.Errorf("пустой список должен убрать блюда: %v, %v", tk["recipes"], tk["recipe_id"])
+	}
+	tk = put(map[string]any{"recipe_ids": []uint{oat}})
+	if list, _ := tk["recipes"].([]any); len(list) != 1 || tk["recipe_id"] != float64(oat) {
+		t.Errorf("список ставит блюда: %v", tk["recipes"])
+	}
+}

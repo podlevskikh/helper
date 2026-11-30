@@ -659,11 +659,12 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 	}
 
 	var input struct {
-		Time             string  `json:"time"`
-		EndTime          string  `json:"end_time"`
-		Title            string  `json:"title"`
-		Description      string  `json:"description"`
-		RecipeIDs        []uint  `json:"recipe_ids"`
+		Time        string `json:"time"`
+		EndTime     string `json:"end_time"`
+		Title       string `json:"title"`
+		Description string `json:"description"`
+		// RecipeIDs — nil: блюда не трогаем (правят важность, время, комментарий); [] — убрать все.
+		RecipeIDs        *[]uint `json:"recipe_ids"`
 		TaskCategoryID   *uint   `json:"task_category_id"`
 		AssignedToUserID *uint   `json:"assigned_to_user_id"`
 		Priority         *string `json:"priority"`
@@ -711,21 +712,38 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 		return
 	}
 
-	// Replace recipe associations (many2many)
+	if input.RecipeIDs != nil && !h.replaceRecipes(c, &task, *input.RecipeIDs) {
+		return
+	}
+
+	// Перечитываем в чистую структуру: First в заполненную оставил бы прежние блюда.
+	saved := models.ScheduleTask{}
+	if err := h.db.Preload("Recipes").Preload("Recipe").First(&saved, task.ID).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	list := []models.ScheduleTask{saved}
+	models.FillMealInfo(h.db, list)
+	notify.TaskUpdated(h.db, currentUserID(c), &before, &list[0])
+	c.JSON(http.StatusOK, list[0])
+}
+
+// replaceRecipes — блюда задачи: ровно ids. Ошибку отвечает сам и возвращает false.
+func (h *AdminHandler) replaceRecipes(c *gin.Context, task *models.ScheduleTask, ids []uint) bool {
 	var recipes []models.Recipe
-	if len(input.RecipeIDs) > 0 {
-		if err := h.orgDB(c).Find(&recipes, input.RecipeIDs).Error; err != nil {
+	if len(ids) > 0 {
+		if err := h.orgDB(c).Find(&recipes, ids).Error; err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to find recipes"})
-			return
+			return false
 		}
 	}
 	oldRecipes := map[uint]bool{}
 	for _, r := range task.Recipes {
 		oldRecipes[r.ID] = true
 	}
-	if err := h.db.Model(&task).Association("Recipes").Replace(recipes); err != nil {
+	if err := h.db.Model(task).Association("Recipes").Replace(recipes); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update recipes"})
-		return
+		return false
 	}
 	// Блюдо заменили — открытые списки «под меню» на этот день обновляются сами.
 	if task.TaskType == "meal" {
@@ -733,31 +751,26 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 		for _, r := range recipes {
 			kept[r.ID] = true
 			if !oldRecipes[r.ID] {
-				if err := menu.RecipeAdded(h.db, task, r); err != nil {
+				if err := menu.RecipeAdded(h.db, *task, r); err != nil {
 					log.Printf("shopping from menu: add recipe %d to task %d: %v", r.ID, task.ID, err)
 				}
 			}
 		}
 		for id := range oldRecipes {
 			if !kept[id] {
-				if err := menu.RecipeRemoved(h.db, task, id); err != nil {
+				if err := menu.RecipeRemoved(h.db, *task, id); err != nil {
 					log.Printf("shopping from menu: remove recipe %d from task %d: %v", id, task.ID, err)
 				}
 			}
 		}
 	}
-
 	// Also update the legacy RecipeID FK: set to first recipe if any
+	task.RecipeID = nil
 	if len(recipes) > 0 {
 		task.RecipeID = &recipes[0].ID
-	} else {
-		task.RecipeID = nil
 	}
-	h.db.Save(&task)
-
-	h.db.Preload("Recipes").Preload("Recipe").First(&task, id)
-	notify.TaskUpdated(h.db, currentUserID(c), &before, &task)
-	c.JSON(http.StatusOK, task)
+	h.db.Save(task)
+	return true
 }
 
 // GetTask returns a single task with its recipes and zones
