@@ -404,8 +404,10 @@ func ListItemAdded(db *gorm.DB, actorID uint, l *models.ShoppingList, item strin
 			_ = json.Unmarshal([]byte(n.Params), &p)
 			p.Items = append(p.Items, item)
 			raw, _ := json.Marshal(p)
-			db.Model(&n).Update("params", string(raw))
-			continue
+			// Успело уйти — дописывать некуда (и текст в отправленное не возвращаем): ниже новая строка.
+			if db.Model(&n).Where("status = ?", models.NotificationQueued).Update("params", string(raw)).RowsAffected == 1 {
+				continue
+			}
 		}
 		raw, _ := json.Marshal(Params{Actor: actor, Items: []string{item}})
 		db.Create(&models.Notification{

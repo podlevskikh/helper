@@ -53,7 +53,7 @@ var routePolicy = map[string]policy{
 	"POST /auth/code": pub(), "POST /auth/code/verify": pub(), "POST /auth/ticket/signup": pub(), "POST /auth/ticket/link": pub(),
 	"GET /auth/methods": authOnly(), "POST /auth/methods/:provider": authOnly(), "DELETE /auth/methods/:provider": authOnly(),
 	"POST /auth/reauth/social/:provider": authOnly(), "POST /auth/reauth/code": authOnly(), "POST /auth/reauth/password": authOnly(), "POST /auth/reauth/code/verify": authOnly(),
-	"POST /me/devices": authOnly(), "DELETE /me/devices/:token": authOnly(),
+	"GET /me/web-push": authOnly(), "POST /me/devices": authOnly(), "DELETE /me/devices/:token": authOnly(),
 	// Коннектор для Claude: OAuth (публичные точки — по стандарту), согласие и «Подключения» — после входа; /mcp — по OAuth-токену.
 	"GET /.well-known/oauth-protected-resource": pub(), "GET /.well-known/oauth-protected-resource/mcp": pub(),
 	"GET /.well-known/apple-app-site-association": pub(), // универсальные ссылки iOS

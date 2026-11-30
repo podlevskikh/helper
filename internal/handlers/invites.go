@@ -596,7 +596,11 @@ func joinHome(tx *gorm.DB, invite *models.Invite, userID uint) (joined bool, err
 	if err != nil {
 		return false, err
 	}
-	return true, revokeDuplicates(tx, invite, user.Email)
+	if err := revokeDuplicates(tx, invite, user.Email); err != nil {
+		return false, err
+	}
+	// Имя и почта из приглашения были подсказкой для формы: человек в доме — они больше не нужны.
+	return true, tx.Model(&models.Invite{}).Where("id = ?", invite.ID).UpdateColumns(map[string]any{"email": "", "name": ""}).Error
 }
 
 // revokeDuplicates — человек пришёл: остальные его приглашения в этот дом больше не ждут ответа.

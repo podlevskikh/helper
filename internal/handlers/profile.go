@@ -149,6 +149,9 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		if err := CancelPendingEmailChanges(tx, user.ID, now); err != nil {
 			return err
 		}
+		if err := dropBrowsers(tx, user.ID); err != nil {
+			return err
+		}
 		return tx.Model(&models.RefreshToken{}).
 			Where("user_id = ? AND revoked_at IS NULL", user.ID).
 			Update("revoked_at", now).Error

@@ -24,6 +24,9 @@ import (
 type Worker struct {
 	DB     *gorm.DB
 	Sender Sender
+	// Web — браузеры; nil — ключа VAPID нет, строк браузеров для сервера как будто нет.
+	Web      WebSender
+	webTries map[uint]int
 	// EnsureDay достраивает день дома (повторяющиеся задачи), прежде чем считать план и напоминания.
 	EnsureDay func(orgID uint, day time.Time)
 }
@@ -64,9 +67,18 @@ func (w *Worker) Run(ctx context.Context) {
 // ── Доставка ────────────────────────────────────────────────────────────────
 
 type outgoing struct {
-	notifs   []models.Notification
-	deviceID uint
-	msg      Message
+	notifs []models.Notification
+	device models.PushDevice
+	msg    Message
+}
+
+// ActiveDevices — устройства, на которые этот сервер умеет слать: включённые телефоны и, если есть ключ, браузеры.
+func ActiveDevices(db *gorm.DB, web bool, users ...uint) *gorm.DB {
+	q := db.Model(&models.PushDevice{}).Where("user_id IN ?", users)
+	if web {
+		return q.Where("disabled_at IS NULL OR platform = ?", PlatformWeb)
+	}
+	return q.Where("disabled_at IS NULL AND platform IS DISTINCT FROM ?", PlatformWeb)
 }
 
 func mark(db *gorm.DB, ids []uint, status, errText string) {
@@ -74,6 +86,9 @@ func mark(db *gorm.DB, ids []uint, status, errText string) {
 		return
 	}
 	upd := map[string]any{"status": status, "error": errText}
+	if status != models.NotificationQueued {
+		upd["params"] = "" // текст ушёл или уже не уйдёт: имена и названия задач в журнале не храним
+	}
 	if status == models.NotificationSent {
 		upd["sent_at"] = Now()
 	}
@@ -155,7 +170,7 @@ func (w *Worker) SendDue() {
 		}
 
 		var devices []models.PushDevice
-		w.DB.Where("user_id = ? AND disabled_at IS NULL", k.user).Find(&devices)
+		ActiveDevices(w.DB, w.Web != nil, k.user).Find(&devices)
 		if len(devices) == 0 {
 			mark(w.DB, idsOf(ready), models.NotificationSkipped, "no devices")
 			continue
@@ -189,7 +204,7 @@ func (w *Worker) SendDue() {
 			for _, d := range devices {
 				m := msg
 				m.To = d.Token
-				out = append(out, outgoing{notifs: unit, deviceID: d.ID, msg: m})
+				out = append(out, outgoing{notifs: unit, device: d, msg: m})
 			}
 		}
 	}
@@ -197,19 +212,27 @@ func (w *Worker) SendDue() {
 		return
 	}
 
+	out, web := splitWeb(out)
 	msgs := make([]Message, len(out))
 	for i, o := range out {
 		msgs[i] = o.msg
 	}
-	tickets, err := w.Sender.Send(msgs)
-	if err != nil {
-		log.Printf("notify: send: %v", err)
+	var tickets []Ticket
+	if len(msgs) > 0 {
+		var err error
+		if tickets, err = w.Sender.Send(msgs); err != nil {
+			log.Printf("notify: send: %v", err)
+		}
 	}
 	okByNotif := map[uint]bool{}
 	errByNotif := map[uint]string{}
+	unanswered := map[uint]bool{}
 	for i, o := range out {
-		if i >= len(tickets) {
-			break // запрос не прошёл — останутся в очереди до следующей попытки
+		if i >= len(tickets) { // запрос не прошёл — останутся в очереди до следующей попытки
+			for _, n := range o.notifs {
+				unanswered[n.ID] = true
+			}
+			continue
 		}
 		t := tickets[i]
 		for _, n := range o.notifs {
@@ -220,12 +243,13 @@ func (w *Worker) SendDue() {
 			}
 		}
 		if t.Status == "ok" && t.ID != "" {
-			w.DB.Create(&models.PushTicket{TicketID: t.ID, NotificationID: o.notifs[0].ID, DeviceID: o.deviceID})
+			w.DB.Create(&models.PushTicket{TicketID: t.ID, NotificationID: o.notifs[0].ID, DeviceID: o.device.ID})
 		}
 		if t.Details.Error == "DeviceNotRegistered" {
-			w.disableDevice(o.deviceID)
+			w.disableDevice(o.device.ID)
 		}
 	}
+	w.sendWeb(web, okByNotif, errByNotif, unanswered)
 	var sent, failed []uint
 	for id := range okByNotif {
 		sent = append(sent, id)
@@ -240,7 +264,7 @@ func (w *Worker) SendDue() {
 	// Не ушедшее из-за сети спустя 6 часов уже не актуально.
 	w.DB.Model(&models.Notification{}).
 		Where("status = ? AND scheduled_for < ?", models.NotificationQueued, now.Add(-6*time.Hour)).
-		Updates(map[string]any{"status": models.NotificationFailed, "error": "expired"})
+		Updates(map[string]any{"status": models.NotificationFailed, "error": "expired", "params": ""})
 }
 
 func (w *Worker) disableDevice(id uint) {
@@ -398,7 +422,7 @@ func (w *Worker) timedForOrg(orgID uint) {
 		return
 	}
 	var devCount int64
-	w.DB.Model(&models.PushDevice{}).Where("user_id IN ? AND disabled_at IS NULL", append(append([]uint{}, helperIDs...), employerIDs...)).Count(&devCount)
+	ActiveDevices(w.DB, w.Web != nil, append(append([]uint{}, helperIDs...), employerIDs...)...).Count(&devCount)
 	if devCount == 0 {
 		return // в доме никто не поставил приложение — считать нечего
 	}

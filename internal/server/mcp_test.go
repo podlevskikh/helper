@@ -230,6 +230,11 @@ func TestMCPConnector(t *testing.T) {
 	if !strings.HasSuffix(plov.UpdatedByName, "· Claude") || !plov.IsActive || plov.DishTypeID == nil || *plov.DishTypeID != uint(lunch) {
 		t.Fatalf("плов из Claude: %+v", plov)
 	}
+	// MCP-10: имени того, кто правил рецепт, Claude не получает (политика: команда ему не видна).
+	author := strings.TrimSuffix(plov.UpdatedByName, " · Claude")
+	if txt, isErr := e.tool(access, "get_recipe", map[string]any{"id": plov.ID}); isErr || author == "" || strings.Contains(txt, author) || strings.Contains(txt, "updated_by") {
+		t.Fatalf("в рецепте для Claude есть имя: %s", txt)
+	}
 	txt, isErr = e.tool(access, "update_recipe", map[string]any{"id": plov.ID, "ingredients": []string{"Rice — 80 g", "- Chicken: 150 g"}, "cook_time": 40})
 	e.db.First(&plov, plov.ID)
 	if isErr || plov.Ingredients != "Rice — 80 g\nChicken — 150 g" || plov.CookTime != 40 {

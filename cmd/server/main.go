@@ -67,9 +67,17 @@ func main() {
 		pushSender = notify.LogSender{Printf: log.Printf}
 	}
 	pushWorker := &notify.Worker{DB: db, Sender: pushSender, EnsureDay: handlers.EnsureDay(db)}
+	// Уведомления в браузере: только с ключом WEB_PUSH_VAPID_PRIVATE_KEY (docs/ops/web-push.md).
+	webPush := notify.WebPushFromEnv()
+	if webPush != nil {
+		pushWorker.Web = webPush
+		if os.Getenv("PUSH_DRY_RUN") == "1" {
+			pushWorker.Web = notify.LogWebSender{Printf: log.Printf}
+		}
+	}
 
 	socialLogin := social.FromEnv() // вход через Apple и Google — если заданы переменные
-	router := server.NewRouter(server.Deps{DB: db, Sched: sched, Social: socialLogin})
+	router := server.NewRouter(server.Deps{DB: db, Sched: sched, Social: socialLogin, WebPush: webPush})
 
 	// Get port from environment or use default
 	port := os.Getenv("PORT")
@@ -106,6 +114,7 @@ func main() {
 				log.Printf("Warning: Failed to generate initial schedules: %v", err)
 			}
 			handlers.RunAuthJobs(db, socialLogin)
+			handlers.RunRetention(db)
 			// Каждый час: у домов разные часовые пояса, новый день дома собирается вскоре после его полуночи.
 			ticker := time.NewTicker(time.Hour)
 			defer ticker.Stop()
@@ -115,6 +124,7 @@ func main() {
 					return
 				case <-ticker.C:
 					handlers.RunAuthJobs(db, socialLogin)
+					handlers.RunRetention(db)
 					// Копии задач, которые могла поставить версия без блокировки дня (во время выкатки).
 					if _, err := database.DedupeRoutineTasks(db, time.Now().AddDate(0, 0, -2)); err != nil {
 						log.Printf("dedupe routine tasks: %v", err)

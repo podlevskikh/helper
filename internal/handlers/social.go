@@ -307,8 +307,8 @@ func takeOver(tx *gorm.DB, userID uint, passwordHash string, p proof) error {
 }
 
 // joinInvite — вступить в дом по приглашению после входа способом p (внутри транзакции).
-// Apple: почту и имя из приглашения не связываем с человеком, который мог их скрыть, — в приглашении их не остаётся,
-// а имя, полученное от Apple, приглашение не заменяет.
+// Apple: почту и имя из приглашения не связываем с человеком, который мог их скрыть, — в приглашении их не остаётся
+// (стирает joinHome), а имя, полученное от Apple, приглашение не заменяет.
 // Приглашение уже забрано claimInvite — он идёт первым в транзакции, чтобы дом блокировался раньше строк аккаунта
 // (тот же порядок у удаления аккаунта). joined=false — человек и так в доме.
 // Кто уже в доме, приглашение не тратит (INV-12).
@@ -325,11 +325,6 @@ func joinInvite(tx *gorm.DB, invite *models.Invite, user *models.User, p proof) 
 	}
 	if !joined {
 		return false, reopenInvite(tx, invite)
-	}
-	if p.Provider == social.Apple {
-		if err := tx.Model(&models.Invite{}).Where("id = ?", invite.ID).Updates(map[string]any{"email": "", "name": ""}).Error; err != nil {
-			return false, err
-		}
 	}
 	return true, nil
 }

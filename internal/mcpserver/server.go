@@ -326,6 +326,7 @@ func typeName(m map[uint]string, id *uint) string {
 	return m[*id]
 }
 
+// recipeView — рецепт для Claude. Имени того, кто правил, здесь нет: политика обещает, что команда Claude не видна.
 func recipeView(r models.Recipe, types map[uint]string) map[string]any {
 	var ings []string
 	for _, l := range strings.Split(r.Ingredients, "\n") {
@@ -343,7 +344,7 @@ func recipeView(r models.Recipe, types map[uint]string) map[string]any {
 	return map[string]any{"id": r.ID, "name": r.Name, "description": r.Description, "dish_type": typeName(types, r.DishTypeID),
 		"dish_type_id": r.DishTypeID, "servings": r.Servings, "ingredients": ings, "instructions": r.Instructions,
 		"prep_time": r.PrepTime, "cook_time": r.CookTime, "tags": tags, "video_url": r.VideoURL, "source_url": r.SourceURL,
-		"cooking_now": r.IsActive, "updated_by": r.UpdatedByName, "updated_at": r.UpdatedAt.Format(time.RFC3339)}
+		"cooking_now": r.IsActive, "updated_at": r.UpdatedAt.Format(time.RFC3339)}
 }
 
 var template = fmt.Sprintf(`Recipe text format for preview_recipe_import / import_recipes (up to %d recipes, %d KB):
