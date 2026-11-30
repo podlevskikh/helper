@@ -202,6 +202,8 @@ func NewRouter(d Deps) *gin.Engine {
 	// Invite routes
 	router.GET("/invites/:token", inviteHandler.GetInvite)
 	router.POST("/invites/:token/accept", loginLimit, inviteHandler.AcceptInvite)
+	// Присоединиться аккаунтом, в который уже вошли (без пароля). Перебор токенов — как у ссылок из писем.
+	router.POST("/invites/:token/join", authMw, linkLimit, inviteHandler.JoinInvite)
 
 	// Org routes (auth + org context required)
 	orgsGroup := router.Group("/orgs", authMw, orgMw)
@@ -214,6 +216,7 @@ func NewRouter(d Deps) *gin.Engine {
 		orgsGroup.POST("/:orgId/leave", teamHandler.Leave)
 		orgsGroup.POST("/:orgId/transfer-ownership", loginLimit, middleware.Require(middleware.CapOwnHome), teamHandler.TransferOwnership)
 		orgsGroup.GET("/:orgId/invites", middleware.Require(middleware.CapManageTeam), inviteHandler.ListInvites)
+		orgsGroup.PATCH("/:orgId/invites/:id", middleware.Require(middleware.CapManageTeam), inviteHandler.UpdateInvite)
 		orgsGroup.DELETE("/:orgId/invites/:id", middleware.Require(middleware.CapManageTeam), inviteHandler.RevokeInvite)
 
 		// Выходные и праздники сотрудников

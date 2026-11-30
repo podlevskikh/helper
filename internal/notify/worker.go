@@ -494,7 +494,7 @@ func (w *Worker) timedForOrg(orgID uint) {
 			}
 			Enqueue(w.DB, Item{OrgID: orgID, UserID: eid, Kind: KindDigest,
 				DedupKey: fmt.Sprintf("digest:%d:%d:%d:%s", orgID, eid, hid, day),
-				Params:   Params{Name: UserName(w.DB, hid), Done: done, Total: len(mine), Items: notDone, ItemTypes: notDoneTypes},
+				Params:   Params{Name: MemberName(w.DB, orgID, hid), Done: done, Total: len(mine), Items: notDone, ItemTypes: notDoneTypes},
 				URL:      "/home"})
 		}
 	}
@@ -537,7 +537,7 @@ func (w *Worker) dayOffTomorrow(orgID, eid uint, local time.Time) {
 		a := by[hid]
 		Enqueue(w.DB, Item{OrgID: orgID, UserID: eid, Kind: KindDayOff,
 			DedupKey: fmt.Sprintf("dayoff:%d:%d:%d:%s", orgID, eid, hid, day),
-			Params:   Params{Name: UserName(w.DB, hid), Reason: a.reason, Count: len(a.items), Items: a.items},
+			Params:   Params{Name: MemberName(w.DB, orgID, hid), Reason: a.reason, Count: len(a.items), Items: a.items},
 			URL:      "/day-off?date=" + day})
 	}
 }

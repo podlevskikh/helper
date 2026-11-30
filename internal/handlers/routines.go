@@ -17,6 +17,7 @@ import (
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/routines"
 )
 
@@ -498,20 +499,6 @@ func nextWorkday(db *gorm.DB, orgID, userID uint, date time.Time) (time.Time, bo
 	return time.Time{}, false
 }
 
-func memberName(db *gorm.DB, id uint) string {
-	var u models.User
-	if db.Select("id", "name", "email").First(&u, id).Error != nil {
-		return ""
-	}
-	if strings.TrimSpace(u.Name) != "" {
-		return u.Name
-	}
-	if i := strings.Index(u.Email, "@"); i > 0 {
-		return u.Email[:i]
-	}
-	return u.Email
-}
-
 func parseDayParam(c *gin.Context, raw string) (time.Time, bool) {
 	d, err := time.Parse("2006-01-02", raw)
 	if err != nil {
@@ -540,8 +527,8 @@ func (h *AdminHandler) GetRoutinesDayOff(c *gin.Context) {
 			continue
 		}
 		it := dayOffItem{RoutineID: r.ID, Title: r.Title, Kind: r.Kind, TimeMode: r.TimeMode, Times: r.TimeList(),
-			AssigneeID: r.AssignedToUserID, Assignee: memberName(h.db, r.AssignedToUserID), Reason: st.Reason,
-			OwnerID: r.CreatedBy, Owner: memberName(h.db, r.CreatedBy),
+			AssigneeID: r.AssignedToUserID, Assignee: notify.MemberName(h.db, orgID, r.AssignedToUserID), Reason: st.Reason,
+			OwnerID: r.CreatedBy, Owner: notify.MemberName(h.db, orgID, r.CreatedBy),
 			Holiday: st.Holiday, Action: models.DecisionMe, CanMove: r.Kind != models.RoutineFood}
 		if it.Times == nil {
 			it.Times = []string{}
@@ -567,7 +554,7 @@ func (h *AdminHandler) GetRoutinesDayOff(c *gin.Context) {
 	working := []personRef{}
 	for _, m := range ms {
 		if calendar.IsWorking(h.db, orgID, m.UserID, date) {
-			working = append(working, personRef{ID: m.UserID, Name: memberName(h.db, m.UserID)})
+			working = append(working, personRef{ID: m.UserID, Name: notify.MemberName(h.db, orgID, m.UserID)})
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{"date": date.Format("2006-01-02"), "items": items, "working": working})

@@ -16,7 +16,7 @@ func memberPath(o acct, userID uint) string {
 	return fmt.Sprintf("/orgs/%d/members/%d", o.Org, userID)
 }
 
-// ROLE-16: имя из приглашения становится именем человека в команде; роль owner не пригласить.
+// ROLE-16: имя из приглашения — подсказка: команда видит имя, которое человек указал сам; роль owner не пригласить.
 func TestInviteNameBecomesTeamName(t *testing.T) {
 	e := newEnv(t, 1000)
 	o := e.owner("tname")
@@ -33,15 +33,15 @@ func TestInviteNameBecomesTeamName(t *testing.T) {
 	list := e.jsonList(e.do(req{method: "GET", path: fmt.Sprintf("/orgs/%d/members", o.Org), token: o.Token, org: o.Org}))
 	found := false
 	for _, m := range list {
-		if m["display_name"] == "Бабушка" {
+		if m["account_name"] == "Галина" {
 			found = true
-			if m["name"] != "Бабушка" || m["account_name"] != "Галина" {
-				t.Errorf("имя в команде: %v / %v", m["name"], m["account_name"])
+			if m["name"] != "Галина" || m["display_name"] != "" {
+				t.Errorf("имя в команде: %v / %v", m["name"], m["display_name"])
 			}
 		}
 	}
 	if !found {
-		t.Error("в команде нет «Бабушки»")
+		t.Error("в команде нет Галины")
 	}
 	for _, role := range []string{"owner", "boss", ""} {
 		e.expect("приглашение с ролью "+role, e.do(req{method: "POST", path: fmt.Sprintf("/orgs/%d/invites", o.Org), token: o.Token, org: o.Org,
@@ -124,7 +124,7 @@ func TestRemoveAndLeave(t *testing.T) {
 	e.expect("вернулся по ссылке", e.do(req{method: "POST", path: "/invites/" + tok + "/accept", body: map[string]string{"name": "x", "password": mgr.Password}}), 200)
 	var m models.Membership
 	e.db.Where("user_id = ? AND organization_id = ?", mgr.UserID, o.Org).First(&m)
-	if m.Status != models.MembershipActive || m.Role != models.RoleAdmin || m.DisplayName != "Ира" {
+	if m.Status != models.MembershipActive || m.Role != models.RoleAdmin || m.DisplayName != "" {
 		t.Errorf("после возвращения: %s %s %q", m.Status, m.Role, m.DisplayName)
 	}
 }

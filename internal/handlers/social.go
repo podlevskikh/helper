@@ -310,14 +310,13 @@ func takeOver(tx *gorm.DB, userID uint, passwordHash string, p proof) error {
 // joinInvite — вступить в дом по приглашению после входа способом p (внутри транзакции).
 // Apple: почту и имя из приглашения не связываем с человеком, который мог их скрыть, — в приглашении их не остаётся,
 // а имя, полученное от Apple, приглашение не заменяет.
-func joinInvite(tx *gorm.DB, invite *models.Invite, userID uint, p proof) error {
-	if err := claimInvite(tx, invite); err != nil {
-		return err
-	}
+// Приглашение уже забрано claimInvite — он идёт первым в транзакции, чтобы дом блокировался раньше строк аккаунта
+// (тот же порядок у удаления аккаунта). joined=false — человек и так в доме.
+func joinInvite(tx *gorm.DB, invite *models.Invite, userID uint, p proof) (joined bool, err error) {
 	joinAs := *invite
 	if p.Provider == social.Apple {
 		if err := tx.Model(&models.Invite{}).Where("id = ?", invite.ID).Updates(map[string]any{"email": "", "name": ""}).Error; err != nil {
-			return err
+			return false, err
 		}
 		if p.Name != "" {
 			joinAs.Name = ""
@@ -452,7 +451,13 @@ func proveEmail(tx *gorm.DB, userID uint) error {
 // finish — вступить в дом (если есть приглашение), выполнить extra и войти.
 func (h *AuthHandler) finish(c *gin.Context, userID uint, p proof, invite *models.Invite, extra func(tx *gorm.DB) error) bool {
 	var user models.User
+	joined := false
 	err := h.db.Transaction(func(tx *gorm.DB) error {
+		if invite != nil {
+			if err := claimInvite(tx, invite); err != nil {
+				return err
+			}
+		}
 		if err := tx.First(&user, userID).Error; err != nil {
 			return err
 		}
@@ -464,12 +469,14 @@ func (h *AuthHandler) finish(c *gin.Context, userID uint, p proof, invite *model
 		if invite == nil {
 			return nil
 		}
-		return joinInvite(tx, invite, userID, p)
+		var err error
+		joined, err = joinInvite(tx, invite, userID, p)
+		return err
 	})
 	if h.signInFailed(c, err) {
 		return false
 	}
-	if invite != nil {
+	if joined {
 		afterJoin(c, h.db, invite, &user)
 	}
 	h.signedIn(c, http.StatusOK, &user)
@@ -614,7 +621,13 @@ func (h *AuthHandler) signUp(c *gin.Context, p proof, invite *models.Invite, nam
 		user.EmailVerifiedAt = &now
 	}
 	var org models.Organization
+	joined := false
 	err := h.db.Transaction(func(tx *gorm.DB) error {
+		if invite != nil {
+			if err := claimInvite(tx, invite); err != nil {
+				return err
+			}
+		}
 		if t != nil {
 			if err := claimTicket(tx, t.ID); err != nil {
 				return err
@@ -634,10 +647,11 @@ func (h *AuthHandler) signUp(c *gin.Context, p proof, invite *models.Invite, nam
 		if _, err := attachIdentity(tx, user.ID, p); err != nil {
 			return err
 		}
-		if invite != nil {
-			return joinInvite(tx, invite, user.ID, p)
-		}
 		var err error
+		if invite != nil {
+			joined, err = joinInvite(tx, invite, user.ID, p)
+			return err
+		}
 		org, err = createHome(tx, user.ID, orgName, timezone)
 		return err
 	})
@@ -647,9 +661,9 @@ func (h *AuthHandler) signUp(c *gin.Context, p proof, invite *models.Invite, nam
 	if h.signInFailed(c, err) {
 		return
 	}
-	if invite != nil {
+	if joined {
 		afterJoin(c, h.db, invite, &user)
-	} else {
+	} else if invite == nil {
 		mail.SendAsync(mail.Welcome(user.Email, user.Locale, user.Name, org.Name, webOrigin(c), false))
 	}
 	h.signedIn(c, http.StatusOK, &user)
