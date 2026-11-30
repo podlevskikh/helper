@@ -111,7 +111,7 @@ func historyRange(c *gin.Context, today time.Time) (from, to time.Time, ok bool)
 func (h *StaffCalendarHandler) GetHistory(c *gin.Context) {
 	me := middleware.MustMembership(c)
 	admin := middleware.Can(me, middleware.CapManageTeam)
-	if !admin && c.Param("userId") != strconv.FormatUint(uint64(me.UserID), 10) {
+	if !admin && middleware.ID(c, "userId") != me.UserID {
 		c.JSON(http.StatusForbidden, gin.H{"error": "insufficient permissions"})
 		return
 	}
