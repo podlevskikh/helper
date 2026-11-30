@@ -203,7 +203,8 @@ func TestShoppingTrip(t *testing.T) {
 	s.want("повтор op_id не отмечает снова", "Сыр 200 г; Хлеб; Молоко 1 л")
 	s.expect("отметка", s.tick(s.o, milk, true), 200)
 	v := s.ok(s.o, "GET", "", nil, 200)
-	if tr, _ := v["trip"].(map[string]any); tr == nil || !strings.HasPrefix(fmt.Sprint(tr["started_at"]), at.Format("2006-01-02T15:04")) {
+	tr, _ := v["trip"].(map[string]any)
+	if start, err := time.Parse(time.RFC3339, fmt.Sprint(tr["started_at"])); err != nil || !start.Equal(at.Truncate(time.Second)) {
 		t.Errorf("поход с первой отметки по времени телефона: %v", v["trip"])
 	}
 	if s.ok(s.m, "GET", "", nil, 200)["trip"] != nil {
