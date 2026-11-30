@@ -197,8 +197,7 @@ func (h *AuthHandler) openInvite(c *gin.Context, token string) (*models.Invite, 
 		inviteError(c, http.StatusNotFound, "invite_not_found", "invite not found")
 		return nil, false
 	}
-	if inv.Status != models.InvitePending || time.Now().After(inv.ExpiresAt) {
-		inviteError(c, http.StatusGone, "invite_used", "invite expired or already used")
+	if deadInvite(c, &inv) {
 		return nil, false
 	}
 	return &inv, true

@@ -105,6 +105,7 @@ func (s *Server) Register(router *gin.Engine, authMw gin.HandlerFunc, registerLi
 	router.POST("/oauth/token", tokenLimit, s.token)
 	router.GET("/oauth/requests/:id", authMw, s.getRequest)
 	router.POST("/oauth/requests/:id/decision", authMw, s.decide)
+	router.POST("/oauth/requests/:id/release", authMw, s.release)
 	router.GET("/me/connections", authMw, s.listConnections)
 	router.DELETE("/me/connections/:id", authMw, s.revokeConnection)
 }
@@ -419,6 +420,21 @@ func (s *Server) getRequest(c *gin.Context) {
 	name := displayName(req.RedirectURI)
 	c.JSON(http.StatusOK, gin.H{"id": req.ID, "client_name": name, "local": name != ClientName, "scope": req.Scope, "homes": s.homes(uid),
 		"expires_at": req.ExpiresAt})
+}
+
+// release — «Войти другим аккаунтом» на экране согласия: открывший отпускает запрос, и его берёт следующий вошедший.
+// Отпустить может только тот, чей он сейчас; срок (RequestTTL) не продлевается.
+func (s *Server) release(c *gin.Context) {
+	req, uid, ok := s.pending(c)
+	if !ok {
+		return
+	}
+	res := s.DB.Model(&models.OAuthRequest{}).Where("id = ? AND user_id = ?", req.ID, uid).Update("user_id", nil)
+	if res.Error != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 func (s *Server) decide(c *gin.Context) {

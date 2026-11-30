@@ -156,6 +156,7 @@ func NewRouter(d Deps) *gin.Engine {
 		authGroup.GET("/me", authMw, authHandler.Me)
 		authGroup.PATCH("/me", authMw, authHandler.UpdateMe)
 		authGroup.DELETE("/me", authMw, loginLimit, authHandler.DeleteMe)
+		authGroup.GET("/me/homes", authMw, authHandler.MyHomes)
 		authGroup.POST("/password", authMw, loginLimit, authHandler.ChangePassword)
 		// Смена почты — с подтверждением по ссылке (internal/handlers/email_change.go).
 		authGroup.GET("/email", authMw, authHandler.GetEmailChange)
