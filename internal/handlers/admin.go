@@ -15,7 +15,6 @@ import (
 	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/recipeimport"
 	"podlevskikh/awesomeProject/internal/recipestore"
-	"podlevskikh/awesomeProject/internal/shopping"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -808,7 +807,7 @@ func (h *AdminHandler) AddRecipeToTask(c *gin.Context) {
 
 	// Add recipe to task using Association; список покупок подстраивается сам.
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
-		if err := shopping.LockLive(tx, task.OrganizationID); err != nil {
+		if err := batches.Lock(tx, task.OrganizationID); err != nil {
 			return err
 		}
 		if err := tx.Model(&task).Association("Recipes").Append(&recipe); err != nil {
@@ -853,7 +852,7 @@ func (h *AdminHandler) RemoveRecipeFromTask(c *gin.Context) {
 
 	// Remove recipe from task; список покупок подстраивается сам.
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
-		if err := shopping.LockLive(tx, task.OrganizationID); err != nil {
+		if err := batches.Lock(tx, task.OrganizationID); err != nil {
 			return err
 		}
 		if err := tx.Model(&task).Association("Recipes").Delete(&recipe); err != nil {

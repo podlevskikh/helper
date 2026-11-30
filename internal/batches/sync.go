@@ -28,7 +28,7 @@ type step struct {
 func markCooked(tx *gorm.DB, b *models.Batch) error {
 	now := clock.Now()
 	b.State, b.CookedAt = models.BatchCooked, &now
-	return tx.Save(b).Error
+	return save(tx, b)
 }
 
 func setState(state string) func(tx *gorm.DB, b *models.Batch) error {
@@ -37,7 +37,7 @@ func setState(state string) func(tx *gorm.DB, b *models.Batch) error {
 		if state == models.BatchPlanned {
 			b.CookedAt = nil
 		}
-		return tx.Save(b).Error
+		return save(tx, b)
 	}
 }
 
@@ -87,7 +87,7 @@ func plan(db *gorm.DB, org uint) ([]step, error) {
 				if n := eatServings(db, eat, &b); n != b.Servings {
 					add(func(tx *gorm.DB, b *models.Batch) error {
 						b.Servings = n
-						if err := tx.Save(b).Error; err != nil {
+						if err := save(tx, b); err != nil {
 							return err
 						}
 						return syncThaw(tx, b)
@@ -267,7 +267,7 @@ func syncThaw(tx *gorm.DB, b *models.Batch) error {
 		if err := tx.Model(&models.ScheduleTask{}).Where("id = ?", w.has.ID).Updates(upd).Error; err != nil {
 			return err
 		}
-		return tx.Save(b).Error
+		return save(tx, b)
 	}
 	day, err := models.EnsureDailySchedule(tx, b.OrganizationID, w.date, false)
 	if err != nil {
@@ -283,12 +283,17 @@ func syncThaw(tx *gorm.DB, b *models.Batch) error {
 		return err
 	}
 	b.ThawTaskID, b.ThawUserID = &t.ID, w.who
-	return tx.Save(b).Error
+	return save(tx, b)
 }
 
 func dropThaw(tx *gorm.DB, b *models.Batch) error {
 	if b.ThawTaskID == nil {
 		return nil
+	}
+	for _, q := range []string{"DELETE FROM meal_recipes WHERE schedule_task_id = ?", "DELETE FROM task_zones WHERE schedule_task_id = ?"} {
+		if err := tx.Exec(q, *b.ThawTaskID).Error; err != nil {
+			return err
+		}
 	}
 	return tx.Where("id = ? AND completed = false AND thaw_batch_id = ?", *b.ThawTaskID, b.ID).Delete(&models.ScheduleTask{}).Error
 }

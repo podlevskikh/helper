@@ -409,6 +409,9 @@ func RecentImports(db *gorm.DB, orgID uint) ([]models.RecipeImport, error) {
 // замены на день, старое поле schedule_tasks.recipe_id, блюда «Ритма дома» на день, заметки.
 func Delete(tx *gorm.DB, recipe models.Recipe) error {
 	// На два раза: партии этого блюда отменяются, пока у задач ещё видно, что стояло.
+	if err := batches.Lock(tx, recipe.OrganizationID); err != nil {
+		return err
+	}
 	if err := batches.DropRecipe(tx, recipe.ID); err != nil {
 		return err
 	}

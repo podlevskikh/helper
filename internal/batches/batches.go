@@ -523,6 +523,12 @@ func Cancel(tx *gorm.DB, org, id uint) (*models.Batch, error) {
 	return &b, cancel(tx, &b)
 }
 
+// save пишет состояние партии: только свои поля и только если строка есть (Save вернул бы удалённую).
+func save(tx *gorm.DB, b *models.Batch) error {
+	return tx.Model(&models.Batch{}).Where("id = ?", b.ID).Updates(map[string]any{"state": b.State, "servings": b.Servings,
+		"answered": b.Answered, "cooked_at": b.CookedAt, "thaw_task_id": b.ThawTaskID, "thaw_user_id": b.ThawUserID}).Error
+}
+
 func cancel(tx *gorm.DB, b *models.Batch) error {
 	eat, err := loadMeal(tx, b.OrganizationID, b.EatTaskID)
 	if err != nil {
@@ -540,7 +546,7 @@ func cancel(tx *gorm.DB, b *models.Batch) error {
 		return err
 	}
 	b.State = models.BatchCancelled
-	return tx.Save(b).Error
+	return save(tx, b)
 }
 
 // restore возвращает во вторую еду то, что там стояло.

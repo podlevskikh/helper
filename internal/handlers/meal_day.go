@@ -71,7 +71,7 @@ func (h *AdminHandler) SetTaskServings(c *gin.Context) {
 		}
 	}
 	err := h.db.Transaction(func(tx *gorm.DB) error {
-		if err := shopping.LockLive(tx, task.OrganizationID); err != nil {
+		if err := batches.Lock(tx, task.OrganizationID); err != nil {
 			return err
 		}
 		if err := tx.Model(&models.ScheduleTask{}).Where("id = ?", task.ID).Update("servings", n).Error; err != nil {
@@ -163,7 +163,7 @@ func (h *AdminHandler) SwapTaskRecipe(c *gin.Context) {
 	}
 	uid := currentUserID(c)
 	err := h.db.Transaction(func(tx *gorm.DB) error {
-		if err := shopping.LockLive(tx, task.OrganizationID); err != nil {
+		if err := batches.Lock(tx, task.OrganizationID); err != nil {
 			return err
 		}
 		from, err := beforeReplace(tx, task, input.From)
@@ -235,7 +235,7 @@ func (h *AdminHandler) UndoTaskSwap(c *gin.Context) {
 		return
 	}
 	err := h.db.Transaction(func(tx *gorm.DB) error {
-		if err := shopping.LockLive(tx, task.OrganizationID); err != nil {
+		if err := batches.Lock(tx, task.OrganizationID); err != nil {
 			return err
 		}
 		if _, err := beforeReplace(tx, task, input.RecipeID); err != nil {
