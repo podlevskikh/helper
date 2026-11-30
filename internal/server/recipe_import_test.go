@@ -292,13 +292,16 @@ func TestRecipeImportCSV(t *testing.T) {
 	if e.expect("отмена", w, 200); e.json(w)["deleted"] != 2.0 {
 		t.Fatalf("отмена: %v", e.json(w))
 	}
+	// Пустой шаблон — таблица верная, добавлять нечего.
+	if code, m := send(o, head+"Пример: Плов;Обед;Рис — 70 г;40\n"); code != 200 || m["created"] != 0.0 || fmt.Sprint(m["bad_rows"], m["existing_rows"]) != "[] []" {
+		t.Fatalf("пустой шаблон: %d %v", code, m)
+	}
 	// Файл целиком не подошёл.
 	for what, x := range map[string]struct {
 		body, code string
 		status     int
 	}{
 		"нет столбца":    {"Название;Тип блюда\nСуп;Обед\n", "bad_file", 400},
-		"одни названия":  {head, "bad_file", 400},
 		"51 рецепт":      {head + strings.Repeat("Суп;Обед;Вода — 1 л;\n", 51), "too_many", 413},
 		"большой":        {head + strings.Repeat("я", 110*1024), "too_large", 413},
 		"больше запроса": {head + strings.Repeat("я", 400*1024), "too_large", 413},

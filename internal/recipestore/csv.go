@@ -34,7 +34,7 @@ func ImportCSV(db *gorm.DB, orgID uint, who Actor, data []byte) (*CSVResult, *Er
 		return nil, fail(http.StatusRequestEntityTooLarge, "too_large", "file is too large")
 	}
 	rows, err := recipeimport.ParseCSV(data)
-	if err != nil || len(rows) == 0 {
+	if err != nil {
 		return nil, fail(http.StatusBadRequest, "bad_file", "not a recipe table")
 	}
 	if len(rows) > recipeimport.MaxRecipes {
