@@ -101,8 +101,11 @@ type Invite struct {
 
 // RefreshToken — серверный refresh-токен (хранится хэш) с ротацией и отзывом.
 type RefreshToken struct {
-	ID        uint       `gorm:"primaryKey" json:"id"`
-	UserID    uint       `gorm:"index;not null" json:"user_id"`
+	ID     uint `gorm:"primaryKey" json:"id"`
+	UserID uint `gorm:"index;not null" json:"user_id"`
+	// SessionID — вход: один и тот же у всех сменяющих друг друга токенов. Вход кончился — кончаются и уведомления
+	// на его устройстве (PushDevice.SessionID). Пусто — вход начался до этой версии.
+	SessionID string     `gorm:"type:varchar(32);index;not null;default:''" json:"-"`
 	TokenHash string     `gorm:"uniqueIndex;not null" json:"-"`
 	ExpiresAt time.Time  `json:"expires_at"`
 	RevokedAt *time.Time `json:"revoked_at,omitempty"`
@@ -116,7 +119,9 @@ type PasswordReset struct {
 	TokenHash string     `gorm:"uniqueIndex;not null" json:"-"`
 	ExpiresAt time.Time  `json:"expires_at"`
 	UsedAt    *time.Time `json:"used_at,omitempty"`
-	CreatedAt time.Time  `json:"created_at"`
+	// InviteID — «Забыли пароль?» нажали на экране приглашения: после нового пароля вернёмся к нему. Само не принимает.
+	InviteID  *uint     `json:"-"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // EmailChange — запрос на смену почты для входа. Почта меняется только после перехода по ссылке

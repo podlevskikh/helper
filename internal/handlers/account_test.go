@@ -96,7 +96,7 @@ func TestDeleteMe(t *testing.T) {
 	must(t, db.Create(&list).Error)
 	must(t, db.Create(&models.ShoppingListItem{OrganizationID: orgID, Item: "Молоко", ListID: &list.ID, AddedByUserID: &helper.ID}).Error)
 
-	helperToken, _ := auth.GenerateAccessToken(helper.ID, 0)
+	helperToken, _ := auth.GenerateAccessToken(helper.ID, 0, "")
 
 	t.Run("wrong password", func(t *testing.T) {
 		if w := call("DELETE", "/auth/me", helperToken, map[string]string{"password": "nope"}); w.Code != http.StatusForbidden {

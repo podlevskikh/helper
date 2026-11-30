@@ -355,6 +355,8 @@ try:
     check("INV-17 своё новое имя видно команде", "Smoke Новое имя" in [m.get("name") for m in js or []], f"({s})")
     s, _, _ = call("POST", f"/invites/{inv2.get('token')}/join", {}, tokH)
     expect("INV-10 второй раз по ссылке нельзя", s, 410)
+    s, js, _ = call("GET", f"/invites/{inv2.get('token')}")
+    check("INV-30 ссылка говорит, что с ней, без имён", s == 410 and js == {"error": "invite expired or already used", "code": "invite_used", "reason": "used"}, f"({s} {js})")
     s, js, _ = call("GET", f"/orgs/{orgA}/invites", token=tokA, org=orgA)
     check("INV-15 никого больше не ждём", s == 200 and js == [], f"({s} {js})")
     s, _, _ = call("POST", f"/orgs/{orgA}/leave", {}, tokJ, orgA)
@@ -715,6 +717,11 @@ try:
         print("  · PWD-01 полный сценарий пропущен: нужен --mail-log")
 
     section("Удаление аккаунтов")
+    tokA = created["a"][0]
+    s, js, _ = call("GET", "/auth/me/homes", token=tokA)
+    check("DEL-10 свои дома и люди в них", s == 200 and any(h["org_id"] == orgA and h["members"] >= 1 for h in js["homes"]), f"({s} {js})")
+    s, js, _ = call("DELETE", "/auth/me", {"password": created["a"][1], "homes": []}, tokA)
+    check("DEL-10 без решения про дом ничего не удаляется", s == 409 and js["homes"][0]["org_id"] == orgA, f"({s} {js})")
     s, _, _ = call("DELETE", "/auth/me", {"password": "wrong-pass"}, tokH)
     expect("DEL-03 неверный пароль при удалении", s, 403)
     ownTok = created["a"][0]

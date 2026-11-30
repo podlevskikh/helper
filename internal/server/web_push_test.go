@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -145,12 +146,15 @@ func (r *recordSender) Send(m []notify.Message) ([]notify.Ticket, error) {
 func (r *recordSender) Receipts([]string) (map[string]notify.Receipt, error) { return nil, nil }
 
 type recordWeb struct {
+	mu   sync.Mutex // отправщик зовёт SendWeb из нескольких потоков
 	res  map[string]notify.WebResult
 	seen []string
 	msg  notify.Message
 }
 
 func (r *recordWeb) SendWeb(d models.PushDevice, m notify.Message) (notify.WebResult, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	r.seen = append(r.seen, d.Endpoint)
 	r.msg = m
 	if res := r.res[d.Endpoint]; res != notify.WebSent {
@@ -218,12 +222,13 @@ func TestWebPushDelivery(t *testing.T) {
 		t.Errorf("не отложено: %+v", n) // отложенное не занимает очередь и не задерживает другие дома
 	}
 
-	// Смена пароля завершает входы — браузеры отвязаны, телефоны остаются.
+	// Смена пароля завершает остальные входы — их браузеры отвязаны; устройство этого входа остаётся (NOTIF-20).
+	e.expect("браузер другого входа", e.do(req{method: "POST", path: "/me/devices", token: e.login(o).Token, body: subscription(t, fcm())}), 200)
 	e.expect("телефон", e.do(req{method: "POST", path: "/me/devices", token: o.Token, body: map[string]any{"token": phone, "platform": "ios"}}), 200)
 	e.expect("пароль", e.do(req{method: "POST", path: "/auth/password", token: o.Token, body: map[string]any{"current_password": o.Password, "new_password": "new-pass-12345"}}), 200)
 	var phones int64
 	e.db.Model(&models.PushDevice{}).Where("user_id = ? AND token = ?", o.UserID, phone).Count(&phones)
-	if len(e.webDevices(o.UserID)) != 0 || phones != 1 {
+	if len(e.webDevices(o.UserID)) != 1 || phones != 1 {
 		t.Errorf("после смены пароля: браузеров %d, телефонов %d", len(e.webDevices(o.UserID)), phones)
 	}
 }

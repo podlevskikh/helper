@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -11,17 +12,19 @@ import (
 	"podlevskikh/awesomeProject/internal/models"
 )
 
-// DeleteMe — DELETE /auth/me {password | reauth, successor_id?, delete_home?}: удалить свой аккаунт навсегда
+// DeleteMe — DELETE /auth/me {password | reauth, homes?: [{org_id, successor_id | delete}]}: удалить свой аккаунт навсегда
 // (App Store, Guideline 5.1.1(v)). Пароль (или подтверждение Apple, Google, кодом) спрашиваем ещё раз,
 // чтобы удаление не случилось по ошибке.
 //
-// Основной админ решает, что будет с домом, где есть кто-то ещё:
+// Основной админ решает про каждый свой дом, где есть кто-то ещё (список — GET /auth/me/homes):
 //   - successor_id — передать роль этому админу, дом остаётся;
-//   - delete_home  — удалить дом целиком (у остальных пропадает доступ, аккаунты остаются);
-//   - ни того ни другого — 409 home_decision_required со списком админов, кому можно передать.
+//   - delete       — удалить дом целиком (у остальных пропадает доступ, аккаунты остаются);
+//   - решения про какой-то из домов нет — 409 home_decision_required со списком таких домов, не меняется ничего.
 //
 // Дом, где больше никого нет, удаляется вместе с аккаунтом. Остальные просто уходят из команды:
 // их задачи остаются без исполнителя.
+//
+// Сборки 1–2 шлют одно решение без номера дома (successor_id, delete_home): оно — про открытый у них дом (legacyChoice).
 func (h *AuthHandler) DeleteMe(c *gin.Context) {
 	user, ok := h.currentUser(c)
 	if !ok {
@@ -29,11 +32,17 @@ func (h *AuthHandler) DeleteMe(c *gin.Context) {
 	}
 	var body struct {
 		confirmation
-		SuccessorID uint `json:"successor_id"`
-		DeleteHome  bool `json:"delete_home"`
+		Homes       *[]homeChoice `json:"homes"`
+		SuccessorID uint          `json:"successor_id"`
+		DeleteHome  bool          `json:"delete_home"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil || body.empty() {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "password is required"})
+		return
+	}
+	choices, ok := choicesByHome(body.Homes)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "each home needs exactly one decision", "code": "bad_homes"})
 		return
 	}
 	if !h.confirmed(c, user, body.confirmation) {
@@ -44,19 +53,31 @@ func (h *AuthHandler) DeleteMe(c *gin.Context) {
 		if err := lockHomesOf(tx, user.ID); err != nil {
 			return err
 		}
-		homes, err := homesNeedingDecision(tx, user.ID)
+		if err := lockUser(tx, user.ID); err != nil {
+			return err
+		}
+		// Пока решаем и удаляем, роль человека ни в одном доме не меняется: дом, переданный ему в эту секунду,
+		// удалился бы без всякого решения.
+		if err := lockMembershipsOf(tx, user.ID); err != nil {
+			return err
+		}
+		homes, err := ownedHomes(tx, user.ID)
 		if err != nil {
 			return err
 		}
+		if body.Homes == nil {
+			choices = legacyChoice(c.GetHeader("X-Org-Id"), homes, homeChoice{SuccessorID: body.SuccessorID, Delete: body.DeleteHome})
+		}
 		for _, home := range homes {
+			choice, decided := choices[home.OrgID]
 			switch {
-			case body.DeleteHome:
+			case decided && choice.Delete, !decided && home.Others == 0:
 				// дом удалит DeleteAccount: пользователь в нём всё ещё основной админ
-			case body.SuccessorID != 0 && home.hasAdmin(body.SuccessorID):
-				if err := transferOwnership(tx, home.OrgID, user.ID, body.SuccessorID); err != nil {
+			case decided && home.hasAdmin(choice.SuccessorID):
+				if err := transferOwnership(tx, home.OrgID, user.ID, choice.SuccessorID); err != nil {
 					return err
 				}
-			default:
+			default: // не решили или преемника в доме уже нет
 				pending = append(pending, home.view())
 			}
 		}
@@ -90,11 +111,73 @@ func (h *AuthHandler) DeleteMe(c *gin.Context) {
 
 var errDecisionRequired = errors.New("home decision required")
 
+// homeChoice — что сделать с домом: передать админу или удалить. Ровно одно из двух.
+type homeChoice struct {
+	OrgID       uint `json:"org_id"`
+	SuccessorID uint `json:"successor_id"`
+	Delete      bool `json:"delete"`
+}
+
+// choicesByHome — решения по номеру дома; false — решение не одно: противоречивое, пустое или два на один дом.
+func choicesByHome(list *[]homeChoice) (map[uint]homeChoice, bool) {
+	out := map[uint]homeChoice{}
+	if list == nil {
+		return out, true
+	}
+	for _, ch := range *list {
+		if _, twice := out[ch.OrgID]; twice || ch.OrgID == 0 || ch.Delete == (ch.SuccessorID != 0) {
+			return nil, false
+		}
+		out[ch.OrgID] = ch
+	}
+	return out, true
+}
+
+// legacyChoice — решение старого приложения без номера дома. Оно спрашивало про открытый дом (X-Org-Id) и относится
+// только к нему. Дом не назван — только если он у человека единственный. Нельзя понять — не применяем ни к какому.
+func legacyChoice(orgHeader string, homes []homeDecision, choice homeChoice) map[uint]homeChoice {
+	if !choice.Delete && choice.SuccessorID == 0 {
+		return nil
+	}
+	if choice.Delete {
+		choice.SuccessorID = 0 // прислали оба — раньше дом удалялся; преемник тут ничего не значит
+	}
+	if orgHeader != "" {
+		if id, err := strconv.ParseUint(orgHeader, 10, 64); err == nil {
+			return map[uint]homeChoice{uint(id): choice}
+		}
+		return nil
+	}
+	if len(homes) == 1 {
+		return map[uint]homeChoice{homes[0].OrgID: choice}
+	}
+	return nil
+}
+
+// MyHomes — GET /auth/me/homes: дома, где человек основной админ, — что с ними решать перед удалением аккаунта.
+func (h *AuthHandler) MyHomes(c *gin.Context) {
+	user, ok := h.currentUser(c)
+	if !ok {
+		return
+	}
+	homes, err := ownedHomes(h.db, user.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
+		return
+	}
+	out := make([]gin.H, 0, len(homes))
+	for _, d := range homes {
+		out = append(out, d.view())
+	}
+	c.JSON(http.StatusOK, gin.H{"homes": out})
+}
+
 type homeDecision struct {
 	OrgID   uint
 	OrgName string
 	Admins  []models.Membership
-	Others  int64 // сколько ещё людей в команде
+	Others  int64   // сколько ещё людей в команде
+	People  []gin.H // кто они: имя в команде и почта — как в «Команде дома», которую основной админ и так видит
 	names   map[uint]string
 }
 
@@ -112,36 +195,41 @@ func (d homeDecision) view() gin.H {
 	for _, a := range d.Admins {
 		admins = append(admins, gin.H{"user_id": a.UserID, "name": d.names[a.UserID]})
 	}
-	return gin.H{"org_id": d.OrgID, "org_name": d.OrgName, "admins": admins, "members": d.Others}
+	return gin.H{"org_id": d.OrgID, "org_name": d.OrgName, "admins": admins, "members": d.Others, "people": d.People}
 }
 
-// homesNeedingDecision — дома, где userID основной админ и в команде есть кто-то ещё.
-func homesNeedingDecision(tx *gorm.DB, userID uint) ([]homeDecision, error) {
+// ownedHomes — дома, где userID основной админ: кто в команде кроме него и кому дом можно передать.
+func ownedHomes(tx *gorm.DB, userID uint) ([]homeDecision, error) {
 	var owned []models.Membership
-	if err := tx.Where("user_id = ? AND role = ? AND status = ?", userID, models.RoleOwner, models.MembershipActive).Find(&owned).Error; err != nil {
+	if err := tx.Where("user_id = ? AND role = ? AND status = ?", userID, models.RoleOwner, models.MembershipActive).
+		Order("id").Find(&owned).Error; err != nil {
 		return nil, err
 	}
 	var out []homeDecision
 	for _, o := range owned {
-		d := homeDecision{OrgID: o.OrganizationID, names: map[uint]string{}}
-		active := tx.Model(&models.Membership{}).Where("organization_id = ? AND status = ? AND user_id <> ?", o.OrganizationID, models.MembershipActive, userID)
-		if err := active.Count(&d.Others).Error; err != nil {
+		d := homeDecision{OrgID: o.OrganizationID, People: []gin.H{}, names: map[uint]string{}}
+		var others []models.Membership
+		if err := tx.Where("organization_id = ? AND status = ? AND user_id <> ?", o.OrganizationID, models.MembershipActive, userID).
+			Order("created_at ASC, id").Find(&others).Error; err != nil {
 			return nil, err
 		}
-		if d.Others == 0 {
-			continue
-		}
-		if err := tx.Where("organization_id = ? AND status = ? AND role = ? AND user_id <> ?", o.OrganizationID, models.MembershipActive, models.RoleAdmin, userID).
-			Order("created_at ASC").Find(&d.Admins).Error; err != nil {
-			return nil, err
-		}
-		for _, a := range d.Admins {
+		d.Others = int64(len(others))
+		for _, m := range others {
 			var u models.User
-			tx.First(&u, a.UserID)
-			d.names[a.UserID] = memberView(a, u).Name
+			if err := tx.First(&u, m.UserID).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, err
+			}
+			name := memberView(m, u).Name
+			d.People = append(d.People, gin.H{"user_id": m.UserID, "name": name, "email": u.Email, "role": m.Role})
+			if m.Role == models.RoleAdmin {
+				d.Admins = append(d.Admins, m)
+				d.names[m.UserID] = name
+			}
 		}
 		var org models.Organization
-		tx.First(&org, o.OrganizationID)
+		if err := tx.First(&org, o.OrganizationID).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, err
+		}
 		d.OrgName = org.Name
 		out = append(out, d)
 	}
@@ -156,10 +244,19 @@ func lockHomesOf(tx *gorm.DB, userID uint) error {
 		ORDER BY id FOR NO KEY UPDATE`, userID).Scan(&ids).Error
 }
 
+// lockMembershipsOf — роли и членства человека не меняются до конца транзакции. Звать после lockHomesOf.
+func lockMembershipsOf(tx *gorm.DB, userID uint) error {
+	var ids []uint
+	return tx.Raw("SELECT id FROM memberships WHERE user_id = ? ORDER BY id FOR UPDATE", userID).Scan(&ids).Error
+}
+
 // DeleteAccount удаляет пользователя и всё, что ему принадлежит. Вызывать внутри транзакции.
 // Какие таблицы это касается и что в них остаётся — account_tables_test.go.
 func DeleteAccount(tx *gorm.DB, userID uint) error {
 	if err := lockHomesOf(tx, userID); err != nil {
+		return err
+	}
+	if err := lockUser(tx, userID); err != nil {
 		return err
 	}
 	// Дома, которыми владеет пользователь, удаляются целиком — если в доме нет другого владельца.
@@ -219,6 +316,8 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 			return tx.Model(&models.Membership{}).Where("invited_by = ?", userID).UpdateColumn("invited_by", nil).Error
 		},
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.StaffDayOverride{}).Error },
+		// Входы раньше устройств (sessions.go).
+		func() error { return tx.Where("user_id = ?", userID).Delete(&models.RefreshToken{}).Error },
 		func() error {
 			return tx.Where("notification_id IN (?)", tx.Model(&models.Notification{}).Select("id").Where("user_id = ?", userID)).
 				Delete(&models.PushTicket{}).Error
@@ -233,7 +332,6 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 		func() error {
 			return tx.Where("(invited_by = ? OR role_set_by = ?) AND status = ?", userID, userID, models.InvitePending).Delete(&models.Invite{}).Error
 		},
-		func() error { return tx.Where("user_id = ?", userID).Delete(&models.RefreshToken{}).Error },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.PasswordReset{}).Error },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.EmailChange{}).Error },
 		func() error { return dropOAuth(tx, "user_id = ?", userID) },
