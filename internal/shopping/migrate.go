@@ -80,6 +80,11 @@ func Merge(tx *gorm.DB, org uint) error {
 			return err
 		}
 	}
+	if live.ViewedAt == nil { // общий список новым не бывает (метка сборок 3–5)
+		if err := tx.Model(&models.ShoppingList{}).Where("id = ?", live.ID).UpdateColumn("viewed_at", now).Error; err != nil {
+			return err
+		}
+	}
 	winners := []*models.ShoppingListItem{}
 	merged := 0
 	for _, l := range lists {

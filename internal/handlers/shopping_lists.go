@@ -146,6 +146,11 @@ func (h *HelperHandler) fillLive(c *gin.Context, l *models.ShoppingList) error {
 		return err
 	}
 	l.MenuFrom, l.MenuTo = "", ""
+	// Общий список новым не бывает: без этого у сборок 3–5 не гаснет метка «новый список».
+	if l.ViewedAt == nil {
+		at := l.CreatedAt
+		l.ViewedAt = &at
+	}
 	for i := range items {
 		it := &items[i]
 		for _, src := range menu.DecodeSources(it.Sources) {

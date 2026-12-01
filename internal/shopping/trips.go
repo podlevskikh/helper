@@ -335,13 +335,16 @@ func Expire(db *gorm.DB, org uint) ([]Finished, error) {
 // записать черновик или пункт в уже слитый список.
 func Stale(db *gorm.DB) (expire, drafts []uint) {
 	old := clock.Now().Add(-TripIdle)
+	// Дом мог удалить прежний сервер, который этих таблиц не знает: остатки уберёт уборка (retention.go), не мы.
 	db.Raw(`SELECT DISTINCT organization_id FROM (
 		SELECT organization_id FROM shopping_trips WHERE last_seen_at <= ?
 		UNION ALL
 		SELECT i.organization_id FROM shopping_list_items i JOIN shopping_lists l ON l.id = i.list_id AND l.status = 'open'
-		WHERE i.purchased AND COALESCE(i.purchased_at, i.updated_at) <= ?) x ORDER BY 1`, old, old).Scan(&expire)
-	db.Raw(`SELECT DISTINCT organization_id FROM shopping_lists l WHERE status = 'draft'
-		OR (status = 'merged' AND EXISTS (SELECT 1 FROM shopping_list_items i WHERE i.list_id = l.id)) ORDER BY 1`).Scan(&drafts)
+		WHERE i.purchased AND COALESCE(i.purchased_at, i.updated_at) <= ?) x
+		WHERE organization_id IN (SELECT id FROM organizations) ORDER BY 1`, old, old).Scan(&expire)
+	db.Raw(`SELECT DISTINCT organization_id FROM shopping_lists l WHERE (status = 'draft'
+		OR (status = 'merged' AND EXISTS (SELECT 1 FROM shopping_list_items i WHERE i.list_id = l.id)))
+		AND organization_id IN (SELECT id FROM organizations) ORDER BY 1`).Scan(&drafts)
 	return expire, drafts
 }
 
