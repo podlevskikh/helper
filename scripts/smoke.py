@@ -137,6 +137,11 @@ check("PUB-02 /en → /en/", s == 301 and h.get("Location") == "/en/", f"({s} {h
 for path in ["/site/mascot.png", "/site/illustration.jpg", "/site/og.jpg", "/site/og-en.jpg"]:
     s, _, h = call("GET", path)
     check(f"PUB-02 картинка {path}", s == 200 and (h.get("Content-Type") or "").startswith("image/"), f"({s} {h.get('Content-Type')})")
+# LANG-22: английский первый в переключателе и в языках страницы
+for path in ["/", "/en/"]:
+    s, html, _ = page(path)
+    check(f"LANG-22 {path} — английский первый", re.findall(r'hreflang="([a-z-]+)"', html)[:3] == ["en", "ru", "x-default"]
+          and 0 < html.find(">EN</") < html.find(">RU</"), f"({s})")
 # PUB-12: поиск — разметка лендинга; экраны приложения закрыты от индексации, документы — нет
 for path in ["/", "/en/"]:
     s, html, h = page(path)
@@ -185,7 +190,7 @@ s, html, _ = page("/app/")
 check("PUB-08 /app/ — заголовок вкладки Helper's Day", s == 200
       and re.search(r"<title[^>]*>Helper(?:'|&#x27;|&#39;|&apos;)s Day</title>", html) is not None, f"({s})")
 # LEGAL-04: документы — страница на каждый из 10 языков; адрес без языка ведёт на ?lang=, язык браузера, английский.
-LEGAL_LANGS = ["en", "es", "fil", "id", "el", "uk", "ru", "ne", "si", "ar"]
+LEGAL_LANGS = ["en", "es", "ar", "id", "ru", "fil", "uk", "ne", "si", "el"]  # порядок как в LOCALES фронта (LANG-22)
 for doc in ["privacy", "terms", "support"]:
     bad = []
     for l in LEGAL_LANGS:
@@ -195,6 +200,9 @@ for doc in ["privacy", "terms", "support"]:
         if s != 200 or any(w not in html for w in want) or html.count('rel="alternate"') != 11 or "{{" in html or "Helper Day" in html \
                 or re.search(r'mailto:[^"]*\.(?=")', html):
             bad.append(l)
+        if re.findall(r'<link rel="alternate" hreflang="([a-z-]+)"', html) != LEGAL_LANGS + ["x-default"] \
+                or re.findall(r'<li><a id="([a-z]+)"', html) != LEGAL_LANGS:
+            bad.append(f"{l}: порядок языков")
     check(f"LEGAL-04 /app/{doc} на {len(LEGAL_LANGS)} языках", not bad, f"({bad})")
     for q, accept, want in [("", "el-GR,el;q=0.9", "el"), ("?lang=ar", "ru", "ar"), ("", "de", "en"), ("", None, "en")]:
         s, _, h = call("GET", f"/app/{doc}{q}", headers={"Accept-Language": accept} if accept else None)

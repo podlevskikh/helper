@@ -190,3 +190,62 @@ func TestLandingDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// LANG-22: на сайте английский первый, остальные языки в порядке LOCALES фронта: переключатель, hreflang, карта сайта, 404.
+func TestSiteLanguageOrder(t *testing.T) {
+	t.Chdir("../..")
+	r := NewRouter(Deps{})
+	get := func(path, accept string) string {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("Accept", accept)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w.Body.String()
+	}
+	hreflang := regexp.MustCompile(`hreflang="([a-z-]+)"`)
+	langs := func(s string) string {
+		out := []string{}
+		for _, m := range hreflang.FindAllStringSubmatch(s, -1) {
+			out = append(out, m[1])
+		}
+		return strings.Join(out, " ")
+	}
+	for _, p := range []string{"/", "/en/"} {
+		body := get(p, "text/html")
+		if got := langs(body); got != "en ru x-default" {
+			t.Errorf("%s: hreflang %q", p, got)
+		}
+		en, ru := strings.Index(body, ">EN</"), strings.Index(body, ">RU</")
+		if en < 0 || ru < en || !strings.Contains(body, `"inLanguage": ["en", "ru"]`) {
+			t.Errorf("%s: английский не первый (EN %d, RU %d)", p, en, ru)
+		}
+	}
+
+	const all = "en es ar id ru fil uk ne si el"
+	locs := []string{}
+	for _, u := range strings.Split(get("/sitemap.xml", "*/*"), "<url>")[1:] {
+		loc := strings.TrimPrefix(regexp.MustCompile(`<loc>(.*?)</loc>`).FindStringSubmatch(u)[1], "https://www.helperday.app")
+		locs = append(locs, loc)
+		want := all + " x-default"
+		if !strings.HasPrefix(loc, "/app/") {
+			want = "en ru x-default"
+		}
+		if got := langs(u); got != want {
+			t.Errorf("sitemap %s: языки %q", loc, got)
+		}
+	}
+	want := []string{"/en/", "/"}
+	for _, doc := range []string{"privacy", "terms", "support"} {
+		for _, l := range strings.Fields(all) {
+			want = append(want, "/app/"+doc+"/"+l)
+		}
+	}
+	if strings.Join(locs, " ") != strings.Join(want, " ") {
+		t.Errorf("sitemap: порядок страниц %v", locs)
+	}
+
+	body := get("/no-such-page", "text/html")
+	if en, ru := strings.Index(body, "This page"), strings.Index(body, "Такой страницы нет</"); en < 0 || ru < en || !strings.Contains(body, `<html lang="en">`) {
+		t.Errorf("404: английский не первый")
+	}
+}
