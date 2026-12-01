@@ -479,6 +479,19 @@ func PickRecipe(db *gorm.DB, r models.Routine, d models.RoutineDish, date time.T
 	return &chosen
 }
 
+// Unpin снимает «составили руками» с будущих несделанных дней регулярной задачи; swaps — и замены блюд.
+// Перед удалением и паузой: задача уходит вся, а не остаётся в поставленных руками днях.
+func Unpin(db *gorm.DB, orgID, routineID uint, swaps bool) error {
+	future := func() *gorm.DB {
+		return db.Model(&models.ScheduleTask{}).Select("schedule_tasks.id").Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
+			Where("schedule_tasks.routine_id = ? AND schedule_tasks.completed = ? AND ds.date >= ?", routineID, false, clock.OrgToday(db, orgID))
+	}
+	if err := db.Where("task_id IN (?)", future()).Delete(&models.MealPin{}).Error; err != nil || !swaps {
+		return err
+	}
+	return db.Where("task_id IN (?)", future()).Delete(&models.MealSwap{}).Error
+}
+
 // ClearFuture убирает будущие невыполненные задачи регулярной задачи (с сегодняшнего дня дома),
 // кроме тех, что поправили на день (порции, замена блюда). Нужно после правки, паузы и удаления.
 func ClearFuture(db *gorm.DB, orgID, routineID uint) error {
@@ -537,6 +550,7 @@ var stashTables = []struct{ table, key string }{
 	{"meal_recipes", "schedule_task_id"},
 	{"task_dishes", "task_id"},
 	{"meal_swaps", "task_id"},
+	{"meal_pins", "task_id"},
 }
 
 // Stash убирает невыполненные задачи регулярной из дня («не делать», перенос) и возвращает их слепок:

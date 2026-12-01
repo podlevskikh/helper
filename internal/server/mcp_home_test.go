@@ -537,3 +537,140 @@ func TestMCPInternalCall(t *testing.T) {
 		x.expect("подделка "+h, w, 401)
 	}
 }
+
+// SEC-44: находки независимой проверки 01.12.2026.
+func TestMCPHomeReview(t *testing.T) {
+	x := newMCPHome(t, "mcpReview", "tasks", "kitchen", "team")
+	all := []int{1, 2, 3, 4, 5, 6, 7}
+	// Регулярная задача «ребёнок» видна и убирается на день.
+	kid := x.ok("create_routine", map[string]any{"request_id": "k", "kind": "kid", "title": "Купание", "weekdays": all, "person_id": x.h.UserID, "time_mode": "any"})
+	if x.find(x.day(1), "Купание") == nil {
+		t.Fatal("регулярной «ребёнок» нет в дне")
+	}
+	x.ok("skip_routine_day", map[string]any{"routine_id": kid["id"], "date": x.day(1)})
+
+	// Поставленное руками: другой человек, пауза и удаление регулярной задачи его не оставляют.
+	dt := x.dishType(x.o, "Обед")
+	var ids []uint
+	for _, n := range []string{"А", "Б", "В"} {
+		w := x.do(req{method: "POST", path: "/admin/api/recipes", token: x.o.Token, org: x.o.Org, body: map[string]any{"name": n, "ingredients": "Соль", "servings": 1, "dish_type_id": dt}})
+		x.expect("рецепт", w, 201)
+		ids = append(ids, uint(x.json(w)["id"].(float64)))
+	}
+	food := x.ok("create_routine", map[string]any{"request_id": "f", "kind": "food", "title": "Обед", "weekdays": all, "person_id": x.h.UserID, "time_mode": "exact", "times": []string{"23:30"},
+		"dishes": []map[string]any{{"dish_type_id": dt, "servings": 2}}})
+	meal := func(n int) map[string]any {
+		for _, r := range x.ok("get_menu", map[string]any{"from": x.day(n), "days": 1})["meals"].([]any) {
+			return r.(map[string]any)
+		}
+		return nil
+	}
+	set := func(n int, r ...uint) {
+		t.Helper()
+		m := meal(n)
+		if res := x.ok("set_menu", map[string]any{"meals": []any{map[string]any{"task_id": m["task_id"], "version": m["version"], "recipe_ids": r}}}); strings.Contains(str(res), "failed") {
+			t.Fatalf("меню: %v", res)
+		}
+	}
+	set(1, ids[0], ids[1])
+	m := meal(2)
+	x.ok("set_servings", map[string]any{"task_id": m["task_id"], "version": m["version"], "servings": 7})
+	routine := func() map[string]any {
+		for _, r := range x.ok("list_routines", nil)["routines"].([]any) {
+			if v := r.(map[string]any); v["id"] == food["id"] {
+				return v
+			}
+		}
+		return nil
+	}
+	x.confirm("update_routine", map[string]any{"id": food["id"], "version": routine()["version"], "person_id": x.h2.UserID})
+	for n := 1; n < 4; n++ {
+		if p := x.find(x.day(n), "Обед")["person"].(map[string]any); p["id"] != float64(x.h2.UserID) {
+			t.Fatalf("день %d остался на прежнем человеке: %v", n, p)
+		}
+	}
+	// «Как обычно» отпускает день.
+	var pins int64
+	m = meal(2)
+	x.ok("set_servings", map[string]any{"task_id": m["task_id"], "version": m["version"], "servings": 0})
+	if x.db.Model(&models.MealPin{}).Where("task_id = ?", m["task_id"]).Count(&pins); pins != 0 {
+		t.Fatal("«как обычно» день не отпустило")
+	}
+	// Туда и обратно: «Вернуть» предлагать нечего, блюдо на месте.
+	set(1, ids[2], ids[1])
+	set(1, ids[0], ids[1])
+	m = meal(1)
+	if s := str(m["dishes"]); strings.Contains(s, "instead_of") || !strings.Contains(s, `"А"`) || !strings.Contains(s, `"Б"`) {
+		t.Fatalf("туда и обратно: %s", s)
+	}
+	x.fail("no_swap", "undo_swap", map[string]any{"task_id": m["task_id"], "version": m["version"], "recipe_id": ids[0]})
+	// «Не делать» и передумали: меню руками вернулось вместе с пометкой.
+	x.dayOff(x.h2, 1)
+	x.ok("decide_day_off", map[string]any{"routine_id": food["id"], "date": x.day(1), "action": "skip"})
+	x.ok("decide_day_off", map[string]any{"routine_id": food["id"], "date": x.day(1), "action": "me"})
+	if x.db.Model(&models.MealPin{}).Where("task_id = ? AND dishes", m["task_id"]).Count(&pins); pins != 1 {
+		t.Fatal("пометка «руками» не вернулась")
+	}
+	x.confirm("update_routine", map[string]any{"id": food["id"], "version": routine()["version"], "active": false})
+	for n := 1; n < 4; n++ {
+		if x.find(x.day(n), "Обед") != nil {
+			t.Fatalf("пауза: обед дня %d остался", n)
+		}
+	}
+	x.confirm("update_routine", map[string]any{"id": food["id"], "version": routine()["version"], "active": true})
+	set(2, ids[2], ids[1])
+	x.confirm("delete_routine", map[string]any{"id": food["id"], "version": routine()["version"]})
+	for n := 0; n < 7; n++ {
+		if x.find(x.day(n), "Обед") != nil {
+			t.Fatalf("удалили: обед дня %d остался", n)
+		}
+	}
+
+	// Обстоятельства сменились между шагами — предупреждаем заново.
+	four := []map[string]any{}
+	for i := 0; i < 4; i++ {
+		four = append(four, map[string]any{"title": fmt.Sprint("Дело ", i), "date": x.day(3), "person_id": x.h.UserID})
+	}
+	a := map[string]any{"request_id": "four", "tasks": four}
+	first := x.ok("create_tasks", a)
+	x.dayOff(x.h, 3)
+	a["confirm_token"] = first["confirm_token"]
+	x.fail("confirmation_expired", "create_tasks", a)
+
+	// Отгул с оплатой и заметкой ИИ не трогает; повтор — «уже есть»; второй такой же отпуск — тоже.
+	x.expect("отгул с заметкой", x.do(req{method: "POST", path: fmt.Sprintf("/orgs/%d/members/%d/day-overrides", x.o.Org, x.h.UserID), token: x.o.Token, org: x.o.Org,
+		body: map[string]any{"kind": "day_off", "start_date": x.day(5), "note": "к врачу", "paid": true}}), 201)
+	x.fail("only_in_app", "set_day_off", map[string]any{"person_id": x.h.UserID, "date": x.day(5), "works": true})
+	x.fail("already_there", "set_day_off", map[string]any{"person_id": x.h.UserID, "date": x.day(5)})
+	var o models.StaffDayOverride
+	x.db.Where("user_id = ? AND start_date = ?", x.h.UserID, x.day(5)).First(&o)
+	if o.Note != "к врачу" || o.Paid == nil || !*o.Paid {
+		t.Fatalf("оплата и заметка: %+v", o)
+	}
+	x.confirm("set_vacation", map[string]any{"person_id": x.h.UserID, "from": x.day(20), "to": x.day(25)})
+	x.fail("already_there", "set_vacation", map[string]any{"person_id": x.h.UserID, "from": x.day(21), "to": x.day(23)})
+
+	// Имени нет — не показываем начало почты.
+	x.db.Model(&models.User{}).Where("id = ?", x.h.UserID).Update("name", "")
+	x.db.Model(&models.Membership{}).Where("user_id = ?", x.h.UserID).Update("display_name", "")
+	local := strings.Split(x.h.Email, "@")[0]
+	for _, c := range []struct {
+		name string
+		args map[string]any
+	}{{"list_people", nil}, {"list_routines", nil}, {"get_day", map[string]any{"date": x.day(3)}}, {"get_day_off", map[string]any{"date": x.day(3)}}} {
+		if s := str(x.ok(c.name, c.args)); strings.Contains(s, local) {
+			t.Fatalf("%s: начало почты вместо имени: %s", c.name, s)
+		}
+	}
+	// Читая, ИИ не собирает прошедшие и далёкие дни.
+	var before, after int64
+	x.db.Model(&models.ScheduleTask{}).Where("organization_id = ?", x.o.Org).Count(&before)
+	for _, n := range []int{-1, -5, 20, 40} {
+		x.ok("get_day", map[string]any{"date": x.day(n)})
+	}
+	if x.db.Model(&models.ScheduleTask{}).Where("organization_id = ?", x.o.Org).Count(&after); after != before {
+		t.Fatalf("чтение создало задачи: %d → %d", before, after)
+	}
+	x.fail("bad_input", "create_tasks", map[string]any{"request_id": "nul", "tasks": []map[string]any{{"title": "Первая"}, {"title": "a\x00b"}}})
+	x.fail("bad_input", "create_tasks", map[string]any{"request_id": "nul", "tasks": []map[string]any{{"title": "a\x00b", "date": x.day(2)}}})
+}

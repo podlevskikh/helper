@@ -115,6 +115,8 @@ func (s *srv) meal(w *who, id uint, version string) (*models.ScheduleTask, time.
 	models.FillMealInfo(s.db, list)
 	*t = list[0]
 	switch {
+	case d.After(s.lastMenuDay(w)):
+		return nil, d, &toolError{Code: "too_far", Message: "The menu can be changed only for the next 7 days."}
 	case d.Before(s.today(w)):
 		return nil, d, &toolError{Code: "past_date", Message: "This day has passed, its menu can't be changed."}
 	case t.Completed:
@@ -125,6 +127,8 @@ func (s *srv) meal(w *who, id uint, version string) (*models.ScheduleTask, time.
 	}
 	return t, d, nil
 }
+
+func (s *srv) lastMenuDay(w *who) time.Time { return s.today(w).AddDate(0, 0, routines.Days-1) }
 
 func (s *srv) mealNow(w *who, id uint, date string) *mcp.CallToolResult {
 	var t models.ScheduleTask
@@ -216,7 +220,11 @@ func (s *srv) addMenuTools(reg *registry) {
 			if e != nil {
 				return ref(e)
 			}
-			s.pin(w, t.ID) // порции на день держатся и после правки «Распорядка»
+			if in.Servings > 0 {
+				s.pin(w, t.ID, false) // порции на день держатся и после правки «Распорядка»
+			} else { // «как обычно» — держать больше нечего
+				s.db.Where("task_id = ? AND dishes = ?", t.ID, false).Delete(&models.MealPin{})
+			}
 			return s.mealNow(w, t.ID, d.Format(dateFmt))
 		})
 
@@ -256,16 +264,30 @@ func (s *srv) addMenuTools(reg *registry) {
 }
 
 func (s *srv) swap(w *who, taskID, from, to uint) *toolError {
-	return s.call(w, "POST", fmt.Sprintf("/admin/api/tasks/%d/swap", taskID), map[string]any{"from_recipe_id": from, "to_recipe_id": to}, nil)
+	if e := s.call(w, "POST", fmt.Sprintf("/admin/api/tasks/%d/swap", taskID), map[string]any{"from_recipe_id": from, "to_recipe_id": to}, nil); e != nil {
+		return e
+	}
+	// Вернули исходное блюдо обычной заменой — возвращать больше нечего (иначе «Вернуть» убрало бы его).
+	s.db.Where("organization_id = ? AND task_id = ? AND original_recipe_id = current_recipe_id", w.orgID, taskID).Delete(&models.MealSwap{})
+	return nil
 }
 
 // pin — день приёма пищи составлен руками: пересборка дней его не трогает.
-func (s *srv) pin(w *who, taskID uint) {
-	s.db.Clauses(clause.OnConflict{DoNothing: true}).Create(&models.MealPin{OrganizationID: w.orgID, TaskID: taskID})
+func (s *srv) pin(w *who, taskID uint, dishes bool) {
+	_ = pinTx(s.db, w.orgID, taskID, dishes)
+}
+
+func pinTx(tx *gorm.DB, orgID, taskID uint, dishes bool) error {
+	on := clause.OnConflict{DoNothing: true}
+	if dishes {
+		on = clause.OnConflict{Columns: []clause.Column{{Name: "task_id"}}, DoUpdates: clause.Assignments(map[string]any{"dishes": true})}
+	}
+	return tx.Clauses(on).Create(&models.MealPin{OrganizationID: orgID, TaskID: taskID, Dishes: dishes}).Error
 }
 
 type mealChange struct {
 	task         *models.ScheduleTask
+	version      string
 	date         string
 	swaps        [][2]uint
 	add, remove  []uint
@@ -277,7 +299,6 @@ func (s *srv) setMenu(w *who, in setMenuInput) *mcp.CallToolResult {
 	if len(in.Meals) < 1 || len(in.Meals) > maxMenuMeals {
 		return bad("meals: 1 to 21")
 	}
-	last := s.today(w).AddDate(0, 0, routines.Days-1)
 	seen := map[uint]bool{}
 	changes := []mealChange{}
 	for _, x := range in.Meals {
@@ -289,9 +310,6 @@ func (s *srv) setMenu(w *who, in setMenuInput) *mcp.CallToolResult {
 		if e != nil {
 			return ref(e)
 		}
-		if d.After(last) {
-			return errResult(toolError{Code: "too_far", Message: "The menu can be set only for the next 7 days."})
-		}
 		if len(x.RecipeIDs) > models.MaxRoutineDishes {
 			return errResult(toolError{Code: "too_many_dishes", Message: "A meal has up to 5 dishes."})
 		}
@@ -299,7 +317,7 @@ func (s *srv) setMenu(w *who, in setMenuInput) *mcp.CallToolResult {
 		if e != nil {
 			return ref(e)
 		}
-		c := mealChange{task: t, date: d.Format(dateFmt), final: x.RecipeIDs, before: []string{}, want: []string{}}
+		c := mealChange{task: t, version: x.Version, date: d.Format(dateFmt), final: x.RecipeIDs, before: []string{}, want: []string{}}
 		have, want := map[uint]bool{}, map[uint]bool{}
 		for _, r := range menu.TaskRecipes(*t) {
 			have[r.ID] = true
@@ -347,13 +365,17 @@ func (s *srv) setMenu(w *who, in setMenuInput) *mcp.CallToolResult {
 }
 
 func (s *srv) applyMeal(w *who, c mealChange) *toolError {
+	// Пока шла очередь (и предыдущие приёмы пищи), этот могли отметить или поправить.
+	if _, _, e := s.meal(w, c.task.ID, c.version); e != nil {
+		return e
+	}
 	for _, x := range c.swaps {
 		if e := s.swap(w, c.task.ID, x[0], x[1]); e != nil {
 			return e
 		}
 	}
 	if len(c.swaps) > 0 {
-		s.pin(w, c.task.ID)
+		s.pin(w, c.task.ID, true)
 	}
 	if len(c.add) == 0 && len(c.remove) == 0 {
 		return nil
@@ -396,7 +418,15 @@ func (s *srv) applyMeal(w *who, c mealChange) *toolError {
 			}
 			for _, id := range c.add {
 				id := id
-				free := -1
+				free, there := -1, false
+				for i := range places {
+					if places[i].RecipeID != nil && *places[i].RecipeID == id {
+						there = true
+					}
+				}
+				if there {
+					continue
+				}
 				for i := range places {
 					if places[i].RecipeID == nil {
 						free = i
@@ -417,7 +447,7 @@ func (s *srv) applyMeal(w *who, c mealChange) *toolError {
 				next++
 			}
 		}
-		return tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&models.MealPin{OrganizationID: w.orgID, TaskID: t.ID}).Error
+		return pinTx(tx, w.orgID, t.ID, true)
 	})
 	if err != nil {
 		return &toolError{Code: "server_error", Message: "Something went wrong, check the meal.", Retry: true}

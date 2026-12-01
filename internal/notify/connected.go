@@ -11,14 +11,14 @@ import (
 // KindAppConnected — основному админу: другой админ подключил к дому ИИ-приложение. Не выключается, канал «Команда».
 const KindAppConnected Kind = "app_connected"
 
-// AppConnected — к дому подключили ИИ-приложение.
-func AppConnected(db *gorm.DB, orgID, userID, grantID uint, app string) {
+// AppConnected — к дому подключили ИИ-приложение или разрешили ему больше (rights — новый набор: об одном наборе — один раз).
+func AppConnected(db *gorm.DB, orgID, userID, grantID uint, app, rights string) {
 	for _, m := range activeMembers(db, orgID, models.RoleOwner) {
 		if m.UserID == userID {
 			continue
 		}
 		Enqueue(db, Item{OrgID: orgID, UserID: m.UserID, Kind: KindAppConnected,
-			DedupKey: fmt.Sprintf("app-connected:%d:%d", grantID, m.UserID),
+			DedupKey: fmt.Sprintf("app-connected:%d:%d:%s", grantID, m.UserID, rights),
 			Params:   Params{Name: MemberName(db, orgID, userID), Title: app}, URL: "/members"})
 	}
 }

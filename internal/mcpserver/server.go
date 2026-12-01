@@ -6,6 +6,7 @@ package mcpserver
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -35,6 +36,8 @@ type srv struct {
 	api      http.Handler
 	limits   *limits
 	confirms *confirms
+
+	homes [64]sync.Mutex // очередь изменений дома
 
 	mu      sync.Mutex
 	servers map[string]*mcp.Server // по набору прав; наборов конечное число
@@ -133,6 +136,9 @@ func (s *srv) serverFor(rights []string) *mcp.Server {
 			call, ok := req.(*mcp.CallToolRequest)
 			if !ok || call.Params == nil {
 				return next(ctx, method, req)
+			}
+			if bytes.Contains(call.Params.Arguments, []byte(`\u0000`)) {
+				return errResult(toolError{Code: "bad_input", Message: "Wrong characters in the text."}), nil
 			}
 			if needs, hidden := closed[call.Params.Name]; hidden {
 				if offered := offeredOf(needs); len(offered) > 0 {
@@ -378,6 +384,11 @@ func tool[In any](reg *registry, need []string, t *mcp.Tool, fn func(w *who, in 
 		}
 		if wait, ok := s.limits.take(w.grantID, time.Now(), ls...); !ok {
 			return errResult(toolError{Code: "rate_limited", Message: "Too many requests from this app, try later.", Retry: true, Seconds: seconds(wait)}), nil, nil
+		}
+		if !reads { // изменения одного дома — по очереди: два одинаковых запроса сразу не задвоят
+			l := &s.homes[w.orgID%uint(len(s.homes))]
+			l.Lock()
+			defer l.Unlock()
 		}
 		return fn(w, in), nil, nil
 	})

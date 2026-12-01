@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -12,7 +13,6 @@ import (
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
-	"podlevskikh/awesomeProject/internal/notify"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"gorm.io/gorm/clause"
@@ -186,8 +186,43 @@ func (s *srv) members(w *who) []models.Membership {
 	return ms
 }
 
+// person — имя в команде, иначе из аккаунта. Имени нет — номер: начало почты, как делает приложение, сюда не отдаём.
 func (s *srv) person(w *who, id uint) person {
-	return person{ID: id, Name: notify.MemberName(s.db, w.orgID, id)}
+	var m models.Membership
+	if s.db.Select("display_name").Where("user_id = ? AND organization_id = ?", id, w.orgID).Limit(1).Find(&m); strings.TrimSpace(m.DisplayName) != "" {
+		return person{ID: id, Name: strings.TrimSpace(m.DisplayName)}
+	}
+	var u models.User
+	s.db.Select("name").Where("id = ?", id).Limit(1).Find(&u)
+	if n := strings.TrimSpace(u.Name); n != "" {
+		return person{ID: id, Name: n}
+	}
+	return person{ID: id, Name: fmt.Sprintf("#%d", id)}
+}
+
+// renamePeople — в готовом ответе приложения имена заменить на те, что отдаёт person.
+func (s *srv) renamePeople(w *who, v any) {
+	switch x := v.(type) {
+	case []any:
+		for _, y := range x {
+			s.renamePeople(w, y)
+		}
+	case map[string]any:
+		for _, y := range x {
+			s.renamePeople(w, y)
+		}
+		for idKey, nameKey := range map[string]string{"assignee_id": "assignee", "owner_id": "owner", "from_user_id": "from_name"} {
+			id, ok := x[idKey].(float64)
+			if _, has := x[nameKey].(string); ok && has {
+				x[nameKey] = s.person(w, uint(id)).Name
+			}
+		}
+		if id, ok := x["id"].(float64); ok && len(x) == 2 {
+			if _, has := x["name"].(string); has {
+				x["name"] = s.person(w, uint(id)).Name
+			}
+		}
+	}
 }
 
 func ref(e *toolError) *mcp.CallToolResult { return errResult(*e) }

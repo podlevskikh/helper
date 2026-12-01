@@ -215,8 +215,15 @@ func (h *AdminHandler) loadRoutine(c *gin.Context) (*models.Routine, bool) {
 // refreshRoutine — после правки: будущие невыполненные задачи — заново по новым правилам.
 func (h *AdminHandler) refreshRoutine(orgID, routineID uint) {
 	routines.DropStash(h.db, routineID)
+	var active int64
+	if h.db.Model(&models.Routine{}).Where("id = ? AND active = ?", routineID, true).Count(&active); active == 0 {
+		_ = routines.Unpin(h.db, orgID, routineID, false) // пауза: поставленные руками дни тоже уходят
+	}
 	_ = routines.ClearFuture(h.db, orgID, routineID)
 	routines.EnsureDays(h.db, orgID, routines.Days)
+	// Дни, поправленные руками, не пересобираются, но делает их тот, кто назначен теперь.
+	today := clock.OrgToday(h.db, orgID)
+	routines.Reassign(h.db, orgID, today, today.AddDate(0, 0, routines.Days))
 }
 
 func saveParts(tx *gorm.DB, id uint, dishes []models.RoutineDish, items []models.RoutineChecklistItem) error {
@@ -350,6 +357,7 @@ func (h *AdminHandler) DeleteRoutine(c *gin.Context) {
 	if !ok {
 		return
 	}
+	_ = routines.Unpin(h.db, r.OrganizationID, r.ID, false)
 	_ = routines.ClearFuture(h.db, r.OrganizationID, r.ID)
 	err := h.db.Transaction(func(tx *gorm.DB) error {
 		for _, m := range []any{&models.RoutineDish{}, &models.RoutineChecklistItem{}, &models.RoutineSkip{}, &models.RoutineDayDecision{}} {

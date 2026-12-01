@@ -20,8 +20,9 @@ var (
 	limitReads    = limit{"read", 60, time.Minute}
 	limitWrites   = []limit{{"write", 30, 10 * time.Minute}, {"write-day", 200, 24 * time.Hour}}
 	// Необратимое и то, что двигает дела людей, — ещё и по счёту в сутки.
-	limitDeletes = limit{"delete-day", 10, 24 * time.Hour}
-	limitTeam    = limit{"team-day", 20, 24 * time.Hour}
+	limitDeletes   = limit{"delete-day", 10, 24 * time.Hour}
+	limitTasksGone = limit{"tasks-gone-day", 50, 24 * time.Hour}
+	limitTeam      = limit{"team-day", 20, 24 * time.Hour}
 )
 
 type bucket struct {

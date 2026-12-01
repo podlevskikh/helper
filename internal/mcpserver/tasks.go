@@ -15,6 +15,7 @@ import (
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/oauth"
+	"podlevskikh/awesomeProject/internal/routines"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"gorm.io/gorm"
@@ -79,7 +80,8 @@ func taskKind(t models.ScheduleTask) string {
 }
 
 // hiddenTask — чего право «Задачи» не показывает: старые записи об уходе за ребёнком.
-func hiddenTask(t models.ScheduleTask) bool { return t.TaskType == "childcare" }
+// Регулярные задачи вида «ребёнок» — обычные задачи «Распорядка», их видно.
+func hiddenTask(t models.ScheduleTask) bool { return t.TaskType == "childcare" && t.RoutineID == nil }
 
 func (s *srv) taskView(w *who, t models.ScheduleTask, date string) taskView {
 	v := taskView{ID: t.ID, Kind: taskKind(t), Date: date, Title: t.Title, Comment: t.Description, Time: t.Time, EndTime: t.EndTime,
@@ -92,7 +94,8 @@ func (s *srv) taskView(w *who, t models.ScheduleTask, date string) taskView {
 		v.Person = &p
 	}
 	if t.UsualUserID != 0 {
-		v.Usually = &person{ID: t.UsualUserID, Name: t.UsualName}
+		p := s.person(w, t.UsualUserID)
+		v.Usually = &p
 	}
 	if t.Checklist != "" {
 		var items []models.ChecklistEntry
@@ -109,7 +112,19 @@ func (s *srv) taskView(w *who, t models.ScheduleTask, date string) taskView {
 }
 
 // dayTasks — день так, как его видит приложение (с регулярными задачами).
+// Прошедшие дни и дни дальше недели — только то, что уже есть: читая, ИИ не собирает дни задним числом и на месяцы вперёд.
 func (s *srv) dayTasks(w *who, d time.Time) ([]models.ScheduleTask, *toolError) {
+	if today := s.today(w); d.Before(today) || d.After(today.AddDate(0, 0, routines.Days)) {
+		var out []models.ScheduleTask
+		if s.db.Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
+			Where("schedule_tasks.organization_id = ? AND ds.organization_id = ? AND ds.date = ?", w.orgID, w.orgID, d).
+			Where("(schedule_tasks.task_type <> 'childcare' OR schedule_tasks.routine_id IS NOT NULL)").
+			Preload("Recipes").Preload("Recipe").Order("schedule_tasks.id").Find(&out).Error != nil {
+			return nil, &toolError{Code: "server_error", Message: "Something went wrong, try later.", Retry: true}
+		}
+		models.FillMealInfo(s.db, out)
+		return out, nil
+	}
 	var day struct {
 		Tasks []models.ScheduleTask `json:"tasks"`
 	}
@@ -362,7 +377,7 @@ func (s *srv) addTaskTools(reg *registry) {
 			out := []map[string]any{}
 			for _, m := range s.members(w) {
 				reason, holiday := s.rests(w, &m, d)
-				v := map[string]any{"id": m.UserID, "name": notify.MemberName(s.db, w.orgID, m.UserID), "role": m.Role, "works": reason == "", "me": m.UserID == w.userID}
+				v := map[string]any{"id": m.UserID, "name": s.person(w, m.UserID).Name, "role": m.Role, "works": reason == "", "me": m.UserID == w.userID}
 				if reason != "" {
 					v["off_because"] = reason
 				}
@@ -408,7 +423,7 @@ func (s *srv) addTaskTools(reg *registry) {
 				return bad("from … to: up to 31 days")
 			}
 			q := s.db.Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
-				Where("schedule_tasks.organization_id = ? AND ds.organization_id = ? AND ds.date >= ? AND ds.date <= ? AND schedule_tasks.task_type <> 'childcare'", w.orgID, w.orgID, from, to)
+				Where("schedule_tasks.organization_id = ? AND ds.organization_id = ? AND ds.date >= ? AND ds.date <= ? AND (schedule_tasks.task_type <> 'childcare' OR schedule_tasks.routine_id IS NOT NULL)", w.orgID, w.orgID, from, to)
 			if t := strings.ToLower(strings.TrimSpace(in.Query)); t != "" {
 				like := "%" + likeEscape(t) + "%"
 				if w.seesMenu() {
@@ -458,11 +473,12 @@ func (s *srv) addTaskTools(reg *registry) {
 				return ref(e)
 			}
 			delete(out, "working") // то же, что people, для прежних сборок
+			s.renamePeople(w, out)
 			return jsonResult(out)
 		})
 
 	tool(reg, taskRights, &mcp.Tool{Name: "create_tasks", Annotations: writes("Create tasks", false),
-		Description: "Create 1 to 10 one-off tasks; each person is notified as if the user did it in the app. All or nothing: if one task can't be created, none is. More than 3 tasks, a day off, a possible duplicate — the first call returns needs_confirmation."},
+		Description: "Create 1 to 10 one-off tasks; each person is notified as if the user did it in the app. If a check fails, none is created. More than 3 tasks, a day off, a possible duplicate — the first call returns needs_confirmation."},
 		func(w *who, in createTasksInput) *mcp.CallToolResult { return s.createTasks(w, in) })
 
 	tool(reg, taskRights, &mcp.Tool{Name: "update_task", Annotations: writes("Edit a task", true),
@@ -479,10 +495,13 @@ func (s *srv) addTaskTools(reg *registry) {
 			if e == nil {
 				e = s.changeable(w, t, d, in.Version)
 			}
-			if e == nil {
-				e = s.call(w, "DELETE", fmt.Sprintf("/admin/api/custom-tasks/%d", t.ID), nil, nil)
-			}
 			if e != nil {
+				return ref(e)
+			}
+			if b := s.limited(w, limitTasksGone); b != nil {
+				return b
+			}
+			if e = s.call(w, "DELETE", fmt.Sprintf("/admin/api/custom-tasks/%d", t.ID), nil, nil); e != nil {
 				return ref(e)
 			}
 			return jsonResult(map[string]any{"deleted": s.taskView(w, *t, d.Format(dateFmt))})
@@ -574,7 +593,7 @@ func (s *srv) createTasks(w *who, in createTasksInput) *mcp.CallToolResult {
 		days[date] = append(days[date], models.ScheduleTask{Title: x.Title, AssignedToUserID: who, Priority: p, TaskType: "custom"})
 	}
 	if len(warnings) > 0 || len(in.Tasks) > askCreate {
-		args := []any{in.Tasks, in.RequestID}
+		args := []any{in.Tasks, in.RequestID, warnings} // обстоятельства сменились (дали отгул) — покажем заново
 		if in.ConfirmToken == "" {
 			return s.needsConfirmation(w, "create_tasks", args, map[string]any{"warnings": warnings, "will_create": len(in.Tasks)},
 				"Check this with the user.")
@@ -677,14 +696,28 @@ func (s *srv) updateTask(w *who, in updateTaskInput) *mcp.CallToolResult {
 	}
 	if moved || reassigned {
 		if v := s.restWarning(w, next.AssignedToUserID, day); v != nil {
-			args := in
-			args.ConfirmToken = ""
+			plain := in
+			plain.ConfirmToken = ""
+			args := []any{plain, v}
 			if in.ConfirmToken == "" {
 				return s.needsConfirmation(w, "update_task", args, map[string]any{"warnings": []any{v}}, "Check this with the user.")
 			}
 			if !s.confirms.take(in.ConfirmToken, w.grantID, "update_task", args, time.Now()) {
 				return errResult(confirmationExpired)
 			}
+		}
+	}
+	// Проверки выше могли ждать сборку дня: берём задачу заново. Изменилась — чужую правку не затираем.
+	fresh, fd, e := s.task(w, t.ID)
+	if e == nil {
+		e = s.changeable(w, fresh, fd, in.Version)
+	}
+	if e != nil {
+		return ref(e)
+	}
+	if next.AssignedToUserID != nil && !reassigned {
+		if _, gone := s.member(w, *next.AssignedToUserID); gone != nil {
+			return errResult(toolError{Code: "not_in_home", Message: "The person of this task is no longer in the home: pass person_id of someone else too."})
 		}
 	}
 	body := map[string]any{"time": next.Time, "end_time": next.EndTime, "title": next.Title, "description": next.Description,

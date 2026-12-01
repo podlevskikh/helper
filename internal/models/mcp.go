@@ -19,5 +19,6 @@ type MealPin struct {
 	ID             uint `gorm:"primaryKey"`
 	OrganizationID uint `gorm:"index;not null"`
 	TaskID         uint `gorm:"uniqueIndex;not null"`
+	Dishes         bool // руками ставили блюда (иначе — только порции)
 	CreatedAt      time.Time
 }

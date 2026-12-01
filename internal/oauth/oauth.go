@@ -56,6 +56,9 @@ const (
 // Server — обработчики OAuth.
 type Server struct {
 	DB *gorm.DB
+
+	annMu     sync.Mutex
+	announced map[uint][]time.Time
 }
 
 // New — сервер OAuth над базой.
@@ -667,7 +670,7 @@ func (s *Server) announce(r *http.Request, g models.OAuthGrant, more bool) {
 	if u.Email != "" {
 		mail.SendAsync(mail.AppConnected(u.Email, u.Locale, app, org.Name, Issuer(r)+"/app/connections", more))
 	}
-	notify.AppConnected(s.DB, g.OrgID, g.UserID, g.ID, app)
+	notify.AppConnected(s.DB, g.OrgID, g.UserID, g.ID, app, g.Scope)
 }
 
 func (s *Server) refresh(c *gin.Context, f url.Values) {

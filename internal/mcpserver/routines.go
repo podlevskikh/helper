@@ -228,6 +228,9 @@ func (s *srv) addRoutineTools(reg *registry) {
 			if b := badRequestID(in.RequestID); b != nil {
 				return b
 			}
+			if in.StartDate != nil { // до проверок: от этого зависит, тот же ли это запрос
+				*in.StartDate = strings.TrimSpace(*in.StartDate)
+			}
 			args := []any{in.Kind, in.routineFields}
 			if r, ok := s.done(w, in.RequestID, "create_routine", args); ok {
 				return r
@@ -289,6 +292,18 @@ func (s *srv) addRoutineTools(reg *registry) {
 			if !s.confirms.take(in.ConfirmToken, w.grantID, "update_routine", args, time.Now()) {
 				return errResult(confirmationExpired)
 			}
+			// Первый шаг был раньше: правила могли поменять — чужую правку не затираем.
+			if r, e = s.routine(w, in.ID); e != nil {
+				return ref(e)
+			}
+			if v = s.routineView(w, *r, types); v.Version != in.Version {
+				return errResult(toolError{Code: "stale", Message: "The routine has changed since you read it. Look at it again.", Details: map[string]any{"now": v}})
+			}
+			if in.Active != nil && !*in.Active {
+				if routines.Unpin(s.db, w.orgID, r.ID, true) != nil {
+					return dbError()
+				}
+			}
 			if !onlyActive {
 				body := routineBody(v, in.routineFields)
 				body["task_category_id"] = r.TaskCategoryID
@@ -329,6 +344,9 @@ func (s *srv) addRoutineTools(reg *registry) {
 			}
 			if b := s.limited(w, limitDeletes); b != nil {
 				return b
+			}
+			if routines.Unpin(s.db, w.orgID, r.ID, true) != nil { // обещали убрать все будущие дни
+				return dbError()
 			}
 			if e := s.call(w, "DELETE", fmt.Sprintf("/admin/api/routines/%d", r.ID), nil, nil); e != nil {
 				return ref(e)

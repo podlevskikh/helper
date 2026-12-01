@@ -396,8 +396,19 @@ func TestMCPConnectedNotice(t *testing.T) {
 	if l := letters(adm.Email); len(l) != 2 {
 		t.Fatalf("новое право: писем %d", len(l))
 	}
+	if pushes(o.UserID) != 2 {
+		t.Fatalf("о новом праве основной админ не узнал: %d", pushes(o.UserID))
+	}
+	for i := 0; i < 10; i++ { // туда-обратно почту не засыпает
+		put([]string{"shopping"})
+		put([]string{"tasks"})
+	}
+	if l := letters(adm.Email); len(l) > 4 {
+		t.Fatalf("писем о правах: %d", len(l))
+	}
+	p := pushes(o.UserID)
 	e.consent(o, o.Org, "", []string{"shopping"})
-	if len(letters(o.Email)) != 1 || pushes(o.UserID) != 1 {
+	if len(letters(o.Email)) != 1 || pushes(o.UserID) != p {
 		t.Fatalf("подключил основной админ: писем %d, пушей %d", len(letters(o.Email)), pushes(o.UserID))
 	}
 }

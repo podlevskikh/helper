@@ -122,7 +122,7 @@ func (s *srv) addTeamTools(reg *registry) {
 		})
 
 	tool(reg, teamRights, &mcp.Tool{Name: "set_day_off", Annotations: writes("Day off or work day", true),
-		Description: "Agree a day off or a work day for a helper on one date. It replaces another agreement for that date (then the first call returns needs_confirmation)."},
+		Description: "Agree a day off or a work day for a helper on one date. It replaces another agreed day for that date (a vacation stays); then the first call returns needs_confirmation."},
 		func(w *who, in dayMarkInput) *mcp.CallToolResult {
 			m, e := s.helper(w, in.PersonID)
 			if e != nil {
@@ -143,6 +143,12 @@ func (s *srv) addTeamTools(reg *registry) {
 			if len(old) > 0 {
 				marks := []map[string]any{}
 				for _, o := range old {
+					if o.Kind != models.DayOverrideVacation && o.Kind == kind {
+						return errResult(toolError{Code: "already_there", Message: "It is already agreed for this date."})
+					}
+					if o.Kind != models.DayOverrideVacation && (o.Paid != nil || o.Note != "") {
+						return errResult(toolError{Code: "only_in_app", Message: "This day has details that can be changed only in the app."})
+					}
 					marks = append(marks, markView(o))
 				}
 				args := []any{in.PersonID, in.Date, in.Works, marks}
@@ -171,9 +177,20 @@ func (s *srv) addTeamTools(reg *registry) {
 			if err != nil || to.Before(from) || to.Sub(from) > 60*24*time.Hour {
 				return bad("to: YYYY-MM-DD, not before from, up to 60 days")
 			}
-			args := []any{in.PersonID, from, to}
+			var old []models.StaffDayOverride
+			if s.db.Where("organization_id = ? AND user_id = ? AND start_date <= ? AND end_date >= ?", w.orgID, m.UserID, to, from).Order("id").Find(&old).Error != nil {
+				return dbError()
+			}
+			marks := []map[string]any{}
+			for _, o := range old {
+				if o.Kind == models.DayOverrideVacation && !o.StartDate.After(from) && !o.EndDate.Before(to) {
+					return errResult(toolError{Code: "already_there", Message: "There is already a vacation for these days."})
+				}
+				marks = append(marks, markView(o))
+			}
+			args := []any{in.PersonID, from, to, marks}
 			if in.ConfirmToken == "" {
-				return s.needsConfirmation(w, "set_vacation", args, map[string]any{"person": s.person(w, m.UserID), "from": from.Format(dateFmt), "to": to.Format(dateFmt),
+				return s.needsConfirmation(w, "set_vacation", args, map[string]any{"there_now": marks, "person": s.person(w, m.UserID), "from": from.Format(dateFmt), "to": to.Format(dateFmt),
 					"tasks_already_planned": s.tasksBetween(w, m.UserID, from, to)}, "Routine tasks of these days go to whoever set them up until you decide otherwise.")
 			}
 			if !s.confirms.take(in.ConfirmToken, w.grantID, "set_vacation", args, time.Now()) {
