@@ -357,8 +357,8 @@ func (h *AdminHandler) DeleteRoutine(c *gin.Context) {
 	if !ok {
 		return
 	}
-	_ = routines.Unpin(h.db, r.OrganizationID, r.ID, false)
 	_ = routines.ClearFuture(h.db, r.OrganizationID, r.ID)
+	_ = routines.ClearPinned(h.db, r.OrganizationID, r.ID)
 	err := h.db.Transaction(func(tx *gorm.DB) error {
 		for _, m := range []any{&models.RoutineDish{}, &models.RoutineChecklistItem{}, &models.RoutineSkip{}, &models.RoutineDayDecision{}} {
 			if err := tx.Where("routine_id = ?", r.ID).Delete(m).Error; err != nil {

@@ -492,6 +492,14 @@ func Unpin(db *gorm.DB, orgID, routineID uint, swaps bool) error {
 	return db.Where("task_id IN (?)", future()).Delete(&models.MealSwap{}).Error
 }
 
+// ClearPinned убирает и поставленные руками будущие дни: регулярную задачу удаляют.
+func ClearPinned(db *gorm.DB, orgID, routineID uint) error {
+	if err := Unpin(db, orgID, routineID, false); err != nil {
+		return err
+	}
+	return ClearFuture(db, orgID, routineID)
+}
+
 // ClearFuture убирает будущие невыполненные задачи регулярной задачи (с сегодняшнего дня дома),
 // кроме тех, что поправили на день (порции, замена блюда). Нужно после правки, паузы и удаления.
 func ClearFuture(db *gorm.DB, orgID, routineID uint) error {
