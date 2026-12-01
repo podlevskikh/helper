@@ -41,6 +41,9 @@ func RunRetention(db *gorm.DB) {
 			log.Printf("retention: %s: %v", s.what, err)
 		}
 	}
+	if err := db.Exec("DELETE FROM meal_pins p WHERE NOT EXISTS (SELECT 1 FROM schedule_tasks t WHERE t.id = p.task_id)").Error; err != nil {
+		log.Printf("retention: meal_pins: %v", err) // приём пищи убрали
+	}
 	// Дни и журнал без хозяина: аккаунт или дом удалила прежняя версия сервера (выкатка, откат) — она о них не знает.
 	for _, q := range []string{
 		"DELETE FROM staff_days d WHERE NOT EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = d.organization_id AND m.user_id = d.user_id)",
