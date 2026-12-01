@@ -111,7 +111,7 @@ if args.expect_sha:
 print(f"Смоук {BASE} — {'полный' if LOCAL else 'только публичный'}")
 section("Публичные страницы")
 for path, want in [("/app/", 200), ("/app/login", 200), ("/app/delete-account", 200),
-                   ("/app/privacy", 200), ("/app/support", 200), ("/app/no-such-page", 404)]:
+                   ("/app/privacy/en", 200), ("/app/support/en", 200), ("/app/no-such-page", 404), ("/app/privacy/zz", 404)]:
     s, _, _ = call("GET", path)
     expect(f"PUB-01 GET {path}", s, want)
 def page(path):
@@ -122,7 +122,7 @@ def page(path):
         return e.code, "", e.headers
 
 
-for path, lang, hsh in [("/", "ru", ""), ("/en/", "en", "#en")]:
+for path, lang, hsh in [("/", "en", "?lang=en"), ("/ru/", "ru", "?lang=ru")]:
     s, html, h = page(path)
     check(f"PUB-02 лендинг {path}", s == 200 and (h.get("Content-Type") or "").startswith("text/html")
           and f'lang="{lang}"' in html and f'href="/app/?lang={lang}"' in html and "/app/site-icon.png?v=2" in html
@@ -132,26 +132,40 @@ for path in ["/robots.txt", "/sitemap.xml"]:
     expect(f"PUB-02 {path}", s, 200)
 s, _, h = call("GET", "/favicon.ico")
 check("PUB-02 /favicon.ico → иконка сайта", s == 301 and "site-icon.png" in (h.get("Location") or ""), f"({s} {h.get('Location')})")
-s, _, h = call("GET", "/en")
-check("PUB-02 /en → /en/", s == 301 and h.get("Location") == "/en/", f"({s} {h.get('Location')})")
+for path, to in [("/en", "/"), ("/en/", "/"), ("/en/?utm_source=x", "/?utm_source=x"), ("/ru", "/ru/")]:
+    s, _, h = call("GET", path)
+    check(f"PUB-02 {path} → {to}", s == 301 and h.get("Location") == to, f"({s} {h.get('Location')})")
 for path in ["/site/mascot.png", "/site/illustration.jpg", "/site/og.jpg", "/site/og-en.jpg"]:
     s, _, h = call("GET", path)
     check(f"PUB-02 картинка {path}", s == 200 and (h.get("Content-Type") or "").startswith("image/"), f"({s} {h.get('Content-Type')})")
+# LANG-22: английский первый в переключателе и в языках страницы
+for path in ["/", "/ru/"]:
+    s, html, _ = page(path)
+    check(f"LANG-22 {path} — английский первый", re.findall(r'hreflang="([a-z-]+)"', html)[:3] == ["en", "ru", "x-default"]
+          and 0 < html.find(">EN</") < html.find(">RU</"), f"({s})")
 # PUB-12: поиск — разметка лендинга; экраны приложения закрыты от индексации, документы — нет
-for path in ["/", "/en/"]:
+for path in ["/", "/ru/"]:
     s, html, h = page(path)
     check(f"PUB-12 {path} — разметка для поиска", s == 200 and "application/ld+json" in html
-          and 'hreflang="x-default" href="https://www.helperday.app/en/"' in html and not h.get("X-Robots-Tag"), f"({s})")
+          and 'hreflang="x-default" href="https://www.helperday.app/"' in html and not h.get("X-Robots-Tag"), f"({s})")
 for path, want in [("/app/", "noindex"), ("/app/login", "noindex"), ("/app/privacy", None), ("/app/support", None)]:
     s, _, h = page(path)
-    check(f"PUB-12 индексация {path}", s == 200 and h.get("X-Robots-Tag") == want, f"({s} {h.get('X-Robots-Tag')})")
+    # документ без языка может вести на свою языковую версию (302) — запрета на индексацию нет и там
+    check(f"PUB-12 индексация {path}", s in ((200,) if want else (200, 302)) and h.get("X-Robots-Tag") == want, f"({s} {h.get('X-Robots-Tag')})")
+# PUB-13: HEAD у страниц и файлов для поиска; 404 — браузеру страницей, приложению текстом
+for path in ["/", "/ru/", "/robots.txt", "/sitemap.xml"]:
+    s, _, _ = call("HEAD", path)
+    expect(f"PUB-13 HEAD {path}", s, 200)
+for accept, want in [("text/html", "text/html"), ("application/json", "text/plain")]:
+    s, _, h = call("GET", "/no-such-page", headers={"Accept": accept})
+    check(f"PUB-13 404 [{accept}]", s == 404 and (h.get("Content-Type") or "").startswith(want), f"({s} {h.get('Content-Type')})")
 for path in ["/admin2/", "/helper2/"]:
     s, _, h = call("GET", path)
     check(f"PUB-02 {path} → /app/", s == 302 and (h.get("Location") or "").endswith("/app/"), f"({s} {h.get('Location')})")
 for path, ctype in [("/app/favicon.ico", "image/"), ("/app/site-icon.png", "image/png"), ("/app/site-touch-icon.png", "image/png")]:
     s, _, h = call("GET", path)
     check(f"PUB-07 иконка {path}", s == 200 and (h.get("Content-Type") or "").startswith(ctype), f"({s} {h.get('Content-Type')})")
-for path, icon in [("/app/", "favicon.ico?v="), ("/app/privacy", "site-icon.png?v="), ("/app/privacy", "site-touch-icon.png?v=")]:
+for path, icon in [("/app/", "favicon.ico?v="), ("/app/privacy/en", "site-icon.png?v="), ("/app/privacy/en", "site-touch-icon.png?v=")]:
     try:
         with opener.open(BASE + path, timeout=20) as r:
             html = r.read().decode("utf-8", "replace")
@@ -172,17 +186,28 @@ check("PWA-01 ссылка на манифест в /app/", 'rel="manifest"' in 
 s, _, h = page("/app/sw.js")
 check("PWA-01 /app/sw.js", s == 200 and "javascript" in (h.get("Content-Type") or "") and h.get("Cache-Control") == "no-cache",
       f"({s} {h.get('Content-Type')} {h.get('Cache-Control')})")
-# PUB-08: заголовок вкладки приложения; документы — бренд, английская секция с lang="en",
-# mailto без точки в конце, ссылки на главную и на соседние документы с языком.
+# PUB-08: заголовок вкладки приложения.
 s, html, _ = page("/app/")
 check("PUB-08 /app/ — заголовок вкладки Helper's Day", s == 200
       and re.search(r"<title[^>]*>Helper(?:'|&#x27;|&#39;|&apos;)s Day</title>", html) is not None, f"({s})")
-for path in ["/app/privacy", "/app/terms", "/app/support"]:
-    s, html, _ = page(path)
-    check(f"PUB-08 документ {path}", s == 200 and "Helper's Day" in html and "Helper Day" not in html
-          and '<section id="en" lang="en">' in html and 'href="mailto:support@helperday.app"' in html
-          and not re.search(r'mailto:[^"]*\.(?=")', html) and 'href="/"' in html
-          and 'href="terms"' in html and 'Privacy</a>' in html, f"({s})")
+# LEGAL-04: документы — страница на каждый из 10 языков; адрес без языка ведёт на ?lang=, язык браузера, английский.
+LEGAL_LANGS = ["en", "es", "ar", "id", "ru", "fil", "uk", "ne", "si", "el"]  # порядок как в LOCALES фронта (LANG-22)
+for doc in ["privacy", "terms", "support"]:
+    bad = []
+    for l in LEGAL_LANGS:
+        s, html, _ = page(f"/app/{doc}/{l}")
+        want = [f'<html lang="{l}" dir="{"rtl" if l == "ar" else "ltr"}">', "Helper's Day", 'href="mailto:support@helperday.app"',
+                f'rel="canonical" href="https://www.helperday.app/app/{doc}/{l}"', f'href="../terms/{l}"', f'href="../{doc}/ar"']
+        if s != 200 or any(w not in html for w in want) or html.count('rel="alternate"') != 11 or "{{" in html or "Helper Day" in html \
+                or re.search(r'mailto:[^"]*\.(?=")', html):
+            bad.append(l)
+        if re.findall(r'<link rel="alternate" hreflang="([a-z-]+)"', html) != LEGAL_LANGS + ["x-default"] \
+                or re.findall(r'<li><a id="([a-z]+)"', html) != LEGAL_LANGS:
+            bad.append(f"{l}: порядок языков")
+    check(f"LEGAL-04 /app/{doc} на {len(LEGAL_LANGS)} языках", not bad, f"({bad})")
+    for q, accept, want in [("", "el-GR,el;q=0.9", "el"), ("?lang=ar", "ru", "ar"), ("", "de", "en"), ("", None, "en")]:
+        s, _, h = call("GET", f"/app/{doc}{q}", headers={"Accept-Language": accept} if accept else None)
+        check(f"LEGAL-03 /app/{doc}{q} [{accept}] → {want}", s == 302 and (h.get("Location") or "").endswith(f"/app/{doc}/{want}"), f"({s} {h.get('Location')})")
 # PUB-09: шрифты веба загружаются заранее (preload в /app/) и кешируются навсегда, как и JS со CSS.
 s, html, _ = page("/app/")
 fonts = sorted(set(re.findall(r'<link rel="preload" href="(/app/fonts/[^"]+\.woff2)"', html)))
