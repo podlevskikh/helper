@@ -41,14 +41,17 @@ func (e *apiError) permanent() bool {
 }
 
 func sendResend(c config, m Message) error {
-	body, err := json.Marshal(map[string]any{
+	fields := map[string]any{
 		"from":     (&netmail.Address{Name: c.fromName, Address: c.from}).String(),
 		"to":       []string{m.To},
-		"reply_to": c.replyTo,
+		"reply_to": replyTo(c, m),
 		"subject":  m.Subject,
 		"text":     m.Text,
-		"html":     m.HTML,
-	})
+	}
+	if m.HTML != "" {
+		fields["html"] = m.HTML
+	}
+	body, err := json.Marshal(fields)
 	if err != nil {
 		return err
 	}

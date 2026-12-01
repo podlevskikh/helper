@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"fmt"
 	"net"
 	"net/http"
 	"os"
@@ -33,6 +34,8 @@ type RateLimitOptions struct {
 	Max          int
 	Per          time.Duration
 	OnlyFailures bool
+	// ByUser — считать по аккаунту, а не по адресу (только после Auth).
+	ByUser bool
 }
 
 // clientKey — адрес клиента для лимитов.
@@ -99,6 +102,11 @@ func RateLimit(opt RateLimitOptions) gin.HandlerFunc {
 
 	return func(c *gin.Context) {
 		key := clientKey(c)
+		if opt.ByUser {
+			if id, ok := c.Get(ContextKeyUserID); ok {
+				key = fmt.Sprintf("user:%v", id)
+			}
+		}
 		now := time.Now()
 
 		l.mu.Lock()

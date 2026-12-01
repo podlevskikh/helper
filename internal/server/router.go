@@ -207,6 +207,8 @@ func NewRouter(d Deps) *gin.Engine {
 		meGroup.DELETE("/devices/:token", notificationsHandler.UnregisterDevice)
 		// Экран приложения упал — коротко что случилось (лог и Sentry сервера).
 		meGroup.POST("/client-errors", middleware.RateLimit(middleware.RateLimitOptions{Max: 30, Per: 15 * time.Minute}), handlers.ReportClientError)
+		// «Сообщить об ошибке» — письмо в поддержку (docs/work/bug-report/PRD.md фронта).
+		meGroup.POST("/feedback", middleware.RateLimit(middleware.RateLimitOptions{Max: 5, Per: time.Hour, ByUser: true}), handlers.SendFeedback(db))
 	}
 
 	// Открытый ключ для запечатанных секретов (scripts/seal-mail.sh)

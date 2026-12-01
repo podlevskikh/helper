@@ -17,6 +17,7 @@ import (
 	"log"
 	"mime"
 	"net"
+	netmail "net/mail"
 	"net/smtp"
 	"net/textproto"
 	"os"
@@ -33,6 +34,7 @@ type Message struct {
 	Subject string
 	Text    string
 	HTML    string
+	ReplyTo string // кому отвечать на это письмо; пусто — общий адрес (MAIL_REPLY_TO)
 
 	id string // один на все попытки: почтовый сервис не отправит письмо дважды
 }
@@ -116,6 +118,34 @@ func SendAsync(m Message) {
 		log.Printf("mail: не удалось отправить «%s» для %s: %s", m.Subject, MaskEmail(m.To), SafeError(err))
 		OnFailure(m.Subject, err)
 	}()
+}
+
+// ErrTimeout — почтовый сервис не ответил за отведённое время (письмо, возможно, ещё уйдёт).
+var ErrTimeout = errors.New("mail: почтовый сервис не ответил вовремя")
+
+// SendWithin — одна попытка с ответом: письмо принято почтовым сервисом или нет. Для случаев, когда человеку
+// нельзя сказать «отправлено», пока это не так. MAIL_DEV_LOG=1 — письмо в лог, как в SendAsync.
+func SendWithin(m Message, limit time.Duration) error {
+	if f := TestHook; f != nil {
+		f(m)
+	}
+	if !Configured() && os.Getenv("MAIL_DEV_LOG") == "1" {
+		log.Printf("mail (dev):\n%s", m.Text)
+		return nil
+	}
+	m.id = randomHex(16)
+	done := make(chan error, 1)
+	inflight.Add(1)
+	go func() {
+		defer inflight.Done()
+		done <- sendFunc(m)
+	}()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(limit):
+		return ErrTimeout
+	}
 }
 
 func sendWithRetry(m Message) error {
@@ -250,7 +280,7 @@ func build(c config, m Message) []byte {
 	var b bytes.Buffer
 	boundary := randomHex(12)
 	fmt.Fprintf(&b, "From: %s <%s>\r\n", mime.QEncoding.Encode("utf-8", c.fromName), c.from)
-	fmt.Fprintf(&b, "Reply-To: %s\r\n", c.replyTo)
+	fmt.Fprintf(&b, "Reply-To: %s\r\n", replyTo(c, m))
 	fmt.Fprintf(&b, "To: %s\r\n", m.To)
 	fmt.Fprintf(&b, "Subject: %s\r\n", mime.QEncoding.Encode("utf-8", m.Subject))
 	fmt.Fprintf(&b, "Date: %s\r\n", time.Now().Format(time.RFC1123Z))
@@ -263,6 +293,15 @@ func build(c config, m Message) []byte {
 	}
 	fmt.Fprintf(&b, "--%s--\r\n", boundary)
 	return b.Bytes()
+}
+
+// replyTo — адрес ответа; недопустимый (в том числе с переводом строки: подделка заголовков) заменяет общий.
+func replyTo(c config, m Message) string {
+	a, err := netmail.ParseAddress(m.ReplyTo)
+	if m.ReplyTo == "" || err != nil || a.Address != m.ReplyTo || strings.ContainsAny(m.ReplyTo, "\r\n") {
+		return c.replyTo
+	}
+	return a.Address
 }
 
 func crlf(s string) string {

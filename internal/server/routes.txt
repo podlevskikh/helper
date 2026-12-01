@@ -176,6 +176,7 @@ POST /invites/:token/join
 POST /mcp
 POST /me/client-errors
 POST /me/devices
+POST /me/feedback
 POST /oauth/register
 POST /oauth/requests/:id/decision
 POST /oauth/requests/:id/release

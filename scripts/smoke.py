@@ -192,6 +192,8 @@ if fonts:
     check("PUB-09 шрифт кешируется навсегда", s == 200 and "immutable" in (h.get("Cache-Control") or ""), f"({s} {h.get('Cache-Control')})")
 s, _, _ = call("POST", "/me/client-errors", {"message": "smoke"})
 expect("OBS-04 отчёт об ошибке без входа", s, 401)
+s, _, _ = call("POST", "/me/feedback", {"text": "smoke"})
+expect("FEED-04 сообщение об ошибке без входа", s, 401)
 s, js, _ = call("GET", "/healthz")
 check("PUB-05 /healthz", s == 200 and (js or {}).get("status") == "ok", f"({s} {js})")
 s, _, _ = call("DELETE", "/auth/me")
