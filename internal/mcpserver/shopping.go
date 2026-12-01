@@ -146,6 +146,10 @@ func badDays(n int) *mcp.CallToolResult {
 	return nil
 }
 
+// freshShopping — как экран покупок перед показом: заканчивает забытые походы, подстраивает список под меню.
+// Тем же обработчиком, чтобы ничего из того, что он делает, не потерять.
+func (s *srv) freshShopping(w *who) { _ = s.call(w, "GET", "/helper/api/shopping", nil, nil) }
+
 // needsConfirmation — первый шаг: что будет и код на второй.
 func (s *srv) needsConfirmation(w *who, tool string, args any, summary map[string]any, message string) *mcp.CallToolResult {
 	summary["status"] = "needs_confirmation"
@@ -161,7 +165,7 @@ func (s *srv) addShoppingTools(reg *registry) {
 	tool(reg, shoppingRights, &mcp.Tool{Name: "get_shopping_list", Annotations: readOnly("Shopping list"),
 		Description: "The home's shopping list: what to buy and how much, what is already in a cart, and what is usually at home (not in the list). Use ids and versions from here to edit or remove."},
 		func(w *who, _ noInput) *mcp.CallToolResult {
-			shopping.Fresh(s.db, w.orgID)
+			s.freshShopping(w)
 			items, err := shopping.Live(s.db, w.orgID, w.userID)
 			if err != nil {
 				return shopErr(err)
@@ -183,7 +187,7 @@ func (s *srv) addShoppingTools(reg *registry) {
 			if bad := badDays(in.Days); bad != nil {
 				return bad
 			}
-			shopping.Fresh(s.db, w.orgID)
+			s.freshShopping(w)
 			p, err := shopping.Preview(s.db, w.orgID, &w.userID, in.Days)
 			if err != nil {
 				return shopErr(err)
@@ -324,7 +328,7 @@ func (s *srv) addShoppingTools(reg *registry) {
 			if bad := badDays(in.Days); bad != nil {
 				return bad
 			}
-			shopping.Fresh(s.db, w.orgID)
+			s.freshShopping(w)
 			var days []string
 			err := shopping.Do(s.db, w.orgID, &w.userID, func(sh *shopping.Session) (err error) {
 				days, err = sh.CollectOnce(opID(w, in.RequestID, "menu", in.Days), in.Days)

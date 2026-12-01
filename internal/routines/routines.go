@@ -501,8 +501,8 @@ func clearTasks(db *gorm.DB, routineID uint, cond string, arg any) error {
 	db.Model(&models.ScheduleTask{}).
 		Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
 		Where("schedule_tasks.routine_id = ? AND schedule_tasks.completed = false AND "+cond, routineID, arg).
-		Where("NOT EXISTS (SELECT 1 FROM meal_swaps ms WHERE ms.task_id = schedule_tasks.id)").
 		Where("NOT EXISTS (SELECT 1 FROM meal_pins mp WHERE mp.task_id = schedule_tasks.id)"). // составили руками
+		Where("NOT EXISTS (SELECT 1 FROM meal_swaps ms WHERE ms.task_id = schedule_tasks.id)").
 		Pluck("schedule_tasks.id", &ids)
 	if len(ids) == 0 {
 		return nil

@@ -417,14 +417,12 @@ func (s *srv) applyMeal(w *who, c mealChange) *toolError {
 				next++
 			}
 		}
-		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&models.MealPin{OrganizationID: w.orgID, TaskID: t.ID}).Error; err != nil {
-			return err
-		}
-		return shopping.SyncTx(tx, w.orgID, &w.userID)
+		return tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&models.MealPin{OrganizationID: w.orgID, TaskID: t.ID}).Error
 	})
 	if err != nil {
 		return &toolError{Code: "server_error", Message: "Something went wrong, check the meal.", Retry: true}
 	}
+	s.freshShopping(w)
 	return nil
 }
 
