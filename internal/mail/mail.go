@@ -142,8 +142,21 @@ func SendWithin(m Message, limit time.Duration) error {
 	}()
 	select {
 	case err := <-done:
+		if err != nil && !errors.Is(err, ErrNotConfigured) {
+			OnFailure(m.Subject, err)
+		}
 		return err
 	case <-time.After(limit):
+		inflight.Add(1)
+		go func() { // чем кончилось — в журнал: человеку уже сказали «не удалось»
+			defer inflight.Done()
+			if err := <-done; err != nil {
+				log.Printf("mail: «%s» не ушло и после ожидания: %s", m.Subject, SafeError(err))
+				OnFailure(m.Subject, err)
+			} else {
+				log.Printf("mail: «%s» ушло с задержкой", m.Subject)
+			}
+		}()
 		return ErrTimeout
 	}
 }

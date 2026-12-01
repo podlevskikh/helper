@@ -21,8 +21,8 @@ import (
 	"podlevskikh/awesomeProject/internal/observability"
 )
 
-// «Сообщить об ошибке» — письмо в поддержку. Нигде, кроме почты, текст не остаётся: ни в базе, ни в журнале,
-// ни в Sentry (в нём бывают личные данные). Название дома и команда в письмо не попадают; почта — только
+// «Сообщить об ошибке» — письмо в поддержку. У нас на сервере текст не остаётся: ни в базе, ни в журнале,
+// ни в Sentry (в нём бывают личные данные); письмо проходит через почтовый сервис (Resend). Название дома и команда в письмо не попадают; почта — только
 // если человек разрешил ответить.
 
 const (
@@ -31,7 +31,11 @@ const (
 	feedbackSendLimit  = 10 * time.Second // приложение ждёт ответ 15 с
 )
 
-var appVersionRe = regexp.MustCompile(`^[0-9A-Za-z.()+ -]{1,32}$`)
+var (
+	appVersionRe = regexp.MustCompile(`^[0-9A-Za-z.()+ -]{1,32}$`)
+	screenRe     = regexp.MustCompile(`^/[A-Za-z0-9/_:.+\[\]-]*$`)
+	osRe         = regexp.MustCompile(`^[A-Za-z0-9., -]{1,60}$`)
+)
 
 type feedbackRequest struct {
 	Text       string   `json:"text"`
@@ -50,6 +54,17 @@ func supportAddress() string {
 	return "support@helperday.app"
 }
 
+// safeLine — короткое значение для строки письма: без управляющих и невидимых символов и разрывов строк
+// (в том числе U+2028, U+202E), не длиннее n букв.
+func safeLine(s string, n int) string {
+	return cut(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp) || r == utf8.RuneError {
+			return ' '
+		}
+		return r
+	}, s), n)
+}
+
 // plainText — без управляющих символов, кроме переводов строк.
 func plainText(s string) string {
 	return strings.TrimSpace(strings.Map(func(r rune) rune {
@@ -61,7 +76,7 @@ func plainText(s string) string {
 }
 
 // SendFeedback — POST /me/feedback. 204 — письмо принято почтой; 400 — нет текста, он длиннее 2000 букв или тело
-// больше 16 КБ; 503 — почта не настроена или не приняла письмо.
+// больше 16 КБ; 429 — пределы в router.go; 503 — почта не настроена или не приняла письмо; 504 — не ответила вовремя.
 func SendFeedback(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 16<<10)
@@ -101,24 +116,38 @@ func SendFeedback(db *gorm.DB) gin.HandlerFunc {
 			if len(screens) == feedbackMaxScreens {
 				break
 			}
-			if s = observability.OneLine(observability.RouteTemplate(cut(s, 100))); s != "" {
+			if s = observability.RouteTemplate(cut(s, 100)); screenRe.MatchString(s) {
 				screens = append(screens, s)
 			}
+		}
+
+		osName := strings.TrimSpace(req.OS)
+		if !osRe.MatchString(osName) {
+			osName = "?"
 		}
 
 		answer := "нет"
 		m := mail.Message{To: supportAddress(), Subject: fmt.Sprintf("Сообщение об ошибке: %s %s", platform, version)}
 		if req.Reply && user.Email != "" {
-			m.ReplyTo, answer = user.Email, "да, "+user.Email
+			m.ReplyTo, answer = user.Email, "да, "+safeLine(user.Email, 254)
+			if user.EmailVerifiedAt == nil {
+				answer += " (почта не подтверждена)"
+			}
 		}
-		// Служебное — сверху, текст человека — в конце: он не может подделать то, что выше.
-		m.Text = fmt.Sprintf("От: %s (аккаунт %d)\nМожно ответить: %s\nПриложение: %s %s, %s\nПоследние экраны: %s\n\nЧто случилось:\n%s\n",
-			observability.OneLine(user.Name), user.ID, answer, platform, version,
-			observability.OneLine(cut(req.OS, 60)), strings.Join(screens, " → "), text)
+		// Сначала только то, что знает сервер; имя, экраны и текст — со слов человека и приложения, ниже и в кавычках:
+		// подделать верхние строки ими нельзя.
+		m.Text = fmt.Sprintf("Аккаунт: %d\nМожно ответить: %s\n\n"+
+			"Со слов приложения (проверить нельзя):\nИмя: %q\nВерсия: %s %s, %s\nПоследние экраны: %s\n\n"+
+			"Что случилось, со слов человека:\n%s\n",
+			user.ID, answer, safeLine(user.Name, 60), platform, version, osName, strings.Join(screens, " > "), text)
 
 		if err := mail.SendWithin(m, feedbackSendLimit); err != nil {
 			log.Printf("feedback: письмо не ушло: %s", mail.SafeError(err))
-			c.JSON(http.StatusServiceUnavailable, gin.H{"error": "mail unavailable", "code": "mail_unavailable"})
+			status := http.StatusServiceUnavailable // попытка не засчитывается
+			if errors.Is(err, mail.ErrTimeout) {
+				status = http.StatusGatewayTimeout // письмо ещё может уйти — засчитывается
+			}
+			c.JSON(status, gin.H{"error": "mail unavailable", "code": "mail_unavailable"})
 			return
 		}
 		c.Status(http.StatusNoContent)
