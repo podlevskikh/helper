@@ -70,7 +70,7 @@ func TestHomeName(t *testing.T) {
 	rename := func(name string) *httptest.ResponseRecorder {
 		return e.do(req{method: "PATCH", path: fmt.Sprintf("/orgs/%d", o.Org), token: o.Token, org: o.Org, body: map[string]string{"name": name}})
 	}
-	for _, bad := range []string{"", "   ", "‍", "‮", "a\x00b", "a\u0007", strings.Repeat("д", 121)} {
+	for _, bad := range []string{"", "   ", "\u200d", "\u202e", "\u3164\u2800", "a\x00b", "a\u0007", strings.Repeat("д", 121)} {
 		e.expect(fmt.Sprintf("завести %q", bad), e.createHome(o, bad), 400)
 		e.expect(fmt.Sprintf("переименовать %q", bad), rename(bad), 400)
 		w := e.do(req{method: "POST", path: "/auth/register", body: map[string]string{"email": "hn-" + uniq() + "@test.local", "password": "long-enough-1", "org_name": bad}})
@@ -78,7 +78,7 @@ func TestHomeName(t *testing.T) {
 	}
 	for in, want := range map[string]string{
 		strings.Repeat("д", 120): strings.Repeat("д", 120),
-		"Da‮cha‏":                "Dacha",
+		"Da\u202echa\u200f":      "Dacha",
 		"👨‍👩‍👧 дом":              "👨‍👩‍👧 дом",
 		"ශ්‍රී නිවස":             "ශ්‍රී නිවස",
 	} {
@@ -123,7 +123,7 @@ func TestHomesLimit(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			codes[i] = e.createHome(o, "Дом").Code
+			codes[i] = e.createHome(o, fmt.Sprintf("Дом %d", i)).Code
 		}()
 	}
 	wg.Wait()
@@ -137,12 +137,36 @@ func TestHomesLimit(t *testing.T) {
 	}
 }
 
+// HOME-23: ответ не дошёл, «Готово» нажали ещё раз (и даже сразу дважды) — дом один; позже такое же название можно.
+func TestCreateHomeTwice(t *testing.T) {
+	e := newEnv(t, 1000)
+	o := e.owner("htwice")
+	got := make([]float64, 4)
+	var wg sync.WaitGroup
+	for i := range got {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			got[i], _ = e.json(e.createHome(o, "Дача"))["organization_id"].(float64)
+		}()
+	}
+	wg.Wait()
+	if n := len(e.myHomes(o)); n != 2 || got[0] == 0 || got[0] != got[1] || got[1] != got[3] {
+		t.Errorf("домов %d, номера %v", n, got)
+	}
+	e.db.Exec("UPDATE organizations SET created_at = created_at - interval '2 minutes' WHERE id = ?", uint(got[0]))
+	e.expect("ещё одна дача", e.createHome(o, "Дача"), 201)
+	if n := len(e.myHomes(o)); n != 3 {
+		t.Errorf("домов %d", n)
+	}
+}
+
 // HOME-14: порядок домов постоянный (по вступлению), что бы ни меняли в самих членствах.
 func TestHomesOrder(t *testing.T) {
 	e := newEnv(t, 1000)
 	o := e.owner("horder")
-	for range 3 {
-		e.expect("дом", e.createHome(o, "Дом"), 201)
+	for i := range 3 {
+		e.expect("дом", e.createHome(o, fmt.Sprintf("Дом %d", i)), 201)
 	}
 	// По индексу строки и так шли бы по порядку — заставляем базу читать таблицу подряд, как она делает, пока та мала.
 	if sqlDB, err := e.db.DB(); err == nil {
@@ -180,13 +204,19 @@ func TestPushNamesHome(t *testing.T) {
 	one := web.msg.Title
 	e.expect("второй дом", e.createHome(o, strings.Repeat("Д", 60)), 201)
 	e.drain(w, o)
-	if web.msg.Title != "⁨Дом hpush⁩ · "+one || fmt.Sprint(web.msg.Data["org_id"]) != fmt.Sprint(o.Org) {
+	if web.msg.Title != "\u2068Дом hpush\u2069 · "+one || fmt.Sprint(web.msg.Data["org_id"]) != fmt.Sprint(o.Org) {
 		t.Errorf("два дома: %q %v", web.msg.Title, web.msg.Data)
+	}
+	// Название, записанное до проверки: чужая смена направления и перевод строки заголовок не ломают.
+	e.db.Model(&models.Organization{}).Where("id = ?", o.Org).Update("name", "Da\u2069\ncha")
+	e.drain(w, o)
+	if web.msg.Title != "\u2068Da cha\u2069 · "+one {
+		t.Errorf("старое название: %q", web.msg.Title)
 	}
 	second := o
 	second.Org = uint(e.myHomes(o)[1]["organization_id"].(float64))
 	e.drain(w, second)
-	if !strings.HasPrefix(web.msg.Title, "⁨"+strings.Repeat("Д", 23)+"…⁩ · ") {
+	if !strings.HasPrefix(web.msg.Title, "\u2068"+strings.Repeat("Д", 23)+"…\u2069 · ") {
 		t.Errorf("длинное название: %q", web.msg.Title)
 	}
 }

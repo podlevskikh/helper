@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -41,10 +42,19 @@ func cleanHomeName(s string) (string, bool) {
 		return r
 	}, s)
 	s = strings.Join(strings.Fields(s), " ")
-	if strings.ContainsFunc(s, unicode.IsControl) || strings.Trim(s, " \u200c\u200d") == "" {
+	if strings.ContainsFunc(s, unicode.IsControl) || !strings.ContainsFunc(s, visible) {
 		return "", false
 	}
 	return s, utf8.RuneCountInString(s) <= maxHomeName
+}
+
+// visible — у символа есть вид: соединители и «пустые» буквы (хангыль, Брайль) названием не считаем.
+func visible(r rune) bool {
+	switch r {
+	case '\u115f', '\u1160', '\u3164', '\uffa0', '\u2800':
+		return false
+	}
+	return unicode.IsGraphic(r) && !unicode.IsSpace(r) && !unicode.IsMark(r)
 }
 
 func badHomeName(c *gin.Context) {
@@ -88,10 +98,15 @@ func (h *AuthHandler) CreateHome(c *gin.Context) {
 			Where("user_id = ? AND role = ? AND status = ?", user.ID, models.RoleOwner, models.MembershipActive).Count(&owned).Error; err != nil {
 			return err
 		}
+		// Ответ не дошёл, нажали ещё раз: тот же дом, а не второй с тем же названием (удалить один дом нельзя).
+		err := tx.Where("id IN (SELECT organization_id FROM memberships WHERE user_id = ? AND role = ? AND status = ?) AND name = ? AND created_at > ?",
+			user.ID, models.RoleOwner, models.MembershipActive, name, time.Now().Add(-time.Minute)).Order("id DESC").First(&org).Error
+		if err == nil || !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
 		if owned >= maxOwnedHomes {
 			return errTooManyHomes
 		}
-		var err error
 		org, err = createHome(tx, user.ID, name, body.Timezone)
 		return err
 	})

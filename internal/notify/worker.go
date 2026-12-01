@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
@@ -288,7 +289,17 @@ func homeLabel(db *gorm.DB, userID, orgID uint) string {
 	if db.Select("id", "name").First(&org, orgID).Error != nil || org.Name == "" {
 		return ""
 	}
-	return "\u2068" + clip(org.Name, 24) + "\u2069"
+	// Название, записанное до проверки, могло содержать переводы строк и свою смену направления.
+	name := strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Cf, r) && r != '\u200d' && r != '\u200c' {
+			return -1
+		}
+		return r
+	}, org.Name)), " ")
+	if name == "" {
+		return ""
+	}
+	return "\u2068" + clip(name, 24) + "\u2069"
 }
 
 // message собирает текст на языке получателя и данные для перехода по тапу.
