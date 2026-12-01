@@ -153,3 +153,17 @@ func TestEmailChangeMails(t *testing.T) {
 		}
 	}
 }
+
+// FEED-02: у письма свой Reply-To; недопустимый адрес (подделка заголовков) заменяет общий.
+func TestMailOwnReplyTo(t *testing.T) {
+	c := config{from: "no-reply@helperday.app", replyTo: "support@helperday.app"}
+	for in, want := range map[string]string{
+		"": "support@helperday.app", "maria@example.com": "maria@example.com",
+		"a@b.c\r\nBcc: x@y.z": "support@helperday.app", "Имя <a@b.c>": "support@helperday.app", "нет": "support@helperday.app",
+	} {
+		msg := string(build(c, Message{To: "support@helperday.app", Subject: "s", Text: "t", ReplyTo: in}))
+		if !strings.Contains(msg, "Reply-To: "+want+"\r\n") || strings.Contains(msg, "Bcc") {
+			t.Errorf("%q: ждали %q\n%s", in, want, msg)
+		}
+	}
+}

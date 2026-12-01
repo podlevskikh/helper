@@ -61,7 +61,7 @@ var routePolicy = map[string]policy{
 	"GET /.well-known/oauth-authorization-server": pub(), "POST /oauth/register": pub(), "GET /oauth/authorize": pub(),
 	"POST /oauth/token": pub(), "GET /oauth/requests/:id": authOnly(), "POST /oauth/requests/:id/decision": authOnly(), "POST /oauth/requests/:id/release": authOnly(),
 	"GET /me/connections": authOnly(), "DELETE /me/connections/:id": authOnly(), "PUT /me/connections/:id/rights": authOnly(),
-	"POST /mcp": authOnly(), "GET /mcp": authOnly(), "DELETE /mcp": authOnly(), "POST /me/client-errors": authOnly(),
+	"POST /mcp": authOnly(), "GET /mcp": authOnly(), "DELETE /mcp": authOnly(), "POST /me/client-errors": authOnly(), "POST /me/feedback": authOnly(),
 	// дом
 	"POST /orgs": authOnly(), "PATCH /orgs/:orgId": org(settings),
 	"POST /orgs/:orgId/invites": org(team), "GET /orgs/:orgId/members": org(schedule),

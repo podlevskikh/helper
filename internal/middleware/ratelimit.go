@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"fmt"
 	"net"
 	"net/http"
 	"os"
@@ -33,6 +34,12 @@ type RateLimitOptions struct {
 	Max          int
 	Per          time.Duration
 	OnlyFailures bool
+	// ByUser — считать по аккаунту, а не по адресу (только после Auth).
+	ByUser bool
+	// Global — один счётчик на весь сервер.
+	Global bool
+	// RefundUnavailable — ответ 503 (наш сбой) попытку возвращает.
+	RefundUnavailable bool
 }
 
 // clientKey — адрес клиента для лимитов.
@@ -99,6 +106,13 @@ func RateLimit(opt RateLimitOptions) gin.HandlerFunc {
 
 	return func(c *gin.Context) {
 		key := clientKey(c)
+		if opt.Global {
+			key = "all"
+		} else if opt.ByUser {
+			if id, ok := c.Get(ContextKeyUserID); ok {
+				key = fmt.Sprintf("user:%v", id)
+			}
+		}
 		now := time.Now()
 
 		l.mu.Lock()
@@ -129,7 +143,8 @@ func RateLimit(opt RateLimitOptions) gin.HandlerFunc {
 		c.Next()
 
 		// 429 от другого лимита — не попытка подбора; её тоже возвращаем.
-		if st := c.Writer.Status(); opt.OnlyFailures && (st < 400 || st >= 500 || st == http.StatusTooManyRequests) {
+		if st := c.Writer.Status(); (opt.RefundUnavailable && st == http.StatusServiceUnavailable) ||
+			opt.OnlyFailures && (st < 400 || st >= 500 || st == http.StatusTooManyRequests) {
 			l.mu.Lock()
 			if l.buckets[key] == w && w.count > 0 {
 				w.count--
