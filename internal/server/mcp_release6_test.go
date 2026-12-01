@@ -164,7 +164,7 @@ func TestMCPTwice(t *testing.T) {
 	}
 }
 
-// TWICE-15, RT-57: «Достать из морозилки» в выходной: сверка разовых и сверка партий не гоняют её туда-сюда.
+// TWICE-15: «Достать из морозилки» в выходной: сверка разовых и сверка партий не гоняют её туда-сюда.
 func TestThawAndDayOffSync(t *testing.T) {
 	for _, order := range []string{"партии первыми", "разовые первыми"} {
 		t.Run(order, func(t *testing.T) {
