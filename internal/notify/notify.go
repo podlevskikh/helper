@@ -13,6 +13,7 @@ import (
 	"time"
 	_ "time/tzdata" // часовые пояса домов и в контейнере без системной tzdata
 
+	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/models"
 
@@ -33,6 +34,7 @@ const (
 	KindListAdded     Kind = "list_added"       // Н2 нанимателю: дописано в список
 	KindDigest        Kind = "day_digest"       // Н3 нанимателю: итог дня
 	KindDayOff        Kind = "day_off_tomorrow" // вместе с итогом дня: завтра помощник отдыхает — его регулярные задачи на вас
+	KindRestTask      Kind = "task_from_rest"   // помощнику дали выходной — его разовая на сегодня или завтра перешла к вам
 	KindImportantDone Kind = "important_done"   // Н4 нанимателю: важная задача выполнена
 	KindMemberJoined  Kind = "member_joined"    // Н5 нанимателю: новый человек в доме
 	KindAccountGone   Kind = "account_deleted"  // админам: человек удалил аккаунт, его дни ещё месяц без имени
@@ -54,7 +56,7 @@ func prefKey(k Kind) string {
 		return "bought"
 	case KindListSent, KindListAdded:
 		return "lists"
-	case KindDigest, KindDayOff:
+	case KindDigest, KindDayOff, KindRestTask:
 		return "digest"
 	case KindImportantDone:
 		return "important"
@@ -326,6 +328,38 @@ func TaskUpdated(db *gorm.DB, actorID uint, before, after *models.ScheduleTask) 
 				Params:   Params{Title: before.Title, TaskType: before.TaskType, Day: rel}, URL: "/today"})
 		}
 	}
+}
+
+// TaskHanded — разовую отдыхающего отдали, забрали или вернули. resting — чей это выходной: ему не пишем, пока он отдыхает.
+func TaskHanded(db *gorm.DB, actorID uint, t *models.ScheduleTask, was, now, resting uint) {
+	day := taskDay(db, t)
+	rel := relativeDay(day, OrgLocation(db, t.OrganizationID))
+	if rel == "" || t.Completed || was == now {
+		return
+	}
+	stamp := Now().Unix()
+	if now != 0 && now != actorID && now != resting {
+		Enqueue(db, Item{OrgID: t.OrganizationID, UserID: now, Kind: KindTaskNew, DedupKey: fmt.Sprintf("task-new:%d:%d:%d", t.ID, now, stamp),
+			Params: Params{Actor: MemberName(db, t.OrganizationID, actorID), Title: t.Title, TaskType: t.TaskType, Time: t.Time, Day: rel}, URL: taskURL(t.ID, day)})
+	}
+	if was != 0 && was != actorID && was != resting {
+		Enqueue(db, Item{OrgID: t.OrganizationID, UserID: was, Kind: KindTaskCancelled, DedupKey: fmt.Sprintf("task-cancel:%d:%d:%d", t.ID, was, stamp),
+			Params: Params{Title: t.Title, TaskType: t.TaskType, Day: rel}, URL: "/today"})
+	}
+}
+
+// TaskFromRest — помощник from отдыхает, и его разовая на сегодня или завтра перешла к to (выходной поставил не он).
+// onlyToday — о завтрашней скажет итог дня.
+func TaskFromRest(db *gorm.DB, orgID uint, t *models.ScheduleTask, from, to uint, date time.Time, onlyToday bool) {
+	day := CalendarDay(date)
+	rel := relativeDay(day, OrgLocation(db, orgID))
+	if rel == "" || to == 0 || (onlyToday && rel != "today") {
+		return
+	}
+	st, _ := calendar.StatusOn(db, orgID, from, date)
+	Enqueue(db, Item{OrgID: orgID, UserID: to, Kind: KindRestTask, // Две сверки подряд — одно сообщение; выходной отменили и поставили снова позже — новое.
+		DedupKey: fmt.Sprintf("rest-task:%d:%d:%s:%d", t.ID, to, day, Now().Unix()/600),
+		Params:   Params{Name: MemberName(db, orgID, from), Reason: st.Reason, Title: t.Title, TaskType: t.TaskType, Time: t.Time, Day: rel}, URL: taskURL(t.ID, day)})
 }
 
 // TaskDeleted — задачу убрали из дня (П5). Вызывать до удаления строки.

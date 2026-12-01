@@ -556,6 +556,25 @@ func (w *Worker) dayOffTomorrow(orgID, eid uint, local time.Time) {
 		}
 		a.items = append(a.items, r.Title)
 	}
+	// Разовые, которые перейдут завтра (или уже перешли), — тоже.
+	routines.SyncTasks(w.DB, orgID, tomorrow, tomorrow)
+	tasks, err := routines.PlanTasks(w.DB, orgID, tomorrow)
+	if err != nil {
+		log.Printf("notify: day off tasks of org %d: %v", orgID, err)
+	}
+	for _, t := range tasks {
+		if t.Kept || t.Action != models.DecisionMe || t.Owner != eid {
+			continue
+		}
+		a := by[t.From]
+		if a == nil {
+			st, _ := calendar.StatusOn(w.DB, orgID, t.From, tomorrow)
+			a = &acc{reason: st.Reason}
+			by[t.From] = a
+			order = append(order, t.From)
+		}
+		a.items = append(a.items, t.Task.Title)
+	}
 	day := tomorrow.Format("2006-01-02")
 	for _, hid := range order {
 		a := by[hid]

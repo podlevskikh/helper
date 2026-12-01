@@ -515,7 +515,10 @@ var stashTables = []struct{ table, key string }{
 // Stash убирает невыполненные задачи регулярной из дня («не делать», перенос) и возвращает их слепок:
 // передумали — Unstash ставит те же задачи с теми же блюдами, порциями и отметками.
 func Stash(db *gorm.DB, routineID uint, date time.Time) (string, error) {
-	ids := dayTaskIDs(db, routineID, date)
+	return stashIDs(db, dayTaskIDs(db, routineID, date))
+}
+
+func stashIDs(db *gorm.DB, ids []uint) (string, error) {
 	if len(ids) == 0 {
 		return "", nil
 	}

@@ -403,6 +403,13 @@ func forgetAuthor(tx *gorm.DB, userID uint) error {
 		"UPDATE staff_day_overrides SET created_by = 0 WHERE created_by = ?",
 		"UPDATE staff_day_events SET created_by = 0 WHERE created_by = ?",
 		"UPDATE routine_day_decisions SET decided_by = 0 WHERE decided_by = ?",
+		"UPDATE schedule_tasks SET created_by = NULL WHERE created_by = ?",
+		"UPDATE schedule_tasks SET rest_from_user_id = NULL WHERE rest_from_user_id = ?",
+		"UPDATE task_day_decisions SET decided_by = 0 WHERE decided_by = ?",
+		"DELETE FROM task_day_decisions WHERE from_user_id = ?",
+		// Слепок «не делаем»: номер автора не остаётся и в нём.
+		`UPDATE task_day_decisions d SET kept = regexp_replace(kept, '"created_by":' || x.u || '([,}])', '"created_by":null\1', 'g')
+			FROM (SELECT ?::bigint AS u) x WHERE d.kept ~ ('"created_by":' || x.u || '[,}]')`,
 		// Решение «сделает он» больше некому выполнить: ещё не собранный день вернётся к тому, кто поставил задачу, или к основному админу
 		// (собранный передаёт releaseMemberWork).
 		"DELETE FROM routine_day_decisions WHERE user_id = ?",
@@ -507,6 +514,7 @@ func deleteOrganization(tx *gorm.DB, orgID uint) error {
 		&models.ShoppingListItem{},
 		&models.ShoppingList{},
 		&models.MealSwap{},
+		&models.TaskDayDecision{},
 		&models.ScheduleTask{},
 		&models.DailySchedule{},
 		&models.RecurringTask{},

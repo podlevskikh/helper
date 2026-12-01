@@ -490,17 +490,6 @@ type personRef struct {
 	Name string `json:"name"`
 }
 
-// nextWorkday — ближайший рабочий день человека после date (в пределах двух недель).
-func nextWorkday(db *gorm.DB, orgID, userID uint, date time.Time) (time.Time, bool) {
-	for i := 1; i <= 14; i++ {
-		d := date.AddDate(0, 0, i)
-		if calendar.IsWorking(db, orgID, userID, d) {
-			return d, true
-		}
-	}
-	return time.Time{}, false
-}
-
 func parseDayParam(c *gin.Context, raw string) (time.Time, bool) {
 	d, err := time.Parse("2006-01-02", raw)
 	if err != nil {
@@ -523,6 +512,7 @@ func (h *AdminHandler) GetRoutinesDayOff(c *gin.Context) {
 		return
 	}
 	orgID := h.orgID(c)
+	pushTaskChanges(h.db, orgID, 0, routines.SyncTasks(h.db, orgID, date, date))
 	list := []models.Routine{}
 	h.db.Where("organization_id = ? AND active = ? AND start_date <= ?", orgID, true, date).Order("id").Find(&list)
 	ids := make([]uint, len(list))
@@ -554,7 +544,7 @@ func (h *AdminHandler) GetRoutinesDayOff(c *gin.Context) {
 		if !ok {
 			st, _ = calendar.StatusOn(h.db, orgID, r.AssignedToUserID, date)
 			status[r.AssignedToUserID] = st
-			if d, ok := nextWorkday(h.db, orgID, r.AssignedToUserID, date); ok {
+			if d, ok := routines.NextWorkday(h.db, orgID, r.AssignedToUserID, date); ok {
 				next[r.AssignedToUserID] = &d
 			}
 		}
@@ -597,7 +587,12 @@ func (h *AdminHandler) GetRoutinesDayOff(c *gin.Context) {
 			people = append(people, ref)
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{"date": date.Format("2006-01-02"), "items": items, "working": working, "people": people})
+	tasks, err := dayOffTasks(h.db, orgID, date)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"date": date.Format("2006-01-02"), "items": items, "tasks": tasks, "working": working, "people": people})
 }
 
 // PUT /admin/api/routines/:id/day-decision {date, action, user_id} — что делать в день, когда исполнитель отдыхает.
@@ -670,7 +665,7 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 			bad(c, "cannot_move_meal", "meals are not moved to another day")
 			return
 		}
-		t, ok := nextWorkday(h.db, orgID, r.AssignedToUserID, date)
+		t, ok := routines.NextWorkday(h.db, orgID, r.AssignedToUserID, date)
 		if !ok {
 			bad(c, "no_workday", "no working day in the next two weeks")
 			return

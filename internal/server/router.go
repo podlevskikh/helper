@@ -336,6 +336,7 @@ func NewRouter(d Deps) *gin.Engine {
 			// Task management (менять расписание может только тот, у кого manage_schedule — не помощник)
 			api.GET("/tasks/:id", adminHandler.GetTask)
 			api.PUT("/tasks/:id", middleware.Require(middleware.CapManageSchedule), adminHandler.UpdateTask)
+			api.PUT("/tasks/:id/day-decision", middleware.Require(middleware.CapManageSchedule), adminHandler.SetTaskDayDecision)
 			api.POST("/tasks/:id/recipes", middleware.Require(middleware.CapManageSchedule), adminHandler.AddRecipeToTask)
 			api.PUT("/tasks/:id/servings", middleware.Require(middleware.CapManageSchedule), adminHandler.SetTaskServings)
 			api.POST("/tasks/:id/swap", middleware.Require(middleware.CapManageSchedule), adminHandler.SwapTaskRecipe)
