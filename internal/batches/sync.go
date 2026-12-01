@@ -295,5 +295,9 @@ func dropThaw(tx *gorm.DB, b *models.Batch) error {
 			return err
 		}
 	}
+	// Её могли убрать решением на выходной («не делаем»): без партии возвращать нечего.
+	if err := tx.Where("organization_id = ? AND task_id = ?", b.OrganizationID, *b.ThawTaskID).Delete(&models.TaskDayDecision{}).Error; err != nil {
+		return err
+	}
 	return tx.Where("id = ? AND completed = false AND thaw_batch_id = ?", *b.ThawTaskID, b.ID).Delete(&models.ScheduleTask{}).Error
 }
