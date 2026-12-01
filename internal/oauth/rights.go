@@ -100,10 +100,16 @@ func effective(scope string, m *models.Membership) []string {
 	return out
 }
 
-var errRights = errors.New("bad rights")
+var (
+	errRights = errors.New("bad rights")
+	errStale  = errors.New("rights changed")
+)
 
 // chosen — что человек включил: только из allowed, хотя бы одно, без повторов.
 func chosen(in, allowed []string) ([]string, error) {
+	if len(in) > len(rightOrder) {
+		return nil, errRights
+	}
 	out := []string{}
 	for _, r := range rightOrder {
 		if contains(in, r) {
@@ -161,7 +167,10 @@ func (s *Server) setRights(c *gin.Context) {
 	id := middleware.ID(c, "id")
 	var in struct {
 		Rights []string `json:"rights"`
+		// Was — что было на экране: право, выключенное тем временем с другого устройства, устаревшая вкладка не вернёт.
+		Was *[]string `json:"was"`
 	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBody)
 	notFound := func() { c.JSON(http.StatusNotFound, gin.H{"error": "connection not found"}) }
 	var mine int64
 	s.DB.Model(&models.OAuthGrant{}).Where("id = ? AND user_id = ? AND revoked_at IS NULL", id, uid).Count(&mine)
@@ -183,6 +192,9 @@ func (s *Server) setRights(c *gin.Context) {
 		if _, ok := (&Server{DB: tx}).activeGrant(g.ID); !ok {
 			return gorm.ErrRecordNotFound
 		}
+		if in.Was != nil && strings.Join(*in.Was, " ") != strings.Join((&Server{DB: tx}).rightsOf(g), " ") {
+			return errStale
+		}
 		allowed := Offered()
 		if contains(strings.Fields(g.Scope), Scope) {
 			allowed = append(allowed, Scope) // прежнее «только рецепты» можно оставить как есть
@@ -197,6 +209,8 @@ func (s *Server) setRights(c *gin.Context) {
 	switch {
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		notFound()
+	case errors.Is(err, errStale):
+		c.JSON(http.StatusConflict, gin.H{"error": "the rights have changed, reload", "code": "stale"})
 	case errors.Is(err, errRights):
 		c.JSON(http.StatusBadRequest, gin.H{"error": "choose at least one right of the offered ones", "code": "bad_rights"})
 	case err != nil:

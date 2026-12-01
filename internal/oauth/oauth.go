@@ -29,6 +29,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const (
@@ -256,15 +257,19 @@ var challengeRe = regexp.MustCompile(`^[A-Za-z0-9_-]{43,128}$`)
 // scopeOK — что попросило приложение: только знакомые права. Это ещё не доступ: что дать, выбирает человек на экране согласия.
 func scopeOK(raw string) (string, bool) {
 	var out []string
+	on, asked := enabled(), false
 	for _, r := range strings.Fields(raw) {
 		if _, known := rightCaps[r]; !known && r != ScopeOffline {
 			return "", false
 		}
-		if !contains(out, r) {
+		asked = asked || r != ScopeOffline
+		// Выключенное на сервере не предлагаем; всё попрошенное выключено — отказ, а не доступ к чему-то другому.
+		if (r == ScopeOffline || on[r]) && !contains(out, r) {
 			out = append(out, r)
 		}
 	}
-	return strings.Join(out, " "), true
+	scope := strings.Join(out, " ")
+	return scope, !asked || onlyRights(scope) != ""
 }
 
 // resourceOK — RFC 8707: токен выдаём только для нашего MCP-сервера.
@@ -482,9 +487,10 @@ func (s *Server) decide(c *gin.Context) {
 	var in struct {
 		Approve bool `json:"approve"`
 		OrgID   uint `json:"org_id"`
-		// Rights — что человек включил. Нет вовсе (экран прежней версии) — только рецепты.
-		Rights *[]string `json:"rights"`
+		// Rights — что человек включил. Нет вовсе (экран прежней версии) — только рецепты; null — ошибка экрана.
+		Rights json.RawMessage `json:"rights"`
 	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBody)
 	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
@@ -509,8 +515,12 @@ func (s *Server) decide(c *gin.Context) {
 	}
 	rights := []string{Scope}
 	if in.Rights != nil {
-		var err error
-		if rights, err = chosen(*in.Rights, Offered()); err != nil {
+		var picked []string
+		err := json.Unmarshal(in.Rights, &picked)
+		if err == nil {
+			rights, err = chosen(picked, Offered())
+		}
+		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "choose at least one right of the offered ones", "code": "bad_rights"})
 			return
 		}
@@ -522,6 +532,15 @@ func (s *Server) decide(c *gin.Context) {
 		// Запрос одноразовый: удалили — значит решение принято один раз. Отпущенный (release) за это время — уже не его.
 		if res := tx.Delete(&models.OAuthRequest{}, "id = ? AND user_id = ?", req.ID, uid); res.Error != nil || res.RowsAffected == 0 {
 			return errors.New("request already used")
+		}
+		// Роль могли понизить, пока человек думал: ждём и смотрим ещё раз. Иначе подключение, созданное между
+		// понижением и отзывом, ожило бы при следующем повышении.
+		var now models.Membership
+		if err := tx.Clauses(clause.Locking{Strength: "SHARE"}).First(&now, m.ID).Error; err != nil {
+			return err
+		}
+		if now.Status != models.MembershipActive || !middleware.Can(&now, middleware.CapManageRecipes) {
+			return errors.New("no longer allowed")
 		}
 		g := models.OAuthGrant{ClientID: req.ClientID, ClientName: name, UserID: uid, OrgID: in.OrgID, Scope: scope, Resource: req.Resource}
 		if err := tx.Create(&g).Error; err != nil {
@@ -620,6 +639,13 @@ func (s *Server) exchangeCode(c *gin.Context, f url.Values) {
 		tokenErr(c, "invalid_grant", "access revoked")
 		return
 	}
+	// Подключили то же самое ещё раз — действует новый выбор: прежнее, возможно более широкое, подключение закрываем.
+	var old []uint
+	s.DB.Model(&models.OAuthGrant{}).Where("client_id = ? AND user_id = ? AND org_id = ? AND id < ? AND revoked_at IS NULL",
+		g.ClientID, g.UserID, g.OrgID, g.ID).Pluck("id", &old)
+	for _, id := range old {
+		s.revokeGrant(id)
+	}
 	s.issue(c, g)
 }
 
@@ -684,7 +710,7 @@ func (s *Server) issue(c *gin.Context, g *models.OAuthGrant) {
 	}
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, gin.H{"access_token": access, "token_type": "Bearer", "expires_in": int(AccessTTL.Seconds()),
-		"refresh_token": refresh, "scope": g.Scope})
+		"refresh_token": refresh, "scope": withOffline(s.rightsOf(*g), g.Scope)})
 }
 
 func (s *Server) revokeGrant(id uint) {

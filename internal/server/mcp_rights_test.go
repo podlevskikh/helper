@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -266,4 +267,92 @@ func TestMCPLimits(t *testing.T) {
 	if got != 429 {
 		t.Fatalf("общий лимит обращений: %d", got)
 	}
+}
+
+// SEC-43: находки независимой проверки 01.12.2026.
+func TestMCPRightsSecurity(t *testing.T) {
+	e := newEnv(t, 1400)
+	t.Setenv("MCP_RIGHTS", allRights)
+	o := e.owner("rightsSec")
+	e.recipe(o, "Борщ", e.dishType(o, "Обед"))
+
+	// Подключили то же приложение ещё раз и выбрали меньше — прежнее, широкое, закрыто.
+	c := e.registerClient()
+	again := func(rights []string) (string, string, string) {
+		id := e.authorize(c)
+		w := e.do(req{method: "POST", path: "/oauth/requests/" + id + "/decision", token: o.Token, body: map[string]any{"approve": true, "org_id": o.Org, "rights": rights}})
+		e.expect("разрешить", w, 200)
+		red, _ := url.Parse(e.json(w)["redirect"].(string))
+		_, m := e.form("/oauth/token", url.Values{"grant_type": {"authorization_code"}, "code": {red.Query().Get("code")},
+			"redirect_uri": {"https://claude.ai/api/mcp/auth_callback"}, "client_id": {c.id}, "code_verifier": {c.verifier}, "resource": {mcpURL}})
+		return m["access_token"].(string), m["refresh_token"].(string), m["scope"].(string)
+	}
+	wide, wideRefresh, scope := again([]string{"kitchen", "tasks", "team"})
+	if scope != "tasks kitchen team offline_access" {
+		t.Fatalf("scope в ответе: %q", scope)
+	}
+	narrow, narrowRefresh, _ := again([]string{"shopping"})
+	if st, _, _ := e.mcpCall(wide, "tools/list", map[string]any{}); st != 401 {
+		t.Fatalf("прежнее широкое подключение работает: %d", st)
+	}
+	if st, _ := e.form("/oauth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {wideRefresh}}); st != 400 {
+		t.Fatalf("прежнее подключение обновилось: %d", st)
+	}
+	if n := e.toolNames(narrow); len(n) != 1 || len(e.connections(o)) != 1 {
+		t.Fatalf("осталось новое: %v, подключений %d", n, len(e.connections(o)))
+	}
+
+	// Пачка запросов в одном теле — отказ.
+	for _, body := range []string{`[{"jsonrpc":"2.0","id":1,"method":"tools/list"}]`, "  \n\t[]"} {
+		hr := httptest.NewRequest("POST", "/mcp", strings.NewReader(body))
+		hr.Header.Set("Content-Type", "application/json")
+		hr.Header.Set("Accept", "application/json, text/event-stream")
+		hr.Header.Set("Authorization", "Bearer "+narrow)
+		w := httptest.NewRecorder()
+		e.r.ServeHTTP(w, hr)
+		if w.Code != 400 {
+			t.Fatalf("пачка: %d", w.Code)
+		}
+	}
+	if _, m, _ := e.mcpCall(narrow, "subscriptions/listen", map[string]any{}); m["error"] == nil {
+		t.Fatalf("поток уведомлений открыт: %v", m)
+	}
+	_, m, _ := e.mcpCall(narrow, "tools/list", map[string]any{})
+	if b, _ := json.Marshal(m); strings.Contains(string(b), `"cacheScope":"public"`) {
+		t.Fatalf("список инструментов можно отдать другому: %s", b)
+	}
+
+	// Не те параметры — в том же виде, что и остальные ошибки.
+	k := e.connections(o)[0]["id"].(float64)
+	put := func(body map[string]any) int {
+		return e.do(req{method: "PUT", path: fmt.Sprintf("/me/connections/%.0f/rights", k), token: o.Token, body: body}).Code
+	}
+	if st := put(map[string]any{"rights": []string{"kitchen"}, "was": []string{"shopping"}}); st != 200 {
+		t.Fatalf("сменить: %d", st)
+	}
+	if txt, isErr := e.tool(narrow, "get_recipe", map[string]any{"id": "x"}); !isErr || code(txt) != "bad_input" {
+		t.Fatalf("не те параметры: %s", txt)
+	}
+	// Устаревшая вкладка не возвращает выключенное; слишком большое тело и список — отказ.
+	if st := put(map[string]any{"rights": []string{"shopping", "tasks"}, "was": []string{"shopping"}}); st != 409 {
+		t.Fatalf("устаревшая вкладка: %d", st)
+	}
+	if st := put(map[string]any{"rights": strings.Split(strings.Repeat("tasks,", 20000), ",")}); st != 400 {
+		t.Fatalf("огромный список: %d", st)
+	}
+	// Право выключили на сервере: обновление токена не обещает того, чего нет; не советуем включить то, чего нет.
+	t.Setenv("MCP_RIGHTS", "shopping")
+	if st, m := e.form("/oauth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {narrowRefresh}}); st != 200 || m["scope"] != "offline_access" {
+		t.Fatalf("scope после выключения: %d %v", st, m["scope"])
+	}
+	// Всё попрошенное выключено — invalid_scope, а не рецепты.
+	q := url.Values{"response_type": {"code"}, "client_id": {c.id}, "redirect_uri": {"https://claude.ai/api/mcp/auth_callback"},
+		"code_challenge": {challenge(c.verifier)}, "code_challenge_method": {"S256"}, "state": {"s"}, "scope": {"tasks team offline_access"}}
+	if w := e.do(req{method: "GET", path: "/oauth/authorize?" + q.Encode()}); !strings.Contains(w.Header().Get("Location"), "error=invalid_scope") {
+		t.Fatalf("выключенные права: %s", w.Header().Get("Location"))
+	}
+	// rights: null — ошибка экрана, а не «прежний экран».
+	id := e.authorize(c)
+	e.expect("rights null", e.do(req{method: "POST", path: "/oauth/requests/" + id + "/decision", token: o.Token,
+		body: map[string]any{"approve": true, "org_id": o.Org, "rights": nil}}), 400)
 }
