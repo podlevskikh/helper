@@ -425,6 +425,30 @@ try:
     check("RT-07 на паузе — задачи нет в дне", s == 200 and all(t.get("title") != "Smoke обед" for t in (js or {}).get("tasks", [])), f"({s})")
     s, _, _ = call("DELETE", f"/admin/api/routines/{rid}", None, tokA, orgA)
     expect("RT-07 удалить регулярную задачу", s, 200)
+    # RT-50, RT-51, SEC-50: разовая отдыхающего — на том, кто поставил. «Рабочий» и «отгул» на один день заменяют друг друга.
+    dOff = (datetime.now(timezone.utc) + timedelta(days=12)).strftime("%Y-%m-%d")
+    ovr = f"/orgs/{orgA}/members/{uidH}/day-overrides"
+    call("POST", ovr, {"kind": "work", "start_date": dOff}, tokA, orgA)
+    s, js, _ = call("POST", "/admin/api/custom-tasks", {"date": dOff, "title": "Smoke мастер", "time": "15:00", "assigned_to_user_id": uidH}, tokA, orgA)
+    one = (js or {}).get("id")
+    s, js, _ = call("POST", ovr, {"kind": "day_off", "start_date": dOff}, tokA, orgA)
+    check("RT-50 выходной: разовая перешла", s == 201 and (js or {}).get("tasks_to_you") == 1, f"({s} {js})")
+
+    def smokeOne():
+        _, d, _ = call("GET", f"/helper/api/schedule/date/{dOff}", token=tokA, org=orgA)
+        return next((t.get("assigned_to_user_id") for t in (d or {}).get("tasks", []) if t.get("id") == one), None)
+
+    s, js, _ = call("GET", f"/admin/api/routines/day-off?date={dOff}", token=tokA, org=orgA)
+    check("RT-50 в плане — отдельно от регулярных", s == 200 and any(t.get("task_id") == one and t.get("action") == "me" for t in js.get("tasks", []))
+          and all(x.get("routine_id") for x in js.get("items", [])) and smokeOne() not in (None, uidH), f"({s} {js})")
+    s, _, _ = call("PUT", f"/admin/api/tasks/{one}/day-decision", {"date": dOff, "action": "skip"}, tokH, orgA)
+    expect("SEC-50 помощник не решает", s, 403)
+    s, _, _ = call("PUT", f"/admin/api/tasks/{one}/day-decision", {"date": dOff, "action": "skip"}, tokA, orgA)
+    check("RT-51 «не делать»", s == 200 and smokeOne() is None, f"({s})")
+    s, _, _ = call("PUT", f"/admin/api/tasks/{one}/day-decision", {"date": dOff, "action": "me"}, tokA, orgA)
+    check("RT-51 вернули", s == 200 and smokeOne() not in (None, uidH), f"({s})")
+    s, _, _ = call("POST", ovr, {"kind": "work", "start_date": dOff}, tokA, orgA)
+    check("RT-50 вышел на работу — снова у помощника", s == 201 and smokeOne() == uidH, f"({s} {smokeOne()})")
     s, js, _ = call("POST", f"/orgs/{orgA}/task-categories", {"name": "Smoke машина"}, tokA, orgA)
     expect("RT-31 своя категория", s, 201)
     cid = (js or {}).get("id")
