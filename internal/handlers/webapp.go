@@ -80,6 +80,10 @@ func RegisterWebApp(router *gin.Engine, dir string) bool {
 		return false
 	}
 	serve := func(c *gin.Context) {
+		if url := legalRedirect(root, c); url != "" {
+			sendToLanguage(c, url)
+			return
+		}
 		target := resolveWebAppFile(root, c.Param("path"))
 		if target == "" {
 			c.Header("Cache-Control", "no-cache")

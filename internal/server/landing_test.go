@@ -19,7 +19,7 @@ func TestLandingPages(t *testing.T) {
 		return w
 	}
 
-	for _, c := range []struct{ path, lang, hash string }{{"/", `lang="ru"`, ""}, {"/en/", `lang="en"`, "#en"}} {
+	for _, c := range []struct{ path, lang, hash string }{{"/", `lang="ru"`, "?lang=ru"}, {"/en/", `lang="en"`, "?lang=en"}} {
 		w := get(c.path)
 		body := w.Body.String()
 		if w.Code != http.StatusOK || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/html") {
@@ -29,7 +29,7 @@ func TestLandingPages(t *testing.T) {
 			t.Errorf("%s: нет языка, ссылки на приложение или иконки сайта", c.path)
 		}
 		for _, link := range []string{"/app/privacy", "/app/terms", "/app/support"} {
-			if !strings.Contains(body, `href="`+link+c.hash+`"`) { // язык сохраняется: на английской — #en
+			if !strings.Contains(body, `href="`+link+c.hash+`"`) { // язык страницы сохраняется
 				t.Errorf("%s: нет ссылки %s", c.path, link)
 			}
 		}
