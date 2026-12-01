@@ -60,5 +60,9 @@ func init() {
 		"summary.list_sent":    "किनमेल सूची ({actor})",
 		"task_title.cleaning":  "सरसफाइ: {zone}",
 		"task_title.childcare": "बच्चाको हेरचाह",
+		"thaw.title":           "फ्रिजरबाट निकाल्ने",
+		"thaw.note":            "भोलिका लागि {dish}, {n} जनाको। फ्रिजमा सार्ने।|भोलिका लागि {dish}, {n} जनाको। फ्रिजमा सार्ने।",
+		"thaw.push_title":      "फ्रिजरबाट निकाल्नुहोस्",
+		"thaw.push_body":       "{dish}, भोलिको {meal} का लागि। फ्रिजमा सार्नुहोस्।",
 	}
 }

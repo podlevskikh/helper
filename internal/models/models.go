@@ -152,15 +152,20 @@ type ScheduleTask struct {
 	// Разовая перешла, потому что этот помощник отдыхает; вышел на работу — вернётся к нему.
 	RestFromUserID *uint `gorm:"index" json:"-"`
 	// Поставили на отдыхающего намеренно: выходной её не трогает.
-	RestKept  bool      `gorm:"default:false" json:"-"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	RestKept bool `gorm:"default:false" json:"-"`
+	// «Достать из морозилки» для партии «на два раза».
+	ThawBatchID *uint     `gorm:"index" json:"thaw_batch_id,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 
 	// Только в ответе (в базе нет): обычное число порций приёма пищи и замены блюд на этот день.
 	// Заполняет FillMealInfo.
 	UsualServings int            `gorm:"-" json:"usual_servings,omitempty"`
 	Dishes        []TaskDishView `gorm:"-" json:"dishes,omitempty"`
 	Swaps         []MealSwapView `gorm:"-" json:"swaps,omitempty"`
+	// На два раза: партии, в которых участвует еда, и что достать из морозилки (FillBatches).
+	Batches []BatchView `gorm:"-" json:"batches,omitempty"`
+	Thaw    *ThawView   `gorm:"-" json:"thaw,omitempty"`
 	// Задача «Ритма дома» перешла к другому (исполнитель отдыхает): чья она обычно.
 	UsualUserID uint   `gorm:"-" json:"usual_user_id,omitempty"`
 	UsualName   string `gorm:"-" json:"usual_name,omitempty"`
@@ -242,6 +247,7 @@ const MaxMealServings = 20
 
 // FillMealInfo дописывает задачам еды обычное число порций и замены блюд (для ответа API).
 func FillMealInfo(db *gorm.DB, tasks []ScheduleTask) {
+	FillBatches(db, tasks)
 	ids := []uint{}
 	idx := map[uint]int{}
 	for i := range tasks {

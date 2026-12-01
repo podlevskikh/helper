@@ -1,0 +1,167 @@
+package handlers
+
+import (
+	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+
+	"podlevskikh/awesomeProject/internal/batches"
+	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/middleware"
+	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/routines"
+)
+
+// «На два раза»: приготовить блюдо и на другой день. Меняет тот, у кого manage_schedule; помощник видит в задаче
+// и отвечает на «приготовили?».
+// Правила — helper/docs/work/meal-prep/step-1-twice.md.
+
+// batchError — ответ на ошибку выбора.
+func batchError(c *gin.Context, err error) {
+	for _, known := range []error{batches.ErrNotInMeal, batches.ErrReady, batches.ErrCompleted, batches.ErrPast, batches.ErrBadDay, batches.ErrAnswered, batches.ErrNotYet} {
+		if errors.Is(err, known) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": known.Error(), "code": known.Error()})
+			return
+		}
+	}
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+}
+
+// batchTx — правка партий одной транзакцией: партии приводятся к задачам, покупки — к меню.
+func (h *AdminHandler) batchTx(c *gin.Context, f func(tx *gorm.DB) error) error {
+	org := h.orgID(c)
+	return h.db.Transaction(func(tx *gorm.DB) error {
+		if err := batches.Lock(tx, org); err != nil {
+			return err
+		}
+		if err := f(tx); err != nil {
+			return err
+		}
+		if err := batches.SyncTx(tx, org); err != nil {
+			return err
+		}
+		return syncShopping(c, tx, org)
+	})
+}
+
+// BatchDays — GET /admin/api/tasks/:id/batch-days?recipe_id=: на какую еду можно оставить вторую часть.
+func (h *AdminHandler) BatchDays(c *gin.Context) {
+	task, ok := h.mealTask(c)
+	if !ok {
+		return
+	}
+	recipe, err := strconv.ParseUint(c.Query("recipe_id"), 10, 32)
+	if err != nil || recipe == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "recipe_id is required"})
+		return
+	}
+	batches.SyncNow(h.db, task.OrganizationID)
+	routines.EnsureDays(h.db, task.OrganizationID, batches.Days)
+	meal, list, err := batches.Options(h.db, task.OrganizationID, task.ID, uint(recipe))
+	if err != nil {
+		batchError(c, err)
+		return
+	}
+	n := models.DishServings(h.db, []uint{task.ID})[task.ID][uint(recipe)]
+	if n == 0 {
+		if n = meal.Servings; n == 0 {
+			n = models.DefaultMealServings
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"servings": n, "days": list})
+}
+
+// SetBatch — PUT /admin/api/tasks/:id/batch {recipe_id, eat_task_id}: приготовить и на другой день или сменить день.
+func (h *AdminHandler) SetBatch(c *gin.Context) {
+	task, ok := h.mealTask(c)
+	if !ok {
+		return
+	}
+	var in struct {
+		RecipeID  uint `json:"recipe_id"`
+		EatTaskID uint `json:"eat_task_id"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil || in.RecipeID == 0 || in.EatTaskID == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "recipe_id and eat_task_id are required"})
+		return
+	}
+	uid := currentUserID(c)
+	if err := h.batchTx(c, func(tx *gorm.DB) error {
+		return batches.Set(tx, task.OrganizationID, task.ID, in.RecipeID, in.EatTaskID, &uid)
+	}); err != nil {
+		batchError(c, err)
+		return
+	}
+	h.respondMealTask(c, task.ID)
+}
+
+// CancelBatch — DELETE /admin/api/batches/:id: отменить вторую часть; на втором дне снова прежнее блюдо.
+func (h *AdminHandler) CancelBatch(c *gin.Context) {
+	if err := h.batchTx(c, func(tx *gorm.DB) error {
+		_, err := batches.Cancel(tx, h.orgID(c), middleware.ID(c, "id"))
+		return err
+	}); err != nil {
+		batchError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "cancelled"})
+}
+
+// AnswerBatch — POST /admin/api/batches/:id/answer {cooked}: готовку не отметили — приготовили или нет.
+// Отвечает и помощник: только о еде, которую видит, и когда настал её день. Раньше «нет» было бы отменой, а это не его право.
+func (h *AdminHandler) AnswerBatch(c *gin.Context) {
+	var b models.Batch
+	if err := h.orgDB(c).First(&b, middleware.ID(c, "id")).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	var in struct {
+		Cooked *bool `json:"cooked"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil || in.Cooked == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "cooked is required"})
+		return
+	}
+	if err := h.batchTx(c, func(tx *gorm.DB) error {
+		if !middleware.Can(middleware.MustMembership(c), middleware.CapManageSchedule) {
+			if err := helperMayAnswer(c, tx, b.ID); err != nil {
+				return err
+			}
+		}
+		_, err := batches.Answer(tx, h.orgID(c), b.ID, *in.Cooked)
+		return err
+	}); err != nil {
+		batchError(c, err)
+		return
+	}
+	h.respondMealTask(c, b.EatTaskID)
+}
+
+// helperMayAnswer — вопрос «приготовили?» стоит у помощника на экране: еда его, не отмечена, её день настал.
+func helperMayAnswer(c *gin.Context, tx *gorm.DB, id uint) error {
+	var b models.Batch
+	if err := tx.First(&b, id).Error; err != nil {
+		return err
+	}
+	var eat models.ScheduleTask
+	if err := tx.Where("organization_id = ?", b.OrganizationID).First(&eat, b.EatTaskID).Error; err != nil {
+		return err
+	}
+	if hiddenFromMember(c, &eat) {
+		return gorm.ErrRecordNotFound
+	}
+	if eat.Completed {
+		return batches.ErrCompleted
+	}
+	if b.EatDate.After(clock.OrgToday(tx, b.OrganizationID)) {
+		return batches.ErrNotYet
+	}
+	return nil
+}

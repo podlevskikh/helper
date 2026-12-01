@@ -526,7 +526,7 @@ func ClearPinned(db *gorm.DB, orgID, routineID uint) error {
 }
 
 // ClearFuture убирает будущие невыполненные задачи регулярной задачи (с сегодняшнего дня дома),
-// кроме тех, что поправили на день (порции, замена блюда). Нужно после правки, паузы и удаления.
+// кроме тех, что поправили на день (порции, замена блюда, на два раза). Нужно после правки, паузы и удаления.
 func ClearFuture(db *gorm.DB, orgID, routineID uint) error {
 	today := clock.OrgToday(db, orgID)
 	return clearTasks(db, routineID, "ds.date >= ?", today)
@@ -549,6 +549,9 @@ func clearTasks(db *gorm.DB, routineID uint, cond string, arg any) error {
 		Where("schedule_tasks.routine_id = ? AND schedule_tasks.completed = false AND "+cond, routineID, arg).
 		Where("NOT EXISTS (SELECT 1 FROM meal_pins mp WHERE mp.task_id = schedule_tasks.id)"). // составили руками
 		Where("NOT EXISTS (SELECT 1 FROM meal_swaps ms WHERE ms.task_id = schedule_tasks.id)").
+		// Еда на два раза: первую (пока не приготовили) и вторую держит партия.
+		Where(`NOT EXISTS (SELECT 1 FROM batches b WHERE (b.cook_task_id = schedule_tasks.id AND b.state = ?)
+			OR (b.eat_task_id = schedule_tasks.id AND b.state IN ?))`, models.BatchPlanned, []string{models.BatchPlanned, models.BatchCooked}).
 		Pluck("schedule_tasks.id", &ids)
 	if len(ids) == 0 {
 		return nil
@@ -673,6 +676,19 @@ func EnsureDays(db *gorm.DB, orgID uint, days int) {
 		}
 		MaterializeDay(db, orgID, &s, d)
 	}
+}
+
+// Stands — регулярная задача по-прежнему ставит эту задачу дня: активна, день по правилу и то же время.
+func Stands(r models.Routine, date time.Time, at string) bool {
+	if !r.Active || !DueByRule(r, date) {
+		return false
+	}
+	for _, s := range slots(r) {
+		if s.from == at {
+			return true
+		}
+	}
+	return false
 }
 
 // StandardFor — обычное число порций приёма пищи регулярной задачи.

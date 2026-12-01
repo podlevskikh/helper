@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"podlevskikh/awesomeProject/internal/batches"
 	"strings"
 	"time"
 
@@ -235,5 +236,6 @@ func EnsureDay(db *gorm.DB) func(orgID uint, day time.Time) {
 		materializeRecurring(db, orgID, &schedule, day)
 		routines.MaterializeDay(db, orgID, &schedule, day)
 		pushTaskChanges(db, orgID, 0, routines.SyncTasks(db, orgID, day, day))
+		batches.SyncNow(db, orgID)
 	}
 }

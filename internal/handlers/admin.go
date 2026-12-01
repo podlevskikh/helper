@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"podlevskikh/awesomeProject/internal/batches"
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/middleware"
@@ -16,7 +17,6 @@ import (
 	"podlevskikh/awesomeProject/internal/recipeimport"
 	"podlevskikh/awesomeProject/internal/recipestore"
 	"podlevskikh/awesomeProject/internal/routines"
-	"podlevskikh/awesomeProject/internal/shopping"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -772,8 +772,9 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 	if input.RecipeIDs != nil && !h.replaceRecipes(c, &task, *input.RecipeIDs) {
 		return
 	}
-	// Блюдо, день или приём пищи поменялись — список покупок подстраивается.
+	// Блюдо, день или приём пищи поменялись — партии и список покупок подстраиваются.
 	if task.TaskType == "meal" {
+		batches.SyncNow(h.db, task.OrganizationID)
 		if err := syncShopping(c, h.db, task.OrganizationID); err != nil {
 			log.Printf("shopping: sync after task %d: %v", task.ID, err)
 		}
@@ -818,6 +819,7 @@ func (h *AdminHandler) GetTask(c *gin.Context) {
 	id := middleware.ID(c, "id")
 	var task models.ScheduleTask
 
+	batches.SyncNow(h.db, h.orgID(c))
 	if err := h.orgDB(c).Preload("Recipes").Preload("Recipe").Preload("Zone").Preload("Zones").First(&task, id).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Task not found"})
 		return
@@ -866,10 +868,13 @@ func (h *AdminHandler) AddRecipeToTask(c *gin.Context) {
 
 	// Add recipe to task using Association; список покупок подстраивается сам.
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
-		if err := shopping.LockLive(tx, task.OrganizationID); err != nil {
+		if err := batches.Lock(tx, task.OrganizationID); err != nil {
 			return err
 		}
 		if err := tx.Model(&task).Association("Recipes").Append(&recipe); err != nil {
+			return err
+		}
+		if err := syncBatches(tx, task.OrganizationID); err != nil {
 			return err
 		}
 		return syncShopping(c, tx, task.OrganizationID)
@@ -908,10 +913,13 @@ func (h *AdminHandler) RemoveRecipeFromTask(c *gin.Context) {
 
 	// Remove recipe from task; список покупок подстраивается сам.
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
-		if err := shopping.LockLive(tx, task.OrganizationID); err != nil {
+		if err := batches.Lock(tx, task.OrganizationID); err != nil {
 			return err
 		}
 		if err := tx.Model(&task).Association("Recipes").Delete(&recipe); err != nil {
+			return err
+		}
+		if err := syncBatches(tx, task.OrganizationID); err != nil {
 			return err
 		}
 		return syncShopping(c, tx, task.OrganizationID)
@@ -1146,6 +1154,7 @@ func (h *AdminHandler) DeleteCustomTask(c *gin.Context) {
 		return
 	}
 	notify.TaskDeleted(h.db, currentUserID(c), &task)
+	batches.SyncNow(h.db, task.OrganizationID) // отменили еду на два раза — второй день возвращает прежнее
 	c.JSON(http.StatusOK, gin.H{"message": "Custom task deleted"})
 }
 

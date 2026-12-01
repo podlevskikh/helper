@@ -60,5 +60,9 @@ func init() {
 		"summary.list_sent":    "බඩු ලැයිස්තුව ({actor})",
 		"task_title.cleaning":  "පිරිසිදු කිරීම: {zone}",
 		"task_title.childcare": "ළමයා බලාගැනීම",
+		"thaw.title":           "ෆ්‍රීසර් එකෙන් එළියට ගන්න",
+		"thaw.note":            "හෙටට {dish}, කොටස් {n}ක්. ෆ්‍රිජ් එකට දාන්න.|හෙටට {dish}, කොටස් {n}ක්. ෆ්‍රිජ් එකට දාන්න.",
+		"thaw.push_title":      "ෆ්‍රීසර් එකෙන් එළියට ගන්න",
+		"thaw.push_body":       "{dish}, හෙට {meal} සඳහා. ෆ්‍රිජ් එකට දාන්න.",
 	}
 }

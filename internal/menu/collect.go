@@ -2,7 +2,6 @@ package menu
 
 import (
 	"encoding/json"
-	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -35,31 +34,43 @@ type DayMeal struct {
 	recipes  []models.Recipe
 	// Свои порции блюд (суп ×1 при остальных ×2): recipe_id → порции. Нет — порции приёма пищи.
 	perRecipe map[uint]int
+	// На два раза: что здесь готовое и на сколько порций больше готовить для другого дня.
+	ready map[uint]bool
+	extra map[uint]int
 }
 
-// servingsOf — сколько порций готовить этого блюда.
+// servingsOf — сколько порций готовить этого блюда: готовое не готовим, на два раза — вместе со второй частью.
 func (m DayMeal) servingsOf(recipeID uint) int {
-	if v, ok := m.perRecipe[recipeID]; ok && v > 0 {
-		return v
+	if m.ready[recipeID] {
+		return 0
 	}
-	return m.Servings
+	n := m.Servings
+	if v, ok := m.perRecipe[recipeID]; ok && v > 0 {
+		n = v
+	}
+	return n + m.extra[recipeID]
 }
 
-// DishOverrides — свои порции блюд задач (task_dishes.servings > 0): task_id → recipe_id → порции.
-func DishOverrides(db *gorm.DB, taskIDs []uint) map[uint]map[uint]int {
-	out := map[uint]map[uint]int{}
-	if len(taskIDs) == 0 {
-		return out
-	}
-	var rows []models.TaskDish
-	db.Where("task_id IN ? AND servings > 0 AND recipe_id IS NOT NULL", taskIDs).Find(&rows)
-	for _, r := range rows {
-		if out[r.TaskID] == nil {
-			out[r.TaskID] = map[uint]int{}
+// batchInfo — партии «на два раза»: что в задаче только разогреть и на сколько порций больше
+// готовить, потому что вторая часть нужна в другой день.
+func batchInfo(db *gorm.DB, taskIDs []uint) (ready map[uint]map[uint]bool, extra map[uint]map[uint]int) {
+	ready, extra = map[uint]map[uint]bool{}, map[uint]map[uint]int{}
+	for id, views := range models.BatchViews(db, taskIDs) {
+		for _, v := range views {
+			if v.Role == models.BatchEat {
+				if ready[id] == nil {
+					ready[id] = map[uint]bool{}
+				}
+				ready[id][v.RecipeID] = true
+				continue
+			}
+			if extra[id] == nil {
+				extra[id] = map[uint]int{}
+			}
+			extra[id][v.RecipeID] += v.EatServings
 		}
-		out[r.TaskID][*r.RecipeID] = r.Servings
 	}
-	return out
+	return ready, extra
 }
 
 type DayRecipe struct {
@@ -81,7 +92,7 @@ type Need struct {
 	Pantry bool   // по словам «обычно есть дома»
 }
 
-// Dish — блюдо приёма пищи и сколько порций готовить.
+// Dish — блюдо приёма пищи и сколько порций готовить (0 — готовое, только разогреть).
 type Dish struct {
 	Recipe   models.Recipe
 	Servings int
@@ -97,12 +108,7 @@ func (m DayMeal) Dishes() []Dish {
 }
 
 // MealLabel: «Обед - all» → «Обед».
-func MealLabel(title string) string {
-	if i := strings.Index(title, " - "); i > 0 {
-		return strings.TrimSpace(title[:i])
-	}
-	return strings.TrimSpace(title)
-}
+func MealLabel(title string) string { return models.MealTitle(title) }
 
 // TaskRecipes — блюда приёма пищи. Планировщик пишет блюдо в старое поле recipe_id, а связь
 // meal_recipes остаётся пустой; тогда блюдо — это Recipe (нужен Preload("Recipe")).
@@ -160,7 +166,8 @@ func Menu(db *gorm.DB, orgID uint, from, to time.Time, now time.Time) ([]Day, er
 	for _, t := range tasks {
 		taskIDs = append(taskIDs, t.ID)
 	}
-	overrides := DishOverrides(db, taskIDs)
+	overrides := models.DishServings(db, taskIDs)
+	ready, extra := batchInfo(db, taskIDs)
 	today := now.Format("2006-01-02")
 	hm := now.Format("15:04")
 	byDate := map[string][]DayMeal{}
@@ -171,7 +178,7 @@ func Menu(db *gorm.DB, orgID uint, from, to time.Time, now time.Time) ([]Day, er
 		}
 		recipes := TaskRecipes(t)
 		m := DayMeal{TaskID: t.ID, Time: t.Time, Meal: MealLabel(t.Title), Servings: Servings(t), recipes: recipes,
-			Recipes: []DayRecipe{}, perRecipe: overrides[t.ID]}
+			Recipes: []DayRecipe{}, perRecipe: overrides[t.ID], ready: ready[t.ID], extra: extra[t.ID]}
 		m.Passed = t.Completed || (d == today && t.Time != "" && t.Time < hm)
 		for _, r := range recipes {
 			m.Recipes = append(m.Recipes, DayRecipe{ID: r.ID, Name: r.Name})

@@ -5,6 +5,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"podlevskikh/awesomeProject/internal/batches"
 	"strconv"
 	"time"
 
@@ -60,6 +61,7 @@ func (h *HelperHandler) shopFresh(c *gin.Context) {
 		log.Printf("shopping: expire org %d: %v", h.orgID(c), err)
 	}
 	notifyTrips(h.db, h.orgID(c), done)
+	batches.SyncNow(h.db, h.orgID(c))
 	if err := shopping.SyncNow(h.db, h.orgID(c)); err != nil {
 		log.Printf("shopping: sync org %d: %v", h.orgID(c), err)
 	}

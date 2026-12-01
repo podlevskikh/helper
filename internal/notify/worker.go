@@ -359,6 +359,7 @@ func dayTasks(db *gorm.DB, orgID uint, day string) []models.ScheduleTask {
 	}
 	var tasks []models.ScheduleTask
 	db.Preload("Recipes").Preload("TaskCategory").Where("schedule_id = ?", s.ID).Find(&tasks)
+	models.FillBatches(db, tasks)
 	return tasks
 }
 
@@ -389,8 +390,13 @@ func StartAt(t *models.ScheduleTask) string {
 		return ""
 	}
 	prep := 0
+	ready := t.ReadyRecipes() // на два раза: готовое только разогреть
 	for _, r := range t.Recipes {
-		if v := r.PrepTime + r.CookTime; v > prep {
+		v := r.PrepTime + r.CookTime
+		if ready[r.ID] {
+			v = models.ReheatMinutes
+		}
+		if v > prep {
 			prep = v
 		}
 	}
@@ -477,14 +483,22 @@ func (w *Worker) timedForOrg(orgID uint) {
 				continue
 			}
 			fire := minutesOf(base) - p.ReminderLeadMin
-			if now < fire || now >= fire+5 || now >= minutesOf(base) {
+			last := minutesOf(base)
+			if t.Thaw != nil { // «Достаньте из морозилки» — в само время задачи
+				fire, last = minutesOf(base), minutesOf(base)+5
+			}
+			if now < fire || now >= fire+5 || now >= last {
 				continue
+			}
+			params := Params{Title: t.Title, TaskType: t.TaskType, Time: t.Time, StartAt: start,
+				Lead: p.ReminderLeadMin, Important: EffectivePriority(w.DB, t) == "high"}
+			if t.Thaw != nil {
+				params.Dish, params.Meal = t.Thaw.Recipe, t.Thaw.EatMeal
 			}
 			Enqueue(w.DB, Item{OrgID: orgID, UserID: uid, Kind: KindReminder,
 				DedupKey: fmt.Sprintf("remind:%d:%d:%s:%s", t.ID, uid, day, base),
-				Params: Params{Title: t.Title, TaskType: t.TaskType, Time: t.Time, StartAt: start,
-					Lead: p.ReminderLeadMin, Important: EffectivePriority(w.DB, t) == "high"},
-				URL: taskURL(t.ID, day)})
+				Params:   params,
+				URL:      taskURL(t.ID, day)})
 		}
 	}
 

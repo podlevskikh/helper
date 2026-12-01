@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"podlevskikh/awesomeProject/internal/batches"
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/middleware"
@@ -212,6 +213,7 @@ func (h *HelperHandler) GetTodaySchedule(c *gin.Context) {
 	// «Сегодня» — по часовому поясу дома, а не по часам сервера.
 	today := clock.OrgToday(h.db, h.orgID(c))
 	todayStart := today
+	batches.SyncNow(h.db, h.orgID(c))
 
 	var schedule models.DailySchedule
 	err := h.orgDB(c).Preload("Tasks", h.taskPreload(c)).
@@ -253,6 +255,9 @@ func (h *HelperHandler) GetScheduleByDate(c *gin.Context) {
 		return
 	}
 
+	if !h.isPast(c, date) {
+		batches.SyncNow(h.db, h.orgID(c))
+	}
 	var schedule models.DailySchedule
 	loadErr := h.orgDB(c).Preload("Tasks", h.taskPreload(c)).
 		Where("date = ?", date).First(&schedule).Error
@@ -309,6 +314,7 @@ func (h *HelperHandler) GetUpcomingSchedules(c *gin.Context) {
 	}
 
 	endDate := startDate.AddDate(0, 0, days)
+	batches.SyncNow(h.db, h.orgID(c))
 
 	var schedules []models.DailySchedule
 	if err := h.orgDB(c).Preload("Tasks", h.taskPreload(c)).
@@ -360,6 +366,7 @@ func (h *HelperHandler) CompleteTask(c *gin.Context) {
 	if !h.saveDone(c, &task) {
 		return
 	}
+	batches.SyncNow(h.db, task.OrganizationID) // готовку на два раза отметили: вторая часть лежит
 	if !wasDone {
 		notify.TaskCompleted(h.db, currentUserID(c), &task)
 	}
@@ -382,6 +389,7 @@ func (h *HelperHandler) UncompleteTask(c *gin.Context) {
 	if !h.saveDone(c, &task) {
 		return
 	}
+	batches.SyncNow(h.db, task.OrganizationID)
 
 	c.JSON(http.StatusOK, task)
 }
