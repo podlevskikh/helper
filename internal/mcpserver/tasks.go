@@ -322,6 +322,8 @@ type decideInput struct {
 	Date      string `json:"date"`
 	Action    string `json:"action" jsonschema:"me (whoever set it up), user (another person), move (the next working day, not meals), skip (not doing it)"`
 	PersonID  uint   `json:"person_id,omitempty" jsonschema:"for action user"`
+
+	ConfirmToken string `json:"confirm_token,omitempty" jsonschema:"from needs_confirmation, after the user agreed"`
 }
 
 func checkTimes(from, to string) *toolError {
@@ -505,6 +507,7 @@ func (s *srv) addTaskTools(reg *registry) {
 			}
 			delete(out, "working") // то же, что people, для прежних сборок
 			s.renamePeople(w, out)
+			s.hideThaw(w, out)
 			return jsonResult(out)
 		})
 
@@ -555,16 +558,71 @@ func (s *srv) addTaskTools(reg *registry) {
 			path := fmt.Sprintf("/admin/api/routines/%d/day-decision", in.RoutineID)
 			if in.TaskID != 0 {
 				// Достать накануне: перенести на другой день — значит, после еды. Не делать и передать — можно.
-				if t, _, e := s.task(w, in.TaskID); e == nil && t.ThawBatchID != nil && in.Action == models.DecisionMove {
+				thaw, e := s.isThaw(w, in.TaskID)
+				if e != nil {
+					return ref(e)
+				}
+				if thaw && in.Action == models.DecisionMove {
 					return errResult(toolError{Code: "is_thaw", Message: "It must be taken out of the freezer the evening before the meal, it can't be moved to another day."})
 				}
 				path = fmt.Sprintf("/admin/api/tasks/%d/day-decision", in.TaskID)
+			}
+			if in.RoutineID != 0 && in.Action == models.DecisionSkip { // «не делать» отменит и вторую часть
+				ids, e := s.routineDayTasks(w, in.RoutineID, d)
+				if e != nil {
+					return ref(e)
+				}
+				if r := s.askBatches(w, "decide_day_off", []any{in.RoutineID, in.Date, in.Action}, ids, in.ConfirmToken); r != nil {
+					return r
+				}
 			}
 			if e := s.call(w, "PUT", path, body, nil); e != nil {
 				return ref(e)
 			}
 			return jsonResult(map[string]any{"done": true, "date": d.Format(dateFmt), "action": in.Action})
 		})
+}
+
+// isThaw — «Достать из морозилки» этого дома; и убранная решением «не делать» (тогда она лежит в слепке).
+func (s *srv) isThaw(w *who, id uint) (bool, *toolError) {
+	t, _, e := s.task(w, id)
+	if e == nil {
+		return t.ThawBatchID != nil, nil
+	}
+	if e.Code != "not_found" {
+		return false, e
+	}
+	var decs []models.TaskDayDecision
+	if s.db.Where("organization_id = ? AND task_id = ?", w.orgID, id).Find(&decs).Error != nil {
+		return false, &toolError{Code: "server_error", Message: "Something went wrong, try later.", Retry: true}
+	}
+	for _, d := range decs {
+		var kept map[string][]map[string]any
+		if json.Unmarshal([]byte(d.Kept), &kept) != nil {
+			continue
+		}
+		for _, row := range kept["schedule_tasks"] {
+			if row["thaw_batch_id"] != nil {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+// hideThaw — план выходного без права на меню: у «Достать из морозилки» в комментарии название блюда.
+func (s *srv) hideThaw(w *who, out map[string]any) {
+	if w.seesMenu() {
+		return
+	}
+	list, _ := out["tasks"].([]any)
+	for _, x := range list {
+		m, _ := x.(map[string]any)
+		id, _ := m["task_id"].(float64)
+		if thaw, e := s.isThaw(w, uint(id)); thaw || e != nil {
+			delete(m, "description")
+		}
+	}
 }
 
 func likeEscape(t string) string {

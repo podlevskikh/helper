@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/oauth"
 	"podlevskikh/awesomeProject/internal/recipestore"
+	"podlevskikh/awesomeProject/internal/shopping"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"gorm.io/gorm"
@@ -98,15 +100,49 @@ func viewMeal(t models.ScheduleTask, date string) mealView {
 	return v
 }
 
+// twiceOf — партия этого блюда. Их бывает две (готовили на один день, потом ещё на другой): важнее та, которую правка отменит.
 func twiceOf(t models.ScheduleTask, recipe uint) *twice {
-	for _, b := range t.Batches {
-		if b.RecipeID == recipe {
-			role := "cook"
-			if b.Role == models.BatchEat {
-				role = "ready"
-			}
-			return &twice{Role: role, CookOn: b.CookDate, EatOn: b.EatDate, Cooked: b.State == models.BatchCooked, BatchID: b.ID}
+	var first *twice
+	for _, x := range twicesOf(t, recipe) {
+		if x.cancels() {
+			return x
 		}
+		if first == nil {
+			first = x
+		}
+	}
+	return first
+}
+
+// twicesOf — действующие партии блюда в этой еде; съеденные и отменённые не в счёт.
+func twicesOf(t models.ScheduleTask, recipe uint) (out []*twice) {
+	for _, b := range t.Batches {
+		if b.RecipeID != recipe || b.State != models.BatchPlanned && b.State != models.BatchCooked {
+			continue
+		}
+		role := "cook"
+		if b.Role == models.BatchEat {
+			role = "ready"
+		}
+		out = append(out, &twice{Role: role, CookOn: b.CookDate, EatOn: b.EatDate, Cooked: b.State == models.BatchCooked, BatchID: b.ID})
+	}
+	return out
+}
+
+// cancels — уберут это блюдо отсюда, и вторая часть отменится. Уже приготовленное в первый день можно менять: еда готова.
+func (x *twice) cancels() bool { return x != nil && (x.Role == "ready" || !x.Cooked) }
+
+// askTwice — блюдо меняют на день: сначала предупредить о второй части. nil — можно делать.
+func (s *srv) askTwice(w *who, tool string, args []any, t models.ScheduleTask, recipe uint, token string) *mcp.CallToolResult {
+	x := twiceOf(t, recipe)
+	if !x.cancels() {
+		return nil
+	}
+	if token == "" {
+		return s.needsConfirmation(w, tool, args, map[string]any{"warnings": []any{twiceWarning(dishName(t, recipe), x)}}, "Check this with the user.")
+	}
+	if !s.confirms.take(token, w.grantID, tool, args, time.Now()) {
+		return errResult(confirmationExpired)
 	}
 	return nil
 }
@@ -195,6 +231,8 @@ type undoSwapInput struct {
 	TaskID   uint   `json:"task_id"`
 	Version  string `json:"version"`
 	RecipeID uint   `json:"recipe_id" jsonschema:"the dish that stands there now"`
+
+	ConfirmToken string `json:"confirm_token,omitempty" jsonschema:"from needs_confirmation, after the user agreed"`
 }
 
 type mealPlan struct {
@@ -268,14 +306,8 @@ func (s *srv) addMenuTools(reg *registry) {
 			if e != nil {
 				return ref(e)
 			}
-			if x := twiceOf(*t, in.From); x != nil {
-				args := []any{in.TaskID, in.Version, in.From, in.To}
-				if in.ConfirmToken == "" {
-					return s.needsConfirmation(w, "swap_dish", args, map[string]any{"warnings": []any{twiceWarning(dishName(*t, in.From), x)}}, "Check this with the user.")
-				}
-				if !s.confirms.take(in.ConfirmToken, w.grantID, "swap_dish", args, time.Now()) {
-					return errResult(confirmationExpired)
-				}
+			if r := s.askTwice(w, "swap_dish", []any{in.TaskID, in.Version, in.From, in.To}, *t, in.From, in.ConfirmToken); r != nil {
+				return r
 			}
 			if e = s.swap(w, in.TaskID, in.From, in.To); e != nil {
 				return ref(e)
@@ -286,7 +318,13 @@ func (s *srv) addMenuTools(reg *registry) {
 	tool(reg, menuRights, &mcp.Tool{Name: "undo_swap", Annotations: writes("Return the replaced dish", true),
 		Description: "Return the dish that stood there before it was replaced."},
 		func(w *who, in undoSwapInput) *mcp.CallToolResult {
-			_, d, e := s.meal(w, in.TaskID, in.Version)
+			t, d, e := s.meal(w, in.TaskID, in.Version)
+			if e != nil {
+				return ref(e)
+			}
+			if r := s.askTwice(w, "undo_swap", []any{in.TaskID, in.Version, in.RecipeID}, *t, in.RecipeID, in.ConfirmToken); r != nil {
+				return r
+			}
 			if e == nil {
 				e = s.call(w, "POST", fmt.Sprintf("/admin/api/tasks/%d/swap/undo", in.TaskID), map[string]any{"recipe_id": in.RecipeID}, nil)
 			}
@@ -389,7 +427,10 @@ func (s *srv) setMenu(w *who, in setMenuInput) *mcp.CallToolResult {
 				continue
 			}
 			c.remove = append(c.remove, r.ID)
-			if b := twiceOf(*t, r.ID); b != nil {
+			for _, b := range twicesOf(*t, r.ID) {
+				if !b.cancels() {
+					continue
+				}
 				c.batches = append(c.batches, b.BatchID)
 				if !warned[b.BatchID] {
 					warned[b.BatchID] = true
@@ -413,16 +454,15 @@ func (s *srv) setMenu(w *who, in setMenuInput) *mcp.CallToolResult {
 			return errResult(confirmationExpired)
 		}
 	}
-	// Сначала отменяем партии: второй день возвращает прежнее блюдо, и дальше правим то, что стоит на самом деле.
-	for id := range warned {
-		if e := s.call(w, "DELETE", fmt.Sprintf("/admin/api/batches/%d", id), nil, nil); e != nil && e.Code != "not_found" {
-			return ref(e)
-		}
+	// Сначала отменяем партии, все вместе: второй день возвращает прежнее блюдо, и дальше правим то, что стоит на самом деле.
+	affected, e := s.cancelBatches(w, changes)
+	if e != nil {
+		return ref(e)
 	}
 	out := []map[string]any{}
 	for _, c := range changes {
-		if len(warned) > 0 {
-			if e := s.rediff(w, &c); e != nil {
+		if b := affected[c.task.ID]; len(b) > 0 { // остальные приёмы пищи сверяются со своей исходной версией
+			if e := s.rediff(w, &c, b); e != nil {
 				out = append(out, map[string]any{"task_id": c.task.ID, "date": c.date, "status": "failed", "error": e})
 				continue
 			}
@@ -433,7 +473,62 @@ func (s *srv) setMenu(w *who, in setMenuInput) *mcp.CallToolResult {
 		}
 		out = append(out, v)
 	}
-	return jsonResult(map[string]any{"meals": out})
+	res := map[string]any{"meals": out}
+	if len(warned) > 0 {
+		res["second_parts_cancelled"] = len(warned)
+	}
+	return jsonResult(res)
+}
+
+// cancelBatches отменяет партии, которые заденут изменения, одной транзакцией (всё или ничего) и отвечает, какие приёмы
+// пищи они держали.
+func (s *srv) cancelBatches(w *who, changes []mealChange) (map[uint][]models.Batch, *toolError) {
+	affected := map[uint][]models.Batch{}
+	ids := []uint{}
+	seen := map[uint]bool{}
+	for _, c := range changes {
+		for _, id := range c.batches {
+			if !seen[id] {
+				seen[id] = true
+				ids = append(ids, id)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return affected, nil
+	}
+	for _, c := range changes { // пока человек думал, меню могли поправить: ничего не отменяем зря
+		if _, _, e := s.meal(w, c.task.ID, c.version); e != nil {
+			return nil, e
+		}
+	}
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		if err := batches.Lock(tx, w.orgID); err != nil {
+			return err
+		}
+		for _, id := range ids {
+			var b models.Batch
+			if err := tx.Where("organization_id = ?", w.orgID).First(&b, id).Error; err != nil {
+				return err
+			}
+			if _, err := batches.Cancel(tx, w.orgID, id); err != nil {
+				return err
+			}
+			affected[b.CookTaskID] = append(affected[b.CookTaskID], b)
+			affected[b.EatTaskID] = append(affected[b.EatTaskID], b)
+		}
+		if err := batches.SyncTx(tx, w.orgID); err != nil {
+			return err
+		}
+		return shopping.SyncTx(tx, w.orgID, &w.userID)
+	})
+	if errors.Is(err, gorm.ErrRecordNotFound) { // партию тем временем отменили или съели
+		return nil, &toolError{Code: "stale", Message: "The menu has changed since you read it. Nothing has changed, read it again."}
+	}
+	if err != nil {
+		return nil, &toolError{Code: "server_error", Message: "Nothing has changed, try later.", Retry: true}
+	}
+	return affected, nil
 }
 
 // diff — чем заменить, что добавить и убрать, чтобы в еде были ровно final.
@@ -460,14 +555,42 @@ func (c *mealChange) diff(have []models.Recipe) {
 	}
 }
 
-// rediff — после отмены партий: еда уже другая, чем при сверке.
-func (s *srv) rediff(w *who, c *mealChange) *toolError {
+// rediff — после отмены партий еда уже другая, чем при сверке. Другая ровно на них: блюда прежние (на месте готового —
+// то, что стояло до него), новых партий нет; иначе её тем временем поправили.
+func (s *srv) rediff(w *who, c *mealChange, gone []models.Batch) *toolError {
+	want := map[uint]bool{}
+	for _, r := range menu.TaskRecipes(*c.task) {
+		want[r.ID] = true
+	}
+	kept := map[uint]bool{}
+	for _, b := range c.task.Batches {
+		kept[b.ID] = true
+	}
+	for _, b := range gone {
+		delete(kept, b.ID)
+		if b.EatTaskID == c.task.ID {
+			delete(want, b.RecipeID)
+			if b.PrevRecipeID != nil {
+				want[*b.PrevRecipeID] = true
+			}
+		}
+	}
 	var t models.ScheduleTask
 	if s.db.Where("organization_id = ?", w.orgID).Preload("Recipes").Preload("Recipe").First(&t, c.task.ID).Error != nil {
 		return &toolError{Code: "not_found", Message: "The meal is gone."}
 	}
 	list := []models.ScheduleTask{t}
 	models.FillMealInfo(s.db, list)
+	same := len(menu.TaskRecipes(list[0])) == len(want)
+	for _, r := range menu.TaskRecipes(list[0]) {
+		same = same && want[r.ID]
+	}
+	for _, b := range list[0].Batches {
+		same = same && kept[b.ID]
+	}
+	if !same || list[0].Completed {
+		return &toolError{Code: "stale", Message: "The meal has changed since you read it. Look at it again.", Details: map[string]any{"now": viewMeal(list[0], c.date)}}
+	}
 	c.task, c.version = &list[0], mealVersion(list[0])
 	c.diff(menu.TaskRecipes(list[0]))
 	return nil
@@ -594,10 +717,10 @@ func (s *srv) recipeNames(w *who, ids []uint) (map[uint]string, *toolError) {
 // recipeBatches — где рецепт готовят на два раза: удаление отменит и вторую часть.
 func (s *srv) recipeBatches(w *who, recipe uint) []map[string]any {
 	var list []models.Batch
-	s.db.Where("organization_id = ? AND recipe_id = ? AND state IN ?", w.orgID, recipe, []string{models.BatchPlanned, models.BatchCooked}).Order("cook_date").Find(&list)
+	s.db.Where("organization_id = ? AND recipe_id = ? AND state IN ?", w.orgID, recipe, []string{models.BatchPlanned, models.BatchCooked}).Order("cook_date, id").Find(&list)
 	out := []map[string]any{}
 	for _, b := range list {
-		out = append(out, map[string]any{"cook_on": b.CookDate.Format(dateFmt), "second_part_on": b.EatDate.Format(dateFmt), "already_cooked": b.State == models.BatchCooked})
+		out = append(out, map[string]any{"id": b.ID, "cook_on": b.CookDate.Format(dateFmt), "second_part_on": b.EatDate.Format(dateFmt), "already_cooked": b.State == models.BatchCooked})
 	}
 	return out
 }
@@ -617,7 +740,8 @@ func (s *srv) deleteRecipe(w *who, in deleteRecipeInput) *mcp.CallToolResult {
 	if recipeVersion(r) != in.Version {
 		return errResult(toolError{Code: "stale", Message: "The recipe has changed since you read it. Look at it again."})
 	}
-	args := []any{in.ID, in.Version}
+	parties := s.recipeBatches(w, r.ID)
+	args := []any{in.ID, in.Version, parties}
 	if in.ConfirmToken == "" {
 		var used []struct {
 			Title string
@@ -633,7 +757,7 @@ func (s *srv) deleteRecipe(w *who, in deleteRecipeInput) *mcp.CallToolResult {
 		}
 		var notes int64
 		s.db.Model(&models.RecipeComment{}).Where("recipe_id = ?", r.ID).Count(&notes)
-		return s.needsConfirmation(w, "delete_recipe", args, map[string]any{"recipe": r.Name, "in_menu": where, "notes": notes, "cooked_for_two_times": s.recipeBatches(w, r.ID)},
+		return s.needsConfirmation(w, "delete_recipe", args, map[string]any{"recipe": r.Name, "in_menu": where, "notes": notes, "cooked_for_two_times": parties},
 			"The recipe will be deleted with its notes and will leave these meals; this can't be undone.")
 	}
 	if !s.confirms.take(in.ConfirmToken, w.grantID, "delete_recipe", args, time.Now()) {

@@ -285,10 +285,12 @@ func (s *srv) addRoutineTools(reg *registry) {
 			if onlyActive && in.Active == nil {
 				return bad("Nothing to change.")
 			}
-			args := in
-			args.ConfirmToken = ""
+			parties := s.routineBatches(w, r.ID)
+			plain := in
+			plain.ConfirmToken = ""
+			args := []any{plain, parties}
 			if in.ConfirmToken == "" {
-				return s.needsConfirmation(w, "update_routine", args, map[string]any{"now": v, "will_change": in.routineFields, "active": in.Active, "days_to_rebuild": s.futureDays(w, r.ID), "cooked_for_two_times": s.routineBatches(w, r.ID)},
+				return s.needsConfirmation(w, "update_routine", args, map[string]any{"now": v, "will_change": in.routineFields, "active": in.Active, "days_to_rebuild": s.futureDays(w, r.ID), "cooked_for_two_times": len(parties)},
 					"The routine will change for all coming days.")
 			}
 			if !s.confirms.take(in.ConfirmToken, w.grantID, "update_routine", args, time.Now()) {
@@ -334,9 +336,10 @@ func (s *srv) addRoutineTools(reg *registry) {
 			if v.Version != in.Version {
 				return errResult(toolError{Code: "stale", Message: "The routine has changed since you read it. Look at it again.", Details: map[string]any{"now": v}})
 			}
-			args := []any{in.ID, in.Version}
+			parties := s.routineBatches(w, r.ID)
+			args := []any{in.ID, in.Version, parties}
 			if in.ConfirmToken == "" {
-				return s.needsConfirmation(w, "delete_routine", args, map[string]any{"routine": v, "days_to_remove": s.futureDays(w, r.ID), "cooked_for_two_times": s.routineBatches(w, r.ID)},
+				return s.needsConfirmation(w, "delete_routine", args, map[string]any{"routine": v, "days_to_remove": s.futureDays(w, r.ID), "cooked_for_two_times": len(parties)},
 					"The routine and its coming days will be deleted; this can't be undone.")
 			}
 			if !s.confirms.take(in.ConfirmToken, w.grantID, "delete_routine", args, time.Now()) {
@@ -382,15 +385,8 @@ func (s *srv) addRoutineTools(reg *registry) {
 			if len(ids) == 0 {
 				return errResult(toolError{Code: "not_due", Message: "The routine is not scheduled on this day."})
 			}
-			if n := s.taskBatches(w, ids); n > 0 {
-				args := []any{in.RoutineID, in.Date, n}
-				if in.ConfirmToken == "" {
-					return s.needsConfirmation(w, "skip_routine_day", args, map[string]any{"warnings": []any{map[string]any{"code": "cooked_for_two_times",
-						"message": "A dish of this meal is cooked for two times: the second part and its reminder will be cancelled too."}}}, "Check this with the user.")
-				}
-				if !s.confirms.take(in.ConfirmToken, w.grantID, "skip_routine_day", args, time.Now()) {
-					return errResult(confirmationExpired)
-				}
+			if r := s.askBatches(w, "skip_routine_day", []any{in.RoutineID, in.Date}, ids, in.ConfirmToken); r != nil {
+				return r
 			}
 			for _, id := range ids {
 				if e := s.call(w, "DELETE", fmt.Sprintf("/admin/api/custom-tasks/%d", id), nil, nil); e != nil && e.Code != "not_found" {
@@ -401,21 +397,52 @@ func (s *srv) addRoutineTools(reg *registry) {
 		})
 }
 
-// routineBatches — сколько еды этой регулярной задачи готовят на два раза: правка и удаление могут это отменить.
-func (s *srv) routineBatches(w *who, routineID uint) int64 {
-	var n int64
-	s.db.Model(&models.Batch{}).Where("organization_id = ? AND state IN ?", w.orgID, []string{models.BatchPlanned, models.BatchCooked}).
-		Where("cook_task_id IN (?) OR eat_task_id IN (?)", s.db.Model(&models.ScheduleTask{}).Select("id").Where("routine_id = ? AND completed = ?", routineID, false),
-			s.db.Model(&models.ScheduleTask{}).Select("id").Where("routine_id = ? AND completed = ?", routineID, false)).Count(&n)
-	return n
+// batchIDs — действующие партии «на два раза», где участвует эта еда.
+func (s *srv) batchIDs(w *who, tasks any) []uint {
+	ids := []uint{}
+	s.db.Model(&models.Batch{}).Where("organization_id = ? AND state IN ? AND (cook_task_id IN (?) OR eat_task_id IN (?))", w.orgID,
+		[]string{models.BatchPlanned, models.BatchCooked}, tasks, tasks).Order("id").Pluck("id", &ids)
+	return ids
 }
 
-// taskBatches — участвует ли эта еда в готовке на два раза (убрать её на день — отменить и вторую часть).
-func (s *srv) taskBatches(w *who, ids []uint) int64 {
-	var n int64
-	s.db.Model(&models.Batch{}).Where("organization_id = ? AND state IN ? AND (cook_task_id IN ? OR eat_task_id IN ?)", w.orgID,
-		[]string{models.BatchPlanned, models.BatchCooked}, ids, ids).Count(&n)
-	return n
+// routineBatches — партии с едой этой регулярной задачи: правка и удаление могут их отменить.
+func (s *srv) routineBatches(w *who, routineID uint) []uint {
+	return s.batchIDs(w, s.db.Model(&models.ScheduleTask{}).Select("id").Where("routine_id = ? AND completed = ?", routineID, false))
+}
+
+// routineDayTasks — задачи регулярной в этот день.
+func (s *srv) routineDayTasks(w *who, routineID uint, d time.Time) ([]uint, *toolError) {
+	tasks, e := s.builtDay(w, d)
+	if e != nil {
+		return nil, e
+	}
+	ids := []uint{}
+	for _, t := range tasks {
+		if t.RoutineID != nil && *t.RoutineID == routineID {
+			ids = append(ids, t.ID)
+		}
+	}
+	return ids, nil
+}
+
+// askBatches — еду на день убирают, а она в готовке «на два раза»: сначала предупредить. nil — можно делать.
+func (s *srv) askBatches(w *who, tool string, args []any, tasks []uint, token string) *mcp.CallToolResult {
+	if len(tasks) == 0 {
+		return nil
+	}
+	list := s.batchIDs(w, tasks)
+	if len(list) == 0 {
+		return nil
+	}
+	args = append(args, list)
+	if token == "" {
+		return s.needsConfirmation(w, tool, args, map[string]any{"warnings": []any{map[string]any{"code": "cooked_for_two_times",
+			"message": "A dish of this meal is cooked for two times: the second part and its reminder will be cancelled too."}}}, "Check this with the user.")
+	}
+	if !s.confirms.take(token, w.grantID, tool, args, time.Now()) {
+		return errResult(confirmationExpired)
+	}
+	return nil
 }
 
 // limited — засчитать действие в его суточный счёт; не nil — счёт исчерпан.
