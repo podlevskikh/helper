@@ -683,7 +683,8 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 	read := task // что видел этот запрос: исполнитель в форме мог быть ещё прежним
 	var newDay *models.DailySchedule
 	if input.Date != nil && *input.Date != "" {
-		if task.TaskType != "custom" || task.RecurringTaskID != nil {
+		// «Достать из морозилки» стоит накануне еды и отдельно от неё не переносится.
+		if task.TaskType != "custom" || task.RecurringTaskID != nil || task.ThawBatchID != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "only one-off tasks can be moved", "code": "not_movable"})
 			return
 		}

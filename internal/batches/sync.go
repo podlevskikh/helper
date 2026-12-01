@@ -295,5 +295,16 @@ func dropThaw(tx *gorm.DB, b *models.Batch) error {
 			return err
 		}
 	}
-	return tx.Where("id = ? AND completed = false AND thaw_batch_id = ?", *b.ThawTaskID, b.ID).Delete(&models.ScheduleTask{}).Error
+	drop := func() error {
+		return tx.Where("id = ? AND completed = false AND thaw_batch_id = ?", *b.ThawTaskID, b.ID).Delete(&models.ScheduleTask{}).Error
+	}
+	if err := drop(); err != nil {
+		return err
+	}
+	// В выходной её могли отметить «не делаем»: без решения и слепка она после отмены выходного не вернётся.
+	// Возвращали в это же время — решение ждёт ту запись, и второй раз убираем уже вернувшуюся.
+	if err := tx.Where("organization_id = ? AND task_id = ?", b.OrganizationID, *b.ThawTaskID).Delete(&models.TaskDayDecision{}).Error; err != nil {
+		return err
+	}
+	return drop()
 }

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"gorm.io/gorm"
+
 	"podlevskikh/awesomeProject/internal/batches"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/routines"
@@ -280,4 +282,92 @@ func TestThawCannotMove(t *testing.T) {
 	plan("всё ещё не делаем", id, "skip", false)
 	s.oneDecide(s.o, id, day, "me", 0, 200)
 	s.on("снова у того, кто поставил", s.o, day, th.Title, id, s.o.UserID)
+}
+
+// thawSkipped — «Достать» на четверг: помощник отдыхает, задачу отметили «не делаем». Отвечает задачу, партию и выходной.
+func thawSkipped(t *testing.T, s *twice) (th models.ScheduleTask, b models.Batch, mon, fri models.ScheduleTask, beef uint, off int) {
+	t.Helper()
+	var soup uint
+	beef, soup = s.recipe("Говядина", "Говядина — 200 г"), s.recipe("Суп", "Овощи — 50 г")
+	mon, fri = s.meal(0, "Ужин", beef, 2), s.meal(4, "Ужин", soup, 2)
+	s.db.Model(&models.ScheduleTask{}).Where("id IN ?", []uint{mon.ID, fri.ID}).Update("assigned_to_user_id", s.h.UserID)
+	s.set(mon.ID, beef, fri.ID)
+	if s.db.Where("organization_id = ? AND thaw_batch_id IS NOT NULL", s.o.Org).First(&th).Error != nil ||
+		s.db.First(&b, *th.ThawBatchID).Error != nil {
+		t.Fatal("нет «Достать»")
+	}
+	off = int(s.dayOff(s.o, s.h.UserID, "2026-11-19")["id"].(float64))
+	s.oneDecide(s.o, float64(th.ID), "2026-11-19", "skip", 0, 200)
+	return
+}
+
+// TWICE-17: партию отменили — решение «не делаем» по её «Достать» и слепок уходят, после отмены выходного задача не вернулась.
+func TestThawDecisionGoesWithBatch(t *testing.T) {
+	for _, how := range []string{"отмена", "нет, не приготовили", "сверка: вторую еду заменили", "рецепт удалён", "партия держится"} {
+		t.Run(how, func(t *testing.T) {
+			s := newTwice(t, "thawGone"+uniq())
+			th, b, _, fri, beef, off := thawSkipped(t, s)
+			alive := func() (tasks, decs int64) {
+				s.db.Model(&models.ScheduleTask{}).Where("id = ?", th.ID).Count(&tasks)
+				s.db.Model(&models.TaskDayDecision{}).Where("task_id = ?", th.ID).Count(&decs)
+				return
+			}
+			if n, d := alive(); n != 0 || d != 1 {
+				t.Fatalf("«не делаем»: задач %d, решений %d", n, d)
+			}
+			gone := int64(0)
+			switch how {
+			case "отмена":
+				s.expect(how, s.do(req{method: "DELETE", path: fmt.Sprintf("/admin/api/batches/%d", b.ID), token: s.o.Token, org: s.o.Org}), 200)
+			case "нет, не приготовили":
+				s.expect(how, s.do(req{method: "POST", path: fmt.Sprintf("/admin/api/batches/%d/answer", b.ID), token: s.o.Token, org: s.o.Org,
+					body: map[string]any{"cooked": false}}), 200)
+			case "сверка: вторую еду заменили":
+				s.db.Exec("DELETE FROM meal_recipes WHERE schedule_task_id = ?", fri.ID)
+				s.db.Model(&models.ScheduleTask{}).Where("id = ?", fri.ID).Update("recipe_id", nil)
+				batches.SyncNow(s.db, s.o.Org)
+			case "рецепт удалён":
+				if err := s.db.Transaction(func(tx *gorm.DB) error { return batches.DropRecipe(tx, beef) }); err != nil {
+					t.Fatal(err)
+				}
+			default:
+				batches.SyncNow(s.db, s.o.Org)
+				gone = 1
+			}
+			if n, d := alive(); n != 0 || d != gone {
+				t.Errorf("после: задач %d, решений %d, ждали 0 и %d", n, d, gone)
+			}
+			s.dropOverride(s.o, s.h.UserID, off)
+			s.dayTasks(s.o, "2026-11-19")
+			batches.SyncNow(s.db, s.o.Org)
+			if n, _ := alive(); n != gone {
+				t.Errorf("выходной сняли: задач %d, ждали %d", n, gone)
+			}
+		})
+	}
+}
+
+// TWICE-18: «Достать» правкой на другой день не переносится; правка без даты и смена исполнителя работают.
+func TestThawEditKeepsDay(t *testing.T) {
+	s := newTwice(t, "thawEdit"+uniq())
+	th, _, _, _, _, off := thawSkipped(t, s)
+	s.dropOverride(s.o, s.h.UserID, off)
+	put := func(want int, body map[string]any) map[string]any {
+		t.Helper()
+		body["title"], body["time"] = th.Title, th.Time
+		w := s.do(req{method: "PUT", path: fmt.Sprintf("/admin/api/tasks/%d", th.ID), token: s.o.Token, org: s.o.Org, body: body})
+		s.expect("правка", w, want)
+		return s.json(w)
+	}
+	for _, d := range []string{"2026-11-18", "2026-11-22"} {
+		if r := put(400, map[string]any{"date": d, "assigned_to_user_id": s.h.UserID, "assignee_set": true}); r["code"] != "not_movable" {
+			t.Errorf("перенос на %s: %v", d, r)
+		}
+	}
+	var now models.ScheduleTask
+	if s.db.First(&now, th.ID).Error != nil || now.ScheduleID != th.ScheduleID {
+		t.Errorf("день сменился: %d → %d", th.ScheduleID, now.ScheduleID)
+	}
+	put(200, map[string]any{"assigned_to_user_id": s.m.UserID, "assignee_set": true})
+	s.on("передали", s.o, "2026-11-19", th.Title, float64(th.ID), s.m.UserID)
 }
