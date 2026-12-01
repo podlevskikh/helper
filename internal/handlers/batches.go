@@ -9,17 +9,19 @@ import (
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/batches"
+	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/routines"
 )
 
-// «На два раза»: приготовить блюдо и на другой день. Меняет тот, у кого manage_schedule; помощник видит в задаче.
+// «На два раза»: приготовить блюдо и на другой день. Меняет тот, у кого manage_schedule; помощник видит в задаче
+// и отвечает на «приготовили?».
 // Правила — helper/docs/work/meal-prep/step-1-twice.md.
 
 // batchError — ответ на ошибку выбора.
 func batchError(c *gin.Context, err error) {
-	for _, known := range []error{batches.ErrNotInMeal, batches.ErrReady, batches.ErrCompleted, batches.ErrPast, batches.ErrBadDay, batches.ErrAnswered} {
+	for _, known := range []error{batches.ErrNotInMeal, batches.ErrReady, batches.ErrCompleted, batches.ErrPast, batches.ErrBadDay, batches.ErrAnswered, batches.ErrNotYet} {
 		if errors.Is(err, known) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": known.Error(), "code": known.Error()})
 			return
@@ -113,6 +115,7 @@ func (h *AdminHandler) CancelBatch(c *gin.Context) {
 }
 
 // AnswerBatch — POST /admin/api/batches/:id/answer {cooked}: готовку не отметили — приготовили или нет.
+// Отвечает и помощник: только о еде, которую видит, и когда настал её день. Раньше «нет» было бы отменой, а это не его право.
 func (h *AdminHandler) AnswerBatch(c *gin.Context) {
 	var b models.Batch
 	if err := h.orgDB(c).First(&b, middleware.ID(c, "id")).Error; err != nil {
@@ -127,6 +130,11 @@ func (h *AdminHandler) AnswerBatch(c *gin.Context) {
 		return
 	}
 	if err := h.batchTx(c, func(tx *gorm.DB) error {
+		if !middleware.Can(middleware.MustMembership(c), middleware.CapManageSchedule) {
+			if err := helperMayAnswer(c, tx, b.ID); err != nil {
+				return err
+			}
+		}
 		_, err := batches.Answer(tx, h.orgID(c), b.ID, *in.Cooked)
 		return err
 	}); err != nil {
@@ -134,4 +142,26 @@ func (h *AdminHandler) AnswerBatch(c *gin.Context) {
 		return
 	}
 	h.respondMealTask(c, b.EatTaskID)
+}
+
+// helperMayAnswer — вопрос «приготовили?» стоит у помощника на экране: еда его, не отмечена, её день настал.
+func helperMayAnswer(c *gin.Context, tx *gorm.DB, id uint) error {
+	var b models.Batch
+	if err := tx.First(&b, id).Error; err != nil {
+		return err
+	}
+	var eat models.ScheduleTask
+	if err := tx.Where("organization_id = ?", b.OrganizationID).First(&eat, b.EatTaskID).Error; err != nil {
+		return err
+	}
+	if hiddenFromMember(c, &eat) {
+		return gorm.ErrRecordNotFound
+	}
+	if eat.Completed {
+		return batches.ErrCompleted
+	}
+	if b.EatDate.After(clock.OrgToday(tx, b.OrganizationID)) {
+		return batches.ErrNotYet
+	}
+	return nil
 }

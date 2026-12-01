@@ -166,7 +166,6 @@ func TestTwiceBasics(t *testing.T) {
 		s.api(s.h, "GET", path+"-days?recipe_id=1", nil),
 		s.api(s.h, "PUT", path, map[string]any{"recipe_id": beef, "eat_task_id": wed.ID}),
 		s.api(s.h, "DELETE", "/batches/1", nil),
-		s.api(s.h, "POST", "/batches/1/answer", map[string]any{"cooked": true}),
 	} {
 		if r["_code"] != 403 {
 			t.Errorf("помощник: %v", r)
@@ -423,19 +422,42 @@ func TestTwiceNotCooked(t *testing.T) {
 	thu := s.meal(3, "Ужин", chicken, 2)
 	s.collect(s.o, 4)
 	s.set(mon.ID, beef, wed.ID)
-	withNow(t, "2026-11-18T07:00:00Z") // среда
-	s.want2("среда", wed.ID, "4=2+2 planned")
 	answer := func(a acct, cooked any) map[string]any {
+		t.Helper()
 		return s.api(a, "POST", fmt.Sprintf("/batches/%.0f/answer", s.batch(wed.ID)["id"]), map[string]any{"cooked": cooked})
 	}
-	if r := answer(s.h, true); r["_code"] != 403 {
-		t.Errorf("помощник отвечает: %v", r)
+	assign := func(to *uint) {
+		t.Helper()
+		if err := s.db.Model(&models.ScheduleTask{}).Where("id = ?", wed.ID).Update("assigned_to_user_id", to).Error; err != nil {
+			t.Fatal(err)
+		}
 	}
+	// Помощник отвечает, только когда настал второй день: раньше «нет» было бы отменой.
+	withNow(t, "2026-11-17T07:00:00Z")
+	for _, cooked := range []bool{true, false} {
+		if r := answer(s.h, cooked); r["_code"] != 400 || r["code"] != "not_yet" {
+			t.Errorf("помощник накануне: %v", r)
+		}
+	}
+	withNow(t, "2026-11-18T07:00:00Z") // среда
+	s.want2("среда", wed.ID, "4=2+2 planned")
 	if r := answer(s.o, nil); r["_code"] != 400 {
 		t.Errorf("пустой ответ: %v", r)
 	}
-	if r := answer(s.m, false); r["_code"] != 200 {
-		t.Fatalf("не готовили: %v", r)
+	// Еда не его: 404; отмечена: 400; партия на месте.
+	assign(&s.o.UserID)
+	if r := answer(s.h, false); r["_code"] != 404 {
+		t.Errorf("помощник о чужой еде: %v", r)
+	}
+	assign(&s.h.UserID)
+	s.db.Model(&models.ScheduleTask{}).Where("id = ?", wed.ID).Update("completed", true)
+	if r := s.api(s.h, "POST", fmt.Sprintf("/batches/%.0f/answer", s.batch(wed.ID)["id"]), map[string]any{"cooked": false}); r["_code"] != 400 || r["code"] != "completed" {
+		t.Errorf("помощник о съеденном: %v", r)
+	}
+	s.db.Model(&models.ScheduleTask{}).Where("id = ?", wed.ID).Update("completed", false)
+	s.want2("партия на месте", wed.ID, "4=2+2 planned")
+	if r := answer(s.h, false); r["_code"] != 200 {
+		t.Fatalf("помощник: не готовили: %v", r)
 	}
 	s.wantDishes("вернулось", wed.ID, "Курица")
 	if it := s.item("Курица"); it == nil || it["quantity"] != "600 г" {
@@ -443,7 +465,7 @@ func TestTwiceNotCooked(t *testing.T) {
 	}
 	// «Да»: партия готова, хоть задачу понедельника и не отметили.
 	s.set(wed.ID, chicken, thu.ID)
-	if r := s.api(s.o, "POST", fmt.Sprintf("/batches/%.0f/answer", s.batch(thu.ID)["id"]), map[string]any{"cooked": true}); r["_code"] != 200 {
+	if r := s.api(s.m, "POST", fmt.Sprintf("/batches/%.0f/answer", s.batch(thu.ID)["id"]), map[string]any{"cooked": true}); r["_code"] != 200 {
 		t.Fatalf("приготовили: %v", r)
 	}
 	s.want2("приготовили", thu.ID, "4=2+2 cooked")

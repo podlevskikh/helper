@@ -33,6 +33,7 @@ var (
 	ErrPast      = errors.New("past_date")   // день прошёл
 	ErrBadDay    = errors.New("bad_day")     // в эту еду поставить нельзя
 	ErrAnswered  = errors.New("answered")    // уже ответили или готовку отметили
+	ErrNotYet    = errors.New("not_yet")     // второй день не настал: помощнику отвечать рано
 )
 
 // Lock — партии дома меняет один запрос за раз. Список покупок блокируем раньше, как и правки меню.

@@ -344,7 +344,7 @@ func NewRouter(d Deps) *gin.Engine {
 			api.GET("/tasks/:id/batch-days", middleware.Require(middleware.CapManageSchedule), adminHandler.BatchDays)
 			api.PUT("/tasks/:id/batch", middleware.Require(middleware.CapManageSchedule), adminHandler.SetBatch)
 			api.DELETE("/batches/:id", middleware.Require(middleware.CapManageSchedule), adminHandler.CancelBatch)
-			api.POST("/batches/:id/answer", middleware.Require(middleware.CapManageSchedule), adminHandler.AnswerBatch)
+			api.POST("/batches/:id/answer", middleware.Require(middleware.CapViewSchedule), adminHandler.AnswerBatch) // помощник — о своей еде, когда настал второй день
 			api.DELETE("/tasks/:id/recipes/:recipe_id", middleware.Require(middleware.CapManageSchedule), adminHandler.RemoveRecipeFromTask)
 			api.POST("/tasks/:id/zones", middleware.Require(middleware.CapManageSchedule), adminHandler.AddZoneToTask)
 			api.DELETE("/tasks/:id/zones/:zone_id", middleware.Require(middleware.CapManageSchedule), adminHandler.RemoveZoneFromTask)

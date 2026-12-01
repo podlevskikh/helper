@@ -437,6 +437,8 @@ try:
     check("TWICE-02 второй день — готовое", len(ready) == 1 and ready[0].get("recipe_id") == dish, f"({ready})")
     _, d, _ = call("GET", f"/helper/api/schedule/date/{(date.fromisoformat(today) + timedelta(days=4)).isoformat()}", token=tokA, org=orgA)
     check("TWICE-08 накануне — достать из морозилки", any(t.get("thaw") and t.get("time") == "20:00" for t in (d or {}).get("tasks", [])))
+    s, js, _ = call("POST", f"/admin/api/batches/{b.get('id')}/answer", {"cooked": False}, tokH, orgA)
+    check("TWICE-03 помощник: «не готовили» заранее нельзя", s == 400 and (js or {}).get("code") == "not_yet", f"({s} {js})")
     s, _, _ = call("DELETE", f"/admin/api/batches/{b.get('id')}", None, tokA, orgA)
     expect("TWICE-05 отмена", s, 200)
     check("TWICE-05 второй день — прежнее блюдо", ((smoke_lunch(5).get("dishes") or [{}])[0]).get("recipe_id") == was)
