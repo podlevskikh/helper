@@ -192,6 +192,7 @@ PUT /admin/api/routines/:id/day-decision
 PUT /admin/api/tasks/:id
 PUT /admin/api/tasks/:id/servings
 PUT /admin/api/zones/:id
+PUT /me/connections/:id/rights
 PUT /orgs/:orgId/notification-prefs
 PUT /orgs/:orgId/settings
 PUT /orgs/:orgId/task-categories/:id

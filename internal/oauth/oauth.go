@@ -3,7 +3,7 @@
 // Поток: приложение находит нас по /.well-known/*, регистрируется сам (RFC 7591), открывает /oauth/authorize →
 // мы отправляем человека на экран согласия в приложении (/app/oauth-consent) → он выбирает дом и жмёт «Разрешить» →
 // приложение меняет код на токены (PKCE S256, RFC 8707 resource) → ходит в /mcp с Bearer-токеном.
-// Подключить может только тот, у кого в доме manage_recipes; права проверяются заново на каждом вызове.
+// Подключить может только тот, у кого в доме manage_recipes (основной админ и админы); права (rights.go) проверяются заново на каждом вызове.
 // Коды и токены хранятся только хэшем. docs/work/recipes-mcp/PRD.md во фронте.
 package oauth
 
@@ -32,7 +32,7 @@ import (
 )
 
 const (
-	// Scope — доступ к рецептам дома. offline_access — приложение просит его, чтобы получить токен обновления.
+	// Scope — прежнее право, только рецепты дома; остальные права — rights.go. offline_access — приложение просит его, чтобы получить токен обновления.
 	Scope        = "recipes"
 	ScopeOffline = "offline_access"
 	AccessTTL    = time.Hour
@@ -106,6 +106,7 @@ func (s *Server) Register(router *gin.Engine, authMw gin.HandlerFunc, registerLi
 	router.POST("/oauth/requests/:id/decision", authMw, s.decide)
 	router.POST("/oauth/requests/:id/release", authMw, s.release)
 	router.GET("/me/connections", authMw, s.listConnections)
+	router.PUT("/me/connections/:id/rights", authMw, s.setRights)
 	router.DELETE("/me/connections/:id", authMw, s.revokeConnection)
 }
 
@@ -113,7 +114,7 @@ func (s *Server) protectedResource(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"resource":                 MCPURL(c.Request),
 		"authorization_servers":    []string{Issuer(c.Request)},
-		"scopes_supported":         []string{Scope},
+		"scopes_supported":         Offered(),
 		"bearer_methods_supported": []string{"header"},
 		"resource_name":            "Helper's Day",
 	})
@@ -130,7 +131,7 @@ func (s *Server) serverMetadata(c *gin.Context) {
 		"grant_types_supported":                          []string{"authorization_code", "refresh_token"},
 		"code_challenge_methods_supported":               []string{"S256"},
 		"token_endpoint_auth_methods_supported":          []string{"none"},
-		"scopes_supported":                               []string{Scope, ScopeOffline},
+		"scopes_supported":                               append(Offered(), ScopeOffline),
 		"authorization_response_iss_parameter_supported": true, // RFC 9207: iss есть в каждом ответе
 	})
 }
@@ -252,24 +253,16 @@ func (s *Server) client(clientID string) (*models.OAuthClient, []string) {
 
 var challengeRe = regexp.MustCompile(`^[A-Za-z0-9_-]{43,128}$`)
 
-// scopeOK — запрошенные права: только наши; пусто — recipes.
+// scopeOK — что попросило приложение: только знакомые права. Это ещё не доступ: что дать, выбирает человек на экране согласия.
 func scopeOK(raw string) (string, bool) {
-	if strings.TrimSpace(raw) == "" {
-		return Scope, true
-	}
 	var out []string
-	seen := map[string]bool{}
-	for _, s := range strings.Fields(raw) {
-		if s != Scope && s != ScopeOffline {
+	for _, r := range strings.Fields(raw) {
+		if _, known := rightCaps[r]; !known && r != ScopeOffline {
 			return "", false
 		}
-		if !seen[s] {
-			seen[s] = true
-			out = append(out, s)
+		if !contains(out, r) {
+			out = append(out, r)
 		}
-	}
-	if !seen[Scope] {
-		out = append([]string{Scope}, out...)
 	}
 	return strings.Join(out, " "), true
 }
@@ -446,6 +439,17 @@ func (s *Server) homes(uid uint) []gin.H {
 	return out
 }
 
+// onlyRights — права без offline_access.
+func onlyRights(scope string) string {
+	out := []string{}
+	for _, r := range strings.Fields(scope) {
+		if r != ScopeOffline {
+			out = append(out, r)
+		}
+	}
+	return strings.Join(out, " ")
+}
+
 func (s *Server) getRequest(c *gin.Context) {
 	req, uid, ok := s.pending(c)
 	if !ok {
@@ -455,7 +459,7 @@ func (s *Server) getRequest(c *gin.Context) {
 	// Чей это вход на самом деле: экран показывает его, а не то, что помнит вкладка.
 	var u models.User
 	s.DB.Select("id", "email").First(&u, uid)
-	c.JSON(http.StatusOK, gin.H{"account": u.Email, "id": req.ID, "client_name": name, "local": name == LocalClientName, "scope": req.Scope, "homes": s.homes(uid),
+	c.JSON(http.StatusOK, gin.H{"account": u.Email, "id": req.ID, "client_name": name, "local": name == LocalClientName, "scope": req.Scope, "rights": requestRights(onlyRights(req.Scope)), "homes": s.homes(uid),
 		"expires_at": req.ExpiresAt})
 }
 
@@ -478,6 +482,8 @@ func (s *Server) decide(c *gin.Context) {
 	var in struct {
 		Approve bool `json:"approve"`
 		OrgID   uint `json:"org_id"`
+		// Rights — что человек включил. Нет вовсе (экран прежней версии) — только рецепты.
+		Rights *[]string `json:"rights"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -501,6 +507,15 @@ func (s *Server) decide(c *gin.Context) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "only those who run the home can connect an app", "code": "forbidden"})
 		return
 	}
+	rights := []string{Scope}
+	if in.Rights != nil {
+		var err error
+		if rights, err = chosen(*in.Rights, Offered()); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "choose at least one right of the offered ones", "code": "bad_rights"})
+			return
+		}
+	}
+	scope := withOffline(rights, req.Scope)
 	name := displayName(req.RedirectURI)
 	code := randomToken(32)
 	err := s.DB.Transaction(func(tx *gorm.DB) error {
@@ -508,12 +523,12 @@ func (s *Server) decide(c *gin.Context) {
 		if res := tx.Delete(&models.OAuthRequest{}, "id = ? AND user_id = ?", req.ID, uid); res.Error != nil || res.RowsAffected == 0 {
 			return errors.New("request already used")
 		}
-		g := models.OAuthGrant{ClientID: req.ClientID, ClientName: name, UserID: uid, OrgID: in.OrgID, Scope: req.Scope, Resource: req.Resource}
+		g := models.OAuthGrant{ClientID: req.ClientID, ClientName: name, UserID: uid, OrgID: in.OrgID, Scope: scope, Resource: req.Resource}
 		if err := tx.Create(&g).Error; err != nil {
 			return err
 		}
 		return tx.Create(&models.OAuthCode{CodeHash: hash(code), ClientID: req.ClientID, RedirectURI: req.RedirectURI,
-			CodeChallenge: req.CodeChallenge, Scope: req.Scope, Resource: req.Resource, UserID: uid, OrgID: in.OrgID,
+			CodeChallenge: req.CodeChallenge, Scope: scope, Resource: req.Resource, UserID: uid, OrgID: in.OrgID,
 			GrantID: g.ID, ExpiresAt: time.Now().Add(CodeTTL)}).Error
 	})
 	if err != nil {
@@ -712,7 +727,7 @@ func (s *Server) Verify(r *http.Request, token string) (*Access, error) {
 	if g.LastUsedAt == nil || now.Sub(*g.LastUsedAt) > time.Minute {
 		s.DB.Model(&models.OAuthGrant{}).Where("id = ?", g.ID).Update("last_used_at", now)
 	}
-	return &Access{UserID: g.UserID, OrgID: g.OrgID, GrantID: g.ID, Client: g.ClientName, Scopes: strings.Fields(g.Scope), ExpiresAt: t.ExpiresAt}, nil
+	return &Access{UserID: g.UserID, OrgID: g.OrgID, GrantID: g.ID, Client: g.ClientName, Scopes: s.rightsOf(*g), ExpiresAt: t.ExpiresAt}, nil
 }
 
 // ── Подключения ─────────────────────────────────────────────────────────────
@@ -736,7 +751,7 @@ func (s *Server) listConnections(c *gin.Context) {
 		var org models.Organization
 		s.DB.Select("id", "name").First(&org, g.OrgID)
 		out = append(out, gin.H{"id": g.ID, "client_name": g.ClientName, "local": g.ClientName == LocalClientName || g.ClientName == "Claude Code (localhost)", "org_id": g.OrgID, "org_name": org.Name,
-			"scope": g.Scope, "created_at": g.CreatedAt, "last_used_at": g.LastUsedAt})
+			"scope": g.Scope, "rights": s.rightsOf(g), "offered": Offered(), "created_at": g.CreatedAt, "last_used_at": g.LastUsedAt})
 	}
 	c.JSON(http.StatusOK, out)
 }
