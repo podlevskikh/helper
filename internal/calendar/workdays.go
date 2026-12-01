@@ -186,15 +186,20 @@ func Range(db *gorm.DB, p *Person, from, to time.Time) ([]DayStatus, error) {
 	return out, nil
 }
 
-// StatusOn — один день сотрудника.
+// StatusOn — один день человека в доме. Выходные есть только у помощников: у тех, кто ведёт дом, и у участников
+// в базе тоже стоит график (значения по умолчанию или прежняя роль), но он ни на что не влияет.
 func StatusOn(db *gorm.DB, orgID, userID uint, date time.Time) (DayStatus, error) {
-	p, err := LoadPerson(db, orgID, userID)
-	if err != nil {
-		return DayStatus{Date: day(date).Format("2006-01-02"), Working: true}, err
+	works := DayStatus{Date: day(date).Format("2006-01-02"), Working: true}
+	var m models.Membership
+	if err := db.Where("organization_id = ? AND user_id = ?", orgID, userID).First(&m).Error; err != nil {
+		return works, err
 	}
-	list, err := Range(db, p, date, date)
+	if m.Role != models.RoleHelper {
+		return works, nil
+	}
+	list, err := Range(db, PersonFrom(m), date, date)
 	if err != nil || len(list) == 0 {
-		return DayStatus{Date: day(date).Format("2006-01-02"), Working: true}, err
+		return works, err
 	}
 	return list[0], nil
 }
