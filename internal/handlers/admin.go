@@ -709,7 +709,8 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 		}
 		before = *cur
 		who := input.AssignedToUserID
-		if who == nil && !input.AssigneeSet && cur.RestFromUserID != nil {
+		// Перешла при чтении или сейчас: выходной могли отменить между ними — личная не должна стать задачей «любому».
+		if who == nil && !input.AssigneeSet && (cur.RestFromUserID != nil || read.RestFromUserID != nil) {
 			who = cur.AssignedToUserID
 		}
 		if samePtr(who, read.AssignedToUserID) {
@@ -765,7 +766,7 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 		return
 	}
 	if dropDecision {
-		h.syncTaskDay(&task)
+		h.syncTaskDay(&task, currentUserID(c))
 	}
 
 	if input.RecipeIDs != nil && !h.replaceRecipes(c, &task, *input.RecipeIDs) {

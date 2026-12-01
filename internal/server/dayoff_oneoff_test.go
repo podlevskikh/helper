@@ -740,6 +740,17 @@ func TestOneOffRecurringEdges(t *testing.T) {
 	}
 	e.expect("удалить перенесённую", e.do(req{method: "DELETE", path: fmt.Sprintf("/admin/api/custom-tasks/%.0f", id), token: hm.o.Token, org: hm.o.Org}), 200)
 	e.on("во вторник не появилась", hm.o, oneDay, "Лампочки", id, 0)
+	// Перенесли и на новом дне отдали другому: решение снято, но в выходной второй не появилась и обратно не вернулась.
+	mk("Цветы")
+	f := findTask(e.dayTasks(hm.o, oneDay), "Цветы")["id"].(float64)
+	e.oneDecide(hm.o, f, oneDay, "move", 0, 200)
+	e.expect("отдали другому", e.do(req{method: "PUT", path: fmt.Sprintf("/admin/api/tasks/%.0f", f), token: hm.o.Token, org: hm.o.Org,
+		body: map[string]any{"title": "Цветы", "time": "", "description": "", "assigned_to_user_id": hm.o.UserID, "assignee_set": true}}), 200)
+	for _, x := range e.dayTasks(hm.o, oneDay) {
+		if x["title"] == "Цветы" {
+			t.Errorf("во вторник вторая: %v", x)
+		}
+	}
 	m := findTask(e.dayTasks(hm.o, oneDay), "Мусор")["id"].(float64)
 	e.oneDecide(hm.o, m, oneDay, "skip", 0, 200)
 	e.expect("остановили", e.do(req{method: "DELETE", path: fmt.Sprintf("/admin/api/recurring-tasks/%.0f", rule), token: hm.o.Token, org: hm.o.Org}), 200)

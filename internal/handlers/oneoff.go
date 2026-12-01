@@ -114,10 +114,16 @@ func (h *AdminHandler) SetTaskDayDecision(c *gin.Context) {
 }
 
 // syncTaskDay — задачу поставили на другой день или другому: выходной нового дня учитываем сразу.
-func (h *AdminHandler) syncTaskDay(t *models.ScheduleTask) {
+func (h *AdminHandler) syncTaskDay(t *models.ScheduleTask, actor uint) {
 	var s models.DailySchedule
 	if h.db.First(&s, t.ScheduleID).Error == nil {
-		routines.SyncTasks(h.db, t.OrganizationID, s.Date, s.Date) // о смене скажет TaskUpdated
+		var others []routines.TaskChange // о самой задаче скажет TaskUpdated
+		for _, x := range routines.SyncTasks(h.db, t.OrganizationID, s.Date, s.Date) {
+			if x.Task.ID != t.ID {
+				others = append(others, x)
+			}
+		}
+		pushTaskChanges(h.db, t.OrganizationID, actor, others)
 	}
 }
 
@@ -144,6 +150,9 @@ func pushTaskChanges(db *gorm.DB, orgID, actor uint, list []routines.TaskChange)
 	for _, x := range list {
 		t := x.Task
 		if x.Back {
+			if actor == 0 && !x.Date.Equal(clock.Day(clock.OrgToday(db, orgID))) {
+				continue
+			}
 			was := x.Was
 			if was == x.Owner {
 				was = 0

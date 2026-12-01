@@ -4,9 +4,11 @@
 -- Повторный накат: разметка «намеренно» второй раз сама не пройдёт (строка 2026-12-oneoff-rest-kept в schema_migrations) —
 -- удалить эту строку, если за время отката ставили задачи на выходные.
 
--- 0. Копии того, что меняем: вернуть можно и после отката.
-CREATE TABLE IF NOT EXISTS rollback_task_day_decisions AS SELECT * FROM task_day_decisions;
-CREATE TABLE IF NOT EXISTS rollback_rest_tasks AS
+-- 0. Копии того, что меняем: вернуть можно и после отката. Копии прошлого отката уже есть — скрипт остановится и ничего
+--    не тронет: сначала сохранить или удалить их. После проверки копии удалить (в них названия задач и номера людей):
+--      DROP TABLE rollback_task_day_decisions, rollback_rest_tasks;
+CREATE TABLE rollback_task_day_decisions AS SELECT * FROM task_day_decisions;
+CREATE TABLE rollback_rest_tasks AS
   SELECT id, assigned_to_user_id, rest_from_user_id FROM schedule_tasks WHERE rest_from_user_id IS NOT NULL;
 
 -- 1. «Не делаем»: задача — снова в расписании, на своём помощнике (слепок лежит уже «на нём»).

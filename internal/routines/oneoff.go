@@ -282,9 +282,20 @@ func setPlace(tx *gorm.DB, taskID, to uint, from *uint, kept bool) error {
 		Updates(map[string]any{"assigned_to_user_id": to, "rest_from_user_id": from, "rest_kept": kept}).Error
 }
 
-// bringBack снимает решение «не делаем» или перенос и возвращает задачу в её день (nil — задачи больше нет).
+// bringBack снимает решение «не делаем» или перенос и возвращает задачу в её день (nil — задачи больше нет или решение уже сняли).
+// Перенесённая лежит в другом дне, и её могли поправить в это же время: сначала блокируем её строку, потом проверяем решение.
 func bringBack(tx *gorm.DB, d *models.TaskDayDecision, date time.Time) (*models.ScheduleTask, error) {
 	var t models.ScheduleTask
+	if d.Action == models.DecisionMove {
+		if _, err := found(tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND organization_id = ?", d.TaskID, d.OrganizationID), &t); err != nil {
+			return nil, err
+		}
+		var still models.TaskDayDecision
+		if ok, err := found(tx.Where("id = ?", d.ID), &still); err != nil || !ok {
+			return nil, err
+		}
+		t = models.ScheduleTask{}
+	}
 	if d.Action == models.DecisionSkip {
 		if err := unstashOwn(tx, d, date); err != nil {
 			return nil, err
@@ -601,7 +612,7 @@ func DecideTask(db *gorm.DB, orgID, taskID uint, date time.Time, action string, 
 			}
 			t = *back
 		} else if hasDec { // решение другого дня (перенесли сюда, а здесь тоже выходной) — его место занимает новое
-			if err := tx.Delete(&models.TaskDayDecision{}, dec.ID).Error; err != nil {
+			if err := DropTaskDecision(tx, orgID, taskID); err != nil {
 				return err
 			}
 		}
@@ -700,7 +711,19 @@ func MovedFrom(db *gorm.DB, orgID, taskID uint) *time.Time {
 }
 
 // DropTaskDecision — задачу удалили или сами назначили человека: решение по выходному больше не действует.
+// Старую повторяющуюся, перенесённую из своего дня, в нём больше не ставим: иначе появилась бы вторая.
 func DropTaskDecision(db *gorm.DB, orgID, taskID uint) error {
+	var d models.TaskDayDecision
+	ok, err := found(db.Where("organization_id = ? AND task_id = ?", orgID, taskID), &d)
+	if err != nil {
+		return err
+	}
+	if ok && d.Action == models.DecisionMove && d.RecurringTaskID != nil {
+		skip := models.RecurringTaskSkip{RecurringTaskID: *d.RecurringTaskID, Date: day(d.FromDate)}
+		if err := db.Where(skip).FirstOrCreate(&skip).Error; err != nil {
+			return err
+		}
+	}
 	return db.Where("organization_id = ? AND task_id = ?", orgID, taskID).Delete(&models.TaskDayDecision{}).Error
 }
 
