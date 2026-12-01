@@ -102,7 +102,10 @@ GET /system/sealing-key
 GET /version
 HEAD /
 HEAD /app/*path
+HEAD /en/
+HEAD /robots.txt
 HEAD /site/*path
+HEAD /sitemap.xml
 HEAD /static/*filepath
 HEAD /static2/*filepath
 PATCH /admin/api/routines/:id/active

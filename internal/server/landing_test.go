@@ -2,8 +2,10 @@ package server
 
 import (
 	"encoding/json"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -125,5 +127,66 @@ func TestSEO(t *testing.T) {
 		if got := get(path).Header().Get("X-Robots-Tag") == "noindex"; got != noindex {
 			t.Errorf("%s: noindex %v, ждали %v", path, got, noindex)
 		}
+	}
+}
+
+// PUB-13: HEAD у страниц и файлов для поиска, шрифты с хешем кешируются навсегда, каждая страница лендинга — в sitemap.
+func TestLandingDelivery(t *testing.T) {
+	t.Chdir("../..")
+	r := NewRouter(Deps{})
+	do := func(method, path, accept string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, nil)
+		if accept != "" {
+			req.Header.Set("Accept", accept)
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
+	}
+	for _, p := range []string{"/", "/en/", "/robots.txt", "/sitemap.xml"} {
+		if w := do(http.MethodHead, p, ""); w.Code != http.StatusOK {
+			t.Errorf("HEAD %s: %d", p, w.Code)
+		}
+	}
+	font := regexp.MustCompile(`/site/fonts/[^)]+`).FindString(do(http.MethodGet, "/", "").Body.String())
+	if got := do(http.MethodGet, font, "").Header().Get("Cache-Control"); !strings.Contains(got, "immutable") {
+		t.Errorf("%s: %q", font, got)
+	}
+	if got := do(http.MethodGet, "/site/mascot.png", "").Header().Get("Cache-Control"); strings.Contains(got, "immutable") {
+		t.Errorf("картинка без хеша кешируется навсегда: %q", got)
+	}
+
+	// 404: браузеру — страница со ссылкой на главную, приложению и API — текст; чужие методы не трогаем.
+	w := do(http.MethodGet, "/no-such-page", "text/html,*/*")
+	if w.Code != http.StatusNotFound || !strings.Contains(w.Body.String(), `href="/en/"`) || w.Header().Get("X-Robots-Tag") != "noindex" {
+		t.Errorf("404 браузеру: %d %s", w.Code, w.Body.String())
+	}
+	if w := do(http.MethodGet, "/no-such-page", "application/json"); w.Code != http.StatusNotFound || strings.Contains(w.Body.String(), "<html") {
+		t.Errorf("404 API: %d %s", w.Code, w.Body.String())
+	}
+	if w := do(http.MethodPost, "/no-such-page", "text/html"); w.Code != http.StatusNotFound || strings.Contains(w.Body.String(), "<html") {
+		t.Errorf("POST 404: %d", w.Code)
+	}
+	// 404.html и другие файлы папки как страницы не отдаются, из папки не выйти.
+	for _, p := range []string{"/404.html", "/en/index.html", "/../secrets.sealed.json", "/%2e%2e/secrets.sealed.json", "/site"} {
+		if w := do(http.MethodGet, p, "application/json"); w.Code == http.StatusOK {
+			t.Errorf("%s: отдан файл", p)
+		}
+	}
+
+	// Каждая страница лендинга — в sitemap.
+	sitemap := do(http.MethodGet, "/sitemap.xml", "").Body.String()
+	err := filepath.WalkDir("landing", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.Name() != "index.html" {
+			return err
+		}
+		loc := strings.TrimSuffix(strings.TrimPrefix(filepath.ToSlash(p), "landing"), "index.html")
+		if !strings.Contains(sitemap, "<loc>https://www.helperday.app"+loc+"</loc>") {
+			t.Errorf("%s нет в sitemap.xml", loc)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
