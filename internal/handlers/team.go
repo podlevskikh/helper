@@ -175,6 +175,12 @@ func (h *TeamHandler) UpdateMember(c *gin.Context) {
 			return
 		}
 	}
+	if role, changed := updates["role"]; changed && (role == models.RoleHelper || t.Role == models.RoleHelper) {
+		// Выходные есть только у помощников: собранные дни — сразу по новой роли.
+		today := clock.OrgToday(h.db, t.OrganizationID)
+		routines.Reassign(h.db, t.OrganizationID, today, today.AddDate(0, 0, routines.Days))
+		taskDayOff(h.db, t.OrganizationID, me.UserID, today, today.AddDate(1, 0, 0))
+	}
 	h.db.First(t, t.ID)
 	if _, changed := updates["role"]; changed && !middleware.Can(t, middleware.CapManageRecipes) {
 		// Без права вести рецепты подключение к Claude не работает; отзываем, чтобы не ожило при новом повышении.
