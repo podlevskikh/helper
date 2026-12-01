@@ -25,7 +25,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 ap = argparse.ArgumentParser()
 ap.add_argument("base", nargs="?", default="http://localhost:8080")
@@ -213,6 +213,10 @@ check("MCP-01 метаданные OAuth: регистрация, PKCE S256", s 
 s, _, h = call("POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, headers={"Accept": "application/json, text/event-stream"})
 check("MCP-01 /mcp без токена → 401 с resource_metadata", s == 401 and "resource_metadata=" in (h.get("WWW-Authenticate") or ""),
       f"({s} {h.get('WWW-Authenticate')})")
+known = {"recipes", "tasks", "kitchen", "shopping", "team", "offline_access"}
+check("MCP-21 права подключения: только знакомые", set((js or {}).get("scopes_supported") or ["?"]) <= known, f"({(js or {}).get('scopes_supported')})")
+s, _, _ = call("PUT", "/me/connections/1/rights", {"rights": ["tasks"]})
+expect("MCP-23 сменить права без входа", s, 401)
 s, _, _ = call("POST", "/oauth/register", {"redirect_uris": ["https://evil.example/cb"]})
 expect("MCP-02 регистрация клиента с чужим адресом возврата", s, 400)
 s, _, h = call("OPTIONS", "/mcp", headers={"Origin": "https://chatgpt.com", "Access-Control-Request-Method": "POST"})
@@ -424,6 +428,37 @@ try:
     check("RT-01 в дне — обед из двух блюд с порциями и подобранными рецептами",
           s == 200 and [d.get("servings") for d in dishes] == [1, 2] and all(d.get("recipe_id") for d in dishes)
           and lunch.get("assigned_to_user_id") is not None, f"({s} {lunch})")
+    # TWICE-01: блюдо на два раза — порции, «готовое» на другой день, отмена возвращает прежнее
+    def smoke_lunch(n):
+        _, d, _ = call("GET", f"/helper/api/schedule/date/{(date.fromisoformat(today) + timedelta(days=n)).isoformat()}", token=tokA, org=orgA)
+        return next((t for t in (d or {}).get("tasks", []) if t.get("title") == "Smoke обед"), {})
+    first, second = smoke_lunch(1), smoke_lunch(5)
+    dish = ((first.get("dishes") or [{}])[0]).get("recipe_id")
+    was = ((second.get("dishes") or [{}])[0]).get("recipe_id")
+    s, js, _ = call("GET", f"/admin/api/tasks/{first.get('id')}/batch-days?recipe_id={dish}", token=tokA, org=orgA)
+    opt = next((o for o in (js or {}).get("days", []) if o.get("task_id") == second.get("id")), {})
+    check("TWICE-01 на какой день оставить", s == 200 and opt.get("place") == "freezer", f"({s} {js})")
+    places = {o.get("date"): o.get("place") for o in (js or {}).get("days", [])}
+    cook = date.fromisoformat(today) + timedelta(days=1)
+    check("TWICE-08 холодильник только на следующий день", places and all(
+        p == ("fridge" if d == (cook + timedelta(days=1)).isoformat() else "freezer") for d, p in places.items()), f"({places})")
+    body = {"recipe_id": dish, "eat_task_id": second.get("id")}
+    s, _, _ = call("PUT", f"/admin/api/tasks/{first.get('id')}/batch", body, tokH, orgA)
+    expect("TWICE-03 помощник не меняет", s, 403)
+    s, js, _ = call("PUT", f"/admin/api/tasks/{first.get('id')}/batch", body, tokA, orgA)
+    b = ((js or {}).get("batches") or [{}])[0]
+    check("TWICE-01 приготовить и на другой день", s == 200 and b.get("total") == b.get("cook_servings", 0) + b.get("eat_servings", 0)
+          and b.get("state") == "planned", f"({s} {js})")
+    ready = [x for x in smoke_lunch(5).get("batches") or [] if x.get("role") == "eat"]
+    check("TWICE-02 второй день — готовое", len(ready) == 1 and ready[0].get("recipe_id") == dish, f"({ready})")
+    _, d, _ = call("GET", f"/helper/api/schedule/date/{(date.fromisoformat(today) + timedelta(days=4)).isoformat()}", token=tokA, org=orgA)
+    check("TWICE-08 накануне — достать из морозилки", any(t.get("thaw") and t.get("time") == "20:00" for t in (d or {}).get("tasks", [])))
+    s, js, _ = call("POST", f"/admin/api/batches/{b.get('id')}/answer", {"cooked": False}, tokH, orgA)
+    check("TWICE-03 помощник: «не готовили» заранее нельзя", s == 400 and (js or {}).get("code") == "not_yet", f"({s} {js})")
+    s, _, _ = call("DELETE", f"/admin/api/batches/{b.get('id')}", None, tokA, orgA)
+    expect("TWICE-05 отмена", s, 200)
+    check("TWICE-05 второй день — прежнее блюдо", ((smoke_lunch(5).get("dishes") or [{}])[0]).get("recipe_id") == was)
+
     s, _, _ = call("POST", "/admin/api/routines", {"kind": "other", "title": "нельзя", "repeat_kind": "every_n", "every_n": 2,
                                                    "time_mode": "any", "assigned_to_user_id": uidH}, tokH, orgA)
     expect("RT-08 помощник не меняет «Ритм дома»", s, 403)
@@ -433,6 +468,30 @@ try:
     check("RT-07 на паузе — задачи нет в дне", s == 200 and all(t.get("title") != "Smoke обед" for t in (js or {}).get("tasks", [])), f"({s})")
     s, _, _ = call("DELETE", f"/admin/api/routines/{rid}", None, tokA, orgA)
     expect("RT-07 удалить регулярную задачу", s, 200)
+    # RT-50, RT-51, SEC-50: разовая отдыхающего — на том, кто поставил. «Рабочий» и «отгул» на один день заменяют друг друга.
+    dOff = (datetime.now(timezone.utc) + timedelta(days=12)).strftime("%Y-%m-%d")
+    ovr = f"/orgs/{orgA}/members/{uidH}/day-overrides"
+    call("POST", ovr, {"kind": "work", "start_date": dOff}, tokA, orgA)
+    s, js, _ = call("POST", "/admin/api/custom-tasks", {"date": dOff, "title": "Smoke мастер", "time": "15:00", "assigned_to_user_id": uidH}, tokA, orgA)
+    one = (js or {}).get("id")
+    s, js, _ = call("POST", ovr, {"kind": "day_off", "start_date": dOff}, tokA, orgA)
+    check("RT-50 выходной: разовая перешла", s == 201 and (js or {}).get("tasks_to_you") == 1, f"({s} {js})")
+
+    def smokeOne():
+        _, d, _ = call("GET", f"/helper/api/schedule/date/{dOff}", token=tokA, org=orgA)
+        return next((t.get("assigned_to_user_id") for t in (d or {}).get("tasks", []) if t.get("id") == one), None)
+
+    s, js, _ = call("GET", f"/admin/api/routines/day-off?date={dOff}", token=tokA, org=orgA)
+    check("RT-50 в плане — отдельно от регулярных", s == 200 and any(t.get("task_id") == one and t.get("action") == "me" for t in js.get("tasks", []))
+          and all(x.get("routine_id") for x in js.get("items", [])) and smokeOne() not in (None, uidH), f"({s} {js})")
+    s, _, _ = call("PUT", f"/admin/api/tasks/{one}/day-decision", {"date": dOff, "action": "skip"}, tokH, orgA)
+    expect("SEC-50 помощник не решает", s, 403)
+    s, _, _ = call("PUT", f"/admin/api/tasks/{one}/day-decision", {"date": dOff, "action": "skip"}, tokA, orgA)
+    check("RT-51 «не делать»", s == 200 and smokeOne() is None, f"({s})")
+    s, _, _ = call("PUT", f"/admin/api/tasks/{one}/day-decision", {"date": dOff, "action": "me"}, tokA, orgA)
+    check("RT-51 вернули", s == 200 and smokeOne() not in (None, uidH), f"({s})")
+    s, _, _ = call("POST", ovr, {"kind": "work", "start_date": dOff}, tokA, orgA)
+    check("RT-50 вышел на работу — снова у помощника", s == 201 and smokeOne() == uidH, f"({s} {smokeOne()})")
     s, js, _ = call("POST", f"/orgs/{orgA}/task-categories", {"name": "Smoke машина"}, tokA, orgA)
     expect("RT-31 своя категория", s, 201)
     cid = (js or {}).get("id")

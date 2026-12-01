@@ -264,6 +264,23 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 		}
 		have[slotKey(p.RoutineID, t)] = true
 	}
+	// Меню составили руками, а время приёма пищи в «Распорядке» поменяли: тот же приём пищи переезжает на новое время,
+	// а не появляется второй.
+	pinned := map[uint][]models.ScheduleTask{}
+	var pins []models.ScheduleTask
+	db.Select("id", "routine_id", "time").Where("schedule_id = ? AND routine_id IN ? AND completed = ? AND id IN (?)", schedule.ID, ids, false,
+		db.Model(&models.MealPin{}).Select("task_id").Where("organization_id = ?", orgID)).Order("time, id").Find(&pins)
+	for _, r := range due {
+		at := map[string]bool{}
+		for _, s := range slots(r) {
+			at[s.from] = true
+		}
+		for _, p := range pins {
+			if *p.RoutineID == r.ID && !at[p.Time] {
+				pinned[r.ID] = append(pinned[r.ID], p)
+			}
+		}
+	}
 	// Работает ли исполнитель — один раз на человека.
 	working := map[uint]bool{}
 	isWorking := func(uid uint) bool {
@@ -295,6 +312,15 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 		for _, s := range slots(r) {
 			if have[slotKey(r.ID, s.from)] {
 				continue
+			}
+			if p := pinned[r.ID]; len(p) > 0 {
+				pinned[r.ID] = p[1:]
+				if err := db.Model(&models.ScheduleTask{}).Where("id = ?", p[0].ID).
+					Updates(map[string]any{"time": s.from, "end_time": s.to}).Error; err == nil {
+					have[slotKey(r.ID, s.from)] = true
+					created = true
+					continue
+				}
 			}
 			if err := createTask(db, r, schedule, date, s, who); err != nil {
 				log.Printf("routines: routine %d, %s: %v", r.ID, date.Format("2006-01-02"), err)
@@ -453,8 +479,54 @@ func PickRecipe(db *gorm.DB, r models.Routine, d models.RoutineDish, date time.T
 	return &chosen
 }
 
+// Unpin снимает «составили руками» с будущих несделанных дней регулярной задачи; swaps — и замены блюд.
+// Перед удалением и паузой: задача уходит вся, а не остаётся в поставленных руками днях.
+func Unpin(db *gorm.DB, orgID, routineID uint, swaps bool) error {
+	future := func() *gorm.DB {
+		return db.Model(&models.ScheduleTask{}).Select("schedule_tasks.id").Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
+			Where("schedule_tasks.routine_id = ? AND schedule_tasks.completed = ? AND ds.date >= ?", routineID, false, clock.OrgToday(db, orgID))
+	}
+	if err := db.Where("task_id IN (?)", future()).Delete(&models.MealPin{}).Error; err != nil || !swaps {
+		return err
+	}
+	return db.Where("task_id IN (?)", future()).Delete(&models.MealSwap{}).Error
+}
+
+// AssignPinned — у регулярной задачи сменили человека: дни, составленные руками, не пересобираются, но делает их он.
+// Только те, что стояли на прежнем (was): переданные на день другому не трогаем.
+func AssignPinned(db *gorm.DB, r models.Routine, was uint) {
+	var rows []struct {
+		ID   uint
+		Date time.Time
+	}
+	db.Model(&models.ScheduleTask{}).Select("schedule_tasks.id, ds.date").Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
+		Where("schedule_tasks.routine_id = ? AND schedule_tasks.completed = ? AND schedule_tasks.assigned_to_user_id = ? AND ds.date >= ?", r.ID, false, was, clock.OrgToday(db, r.OrganizationID)).
+		Where("schedule_tasks.id IN (?)", db.Model(&models.MealPin{}).Select("task_id").Where("organization_id = ?", r.OrganizationID)).Scan(&rows)
+	for _, t := range rows {
+		if who, ok := assignee(db, r, day(t.Date)); ok {
+			db.Model(&models.ScheduleTask{}).Where("id = ?", t.ID).Update("assigned_to_user_id", who)
+		}
+	}
+}
+
+// ClearAll убирает все будущие несделанные дни регулярной задачи, и поправленные руками тоже.
+func ClearAll(db *gorm.DB, orgID, routineID uint) error {
+	if err := Unpin(db, orgID, routineID, true); err != nil {
+		return err
+	}
+	return ClearFuture(db, orgID, routineID)
+}
+
+// ClearPinned убирает и поставленные руками будущие дни: регулярную задачу удаляют.
+func ClearPinned(db *gorm.DB, orgID, routineID uint) error {
+	if err := Unpin(db, orgID, routineID, false); err != nil {
+		return err
+	}
+	return ClearFuture(db, orgID, routineID)
+}
+
 // ClearFuture убирает будущие невыполненные задачи регулярной задачи (с сегодняшнего дня дома),
-// кроме тех, что поправили на день (порции, замена блюда). Нужно после правки, паузы и удаления.
+// кроме тех, что поправили на день (порции, замена блюда, на два раза). Нужно после правки, паузы и удаления.
 func ClearFuture(db *gorm.DB, orgID, routineID uint) error {
 	today := clock.OrgToday(db, orgID)
 	return clearTasks(db, routineID, "ds.date >= ?", today)
@@ -475,7 +547,11 @@ func clearTasks(db *gorm.DB, routineID uint, cond string, arg any) error {
 	db.Model(&models.ScheduleTask{}).
 		Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
 		Where("schedule_tasks.routine_id = ? AND schedule_tasks.completed = false AND "+cond, routineID, arg).
+		Where("NOT EXISTS (SELECT 1 FROM meal_pins mp WHERE mp.task_id = schedule_tasks.id)"). // составили руками
 		Where("NOT EXISTS (SELECT 1 FROM meal_swaps ms WHERE ms.task_id = schedule_tasks.id)").
+		// Еда на два раза: первую (пока не приготовили) и вторую держит партия.
+		Where(`NOT EXISTS (SELECT 1 FROM batches b WHERE (b.cook_task_id = schedule_tasks.id AND b.state = ?)
+			OR (b.eat_task_id = schedule_tasks.id AND b.state IN ?))`, models.BatchPlanned, []string{models.BatchPlanned, models.BatchCooked}).
 		Pluck("schedule_tasks.id", &ids)
 	if len(ids) == 0 {
 		return nil
@@ -510,12 +586,16 @@ var stashTables = []struct{ table, key string }{
 	{"meal_recipes", "schedule_task_id"},
 	{"task_dishes", "task_id"},
 	{"meal_swaps", "task_id"},
+	{"meal_pins", "task_id"},
 }
 
 // Stash убирает невыполненные задачи регулярной из дня («не делать», перенос) и возвращает их слепок:
 // передумали — Unstash ставит те же задачи с теми же блюдами, порциями и отметками.
 func Stash(db *gorm.DB, routineID uint, date time.Time) (string, error) {
-	ids := dayTaskIDs(db, routineID, date)
+	return stashIDs(db, dayTaskIDs(db, routineID, date))
+}
+
+func stashIDs(db *gorm.DB, ids []uint) (string, error) {
 	if len(ids) == 0 {
 		return "", nil
 	}
@@ -596,6 +676,19 @@ func EnsureDays(db *gorm.DB, orgID uint, days int) {
 		}
 		MaterializeDay(db, orgID, &s, d)
 	}
+}
+
+// Stands — регулярная задача по-прежнему ставит эту задачу дня: активна, день по правилу и то же время.
+func Stands(r models.Routine, date time.Time, at string) bool {
+	if !r.Active || !DueByRule(r, date) {
+		return false
+	}
+	for _, s := range slots(r) {
+		if s.from == at {
+			return true
+		}
+	}
+	return false
 }
 
 // StandardFor — обычное число порций приёма пищи регулярной задачи.

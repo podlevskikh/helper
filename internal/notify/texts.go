@@ -28,6 +28,8 @@ type Params struct {
 	Left      int      `json:"left,omitempty"`
 	At        string   `json:"at,omitempty"` // время отметки HH:MM
 	Titles    []string `json:"titles,omitempty"`
+	Dish      string   `json:"dish,omitempty"`   // что достать из морозилки
+	Meal      string   `json:"meal,omitempty"`   // для какой еды
 	Reason    string   `json:"reason,omitempty"` // почему помощник отдыхает: weekly | holiday | vacation | day_off
 }
 
@@ -98,6 +100,22 @@ func upperFirst(s string) string {
 	return strings.ToUpper(string(r[:1])) + string(r[1:])
 }
 
+func lowerFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	r := []rune(s)
+	return strings.ToLower(string(r[:1])) + string(r[1:])
+}
+
+// ThawTitle и ThawNote — задача «Достать из морозилки» словами, для приложений, которые ещё не умеют показать её сами.
+func ThawTitle(locale string) string { return tr(Lang(locale), "thaw.title") }
+
+func ThawNote(locale, dish string, servings int) string {
+	l := Lang(locale)
+	return trN(l, "thaw.note", servings, "dish", quote(l, dish))
+}
+
 // Render собирает заголовок и текст пуша на языке получателя (см. Lang; незнакомый язык — английский).
 func Render(kind Kind, locale string, p Params) (title, body string) {
 	l := Lang(locale)
@@ -111,13 +129,17 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 			body += trN(l, "morning.high", p.HighCount)
 		}
 		if task != "" {
-			body += tr(l, "morning.first", "task", quote(l, task))
 			if p.FirstTime != "" {
-				body += tr(l, "morning.first_at", "time", p.FirstTime)
+				body += tr(l, "morning.first_timed", "task", quote(l, task), "time", p.FirstTime)
+			} else {
+				body += tr(l, "morning.first", "task", quote(l, task))
 			}
 		}
 	case KindReminder:
-		if p.StartAt != "" {
+		if p.Dish != "" {
+			title = tr(l, "thaw.push_title")
+			body = tr(l, "thaw.push_body", "dish", quote(l, clip(p.Dish, maxTitle)), "meal", lowerFirst(p.Meal))
+		} else if p.StartAt != "" {
 			title = tr(l, "reminder.cook_title", "task", task, "time", p.StartAt)
 			body = tr(l, "reminder.cook_body", "time", p.Time)
 		} else {
@@ -201,9 +223,28 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 		}
 		title = tr(l, "day_off.title", "name", p.Name, "reason", tr(l, "reason."+reason))
 		body = trN(l, "day_off.body", p.Count, "list", plainList(p.Items, 3, l))
+	case KindRestTask:
+		reason := "weekly"
+		switch p.Reason {
+		case "holiday", "vacation", "day_off":
+			reason = p.Reason
+		}
+		key := "rest_task.today"
+		if tomorrow {
+			key = "day_off.title"
+		}
+		title = tr(l, key, "name", p.Name, "reason", tr(l, "reason."+reason))
+		body = task
+		if p.Time != "" {
+			body += " · " + p.Time
+		}
+		body = tr(l, "rest_task.body", "task", body)
 	case KindMemberJoined:
 		title = tr(l, "member_joined.title", "name", p.Name)
-		body = tr(l, "member_joined.body")
+		body = tr(l, "member_joined.body", "name", p.Name)
+	case KindAppConnected:
+		title = tr(l, "connected.title")
+		body = tr(l, "connected.body", "name", p.Name, "app", p.Title)
 	case KindAccountGone:
 		title = tr(l, "account_gone.title")
 		body = tr(l, "account_gone.body", "n", p.Count)
@@ -233,7 +274,10 @@ func SummaryLine(kind Kind, locale string, p Params) string {
 	case KindListSent:
 		return tr(l, "summary.list_sent", "actor", p.Actor)
 	}
-	t, _ := Render(kind, locale, p)
+	t, b := Render(kind, locale, p)
+	if kind == KindMemberJoined && !strings.Contains(t, p.Name) {
+		return b // имя только в тексте («Приглашение принято» без имени в сводке ничего не говорит)
+	}
 	return t
 }
 

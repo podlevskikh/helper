@@ -84,16 +84,11 @@ type OAuthToken struct {
 // RevokeOAuthGrants — отозвать подключения человека к дому (ушёл, убрали, отняли права):
 // если права потом вернут, старый токен не заработает снова — нужно новое согласие.
 func RevokeOAuthGrants(tx *gorm.DB, userID, orgID uint) error {
-	var ids []uint
-	if err := tx.Model(&OAuthGrant{}).Where("user_id = ? AND org_id = ? AND revoked_at IS NULL", userID, orgID).Pluck("id", &ids).Error; err != nil {
-		return err
-	}
-	if len(ids) == 0 {
-		return nil
-	}
 	now := time.Now()
-	if err := tx.Model(&OAuthGrant{}).Where("id IN ?", ids).Update("revoked_at", now).Error; err != nil {
+	grants := tx.Model(&OAuthGrant{}).Where("user_id = ? AND org_id = ?", userID, orgID)
+	if err := grants.Session(&gorm.Session{}).Where("revoked_at IS NULL").Update("revoked_at", now).Error; err != nil {
 		return err
 	}
-	return tx.Model(&OAuthToken{}).Where("grant_id IN ? AND revoked_at IS NULL", ids).Update("revoked_at", now).Error
+	return tx.Model(&OAuthToken{}).Where("revoked_at IS NULL AND grant_id IN (?)", grants.Session(&gorm.Session{}).Select("id")).
+		Update("revoked_at", now).Error
 }

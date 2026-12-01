@@ -59,7 +59,7 @@ var routePolicy = map[string]policy{
 	"GET /.well-known/apple-app-site-association": pub(), // универсальные ссылки iOS
 	"GET /.well-known/oauth-authorization-server": pub(), "POST /oauth/register": pub(), "GET /oauth/authorize": pub(),
 	"POST /oauth/token": pub(), "GET /oauth/requests/:id": authOnly(), "POST /oauth/requests/:id/decision": authOnly(), "POST /oauth/requests/:id/release": authOnly(),
-	"GET /me/connections": authOnly(), "DELETE /me/connections/:id": authOnly(),
+	"GET /me/connections": authOnly(), "DELETE /me/connections/:id": authOnly(), "PUT /me/connections/:id/rights": authOnly(),
 	"POST /mcp": authOnly(), "GET /mcp": authOnly(), "DELETE /mcp": authOnly(), "POST /me/client-errors": authOnly(),
 	// дом
 	"POST /orgs/:orgId/invites": org(team), "GET /orgs/:orgId/members": org(schedule),
@@ -93,9 +93,12 @@ var routePolicy = map[string]policy{
 	"POST /admin/api/childcare": org(schedule), "PUT /admin/api/childcare/:id": org(schedule), "DELETE /admin/api/childcare/:id": org(schedule),
 	"GET /admin/api/tasks/:id": org(all), "PUT /admin/api/tasks/:id": org(schedule),
 	"POST /admin/api/tasks/:id/recipes": org(schedule), "DELETE /admin/api/tasks/:id/recipes/:recipe_id": org(schedule),
-	"PUT /admin/api/tasks/:id/servings": org(schedule), "POST /admin/api/tasks/:id/swap": org(schedule),
+	"PUT /admin/api/tasks/:id/day-decision": org(schedule),
+	"PUT /admin/api/tasks/:id/servings":     org(schedule), "POST /admin/api/tasks/:id/swap": org(schedule),
 	"POST /admin/api/tasks/:id/swap/undo": org(schedule),
-	"POST /admin/api/tasks/:id/zones":     org(schedule), "DELETE /admin/api/tasks/:id/zones/:zone_id": org(schedule),
+	"GET /admin/api/tasks/:id/batch-days": org(schedule), "PUT /admin/api/tasks/:id/batch": org(schedule),
+	"DELETE /admin/api/batches/:id": org(schedule), "POST /admin/api/batches/:id/answer": org(all),
+	"POST /admin/api/tasks/:id/zones": org(schedule), "DELETE /admin/api/tasks/:id/zones/:zone_id": org(schedule),
 	"POST /admin/api/custom-tasks": org(schedule), "DELETE /admin/api/custom-tasks/:id": org(schedule),
 	// «Ритм дома»
 	"GET /admin/api/routines": org(schedule), "GET /admin/api/routines/day-off": org(schedule), "GET /admin/api/routines/:id": org(schedule),

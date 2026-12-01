@@ -15,6 +15,7 @@ import (
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/routines"
 )
 
 // TeamHandler — команда дома: роль и имя человека, убрать из команды, покинуть команду,
@@ -315,6 +316,9 @@ func releaseMemberWork(tx *gorm.DB, orgID, userID uint) error {
 			(SELECT m.user_id FROM memberships m WHERE m.organization_id = r.organization_id AND m.role = 'owner' AND m.status = 'active' ORDER BY m.id LIMIT 1))
 		FROM routines r WHERE r.id = t.routine_id AND t.organization_id = ? AND t.assigned_to_user_id = ?
 			AND NOT t.completed AND t.schedule_id IN (?)`, orgID, userID, days).Error; err != nil {
+		return err
+	}
+	if err := routines.ReleaseOneOffs(tx, orgID, userID, days); err != nil {
 		return err
 	}
 	return tx.Model(&models.ScheduleTask{}).

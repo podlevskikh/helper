@@ -112,6 +112,9 @@ func Code(to, locale, code string, reauth bool) Message {
 		lead = tr(l, "code.reauth")
 	}
 	title, p2, foot := tr(l, "code.title"), tr(l, "code.p2"), tr(l, "code.foot")
+	if reauth { // его просит тот, кто уже вошёл: непрошеный код значит, что в аккаунте кто-то есть
+		title, foot = tr(l, "code.reauth_title"), tr(l, "code.reauth_foot")
+	}
 	body := layout(l, title, []string{lead, codeMark, p2}, "", "", foot)
 	big := `<span dir="ltr" style="display:inline-block;font-size:32px;font-weight:800;letter-spacing:6px;color:#65132A">` + html.EscapeString(code) + `</span>`
 	return Message{To: to, Subject: title, Text: plain(title, []string{lead, "", code, "", p2}, "", foot), HTML: strings.Replace(body, codeMark, big, 1)}

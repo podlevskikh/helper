@@ -108,8 +108,9 @@ func TestWorkdayMadeOff(t *testing.T) {
 	}
 	work("рабочий")
 	id := e.override(hm.o, h, "day_off", v.date)
-	v.check("отгул", map[string]bool{"Шторы": true, "Почта": false, "Цветы": false},
-		map[string]uint{"Шторы": h, "Почта": 0, "Цветы": o, "Мусор": o})
+	// Разовая, поставленная до отгула, — у того, кто поставил (решение владелицы 01.12.2026).
+	v.check("отгул", map[string]bool{"Шторы": false, "Почта": false, "Цветы": false},
+		map[string]uint{"Шторы": o, "Почта": 0, "Цветы": o, "Мусор": o})
 	e.dropOverride(hm.o, h, id)
 	work("отгул сняли")
 }

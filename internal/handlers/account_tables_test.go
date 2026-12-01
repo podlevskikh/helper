@@ -31,6 +31,8 @@ var homeTables = map[string]string{
 	"task_categories":         "organization_id = @org",
 	"schedule_tasks":          "organization_id = @org",
 	"meal_swaps":              "organization_id = @org",
+	"task_day_decisions":      "organization_id = @org",
+	"batches":                 "organization_id = @org",
 	"recurring_tasks":         "organization_id = @org",
 	"recurring_task_skips":    "recurring_task_id IN (SELECT id FROM recurring_tasks WHERE organization_id = @org)",
 	"shopping_lists":          "organization_id = @org",
@@ -48,6 +50,8 @@ var homeTables = map[string]string{
 	"staff_formers":           "organization_id = @org",
 	"staff_former_days":       "organization_id = @org",
 	"recipe_comments":         "organization_id = @org",
+	"meal_pins":               "organization_id = @org",
+	"mcp_ops":                 "organization_id = @org",
 	"dish_types":              "organization_id = @org",
 	"routines":                "organization_id = @org",
 	"routine_dishes":          "routine_id IN (SELECT id FROM routines WHERE organization_id = @org)",
@@ -89,6 +93,7 @@ var personTables = map[string]string{
 	"o_auth_grants":         "user_id = @user",
 	"o_auth_tokens":         "grant_id IN (SELECT id FROM o_auth_grants WHERE user_id = @user)",
 	"recipe_imports":        "user_id = @user",
+	"mcp_ops":               "user_id = @user",
 	"routine_day_decisions": "user_id = @user",
 	"shopping_trips":        "user_id = @user",
 	"shopping_ops":          "user_id = @user",
@@ -201,7 +206,7 @@ func TestDeleteAccountInSomeoneElsesHome(t *testing.T) {
 			}
 			after["staff_formers"], after["staff_former_days"] = before["staff_formers"], before["staff_former_days"]
 			sameRows(t, before, after, map[string]bool{
-				"shopping_trips": true, "shopping_ops": true,
+				"shopping_trips": true, "shopping_ops": true, "mcp_ops": true,
 				"memberships": true, "staff_day_overrides": true, "staff_days": true, "staff_day_events": true, "notification_prefs": true, "notifications": true, "push_tickets": true,
 				"o_auth_codes": true, "o_auth_grants": true, "o_auth_tokens": true,
 				"routine_day_decisions": true, // решение «сделает он»
@@ -433,6 +438,9 @@ func mkHome(t *testing.T, db *gorm.DB, owner, helper person) uint {
 	create(&task)
 	must(t, db.Model(&task).Association("Recipes").Append(&recipe), db.Model(&task).Association("Zones").Append(&zone))
 	create(&models.TaskDish{TaskID: task.ID, Position: 1, RecipeID: &recipe.ID, DishTypeID: &dt.ID})
+	create(&models.TaskDayDecision{OrganizationID: id, TaskID: task.ID, FromUserID: owner.ID, FromDate: time.Now(), Action: "move", DecidedBy: owner.ID})
+	create(&models.Batch{OrganizationID: id, RecipeID: recipe.ID, CookTaskID: task.ID, EatTaskID: task.ID, CookDate: time.Now(), EatDate: time.Now(),
+		Place: models.PlaceFridge, State: models.BatchPlanned, ThawUserID: &owner.ID, CreatedByUserID: &owner.ID})
 	create(&models.MealSwap{OrganizationID: id, TaskID: task.ID, OriginalRecipeID: recipe.ID, CurrentRecipeID: recipe.ID, CreatedByUserID: &owner.ID})
 	rec := models.RecurringTask{OrganizationID: id, Title: "Пыль", Weekdays: "1", StartDate: today, AssignedToUserID: &owner.ID}
 	create(&rec)
@@ -449,6 +457,9 @@ func mkHome(t *testing.T, db *gorm.DB, owner, helper person) uint {
 	create(&models.ShoppingNeed{OrganizationID: id, DishID: dish.ID, Name: "Молоко", ItemID: &item.ID})
 	create(&models.ShoppingMemory{OrganizationID: id, Key: "молоко", Mode: models.ShoppingBuy})
 	create(&models.Settings{OrganizationID: id, Key: "k", Value: "v"})
+	create(&models.MealPin{OrganizationID: id, TaskID: task.ID})
+	create(&models.MCPOp{OrganizationID: id, UserID: owner.ID, OpID: "mcp:" + u, Result: "{}"})
+	create(&models.MCPOp{OrganizationID: id, UserID: helper.ID, OpID: "mcp:h" + u, Result: "{}"})
 	create(&models.StaffDayOverride{OrganizationID: id, UserID: helper.ID, Kind: models.DayOverrideDayOff, StartDate: today, EndDate: today, CreatedBy: owner.ID})
 	create(&models.StaffDay{OrganizationID: id, UserID: helper.ID, Date: today.AddDate(0, 0, -1)})
 	create(&models.StaffDayEvent{OrganizationID: id, UserID: helper.ID, CreatedBy: owner.ID, Action: models.DayEventAdded, Kind: models.DayOverrideDayOff,

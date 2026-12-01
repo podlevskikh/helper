@@ -42,6 +42,8 @@ func init() {
 		"code.reauth":       "Su código para confirmar que es usted en Helper's Day:",
 		"code.p2":           "El código sirve una sola vez y caduca en 10 minutos. No lo comparta: nunca se lo pediremos.",
 		"code.foot":         "Si no pidió un código, ignore este correo: sin él nadie puede entrar.",
+		"code.reauth_title": "Su código de confirmación",
+		"code.reauth_foot":  "Si no pidió un código, no lo comparta: es posible que alguien más haya entrado en su cuenta. Cree una contraseña nueva con «¿Olvidó su contraseña?» en la página de inicio de sesión.",
 		"added.title":       "Nueva forma de entrar",
 		"added.p1":          "Ahora puede entrar en su cuenta de Helper's Day con {provider}.",
 		"removed.title":     "Forma de entrar desconectada",

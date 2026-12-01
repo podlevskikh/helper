@@ -143,6 +143,8 @@ type TaskDish struct {
 	RecipeID   *uint `gorm:"index" json:"recipe_id,omitempty"`
 	DishTypeID *uint `json:"dish_type_id,omitempty"`
 	Servings   int   `gorm:"default:0" json:"servings"`
+	// Откуда еда: nil — готовим, иначе пакет (Batch), который только разогреть.
+	BatchID *uint `gorm:"index" json:"batch_id,omitempty"`
 }
 
 // TaskDishView — блюдо задачи в ответе API.
@@ -152,6 +154,7 @@ type TaskDishView struct {
 	DishTypeID *uint  `json:"dish_type_id,omitempty"`
 	DishType   string `json:"dish_type,omitempty"`
 	Servings   int    `json:"servings"` // уже с учётом задачи: 0 у блюда → порции задачи
+	BatchID    *uint  `json:"batch_id,omitempty"`
 }
 
 // ChecklistEntry — пункт «Что входит» в задаче дня.
@@ -226,7 +229,7 @@ func fillRoutineDishes(db *gorm.DB, tasks []ScheduleTask, ids []uint, idx map[ui
 				sv = t.UsualServings
 			}
 		}
-		v := TaskDishView{Position: d.Position, RecipeID: d.RecipeID, DishTypeID: d.DishTypeID, Servings: sv}
+		v := TaskDishView{Position: d.Position, RecipeID: d.RecipeID, DishTypeID: d.DishTypeID, Servings: sv, BatchID: d.BatchID}
 		if d.DishTypeID != nil {
 			v.DishType = names[*d.DishTypeID]
 		}
@@ -264,3 +267,21 @@ FROM (
        AND m.user_id = r2.assigned_to_user_id AND m.status = 'active')
 ) n
 WHERE r.id = n.id AND n.to_id IS NOT NULL`
+
+// TaskDayDecision — разовую задачу отдыхающего помощника «не делаем» или перенесли на его рабочий день
+// («я» и «другой» видны по самой задаче: RestFromUserID и исполнитель). Строка задачи при «не делаем» удалена,
+// её слепок — в Kept (как у RoutineDayDecision): передумали — возвращается она же, с тем же id.
+type TaskDayDecision struct {
+	ID              uint       `gorm:"primaryKey" json:"id"`
+	OrganizationID  uint       `gorm:"index;not null" json:"organization_id"`
+	TaskID          uint       `gorm:"uniqueIndex;not null" json:"task_id"`
+	RecurringTaskID *uint      `gorm:"index" json:"recurring_task_id,omitempty"` // старая повторяющаяся: второй раз в этот день не ставим
+	FromUserID      uint       `gorm:"index;not null" json:"from_user_id"`
+	FromDate        time.Time  `gorm:"type:date;index;not null" json:"from_date"`
+	Action          string     `gorm:"type:varchar(8);not null" json:"action"` // move | skip
+	TargetDate      *time.Time `gorm:"type:date" json:"target_date,omitempty"`
+	Kept            string     `gorm:"type:text" json:"-"`
+	DecidedBy       uint       `json:"decided_by"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
+}

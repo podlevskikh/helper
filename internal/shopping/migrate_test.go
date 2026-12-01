@@ -140,6 +140,11 @@ func TestMigrateToOneList(t *testing.T) {
 	if len(bought) != 3 {
 		t.Errorf("купленное в закрытых записях: %d", len(bought))
 	}
+	// Метка «новый список» у сборок 3–5 гаснет: общий список новым не бывает.
+	var lv models.ShoppingList
+	if db.First(&lv, open1.ID); lv.ViewedAt == nil {
+		t.Error("живой список без viewed_at")
+	}
 	// Меню: день добавлен, купленный лук привязан, повторного сбора нет, порции пересчитываются.
 	var d models.ShoppingMenuDish
 	if db.Where("organization_id = ? AND date = ?", org.ID, date(1)).First(&d).Error != nil || d.RecipeID != r.ID || d.Servings != 2 {

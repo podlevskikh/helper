@@ -14,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"podlevskikh/awesomeProject/internal/batches"
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/middleware"
@@ -214,7 +215,21 @@ func (h *AdminHandler) loadRoutine(c *gin.Context) (*models.Routine, bool) {
 
 // refreshRoutine — после правки: будущие невыполненные задачи — заново по новым правилам.
 func (h *AdminHandler) refreshRoutine(orgID, routineID uint) {
+	// Еда на два раза, которой по новым правилам в этот день нет, — партия отменяется; остальные держатся.
+	var r models.Routine
+	if h.db.First(&r, routineID).Error == nil {
+		// Правка уже сохранена; не отменилось — эти дни останутся как были (ClearFuture их не трогает).
+		if err := batches.CancelRoutine(h.db, orgID, routineID, func(t models.ScheduleTask, date time.Time) bool {
+			return !routines.Stands(r, date, t.Time)
+		}); err != nil {
+			log.Printf("batches: routine %d: %v", routineID, err)
+		}
+	}
 	routines.DropStash(h.db, routineID)
+	var active int64
+	if h.db.Model(&models.Routine{}).Where("id = ? AND active = ?", routineID, true).Count(&active); active == 0 {
+		_ = routines.Unpin(h.db, orgID, routineID, false) // пауза: поставленные руками дни тоже уходят
+	}
 	_ = routines.ClearFuture(h.db, orgID, routineID)
 	routines.EnsureDays(h.db, orgID, routines.Days)
 }
@@ -302,6 +317,7 @@ func (h *AdminHandler) UpdateRoutine(c *gin.Context) {
 		bad(c, "bad_json", err.Error())
 		return
 	}
+	was := r.AssignedToUserID
 	dishes, items, ok := h.buildRoutine(c, in, r)
 	if !ok {
 		return
@@ -317,6 +333,9 @@ func (h *AdminHandler) UpdateRoutine(c *gin.Context) {
 		return
 	}
 	h.refreshRoutine(r.OrganizationID, r.ID)
+	if was != r.AssignedToUserID {
+		routines.AssignPinned(h.db, *r, was)
+	}
 	if out, ok := h.loadRoutine(c); ok {
 		c.JSON(http.StatusOK, out)
 	}
@@ -350,7 +369,12 @@ func (h *AdminHandler) DeleteRoutine(c *gin.Context) {
 	if !ok {
 		return
 	}
+	if err := batches.CancelRoutine(h.db, r.OrganizationID, r.ID, func(models.ScheduleTask, time.Time) bool { return true }); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
 	_ = routines.ClearFuture(h.db, r.OrganizationID, r.ID)
+	_ = routines.ClearPinned(h.db, r.OrganizationID, r.ID)
 	err := h.db.Transaction(func(tx *gorm.DB) error {
 		for _, m := range []any{&models.RoutineDish{}, &models.RoutineChecklistItem{}, &models.RoutineSkip{}, &models.RoutineDayDecision{}} {
 			if err := tx.Where("routine_id = ?", r.ID).Delete(m).Error; err != nil {
@@ -490,17 +514,6 @@ type personRef struct {
 	Name string `json:"name"`
 }
 
-// nextWorkday — ближайший рабочий день человека после date (в пределах двух недель).
-func nextWorkday(db *gorm.DB, orgID, userID uint, date time.Time) (time.Time, bool) {
-	for i := 1; i <= 14; i++ {
-		d := date.AddDate(0, 0, i)
-		if calendar.IsWorking(db, orgID, userID, d) {
-			return d, true
-		}
-	}
-	return time.Time{}, false
-}
-
 func parseDayParam(c *gin.Context, raw string) (time.Time, bool) {
 	d, err := time.Parse("2006-01-02", raw)
 	if err != nil {
@@ -523,6 +536,7 @@ func (h *AdminHandler) GetRoutinesDayOff(c *gin.Context) {
 		return
 	}
 	orgID := h.orgID(c)
+	pushTaskChanges(h.db, orgID, 0, routines.SyncTasks(h.db, orgID, date, date))
 	list := []models.Routine{}
 	h.db.Where("organization_id = ? AND active = ? AND start_date <= ?", orgID, true, date).Order("id").Find(&list)
 	ids := make([]uint, len(list))
@@ -554,7 +568,7 @@ func (h *AdminHandler) GetRoutinesDayOff(c *gin.Context) {
 		if !ok {
 			st, _ = calendar.StatusOn(h.db, orgID, r.AssignedToUserID, date)
 			status[r.AssignedToUserID] = st
-			if d, ok := nextWorkday(h.db, orgID, r.AssignedToUserID, date); ok {
+			if d, ok := routines.NextWorkday(h.db, orgID, r.AssignedToUserID, date); ok {
 				next[r.AssignedToUserID] = &d
 			}
 		}
@@ -597,7 +611,12 @@ func (h *AdminHandler) GetRoutinesDayOff(c *gin.Context) {
 			people = append(people, ref)
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{"date": date.Format("2006-01-02"), "items": items, "working": working, "people": people})
+	tasks, err := dayOffTasks(h.db, orgID, date)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"date": date.Format("2006-01-02"), "items": items, "tasks": tasks, "working": working, "people": people})
 }
 
 // PUT /admin/api/routines/:id/day-decision {date, action, user_id} — что делать в день, когда исполнитель отдыхает.
@@ -670,7 +689,7 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 			bad(c, "cannot_move_meal", "meals are not moved to another day")
 			return
 		}
-		t, ok := nextWorkday(h.db, orgID, r.AssignedToUserID, date)
+		t, ok := routines.NextWorkday(h.db, orgID, r.AssignedToUserID, date)
 		if !ok {
 			bad(c, "no_workday", "no working day in the next two weeks")
 			return
@@ -692,6 +711,13 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 	stays := in.Action == models.DecisionMe || in.Action == models.DecisionUser
 	anchorMoved := false
 	err := h.db.Transaction(func(tx *gorm.DB) error {
+		// «Не делать» — до слепка задачи: вернётся она уже со своим блюдом, а партия «на два раза» отменена.
+		// Не отменилась — нет и решения: иначе в слепке осталось бы чужое блюдо.
+		if in.Action == models.DecisionSkip {
+			if err := batches.CancelRoutine(tx, orgID, r.ID, func(_ models.ScheduleTask, d time.Time) bool { return d.Equal(date) }); err != nil {
+				return err
+			}
+		}
 		if err := routines.LockDay(tx, orgID, date); err != nil {
 			return err
 		}

@@ -10,7 +10,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
-	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
@@ -85,7 +84,9 @@ func materializeRecurringLocked(db *gorm.DB, orgID uint, schedule *models.DailyS
 	for _, r := range templates {
 		var n int64
 		db.Model(&models.ScheduleTask{}).
-			Where("schedule_id = ? AND recurring_task_id = ?", schedule.ID, r.ID).Count(&n)
+			Where("schedule_id = ? AND recurring_task_id = ?", schedule.ID, r.ID).
+			// Перенесённая сюда из выходного — не своя задача этого дня.
+			Where("NOT EXISTS (SELECT 1 FROM task_day_decisions d WHERE d.task_id = schedule_tasks.id AND d.action = ?)", models.DecisionMove).Count(&n)
 		if n > 0 {
 			continue
 		}
@@ -94,9 +95,18 @@ func materializeRecurringLocked(db *gorm.DB, orgID uint, schedule *models.DailyS
 		if n > 0 {
 			continue
 		}
-		// Исполнитель в этот день отдыхает — задачу на него не ставим.
-		if r.AssignedToUserID != nil && !calendar.IsWorking(db, orgID, *r.AssignedToUserID, day) {
+		if routines.DecidedRecurring(db, orgID, r.ID, day) {
 			continue
+		}
+		// Исполнитель в этот день отдыхает — задача у основного админа (кто её поставил, не записано).
+		who := r.AssignedToUserID
+		var from *uint
+		if who != nil && routines.HelperRests(db, orgID, *who, day) {
+			to := routines.RestPlace(db, orgID)
+			if to == 0 || to == *who {
+				continue
+			}
+			who, from = &to, r.AssignedToUserID
 		}
 		id := r.ID
 		task := models.ScheduleTask{
@@ -109,7 +119,8 @@ func materializeRecurringLocked(db *gorm.DB, orgID uint, schedule *models.DailyS
 			Title:            r.Title,
 			Description:      r.Description,
 			TaskCategoryID:   r.TaskCategoryID,
-			AssignedToUserID: r.AssignedToUserID,
+			AssignedToUserID: who,
+			RestFromUserID:   from,
 			RecurringTaskID:  &id,
 		}
 		if db.Create(&task).Error == nil {
@@ -233,5 +244,7 @@ func (h *AdminHandler) DeleteRecurringTask(c *gin.Context) {
 	today := clock.OrgToday(h.db, r.OrganizationID)
 	h.db.Exec(`DELETE FROM schedule_tasks WHERE recurring_task_id = ? AND completed = false
 		AND schedule_id IN (SELECT id FROM daily_schedules WHERE date >= ?)`, r.ID, today)
+	// Отменённые на день («не делаем») и решения о переносе тоже: остановленная повторяющаяся не возвращается.
+	h.db.Where("organization_id = ? AND recurring_task_id = ?", r.OrganizationID, r.ID).Delete(&models.TaskDayDecision{})
 	c.JSON(http.StatusOK, gin.H{"message": "Recurring task stopped"})
 }

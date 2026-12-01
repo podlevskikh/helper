@@ -32,12 +32,17 @@ func RunRetention(db *gorm.DB) {
 		// Дни удаливших аккаунт: без имени, месяц.
 		{"staff_former_days", db.Where("former_id IN (?)", db.Model(&models.StaffFormer{}).Select("id").Where("delete_after < ?", time.Now())), &models.StaffFormerDay{}},
 		{"staff_formers", db.Where("delete_after < ?", time.Now()), &models.StaffFormer{}},
+		// Ответы на запросы ИИ-приложений (в них бывают имена и задачи): нужны двое суток, от повторов.
+		{"mcp_ops", db.Where("created_at < ?", time.Now().Add(-48*time.Hour)), &models.MCPOp{}},
 		// Отзыв Apple не получился за месяц (например, вход через Apple выключен) — токен больше не храним.
 		{"apple_revocations", db.Where("created_at < ?", old), &models.AppleRevocation{}},
 	} {
 		if err := s.q.Delete(s.m).Error; err != nil {
 			log.Printf("retention: %s: %v", s.what, err)
 		}
+	}
+	if err := db.Exec("DELETE FROM meal_pins p WHERE NOT EXISTS (SELECT 1 FROM schedule_tasks t WHERE t.id = p.task_id)").Error; err != nil {
+		log.Printf("retention: meal_pins: %v", err) // приём пищи убрали
 	}
 	// Дни и журнал без хозяина: аккаунт или дом удалила прежняя версия сервера (выкатка, откат) — она о них не знает.
 	for _, q := range []string{
@@ -48,6 +53,33 @@ func RunRetention(db *gorm.DB) {
 	} {
 		if err := db.Exec(q).Error; err != nil {
 			log.Printf("retention: day history: %v", err)
+		}
+	}
+	dropShoppingOrphans(db)
+}
+
+// dropShoppingOrphans — то же для покупок: остатки удалённых домов и номера удалённых людей. Сам пункт и поход остаются дому.
+func dropShoppingOrphans(db *gorm.DB) {
+	var sql []string
+	// Сначала дома: пункты раньше списков (внешний ключ).
+	for _, t := range []string{"shopping_trips", "shopping_ops", "shopping_events", "shopping_needs", "shopping_menu_dishes", "shopping_memories",
+		"shopping_list_items", "shopping_lists"} {
+		sql = append(sql, "DELETE FROM "+t+" x WHERE NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = x.organization_id)")
+	}
+	const gone = " <> 0 AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = x."
+	for _, t := range []string{"shopping_trips", "shopping_ops"} {
+		sql = append(sql, "DELETE FROM "+t+" x WHERE x.user_id"+gone+"user_id)")
+	}
+	for _, f := range [][3]string{
+		{"shopping_list_items", "added_by_user_id", "NULL"}, {"shopping_list_items", "purchased_by_user_id", "NULL"},
+		{"shopping_list_items", "removed_by_user_id", "NULL"}, {"shopping_lists", "closed_by_user_id", "NULL"},
+		{"shopping_lists", "created_by_user_id", "0"}, {"shopping_events", "user_id", "NULL"}, {"shopping_menu_dishes", "added_by_user_id", "NULL"},
+	} {
+		sql = append(sql, "UPDATE "+f[0]+" x SET "+f[1]+" = "+f[2]+" WHERE x."+f[1]+gone+f[1]+")")
+	}
+	for _, q := range sql {
+		if err := db.Exec(q).Error; err != nil {
+			log.Printf("retention: shopping: %v", err)
 		}
 	}
 }

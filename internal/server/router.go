@@ -155,7 +155,7 @@ func NewRouter(d Deps) *gin.Engine {
 		middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: time.Hour}),        // регистрация клиента: у облачных приложений один адрес на всех
 		middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute}), // начало входа
 		middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute, OnlyFailures: true}))
-	mcpHandler := gin.WrapH(mcpserver.Handler(db, oauthServer))
+	mcpHandler := gin.WrapH(mcpserver.Handler(db, oauthServer, router))
 	router.POST("/mcp", mcpHandler)
 	router.GET("/mcp", mcpHandler)
 	router.DELETE("/mcp", mcpHandler)
@@ -336,10 +336,16 @@ func NewRouter(d Deps) *gin.Engine {
 			// Task management (менять расписание может только тот, у кого manage_schedule — не помощник)
 			api.GET("/tasks/:id", adminHandler.GetTask)
 			api.PUT("/tasks/:id", middleware.Require(middleware.CapManageSchedule), adminHandler.UpdateTask)
+			api.PUT("/tasks/:id/day-decision", middleware.Require(middleware.CapManageSchedule), adminHandler.SetTaskDayDecision)
 			api.POST("/tasks/:id/recipes", middleware.Require(middleware.CapManageSchedule), adminHandler.AddRecipeToTask)
 			api.PUT("/tasks/:id/servings", middleware.Require(middleware.CapManageSchedule), adminHandler.SetTaskServings)
 			api.POST("/tasks/:id/swap", middleware.Require(middleware.CapManageSchedule), adminHandler.SwapTaskRecipe)
 			api.POST("/tasks/:id/swap/undo", middleware.Require(middleware.CapManageSchedule), adminHandler.UndoTaskSwap)
+			// На два раза: приготовить блюдо и на другой день.
+			api.GET("/tasks/:id/batch-days", middleware.Require(middleware.CapManageSchedule), adminHandler.BatchDays)
+			api.PUT("/tasks/:id/batch", middleware.Require(middleware.CapManageSchedule), adminHandler.SetBatch)
+			api.DELETE("/batches/:id", middleware.Require(middleware.CapManageSchedule), adminHandler.CancelBatch)
+			api.POST("/batches/:id/answer", middleware.Require(middleware.CapViewSchedule), adminHandler.AnswerBatch) // помощник — о своей еде, когда настал второй день
 			api.DELETE("/tasks/:id/recipes/:recipe_id", middleware.Require(middleware.CapManageSchedule), adminHandler.RemoveRecipeFromTask)
 			api.POST("/tasks/:id/zones", middleware.Require(middleware.CapManageSchedule), adminHandler.AddZoneToTask)
 			api.DELETE("/tasks/:id/zones/:zone_id", middleware.Require(middleware.CapManageSchedule), adminHandler.RemoveZoneFromTask)
