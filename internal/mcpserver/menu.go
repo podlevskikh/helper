@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"time"
@@ -99,17 +100,33 @@ func viewMeal(t models.ScheduleTask, date string) mealView {
 	return v
 }
 
+// twiceOf — партия этого блюда. Их бывает две (готовили на один день, потом ещё на другой): важнее та, которую правка отменит.
 func twiceOf(t models.ScheduleTask, recipe uint) *twice {
-	for _, b := range t.Batches {
-		if b.RecipeID == recipe {
-			role := "cook"
-			if b.Role == models.BatchEat {
-				role = "ready"
-			}
-			return &twice{Role: role, CookOn: b.CookDate, EatOn: b.EatDate, Cooked: b.State == models.BatchCooked, BatchID: b.ID}
+	var first *twice
+	for _, x := range twicesOf(t, recipe) {
+		if x.cancels() {
+			return x
+		}
+		if first == nil {
+			first = x
 		}
 	}
-	return nil
+	return first
+}
+
+// twicesOf — действующие партии блюда в этой еде; съеденные и отменённые не в счёт.
+func twicesOf(t models.ScheduleTask, recipe uint) (out []*twice) {
+	for _, b := range t.Batches {
+		if b.RecipeID != recipe || b.State != models.BatchPlanned && b.State != models.BatchCooked {
+			continue
+		}
+		role := "cook"
+		if b.Role == models.BatchEat {
+			role = "ready"
+		}
+		out = append(out, &twice{Role: role, CookOn: b.CookDate, EatOn: b.EatDate, Cooked: b.State == models.BatchCooked, BatchID: b.ID})
+	}
+	return out
 }
 
 // cancels — уберут это блюдо отсюда, и вторая часть отменится. Уже приготовленное в первый день можно менять: еда готова.
@@ -410,7 +427,10 @@ func (s *srv) setMenu(w *who, in setMenuInput) *mcp.CallToolResult {
 				continue
 			}
 			c.remove = append(c.remove, r.ID)
-			if b := twiceOf(*t, r.ID); b.cancels() {
+			for _, b := range twicesOf(*t, r.ID) {
+				if !b.cancels() {
+					continue
+				}
 				c.batches = append(c.batches, b.BatchID)
 				if !warned[b.BatchID] {
 					warned[b.BatchID] = true
@@ -502,6 +522,9 @@ func (s *srv) cancelBatches(w *who, changes []mealChange) (map[uint][]models.Bat
 		}
 		return shopping.SyncTx(tx, w.orgID, &w.userID)
 	})
+	if errors.Is(err, gorm.ErrRecordNotFound) { // партию тем временем отменили или съели
+		return nil, &toolError{Code: "stale", Message: "The menu has changed since you read it. Nothing has changed, read it again."}
+	}
 	if err != nil {
 		return nil, &toolError{Code: "server_error", Message: "Nothing has changed, try later.", Retry: true}
 	}
@@ -694,10 +717,10 @@ func (s *srv) recipeNames(w *who, ids []uint) (map[uint]string, *toolError) {
 // recipeBatches — где рецепт готовят на два раза: удаление отменит и вторую часть.
 func (s *srv) recipeBatches(w *who, recipe uint) []map[string]any {
 	var list []models.Batch
-	s.db.Where("organization_id = ? AND recipe_id = ? AND state IN ?", w.orgID, recipe, []string{models.BatchPlanned, models.BatchCooked}).Order("cook_date").Find(&list)
+	s.db.Where("organization_id = ? AND recipe_id = ? AND state IN ?", w.orgID, recipe, []string{models.BatchPlanned, models.BatchCooked}).Order("cook_date, id").Find(&list)
 	out := []map[string]any{}
 	for _, b := range list {
-		out = append(out, map[string]any{"cook_on": b.CookDate.Format(dateFmt), "second_part_on": b.EatDate.Format(dateFmt), "already_cooked": b.State == models.BatchCooked})
+		out = append(out, map[string]any{"id": b.ID, "cook_on": b.CookDate.Format(dateFmt), "second_part_on": b.EatDate.Format(dateFmt), "already_cooked": b.State == models.BatchCooked})
 	}
 	return out
 }

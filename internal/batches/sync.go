@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
@@ -132,6 +133,7 @@ func SyncTx(tx *gorm.DB, org uint) error {
 
 // SyncNow — то же при чтении дня и отметках: ловит всё, что меняет задачи без нас, и подстраивает покупки.
 func SyncNow(db *gorm.DB, org uint) {
+	dropOrphanThaws(db, org)
 	steps, err := plan(db, org)
 	if err == nil && len(steps) > 0 {
 		err = db.Transaction(func(tx *gorm.DB) error {
@@ -286,6 +288,20 @@ func syncThaw(tx *gorm.DB, b *models.Batch) error {
 	return save(tx, b)
 }
 
+// dropOrphanThaws — страховка: решение по выходному могло вернуть «Достать» партии, которую в этот момент отменили.
+func dropOrphanThaws(db *gorm.DB, org uint) {
+	const dead = `organization_id = ? AND thaw_batch_id IS NOT NULL AND completed = false AND NOT EXISTS (
+		SELECT 1 FROM batches b WHERE b.id = schedule_tasks.thaw_batch_id AND b.state IN ?)`
+	live := []string{models.BatchPlanned, models.BatchCooked, models.BatchDone}
+	var ids []uint
+	if db.Model(&models.ScheduleTask{}).Where(dead, org, live).Pluck("id", &ids).Error != nil || len(ids) == 0 {
+		return
+	}
+	if err := db.Where("id IN ?", ids).Where(dead, org, live).Delete(&models.ScheduleTask{}).Error; err != nil {
+		log.Printf("batches: thaw org %d: %v", org, err)
+	}
+}
+
 func dropThaw(tx *gorm.DB, b *models.Batch) error {
 	if b.ThawTaskID == nil {
 		return nil
@@ -294,6 +310,11 @@ func dropThaw(tx *gorm.DB, b *models.Batch) error {
 		if err := tx.Exec(q, *b.ThawTaskID).Error; err != nil {
 			return err
 		}
+	}
+	// Сначала строка задачи, потом решение — как в решениях по выходному (routines), чтобы не ждать друг друга по кругу.
+	var t models.ScheduleTask
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", *b.ThawTaskID).Limit(1).Find(&t).Error; err != nil {
+		return err
 	}
 	// Её могли убрать решением на выходной («не делаем»): без партии возвращать нечего.
 	if err := tx.Where("organization_id = ? AND task_id = ?", b.OrganizationID, *b.ThawTaskID).Delete(&models.TaskDayDecision{}).Error; err != nil {

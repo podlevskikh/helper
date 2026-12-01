@@ -60,6 +60,9 @@ func dayOffTasks(db *gorm.DB, orgID uint, date time.Time) ([]dayOffTask, error) 
 			}
 			next[x.From] = mv
 		}
+		if !x.CanMove() {
+			mv = ""
+		}
 		it := dayOffTask{TaskID: x.Task.ID, Title: x.Task.Title, Description: x.Task.Description, Priority: x.Task.Priority,
 			TaskCategoryID: x.Task.TaskCategoryID, Time: x.Task.Time, EndTime: x.Task.EndTime, AssigneeID: x.From, Assignee: name(x.From),
 			OwnerID: x.Owner, Owner: name(x.Owner), Action: x.Action, UserID: x.UserID, CanMove: mv != "", MoveDate: mv, Kept: x.Kept}
@@ -102,7 +105,7 @@ func (h *AdminHandler) SetTaskDayDecision(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Task not found"})
 		return
 	case errors.Is(err, routines.ErrNotInPlan), errors.Is(err, routines.ErrAssigneeWorks), errors.Is(err, routines.ErrAlreadyDone),
-		errors.Is(err, routines.ErrNoWorkday), errors.Is(err, routines.ErrBadUser), errors.Is(err, routines.ErrBadAction), errors.Is(err, routines.ErrNoOwner):
+		errors.Is(err, routines.ErrNoWorkday), errors.Is(err, routines.ErrCannotMove), errors.Is(err, routines.ErrBadUser), errors.Is(err, routines.ErrBadAction), errors.Is(err, routines.ErrNoOwner):
 		bad(c, err.Error(), "the decision can't be applied")
 		return
 	case err != nil:

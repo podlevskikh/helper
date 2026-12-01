@@ -357,4 +357,74 @@ func TestMCPRelease6Review(t *testing.T) {
 	if s.batch(fri.ID) == nil {
 		t.Fatal("готовая вторая часть пропала")
 	}
+
+	// Вторую еду отметили раньше: партия съедена, менять первую можно без вопросов.
+	s.meal(5, "Обед", soup, 2)
+	m5, m6 := s.meal(3, "Обед", pie, 2), s.meal(6, "Обед", soup, 2)
+	s.set(m5.ID, pie, m6.ID)
+	s.complete(m6.ID, true)
+	if res := x.ok("set_menu", map[string]any{"meals": []any{plan(m5.ID, soup)}}); strings.Contains(str(res), "failed") || res["status"] != nil {
+		t.Fatalf("съеденная партия: %v", res)
+	}
+	// Страховка: «Достать» отменённой партии сверка убирает, сделанную — нет.
+	dead := models.Batch{OrganizationID: s.o.Org, RecipeID: pie, CookTaskID: m5.ID, EatTaskID: m6.ID, CookDate: mustDay("2026-11-19"), EatDate: mustDay("2026-11-22"), Place: models.PlaceFreezer, State: models.BatchCancelled}
+	s.db.Create(&dead)
+	for _, done := range []bool{false, true} {
+		s.db.Create(&models.ScheduleTask{OrganizationID: s.o.Org, ScheduleID: m5.ScheduleID, TaskType: "custom", Title: "Достать", Completed: done, ThawBatchID: &dead.ID})
+	}
+	batches.SyncNow(s.db, s.o.Org)
+	var left []models.ScheduleTask
+	s.db.Where("thaw_batch_id = ?", dead.ID).Find(&left)
+	if len(left) != 1 || !left[0].Completed {
+		t.Fatalf("осиротевшие «Достать»: %+v", left)
+	}
+}
+
+// TWICE-16: «Достать из морозилки» в выходной не переносим (она встала бы после самой еды); остальные ответы — как у разовых.
+func TestThawCannotMove(t *testing.T) {
+	s := newTwice(t, "thawMove"+uniq())
+	const day = "2026-11-19"
+	beef, soup := s.recipe("Говядина", "Говядина — 200 г"), s.recipe("Суп", "Овощи — 50 г")
+	mon, fri := s.meal(0, "Ужин", beef, 2), s.meal(4, "Ужин", soup, 2)
+	s.db.Model(&models.ScheduleTask{}).Where("id IN ?", []uint{mon.ID, fri.ID}).Update("assigned_to_user_id", s.h.UserID)
+	s.set(mon.ID, beef, fri.ID)
+	var th models.ScheduleTask
+	if s.db.Where("organization_id = ? AND thaw_batch_id IS NOT NULL", s.o.Org).First(&th).Error != nil {
+		t.Fatal("нет «Достать»")
+	}
+	id := float64(th.ID)
+	plain := s.oneOff(s.o, day, "Почта", s.h.UserID)
+	s.dayOff(s.o, s.h.UserID, day)
+	plan := func(when string, id float64, action string, canMove bool) {
+		t.Helper()
+		for _, v := range s.dayPlan(s.o, day)["tasks"].([]any) {
+			if x := v.(map[string]any); x["task_id"] == id {
+				if x["action"] != action || x["can_move"] != canMove || (x["move_date"] != nil) != canMove {
+					t.Errorf("%s: %v", when, x)
+				}
+				return
+			}
+		}
+		t.Errorf("%s: нет в плане", when)
+	}
+	refuse := func(when string) {
+		t.Helper()
+		if r := s.oneDecide(s.o, id, day, "move", 0, 400); r["code"] != "cannot_move_meal" {
+			t.Errorf("%s: %v", when, r)
+		}
+	}
+	plan("перешла", id, "me", false)
+	plan("обычная переносится", plain, "me", true)
+	refuse("перенести")
+	s.on("осталась", s.o, day, th.Title, id, s.o.UserID)
+	s.oneDecide(s.o, id, day, "user", s.m.UserID, 200)
+	plan("отдали", id, "user", false)
+	refuse("перенести отданную")
+	s.on("у другого", s.o, day, th.Title, id, s.m.UserID)
+	s.oneDecide(s.o, id, day, "skip", 0, 200)
+	plan("не делаем", id, "skip", false)
+	refuse("перенести убранную")
+	plan("всё ещё не делаем", id, "skip", false)
+	s.oneDecide(s.o, id, day, "me", 0, 200)
+	s.on("снова у того, кто поставил", s.o, day, th.Title, id, s.o.UserID)
 }
