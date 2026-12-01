@@ -108,6 +108,7 @@ func (h *HelperHandler) withRecurring(c *gin.Context, schedule *models.DailySche
 	b := routines.MaterializeDay(h.db, h.orgID(c), schedule, date)
 	// Выходной могли узнать позже, чем поставили разовую (загрузились праздники).
 	moved := routines.SyncTasks(h.db, h.orgID(c), date, date)
+	pushTaskChanges(h.db, h.orgID(c), 0, moved)
 	if !a && !b && len(moved) == 0 {
 		return
 	}
@@ -327,6 +328,21 @@ func (h *HelperHandler) GetUpcomingSchedules(c *gin.Context) {
 	c.JSON(http.StatusOK, schedules)
 }
 
+// saveDone пишет только отметку: задачу за это время могли отдать или убрать из дня, вернуть её отметка не должна.
+func (h *HelperHandler) saveDone(c *gin.Context, task *models.ScheduleTask) bool {
+	res := h.db.Model(&models.ScheduleTask{}).Where("id = ? AND organization_id = ?", task.ID, task.OrganizationID).
+		Updates(map[string]any{"completed": task.Completed, "completed_at": task.CompletedAt})
+	if res.Error != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": res.Error.Error()})
+		return false
+	}
+	if res.RowsAffected == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Task not found"})
+		return false
+	}
+	return true
+}
+
 // CompleteTask marks a task as completed
 func (h *HelperHandler) CompleteTask(c *gin.Context) {
 	taskID := middleware.ID(c, "id")
@@ -341,8 +357,7 @@ func (h *HelperHandler) CompleteTask(c *gin.Context) {
 	task.Completed = true
 	now := time.Now()
 	task.CompletedAt = &now
-	if err := h.db.Save(&task).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	if !h.saveDone(c, &task) {
 		return
 	}
 	if !wasDone {
@@ -364,8 +379,7 @@ func (h *HelperHandler) UncompleteTask(c *gin.Context) {
 
 	task.Completed = false
 	task.CompletedAt = nil
-	if err := h.db.Save(&task).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	if !h.saveDone(c, &task) {
 		return
 	}
 

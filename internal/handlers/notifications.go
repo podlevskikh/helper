@@ -221,7 +221,7 @@ func clipStr(s string, n int) string {
 func EnsureDay(db *gorm.DB) func(orgID uint, day time.Time) {
 	return func(orgID uint, day time.Time) {
 		if len(recurringFor(db, orgID, day)) == 0 && !routines.HasAny(db, orgID) {
-			routines.SyncTasks(db, orgID, day, day)
+			pushTaskChanges(db, orgID, 0, routines.SyncTasks(db, orgID, day, day))
 			return
 		}
 		from, to := day.Add(-12*time.Hour), day.Add(12*time.Hour)
@@ -234,6 +234,6 @@ func EnsureDay(db *gorm.DB) func(orgID uint, day time.Time) {
 		}
 		materializeRecurring(db, orgID, &schedule, day)
 		routines.MaterializeDay(db, orgID, &schedule, day)
-		routines.SyncTasks(db, orgID, day, day)
+		pushTaskChanges(db, orgID, 0, routines.SyncTasks(db, orgID, day, day))
 	}
 }

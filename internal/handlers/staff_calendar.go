@@ -175,6 +175,7 @@ func (h *StaffCalendarHandler) UpdateSettings(c *gin.Context) {
 			}
 		}
 	}
+	daysOff, country := m.DaysOff, m.HolidayCountry
 	if len(upd) > 0 {
 		if err := h.saveSettings(m, upd, middleware.MustMembership(c).UserID); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -191,7 +192,9 @@ func (h *StaffCalendarHandler) UpdateSettings(c *gin.Context) {
 	if in.DaysOff != nil || in.HolidayCountry != nil {
 		today := clock.OrgToday(h.db, m.OrganizationID)
 		routines.Reassign(h.db, m.OrganizationID, today, today.AddDate(0, 0, routines.Days))
-		taskDayOff(h.db, m.OrganizationID, middleware.MustMembership(c).UserID, today, today.AddDate(1, 0, 0))
+		if m.DaysOff != daysOff || m.HolidayCountry != country {
+			taskDayOff(h.db, m.OrganizationID, middleware.MustMembership(c).UserID, today, today.AddDate(1, 0, 0))
+		}
 	}
 	c.JSON(http.StatusOK, h.settingsView(*m))
 }
@@ -382,13 +385,14 @@ func (h *StaffCalendarHandler) CreateOverride(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	// Сразу после записи: иначе переход «съел» бы тот, кто в эту секунду открыл день.
+	mine := taskDayOff(h.db, m.OrganizationID, actor, start, end)
 	// Прошедший день сделали рабочим — задачи задним числом не собираем.
 	if in.Kind == models.DayOverrideWork && h.EnsureSchedule != nil && !start.Before(today) {
 		h.EnsureSchedule(start)
 	}
 	// Регулярные задачи уже собранных дней — к тому, кто теперь их делает.
 	routines.Reassign(h.db, m.OrganizationID, start, end)
-	mine := taskDayOff(h.db, m.OrganizationID, actor, start, end)
 	c.JSON(http.StatusCreated, struct {
 		models.StaffDayOverride
 		TasksToYou int `json:"tasks_to_you"` // сколько разовых перешло к тому, кто поставил выходной

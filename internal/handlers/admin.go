@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -679,7 +680,8 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 	if !checkTaskRefs(c, h.db, h.orgID(c), input.TaskCategoryID, input.AssignedToUserID) {
 		return
 	}
-	oldSchedule := task.ScheduleID
+	read := task // что видел этот запрос: исполнитель в форме мог быть ещё прежним
+	var newDay *models.DailySchedule
 	if input.Date != nil && *input.Date != "" {
 		if task.TaskType != "custom" || task.RecurringTaskID != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "only one-off tasks can be moved", "code": "not_movable"})
@@ -695,49 +697,74 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create schedule"})
 			return
 		}
-		task.ScheduleID = day.ID
+		newDay = &day
 	}
-	before := task
-	if input.AssignedToUserID == nil && !input.AssigneeSet && task.RestFromUserID != nil {
-		input.AssignedToUserID = task.AssignedToUserID
-	}
-	// Исполнителя или день выбрали заново — выходной здесь больше ни при чём (или выбран намеренно).
-	newAssignee := (input.AssignedToUserID == nil) != (before.AssignedToUserID == nil) ||
-		(input.AssignedToUserID != nil && *input.AssignedToUserID != *before.AssignedToUserID)
+	var before models.ScheduleTask
 	dropDecision := false
-	if task.TaskType == "custom" && task.RoutineID == nil && (newAssignee || task.ScheduleID != oldSchedule) {
-		dropDecision = true
-		if newAssignee {
-			task.RestFromUserID = nil
+	// Пишем только своё и под блокировкой: за это время задачу могли отдать, перенести или убрать из дня («не делаем»).
+	err := h.db.Transaction(func(tx *gorm.DB) error {
+		cur, err := routines.LockOneOff(tx, h.orgID(c), task.ID)
+		if err != nil {
+			return err
 		}
-		task.RestKept = false
-		if input.AssignedToUserID != nil && task.RestFromUserID == nil {
-			var s models.DailySchedule
-			if h.db.First(&s, task.ScheduleID).Error == nil {
-				task.RestKept = routines.HelperRests(h.db, h.orgID(c), *input.AssignedToUserID, s.Date)
+		before = *cur
+		who := input.AssignedToUserID
+		if who == nil && !input.AssigneeSet && cur.RestFromUserID != nil {
+			who = cur.AssignedToUserID
+		}
+		if samePtr(who, read.AssignedToUserID) {
+			who = cur.AssignedToUserID // в форме исполнителя не меняли, а его успели сменить — остаётся новый
+		}
+		upd := map[string]any{"time": input.Time, "end_time": input.EndTime, "title": input.Title, "description": input.Description,
+			"task_category_id": input.TaskCategoryID}
+		if input.Priority != nil {
+			upd["priority"] = *input.Priority
+		}
+		schedule := cur.ScheduleID
+		if newDay != nil {
+			schedule = newDay.ID
+			upd["schedule_id"] = schedule
+		}
+		// Исполнителя или день выбрали заново — выходной здесь больше ни при чём (или выбран намеренно).
+		newAssignee := !samePtr(who, cur.AssignedToUserID)
+		if newAssignee {
+			upd["assigned_to_user_id"] = who
+		}
+		if cur.TaskType == "custom" && cur.RoutineID == nil && (newAssignee || schedule != cur.ScheduleID) {
+			dropDecision = true
+			from := cur.RestFromUserID
+			if newAssignee {
+				from = nil
+				upd["rest_from_user_id"] = nil
+			}
+			kept := false
+			if who != nil && from == nil {
+				var s models.DailySchedule
+				if err := tx.First(&s, schedule).Error; err != nil {
+					return err
+				}
+				kept = routines.HelperRests(tx, h.orgID(c), *who, s.Date)
+			}
+			upd["rest_kept"] = kept
+			if err := routines.DropTaskDecision(tx, cur.OrganizationID, cur.ID); err != nil {
+				return err
 			}
 		}
-	}
-	if input.Priority != nil {
-		task.Priority = *input.Priority
-	}
-	task.Time = input.Time
-	task.EndTime = input.EndTime
-	task.Title = input.Title
-	task.Description = input.Description
-	task.TaskCategoryID = input.TaskCategoryID
-	task.AssignedToUserID = input.AssignedToUserID
-
-	if err := h.db.Save(&task).Error; err != nil {
+		return tx.Model(&models.ScheduleTask{}).Where("id = ?", cur.ID).Updates(upd).Error
+	})
+	switch {
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		c.JSON(http.StatusNotFound, gin.H{"error": "Task not found"})
+		return
+	case err != nil:
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-
+	if err := h.db.First(&task, task.ID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Task not found"})
+		return
+	}
 	if dropDecision {
-		if err := routines.DropTaskDecision(h.db, task.OrganizationID, task.ID); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-			return
-		}
 		h.syncTaskDay(&task)
 	}
 
@@ -781,7 +808,7 @@ func (h *AdminHandler) replaceRecipes(c *gin.Context, task *models.ScheduleTask,
 	if len(recipes) > 0 {
 		task.RecipeID = &recipes[0].ID
 	}
-	h.db.Save(task)
+	h.db.Model(&models.ScheduleTask{}).Where("id = ?", task.ID).Update("recipe_id", task.RecipeID)
 	return true
 }
 
@@ -1063,34 +1090,61 @@ func (h *AdminHandler) DeleteCustomTask(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "only custom tasks can be deleted this way"})
 		return
 	}
-	// Повторяющаяся: запоминаем день, чтобы задача не появилась снова.
-	if task.RecurringTaskID != nil {
-		var sched models.DailySchedule
-		if h.db.First(&sched, task.ScheduleID).Error == nil {
-			h.db.Create(&models.RecurringTaskSkip{RecurringTaskID: *task.RecurringTaskID, Date: utcDay(sched.Date)})
+	// Всё вместе и под блокировкой: параллельное «не делаем» не оставит слепок, из которого удалённая вернулась бы.
+	err := h.db.Transaction(func(tx *gorm.DB) error {
+		cur, err := routines.LockOneOff(tx, task.OrganizationID, task.ID)
+		if err != nil {
+			return err
 		}
-	}
-	// Из «Ритма дома» — так же: в этот день регулярную задачу больше не ставим.
-	if task.RoutineID != nil {
+		task = *cur
 		var sched models.DailySchedule
-		if h.db.First(&sched, task.ScheduleID).Error == nil {
+		if err := tx.First(&sched, task.ScheduleID).Error; err != nil {
+			return err
+		}
+		// Повторяющаяся: запоминаем день, чтобы задача не появилась снова (перенесённую — и в том дне, откуда перенесли).
+		if task.RecurringTaskID != nil {
+			days := []time.Time{sched.Date}
+			if from := routines.MovedFrom(tx, task.OrganizationID, task.ID); from != nil {
+				days = append(days, *from)
+			}
+			for _, d := range days {
+				skip := models.RecurringTaskSkip{RecurringTaskID: *task.RecurringTaskID, Date: utcDay(d)}
+				if err := tx.Where(skip).FirstOrCreate(&skip).Error; err != nil {
+					return err
+				}
+			}
+		}
+		// Из «Ритма дома» — так же: в этот день регулярную задачу больше не ставим.
+		if task.RoutineID != nil {
 			skip := models.RoutineSkip{RoutineID: *task.RoutineID, Date: utcDay(sched.Date)}
-			h.db.Where(skip).FirstOrCreate(&skip)
+			if err := tx.Where(skip).FirstOrCreate(&skip).Error; err != nil {
+				return err
+			}
 		}
+		// Связи задачи: блюда, зоны, замены блюд — иначе останутся строки без задачи.
+		if err := tx.Model(&task).Association("Recipes").Clear(); err != nil {
+			return err
+		}
+		if err := tx.Model(&task).Association("Zones").Clear(); err != nil {
+			return err
+		}
+		if err := tx.Where("task_id = ?", task.ID).Delete(&models.MealSwap{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Delete(&models.ScheduleTask{}, task.ID).Error; err != nil {
+			return err
+		}
+		return routines.DropTaskDecision(tx, task.OrganizationID, task.ID)
+	})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Task not found"})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
 	}
 	notify.TaskDeleted(h.db, currentUserID(c), &task)
-	if err := routines.DropTaskDecision(h.db, task.OrganizationID, task.ID); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	// Связи задачи: блюда, зоны, замены блюд — иначе останутся строки без задачи.
-	_ = h.db.Model(&task).Association("Recipes").Clear()
-	_ = h.db.Model(&task).Association("Zones").Clear()
-	h.db.Where("task_id = ?", task.ID).Delete(&models.MealSwap{})
-	if err := h.db.Delete(&task).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
 	c.JSON(http.StatusOK, gin.H{"message": "Custom task deleted"})
 }
 

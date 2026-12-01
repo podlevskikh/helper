@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -568,4 +569,214 @@ func TestOneOffMigration(t *testing.T) {
 	e.on("отгул после задачи — основному", hm.o, "2026-12-03", "Отгул после", after, hm.o.UserID)
 	e.on("отгул до задачи — остаётся", hm.o, "2026-12-04", "Отгул до", before, h)
 	e.on("рабочий", hm.o, "2026-12-02", "Рабочий", normal, h)
+}
+
+// Находки проверки безопасности 01.12.2026 — регрессии.
+
+// SEC-51: слепок, который нельзя развернуть как есть (дня нет, рецепт удалён, строка уже в расписании, испорчен),
+// не теряет задачу и не останавливает сверку дня для остальных.
+func TestOneOffStashDoesNotBlockDay(t *testing.T) {
+	e, hm := oneSetup(t, "block")
+	h, o := hm.h.UserID, hm.o.UserID
+	soup := e.dishType(hm.o, "Суп")
+	rec := e.recipe(hm.o, "Борщ", soup)
+	ids := map[string]float64{}
+	for _, x := range []string{"Рецепт", "Занята", "Испорчен", "Здоровая"} {
+		ids[x] = e.oneOff(hm.o, oneDay, x, h)
+	}
+	e.expect("рецепт у разовой", e.do(req{method: "PUT", path: fmt.Sprintf("/admin/api/tasks/%.0f", ids["Рецепт"]), token: hm.o.Token, org: hm.o.Org,
+		body: map[string]any{"title": "Рецепт", "assigned_to_user_id": h, "recipe_ids": []uint{uint(rec)}}}), 200)
+	off := e.dayOff(hm.o, h, oneDay)
+	for _, x := range []string{"Рецепт", "Занята", "Испорчен"} {
+		e.oneDecide(hm.o, ids[x], oneDay, "skip", 0, 200)
+	}
+	e.expect("рецепт удалён", e.do(req{method: "DELETE", path: fmt.Sprintf("/admin/api/recipes/%.0f", rec), token: hm.o.Token, org: hm.o.Org}), 200)
+	var s models.DailySchedule
+	d, _ := time.Parse("2006-01-02", oneDay)
+	e.db.Where("organization_id = ? AND date = ?", hm.o.Org, d).First(&s)
+	e.db.Exec("INSERT INTO schedule_tasks (id, organization_id, schedule_id, task_type, title, assigned_to_user_id, completed) VALUES (?, ?, ?, 'custom', 'Занята', ?, false)",
+		uint(ids["Занята"]), hm.o.Org, s.ID, o)
+	e.db.Model(&models.TaskDayDecision{}).Where("task_id = ?", uint(ids["Испорчен"])).Update("kept", "мусор")
+	e.dropOverride(hm.o, h, int(off["id"].(float64)))
+	e.on("рецепта нет", hm.o, oneDay, "Рецепт", ids["Рецепт"], h)
+	e.on("строка уже есть", hm.o, oneDay, "Занята", ids["Занята"], h)
+	e.on("остальные не стоят", hm.o, oneDay, "Здоровая", ids["Здоровая"], h)
+	// День удалён целиком (единственная задача дня — «не делаем»).
+	const far = "2026-12-03"
+	id := e.oneOff(hm.o, far, "Одна", h)
+	off = e.dayOff(hm.o, h, far)
+	e.oneDecide(hm.o, id, far, "skip", 0, 200)
+	fd, _ := time.Parse("2006-01-02", far)
+	e.db.Exec("DELETE FROM daily_schedules WHERE organization_id = ? AND date = ? AND NOT EXISTS (SELECT 1 FROM schedule_tasks t WHERE t.schedule_id = daily_schedules.id)", hm.o.Org, fd)
+	e.oneDecide(hm.o, id, far, "me", 0, 200)
+	e.on("день собран заново", hm.o, far, "Одна", id, o)
+}
+
+// SEC-52: отметка, правка и удаление не возвращают убранную из дня задачу и не затирают чужое решение.
+func TestOneOffWritesKeepDecision(t *testing.T) {
+	e, hm := oneSetup(t, "race")
+	h := hm.h.UserID
+	id := e.oneOff(hm.o, oneDay, "Мастер", h)
+	e.dayOff(hm.o, h, oneDay)
+	d, _ := time.Parse("2006-01-02", oneDay)
+	// Решение вклинивается между чтением задачи обработчиком и записью.
+	between := func(action string, do func() int) int {
+		t.Helper()
+		const name = "test:between"
+		fired := false
+		e.db.Callback().Query().After("gorm:query").Register(name, func(tx *gorm.DB) {
+			if fired || tx.Statement.Table != "schedule_tasks" || !strings.Contains(tx.Statement.SQL.String(), "organization_id") {
+				return
+			}
+			fired = true
+			u := hm.h2.UserID
+			if _, err := routines.DecideTask(e.db.Session(&gorm.Session{NewDB: true}), hm.o.Org, uint(id), d, action, &u, hm.o.UserID); err != nil {
+				t.Errorf("%s: %v", action, err)
+			}
+		})
+		defer func() { _ = e.db.Callback().Query().Remove(name) }()
+		code := do()
+		if !fired {
+			t.Fatal("решение не вклинилось")
+		}
+		return code
+	}
+	put := func() int {
+		return e.do(req{method: "PUT", path: fmt.Sprintf("/admin/api/tasks/%.0f", id), token: hm.o.Token, org: hm.o.Org,
+			body: map[string]any{"title": "Мастер", "time": "15:00", "assigned_to_user_id": hm.o.UserID, "assignee_set": true}}).Code
+	}
+	done := func() int {
+		return e.do(req{method: "POST", path: fmt.Sprintf("/helper/api/tasks/%.0f/complete", id), token: hm.o.Token, org: hm.o.Org}).Code
+	}
+	del := func() int {
+		return e.do(req{method: "DELETE", path: fmt.Sprintf("/admin/api/custom-tasks/%.0f", id), token: hm.o.Token, org: hm.o.Org}).Code
+	}
+	for name, do := range map[string]func() int{"правка": put, "отметка": done} {
+		if code := between("skip", do); code != 404 {
+			t.Errorf("%s во время «не делаем»: %d, ждали 404", name, code)
+		}
+		e.on(name+": убранная не вернулась", hm.o, oneDay, "Мастер", id, 0)
+		e.oneDecide(hm.o, id, oneDay, "me", 0, 200)
+	}
+	between("user", put)
+	e.on("правка во время «отдать»", hm.o, oneDay, "Мастер", id, hm.h2.UserID)
+	e.oneDecide(hm.o, id, oneDay, "me", 0, 200)
+	between("move", put)
+	e.on("правка во время «перенести»", hm.o, oneDay, "Мастер", id, 0)
+	e.on("правка во время «перенести»", hm.o, "2026-12-02", "Мастер", id, h)
+	e.oneDecide(hm.o, id, oneDay, "me", 0, 200)
+	between("skip", del)
+	var n int64
+	e.db.Model(&models.TaskDayDecision{}).Where("organization_id = ?", hm.o.Org).Count(&n)
+	e.override(hm.o, h, "work", oneDay)
+	if x := findTask(e.dayTasks(hm.o, oneDay), "Мастер"); x != nil && n == 0 {
+		t.Errorf("удалённая воскресла: %v", x)
+	}
+}
+
+// RT-54: второй переход и возврат — тоже с пушем; посторонним и в будущее не пишем.
+func TestOneOffPushChanges(t *testing.T) {
+	e, hm := oneSetup(t, "push2")
+	was := notify.Now
+	notify.Now = func() time.Time { n, _ := time.Parse(time.RFC3339, oneDay+"T06:00:00Z"); return n }
+	t.Cleanup(func() { notify.Now = was })
+	h, h2, o := hm.h.UserID, hm.h2.UserID, hm.o.UserID
+	admin := e.member(hm.o, "admin", "push2")
+	id := e.oneOff(hm.o, oneDay, "Мастер", h)
+	off := e.dayOff(hm.o, h, oneDay)
+	clear := func() { e.db.Where("organization_id = ?", hm.o.Org).Delete(&models.Notification{}) }
+	want := func(label string, keys ...string) {
+		t.Helper()
+		var ns []models.Notification
+		e.db.Where("organization_id = ?", hm.o.Org).Find(&ns)
+		got := map[string]bool{}
+		for _, n := range ns {
+			got[fmt.Sprintf("%s:%d", n.Kind, n.UserID)] = true
+		}
+		if len(got) != len(keys) {
+			t.Errorf("%s: %v, ждали %v", label, got, keys)
+		}
+		for _, k := range keys {
+			if !got[k] {
+				t.Errorf("%s: нет %s в %v", label, k, got)
+			}
+		}
+	}
+	e.oneDecide(hm.o, id, oneDay, "user", h2, 200)
+	clear()
+	e.dayOff(admin, h2, oneDay)
+	want("той, кому отдали, дали отгул", fmt.Sprintf("%s:%d", notify.KindRestTask, o))
+	e.override(hm.o, h2, "work", oneDay)
+	e.oneDecide(hm.o, id, oneDay, "user", h2, 200)
+	clear()
+	e.dropOverride(hm.o, h, int(off["id"].(float64)))
+	want("выходной отменили", fmt.Sprintf("%s:%d", notify.KindTaskNew, h), fmt.Sprintf("%s:%d", notify.KindTaskCancelled, h2))
+}
+
+// Старые повторяющиеся: перенесённая не занимает место своей; удалённая перенесённая и остановленное правило не возвращаются.
+func TestOneOffRecurringEdges(t *testing.T) {
+	e, hm := oneSetup(t, "rec2")
+	h := hm.h.UserID
+	mk := func(title string) float64 {
+		w := e.do(req{method: "POST", path: "/admin/api/recurring-tasks", token: hm.o.Token, org: hm.o.Org,
+			body: map[string]any{"title": title, "weekdays": []int{2, 3}, "assigned_to_user_id": h}})
+		e.expect("повторяющаяся", w, 201)
+		return e.json(w)["id"].(float64)
+	}
+	mk("Лампочки")
+	rule := mk("Мусор")
+	e.dayOff(hm.o, h, oneDay)
+	id := findTask(e.dayTasks(hm.o, oneDay), "Лампочки")["id"].(float64)
+	e.db.Exec("DELETE FROM schedule_tasks WHERE organization_id = ? AND title = 'Лампочки' AND id <> ?", hm.o.Org, uint(id)) // среда ещё не собрана
+	e.oneDecide(hm.o, id, oneDay, "move", 0, 200)
+	n := 0
+	for _, x := range e.dayTasks(hm.o, "2026-12-02") {
+		if x["title"] == "Лампочки" {
+			n++
+		}
+	}
+	if n != 2 {
+		t.Errorf("в среду своя и перенесённая: %d", n)
+	}
+	e.expect("удалить перенесённую", e.do(req{method: "DELETE", path: fmt.Sprintf("/admin/api/custom-tasks/%.0f", id), token: hm.o.Token, org: hm.o.Org}), 200)
+	e.on("во вторник не появилась", hm.o, oneDay, "Лампочки", id, 0)
+	m := findTask(e.dayTasks(hm.o, oneDay), "Мусор")["id"].(float64)
+	e.oneDecide(hm.o, m, oneDay, "skip", 0, 200)
+	e.expect("остановили", e.do(req{method: "DELETE", path: fmt.Sprintf("/admin/api/recurring-tasks/%.0f", rule), token: hm.o.Token, org: hm.o.Org}), 200)
+	e.override(hm.o, h, "work", oneDay)
+	e.on("остановленная не вернулась", hm.o, oneDay, "Мусор", m, 0)
+}
+
+// Откат: прежний сервер получает задачи назад; исчезнувшая категория не роняет скрипт; прошедшее не трогаем.
+func TestOneOffRollbackScript(t *testing.T) {
+	e, hm := oneSetup(t, "roll")
+	raw, err := os.ReadFile("scripts/oneoff-rollback.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := hm.h.UserID
+	at := time.Now().UTC().AddDate(0, 0, 3)
+	for at.Weekday() == time.Sunday {
+		at = at.AddDate(0, 0, 1)
+	}
+	future := at.Format("2006-01-02")
+	withNow(t, time.Now().UTC().Format(time.RFC3339))
+	a, b := e.oneOff(hm.o, future, "Перешла", h), e.oneOff(hm.o, future, "Не делаем", h)
+	w := e.do(req{method: "POST", path: fmt.Sprintf("/orgs/%d/task-categories", hm.o.Org), token: hm.o.Token, org: hm.o.Org, body: map[string]any{"name": "Машина"}})
+	cat := uint(e.json(w)["id"].(float64))
+	e.db.Model(&models.ScheduleTask{}).Where("id = ?", uint(b)).Update("task_category_id", cat)
+	e.dayOff(hm.o, h, future)
+	e.oneDecide(hm.o, b, future, "skip", 0, 200)
+	e.db.Delete(&models.TaskCategory{}, cat)
+	tx := e.db.Begin()
+	defer tx.Rollback() // скрипт трогает все дома базы — ничего не сохраняем
+	if err := tx.Exec(string(raw)).Error; err != nil {
+		t.Fatal(err)
+	}
+	for title, id := range map[string]float64{"Перешла": a, "Не делаем": b} {
+		var x models.ScheduleTask
+		if err := tx.First(&x, uint(id)).Error; err != nil || x.AssignedToUserID == nil || *x.AssignedToUserID != h || x.RestFromUserID != nil || x.TaskCategoryID != nil {
+			t.Errorf("%s после отката: %+v %v", title, x, err)
+		}
+	}
 }

@@ -408,7 +408,8 @@ func forgetAuthor(tx *gorm.DB, userID uint) error {
 		"UPDATE task_day_decisions SET decided_by = 0 WHERE decided_by = ?",
 		"DELETE FROM task_day_decisions WHERE from_user_id = ?",
 		// Слепок «не делаем»: номер автора не остаётся и в нём.
-		`UPDATE task_day_decisions SET kept = regexp_replace(kept, '"created_by":' || ?::bigint || '([,}])', '"created_by":null\1', 'g') WHERE kept <> ''`,
+		`UPDATE task_day_decisions d SET kept = regexp_replace(kept, '"created_by":' || x.u || '([,}])', '"created_by":null\1', 'g')
+			FROM (SELECT ?::bigint AS u) x WHERE d.kept ~ ('"created_by":' || x.u || '[,}]')`,
 		// Решение «сделает он» больше некому выполнить: ещё не собранный день вернётся к тому, кто поставил задачу, или к основному админу
 		// (собранный передаёт releaseMemberWork).
 		"DELETE FROM routine_day_decisions WHERE user_id = ?",

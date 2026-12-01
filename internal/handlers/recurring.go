@@ -84,7 +84,9 @@ func materializeRecurringLocked(db *gorm.DB, orgID uint, schedule *models.DailyS
 	for _, r := range templates {
 		var n int64
 		db.Model(&models.ScheduleTask{}).
-			Where("schedule_id = ? AND recurring_task_id = ?", schedule.ID, r.ID).Count(&n)
+			Where("schedule_id = ? AND recurring_task_id = ?", schedule.ID, r.ID).
+			// Перенесённая сюда из выходного — не своя задача этого дня.
+			Where("NOT EXISTS (SELECT 1 FROM task_day_decisions d WHERE d.task_id = schedule_tasks.id AND d.action = ?)", models.DecisionMove).Count(&n)
 		if n > 0 {
 			continue
 		}
@@ -242,5 +244,7 @@ func (h *AdminHandler) DeleteRecurringTask(c *gin.Context) {
 	today := clock.OrgToday(h.db, r.OrganizationID)
 	h.db.Exec(`DELETE FROM schedule_tasks WHERE recurring_task_id = ? AND completed = false
 		AND schedule_id IN (SELECT id FROM daily_schedules WHERE date >= ?)`, r.ID, today)
+	// Отменённые на день («не делаем») и решения о переносе тоже: остановленная повторяющаяся не возвращается.
+	h.db.Where("organization_id = ? AND recurring_task_id = ?", r.OrganizationID, r.ID).Delete(&models.TaskDayDecision{})
 	c.JSON(http.StatusOK, gin.H{"message": "Recurring task stopped"})
 }

@@ -15,6 +15,8 @@ import (
 	"podlevskikh/awesomeProject/internal/routines"
 )
 
+func samePtr(a, b *uint) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
+
 // dayOffTask — разовая в плане выходного (отдельно от items: сборки до 6 ждут там только регулярные).
 type dayOffTask struct {
 	TaskID         uint   `json:"task_id"`
@@ -115,22 +117,42 @@ func (h *AdminHandler) SetTaskDayDecision(c *gin.Context) {
 func (h *AdminHandler) syncTaskDay(t *models.ScheduleTask) {
 	var s models.DailySchedule
 	if h.db.First(&s, t.ScheduleID).Error == nil {
-		routines.SyncTasks(h.db, t.OrganizationID, s.Date, s.Date)
+		routines.SyncTasks(h.db, t.OrganizationID, s.Date, s.Date) // о смене скажет TaskUpdated
 	}
 }
 
-// taskDayOff — выходной изменили: разовые этих дней — к тем, кто их теперь делает. Автору пишем сразу,
-// если выходной поставил не он, а задача на сегодня или завтра (решение владелицы 01.12.2026).
+// taskDayOff — выходной изменили: разовые этих дней — к тем, кто их теперь делает.
 // Возвращает, сколько разовых перешло к actor, — «На вас N разовых задач».
 func taskDayOff(db *gorm.DB, orgID, actor uint, from, to time.Time) int {
+	list := routines.SyncTasks(db, orgID, from, to)
+	pushTaskChanges(db, orgID, actor, list)
 	mine := 0
-	for _, m := range routines.SyncTasks(db, orgID, from, to) {
-		if m.To == actor {
+	for _, x := range list {
+		if x.Now == actor && !x.Back {
 			mine++
-			continue
 		}
-		t := m.Task
-		notify.TaskFromRest(db, orgID, &t, m.From, m.To, m.Date)
 	}
 	return mine
+}
+
+// pushTaskChanges — пуши о том, что сверка сменила исполнителя (только задачи на сегодня и завтра):
+//   - перешла к тому, кто поставил, а выходной поставил не он (решение владелицы 01.12.2026) — сразу ему;
+//   - вернулась помощнику, который снова работает, — «новая задача»; у кого забрали (кому отдавали) — «задачу убрали».
+//
+// actor 0 — сверка при чтении дня или в воркере (праздник узнали позже): о завтрашнем скажет итог дня, пишем только о сегодня.
+func pushTaskChanges(db *gorm.DB, orgID, actor uint, list []routines.TaskChange) {
+	for _, x := range list {
+		t := x.Task
+		if x.Back {
+			was := x.Was
+			if was == x.Owner {
+				was = 0
+			}
+			notify.TaskHanded(db, actor, &t, was, x.Now, 0)
+			continue
+		}
+		if x.Now != actor {
+			notify.TaskFromRest(db, orgID, &t, x.Was, x.Now, x.Date, actor == 0)
+		}
+	}
 }

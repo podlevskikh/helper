@@ -348,16 +348,18 @@ func TaskHanded(db *gorm.DB, actorID uint, t *models.ScheduleTask, was, now, res
 	}
 }
 
-// TaskFromRest — помощнику дали выходной, и его разовая на сегодня или завтра перешла к to (выходной поставил не он).
-func TaskFromRest(db *gorm.DB, orgID uint, t *models.ScheduleTask, from, to uint, date time.Time) {
+// TaskFromRest — помощник from отдыхает, и его разовая на сегодня или завтра перешла к to (выходной поставил не он).
+// onlyToday — о завтрашней скажет итог дня.
+func TaskFromRest(db *gorm.DB, orgID uint, t *models.ScheduleTask, from, to uint, date time.Time, onlyToday bool) {
 	day := CalendarDay(date)
 	rel := relativeDay(day, OrgLocation(db, orgID))
-	if rel == "" || to == 0 {
+	if rel == "" || to == 0 || (onlyToday && rel != "today") {
 		return
 	}
 	st, _ := calendar.StatusOn(db, orgID, from, date)
-	Enqueue(db, Item{OrgID: orgID, UserID: to, Kind: KindRestTask, DedupKey: fmt.Sprintf("rest-task:%d:%d:%d", t.ID, to, Now().Unix()),
-		Params: Params{Name: MemberName(db, orgID, from), Reason: st.Reason, Title: t.Title, TaskType: t.TaskType, Time: t.Time, Day: rel}, URL: taskURL(t.ID, day)})
+	Enqueue(db, Item{OrgID: orgID, UserID: to, Kind: KindRestTask, // Две сверки подряд — одно сообщение; выходной отменили и поставили снова позже — новое.
+		DedupKey: fmt.Sprintf("rest-task:%d:%d:%s:%d", t.ID, to, day, Now().Unix()/600),
+		Params:   Params{Name: MemberName(db, orgID, from), Reason: st.Reason, Title: t.Title, TaskType: t.TaskType, Time: t.Time, Day: rel}, URL: taskURL(t.ID, day)})
 }
 
 // TaskDeleted — задачу убрали из дня (П5). Вызывать до удаления строки.

@@ -512,7 +512,7 @@ func (h *AdminHandler) GetRoutinesDayOff(c *gin.Context) {
 		return
 	}
 	orgID := h.orgID(c)
-	routines.SyncTasks(h.db, orgID, date, date)
+	pushTaskChanges(h.db, orgID, 0, routines.SyncTasks(h.db, orgID, date, date))
 	list := []models.Routine{}
 	h.db.Where("organization_id = ? AND active = ? AND start_date <= ?", orgID, true, date).Order("id").Find(&list)
 	ids := make([]uint, len(list))

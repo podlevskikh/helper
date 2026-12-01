@@ -30,12 +30,14 @@ var (
 	ErrNoOwner       = errors.New("no_owner")
 )
 
-// MovedTask — разовая перешла к другому: кому и от кого (для пуша тому, кто поставил).
-type MovedTask struct {
-	Task models.ScheduleTask
-	Date time.Time
-	From uint
-	To   uint
+// TaskChange — сверка сменила исполнителя разовой (для пушей и «На вас N разовых задач»).
+type TaskChange struct {
+	Task  models.ScheduleTask
+	Date  time.Time
+	Was   uint // на ком была; 0 — её не было в дне («не делаем»)
+	Now   uint
+	Owner uint // кто поставил (или основной админ)
+	Back  bool // вернулась помощнику: он снова работает
 }
 
 // people — состав дома и выходные, прочитанные один раз на проход.
@@ -123,8 +125,8 @@ func oneOffRows(db *gorm.DB, orgID uint, from, to time.Time, cond string, args .
 //   - снова работает → назад ему; «не делаем» и перенесённая несделанная — в свой день;
 //   - тот, кому передали, сам отдыхает → тому, кто поставил.
 //
-// Прошедшие дни и сделанное не трогаем. Возвращает то, что перешло от отдыхающих сейчас.
-func SyncTasks(db *gorm.DB, orgID uint, from, to time.Time) []MovedTask {
+// Прошедшие дни и сделанное не трогаем. Возвращает все смены исполнителя.
+func SyncTasks(db *gorm.DB, orgID uint, from, to time.Time) []TaskChange {
 	from, to = day(from), day(to)
 	if today := clock.OrgToday(db, orgID); from.Before(today) {
 		from = today
@@ -155,9 +157,9 @@ func SyncTasks(db *gorm.DB, orgID uint, from, to time.Time) []MovedTask {
 			dates[day(d.FromDate)] = true
 		}
 	}
-	var moved []MovedTask
+	var moved []TaskChange
 	for d := range dates {
-		var now []MovedTask
+		var now []TaskChange
 		err := db.Transaction(func(tx *gorm.DB) error {
 			now = nil
 			return syncDay(tx, orgID, d, &now)
@@ -203,7 +205,7 @@ func (p *people) place(t *models.ScheduleTask, date time.Time) (uint, *uint) {
 
 func sameID(a, b *uint) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 
-func syncDay(tx *gorm.DB, orgID uint, date time.Time, moved *[]MovedTask) error {
+func syncDay(tx *gorm.DB, orgID uint, date time.Time, moved *[]TaskChange) error {
 	if err := LockDay(tx, orgID, date); err != nil {
 		return err
 	}
@@ -221,19 +223,35 @@ func syncDay(tx *gorm.DB, orgID uint, date time.Time, moved *[]MovedTask) error 
 		if p.rests(d.FromUserID, date) {
 			continue
 		}
-		t, err := bringBack(tx, d, date)
+		// Каждое решение — в своей точке возврата: одно испорченное не останавливает сверку дня для всех.
+		var back *TaskChange
+		err := tx.Transaction(func(sp *gorm.DB) error {
+			back = nil
+			t, err := bringBack(sp, d, date)
+			if err != nil || t == nil {
+				return err
+			}
+			if _, ok := p.ms[d.FromUserID]; !ok {
+				return nil
+			}
+			if err := setPlace(sp, t.ID, d.FromUserID, nil, false); err != nil {
+				return err
+			}
+			if d.Action == models.DecisionSkip { // перенесённая и так на нём
+				t.AssignedToUserID = &d.FromUserID
+				back = &TaskChange{Task: *t, Date: date, Now: d.FromUserID, Owner: p.owner(t.CreatedBy), Back: true}
+			}
+			return nil
+		})
 		if errors.Is(err, ErrAlreadyDone) {
 			continue // перенесли и сделали
 		}
 		if err != nil {
-			return err
+			log.Printf("oneoff: decision %d, org %d, %s: %v", d.ID, orgID, date.Format("2006-01-02"), err)
+			continue
 		}
-		if t != nil {
-			if _, ok := p.ms[d.FromUserID]; ok {
-				if err := setPlace(tx, t.ID, d.FromUserID, nil, false); err != nil {
-					return err
-				}
-			}
+		if back != nil {
+			*moved = append(*moved, *back)
 		}
 	}
 	rows, err := oneOffRows(tx, orgID, date, date, "schedule_tasks.completed = false AND schedule_tasks.assigned_to_user_id IS NOT NULL")
@@ -250,9 +268,9 @@ func syncDay(tx *gorm.DB, orgID uint, date time.Time, moved *[]MovedTask) error 
 		if err := setPlace(tx, t.ID, to, from, false); err != nil {
 			return err
 		}
-		if t.RestFromUserID == nil && from != nil {
+		if to != was {
 			t.AssignedToUserID, t.RestFromUserID = &to, from
-			*moved = append(*moved, MovedTask{Task: *t, Date: date, From: was, To: to})
+			*moved = append(*moved, TaskChange{Task: *t, Date: date, Was: was, Now: to, Owner: p.owner(t.CreatedBy), Back: from == nil})
 		}
 	}
 	return nil
@@ -268,7 +286,7 @@ func setPlace(tx *gorm.DB, taskID, to uint, from *uint, kept bool) error {
 func bringBack(tx *gorm.DB, d *models.TaskDayDecision, date time.Time) (*models.ScheduleTask, error) {
 	var t models.ScheduleTask
 	if d.Action == models.DecisionSkip {
-		if err := unstashOwn(tx, d); err != nil {
+		if err := unstashOwn(tx, d, date); err != nil {
 			return nil, err
 		}
 	}
@@ -298,30 +316,57 @@ func bringBack(tx *gorm.DB, d *models.TaskDayDecision, date time.Time) (*models.
 	return &t, tx.Delete(&models.TaskDayDecision{}, d.ID).Error
 }
 
-// unstashOwn разворачивает слепок, только если в нём ровно эта задача этого дома; исполнитель и день проверяются выше.
-func unstashOwn(tx *gorm.DB, d *models.TaskDayDecision) error {
-	row, err := keptTask(d)
-	if err != nil {
+// unstashOwn разворачивает слепок, только если в нём ровно эта задача этого дома. День берём заново (пустой могли удалить),
+// исчезнувшие рецепт, зону, категорию и правило — без них. Задача уже в расписании — не разворачиваем: решение устарело.
+func unstashOwn(tx *gorm.DB, d *models.TaskDayDecision, date time.Time) error {
+	if _, err := keptTask(d); err != nil {
 		return err
 	}
 	var n int64
-	if err := tx.Model(&models.DailySchedule{}).Where("id = ? AND organization_id = ?", row.ScheduleID, d.OrganizationID).Count(&n).Error; err != nil {
+	if err := tx.Model(&models.ScheduleTask{}).Where("id = ?", d.TaskID).Count(&n).Error; err != nil || n > 0 {
 		return err
 	}
-	if n != 1 {
-		return ErrNotFound
+	var kept map[string][]map[string]any
+	dec := json.NewDecoder(strings.NewReader(d.Kept))
+	dec.UseNumber()
+	if err := dec.Decode(&kept); err != nil {
+		return err
 	}
-	raw := d.Kept
-	// Категорию удалили, пока задача лежала в слепке, — возвращаем без неё.
-	if row.TaskCategoryID != nil {
-		if err := tx.Model(&models.TaskCategory{}).Where("id = ? AND organization_id = ?", *row.TaskCategoryID, d.OrganizationID).Count(&n).Error; err != nil {
+	s, err := models.EnsureDailySchedule(tx, d.OrganizationID, date, false)
+	if err != nil {
+		return err
+	}
+	row := kept["schedule_tasks"][0]
+	row["schedule_id"] = s.ID
+	gone := func(table string, id any) (bool, error) {
+		var n int64
+		err := tx.Table(table).Where("id = ? AND organization_id = ?", id, d.OrganizationID).Count(&n).Error
+		return n == 0, err
+	}
+	for field, table := range map[string]string{"recipe_id": "recipes", "zone_id": "cleaning_zones", "task_category_id": "task_categories", "recurring_task_id": "recurring_tasks"} {
+		if row[field] == nil {
+			continue
+		}
+		if no, err := gone(table, row[field]); err != nil {
 			return err
-		}
-		if n == 0 {
-			raw = strings.Replace(raw, `"task_category_id":`+uintKey(*row.TaskCategoryID), `"task_category_id":null`, 1)
+		} else if no {
+			row[field] = nil
 		}
 	}
-	return Unstash(tx, raw)
+	recipes := kept["meal_recipes"][:0]
+	for _, r := range kept["meal_recipes"] {
+		if no, err := gone("recipes", r["recipe_id"]); err != nil {
+			return err
+		} else if !no {
+			recipes = append(recipes, r)
+		}
+	}
+	kept["meal_recipes"] = recipes
+	raw, err := json.Marshal(kept)
+	if err != nil {
+		return err
+	}
+	return Unstash(tx, string(raw))
 }
 
 // keptTask — задача из слепка «не делаем».
@@ -459,24 +504,30 @@ func DecideTask(db *gorm.DB, orgID, taskID uint, date time.Time, action string, 
 			return err
 		}
 		var dec models.TaskDayDecision
-		hasDec := tx.Where("task_id = ? AND organization_id = ?", taskID, orgID).First(&dec).Error == nil
+		hasDec, err := found(tx.Where("task_id = ? AND organization_id = ?", taskID, orgID), &dec)
+		if err != nil {
+			return err
+		}
 		decHere := hasDec && day(dec.FromDate).Equal(date)
 		var t models.ScheduleTask
-		found := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND organization_id = ?", taskID, orgID).First(&t).Error == nil
-		if !found && !decHere {
+		hasTask, err := found(tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND organization_id = ?", taskID, orgID), &t)
+		if err != nil {
+			return err
+		}
+		if !hasTask && !decHere {
 			return ErrNotFound
 		}
-		if found && (t.TaskType != "custom" || t.RoutineID != nil) {
+		if hasTask && (t.TaskType != "custom" || t.RoutineID != nil) {
 			return ErrNotInPlan
 		}
-		if found && t.Completed {
+		if hasTask && t.Completed {
 			return ErrAlreadyDone
 		}
 		kept := false
 		switch {
 		case decHere:
 			out.From = dec.FromUserID
-		case found && t.AssignedToUserID != nil:
+		case hasTask && t.AssignedToUserID != nil:
 			var s models.DailySchedule
 			if tx.First(&s, t.ScheduleID).Error != nil || !day(s.Date).Equal(date) {
 				return ErrNotInPlan
@@ -494,18 +545,18 @@ func DecideTask(db *gorm.DB, orgID, taskID uint, date time.Time, action string, 
 		if !p.rests(out.From, date) {
 			return ErrAssigneeWorks
 		}
-		kept = found && !decHere && t.RestKept
+		kept = hasTask && !decHere && t.RestKept
 		if decHere && dec.Action == models.DecisionSkip {
 			if k, err := keptTask(&dec); err == nil {
 				kept = k.RestKept
 			}
 		}
-		if found && t.AssignedToUserID != nil && !(decHere && dec.Action == models.DecisionSkip) {
+		if hasTask && t.AssignedToUserID != nil && !(decHere && dec.Action == models.DecisionSkip) {
 			out.Was = *t.AssignedToUserID
 		}
 
 		// Куда: проверяем до того, как что-то менять.
-		owner := p.owner(createdByOf(&t, &dec, found))
+		owner := p.owner(createdByOf(&t, &dec, hasTask))
 		out.Action = action
 		var to uint
 		restFrom := &out.From
@@ -592,8 +643,17 @@ func DecideTask(db *gorm.DB, orgID, taskID uint, date time.Time, action string, 
 	return out, err
 }
 
-func createdByOf(t *models.ScheduleTask, dec *models.TaskDayDecision, found bool) *uint {
-	if found {
+// found — строка есть; ошибка базы — не «нет».
+func found(q *gorm.DB, dst any) (bool, error) {
+	err := q.First(dst).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func createdByOf(t *models.ScheduleTask, dec *models.TaskDayDecision, hasTask bool) *uint {
+	if hasTask {
 		return t.CreatedBy
 	}
 	if k, err := keptTask(dec); err == nil {
@@ -610,6 +670,33 @@ func OneOffExists(db *gorm.DB, orgID, taskID uint) bool {
 		db.Model(&models.TaskDayDecision{}).Where("task_id = ? AND organization_id = ?", taskID, orgID).Count(&n)
 	}
 	return n > 0
+}
+
+// LockOneOff — задача этого дома под блокировкой её дня: правка и удаление не расходятся с решением и сверкой.
+func LockOneOff(tx *gorm.DB, orgID, taskID uint) (*models.ScheduleTask, error) {
+	var t models.ScheduleTask
+	if err := tx.Where("id = ? AND organization_id = ?", taskID, orgID).First(&t).Error; err != nil {
+		return nil, err
+	}
+	var s models.DailySchedule
+	if err := tx.First(&s, t.ScheduleID).Error; err != nil {
+		return nil, err
+	}
+	if err := LockDay(tx, orgID, s.Date); err != nil {
+		return nil, err
+	}
+	var cur models.ScheduleTask
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND organization_id = ?", taskID, orgID).First(&cur).Error
+	return &cur, err
+}
+
+// MovedFrom — с какого дня разовую перенесли (nil — не переносили).
+func MovedFrom(db *gorm.DB, orgID, taskID uint) *time.Time {
+	var d models.TaskDayDecision
+	if db.Where("organization_id = ? AND task_id = ? AND action = ?", orgID, taskID, models.DecisionMove).First(&d).Error != nil {
+		return nil
+	}
+	return &d.FromDate
 }
 
 // DropTaskDecision — задачу удалили или сами назначили человека: решение по выходному больше не действует.
