@@ -16,7 +16,8 @@ SELECT (json_populate_record(t, json_build_object(
          'recipe_id', (SELECT r.id FROM recipes r WHERE r.id = t.recipe_id),
          'zone_id', (SELECT z.id FROM cleaning_zones z WHERE z.id = t.zone_id),
          'task_category_id', (SELECT c.id FROM task_categories c WHERE c.id = t.task_category_id)))).*
-FROM task_day_decisions d, json_populate_recordset(NULL::schedule_tasks, (d.kept::json)->'schedule_tasks') t
+FROM task_day_decisions d,
+     json_populate_recordset(NULL::schedule_tasks, CASE WHEN d.kept ~ '^[{]"' THEN (d.kept::json)->'schedule_tasks' END) t
 WHERE d.action = 'skip' AND d.kept <> '' AND d.from_date >= current_date - 1
   AND t.id = d.task_id AND t.organization_id = d.organization_id
   AND EXISTS (SELECT 1 FROM daily_schedules s WHERE s.id = t.schedule_id AND s.organization_id = d.organization_id)
