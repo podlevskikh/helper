@@ -204,7 +204,7 @@ func TestDeleteAccountInSomeoneElsesHome(t *testing.T) {
 			}
 			after["staff_formers"], after["staff_former_days"] = before["staff_formers"], before["staff_former_days"]
 			sameRows(t, before, after, map[string]bool{
-				"shopping_trips": true, "shopping_ops": true,
+				"shopping_trips": true, "shopping_ops": true, "mcp_ops": true,
 				"memberships": true, "staff_day_overrides": true, "staff_days": true, "staff_day_events": true, "notification_prefs": true, "notifications": true, "push_tickets": true,
 				"o_auth_codes": true, "o_auth_grants": true, "o_auth_tokens": true,
 				"routine_day_decisions": true, // решение «сделает он»
