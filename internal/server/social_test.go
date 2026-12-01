@@ -405,8 +405,13 @@ func TestSocialInvite(t *testing.T) {
 	}
 	// Уже есть аккаунт с этим способом — добавляем дом; основного админа ссылка «помощник» не понижает.
 	b, sub := s.newSocialOwner(social.Google)
-	if _, st := s.social(social.Google, sub, b.Email, nil, M{"invite_token": invite("", "")}); st != "ok" {
-		t.Error("существующий аккаунт не принял приглашение")
+	// HOME-16: дом из приглашения — номером: названия у домов бывают одинаковые. Без приглашения номера нет.
+	m, st = s.social(social.Google, sub, b.Email, nil, M{"invite_token": invite("", "")})
+	if st != "ok" || m["organization_id"] != float64(o.Org) {
+		t.Errorf("существующий аккаунт не принял приглашение: %v", m)
+	}
+	if m, _ = s.social(social.Google, sub, b.Email, nil, nil); m["organization_id"] != nil {
+		t.Errorf("вход без приглашения назвал дом: %v", m["organization_id"])
 	}
 	var roles []string
 	s.db.Model(&models.Membership{}).Where("user_id = ?", b.UserID).Order("id").Pluck("role", &roles)

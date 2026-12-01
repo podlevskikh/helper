@@ -434,7 +434,7 @@ func (s *Server) pending(c *gin.Context) (*models.OAuthRequest, uint, bool) {
 // homes — дома, где человек может подключить коннектор (manage_recipes).
 func (s *Server) homes(uid uint) []gin.H {
 	var ms []models.Membership
-	s.DB.Where("user_id = ? AND status = ?", uid, models.MembershipActive).Find(&ms)
+	s.DB.Where("user_id = ? AND status = ?", uid, models.MembershipActive).Order("id").Find(&ms)
 	out := []gin.H{}
 	for i := range ms {
 		if !middleware.Can(&ms[i], middleware.CapManageRecipes) {

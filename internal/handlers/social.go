@@ -493,7 +493,7 @@ func (h *AuthHandler) finish(c *gin.Context, userID uint, p proof, invite *model
 	if joined {
 		afterJoin(c, h.db, invite, &user)
 	}
-	h.signedIn(c, http.StatusOK, &user)
+	h.signedIn(c, http.StatusOK, &user, invite)
 	return true
 }
 
@@ -519,14 +519,19 @@ func (h *AuthHandler) signInFailed(c *gin.Context, err error) bool {
 	return true
 }
 
-func (h *AuthHandler) signedIn(c *gin.Context, status int, user *models.User) {
+// signedIn — ответ входа. invite — дом из приглашения: приложение открывает его по номеру (названия бывают одинаковые).
+func (h *AuthHandler) signedIn(c *gin.Context, status int, user *models.User, invite *models.Invite) {
 	access, refresh, err := h.issueTokenPair(user.ID)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to issue tokens"})
 		return
 	}
 	memberships, _ := h.loadMemberships(user.ID)
-	c.JSON(status, gin.H{"status": "ok", "access": access, "refresh": refresh, "user": user, "memberships": memberships})
+	out := gin.H{"status": "ok", "access": access, "refresh": refresh, "user": user, "memberships": memberships}
+	if invite != nil {
+		out["organization_id"] = invite.OrganizationID
+	}
+	c.JSON(status, out)
 }
 
 // ── Билеты: следующий шаг входа ─────────────────────────────────────────────
@@ -614,12 +619,12 @@ func (h *AuthHandler) TicketSignup(c *gin.Context) {
 	if name == "" {
 		name = t.Name
 	}
-	orgName := strings.TrimSpace(req.OrgName)
+	orgName, validHome := cleanHomeName(req.OrgName)
 	if name == "" && invite != nil && t.Provider != social.Apple {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "name is required", "code": "name_required"})
 		return
 	}
-	if invite == nil && (orgName == "" || len([]rune(orgName)) > 120) {
+	if invite == nil && !validHome {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "home name is required", "code": "org_name_required"})
 		return
 	}
@@ -682,7 +687,7 @@ func (h *AuthHandler) signUp(c *gin.Context, p proof, invite *models.Invite, nam
 	} else if invite == nil {
 		mail.SendAsync(mail.Welcome(user.Email, user.Locale, user.Name, org.Name, webOrigin(c), false))
 	}
-	h.signedIn(c, http.StatusOK, &user)
+	h.signedIn(c, http.StatusOK, &user, invite)
 }
 
 // TicketLink — POST /auth/ticket/link {ticket, password | reset | new_password}: «Это ваш аккаунт?».

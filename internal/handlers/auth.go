@@ -110,9 +110,10 @@ func issueTokens(db *gorm.DB, userID uint, sessionID string) (accessToken, rawRe
 	return
 }
 
+// loadMemberships — дома человека в порядке вступления: первый открывается, если приложение не помнит последний.
 func (h *AuthHandler) loadMemberships(userID uint) ([]membershipView, error) {
 	var memberships []models.Membership
-	if err := h.db.Where("user_id = ? AND status = ?", userID, models.MembershipActive).Find(&memberships).Error; err != nil {
+	if err := h.db.Where("user_id = ? AND status = ?", userID, models.MembershipActive).Order("id").Find(&memberships).Error; err != nil {
 		return nil, err
 	}
 	views := make([]membershipView, 0, len(memberships))
@@ -156,6 +157,11 @@ func (h *AuthHandler) Register(c *gin.Context) {
 		return
 	}
 	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
+	orgName, ok := cleanHomeName(req.OrgName)
+	if !ok {
+		badHomeName(c)
+		return
+	}
 
 	// Проверяем дубликат email
 	var existing models.User
@@ -182,7 +188,7 @@ func (h *AuthHandler) Register(c *gin.Context) {
 			return err
 		}
 		var err error
-		org, err = createHome(tx, user.ID, req.OrgName, req.Timezone)
+		org, err = createHome(tx, user.ID, orgName, req.Timezone)
 		return err
 	})
 	if err != nil {

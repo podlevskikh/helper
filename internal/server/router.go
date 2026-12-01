@@ -223,9 +223,13 @@ func NewRouter(d Deps) *gin.Engine {
 	// Своя история дней во всех домах — выгрузка перед удалением аккаунта.
 	router.GET("/me/day-history", authMw, staffCalHandler.MyHistory)
 
+	// Ещё один свой дом («Мои дома»): без дома в заголовке, вошедший становится в нём основным админом.
+	router.POST("/orgs", authMw, middleware.RateLimit(middleware.RateLimitOptions{Max: 20, Per: time.Hour}), authHandler.CreateHome)
+
 	// Org routes (auth + org context required)
 	orgsGroup := router.Group("/orgs", authMw, orgMw)
 	{
+		orgsGroup.PATCH("/:orgId", middleware.Require(middleware.CapManageSettings), authHandler.RenameHome)
 		orgsGroup.POST("/:orgId/invites", middleware.Require(middleware.CapManageTeam), inviteHandler.CreateInvite)
 		// Список команды видят и модераторы — имена и роли, чтобы ставить задачи людям (решение 21.11.2026).
 		orgsGroup.GET("/:orgId/members", middleware.Require(middleware.CapManageSchedule), orgHandler.GetMembers)
