@@ -1,6 +1,6 @@
 // Package mcpserver — MCP-сервер Helper's Day для ИИ-приложений (/mcp, Streamable HTTP, без сессий).
 // Вход — OAuth (internal/oauth): токен → человек + дом + права; права и роль проверяются на каждом запросе.
-// Приложение видит только те инструменты, на которые дано право. Запись — теми же функциями, что у приложения (recipestore).
+// Приложение видит только те инструменты, на которые дано право. Запись — теми же функциями (recipestore, shopping) и обработчиками (api.go), что у приложения.
 // docs/work/recipes-mcp/PRD.md, docs/work/mcp-home/PRD.md во фронте.
 package mcpserver
 
@@ -32,6 +32,7 @@ import (
 
 type srv struct {
 	db       *gorm.DB
+	api      http.Handler
 	limits   *limits
 	confirms *confirms
 
@@ -43,8 +44,9 @@ type srv struct {
 const maxBody = 1 << 20
 
 // Handler — /mcp: проверка Bearer-токена (401 с WWW-Authenticate → приложение идёт в OAuth) и MCP-сервер.
-func Handler(db *gorm.DB, o *oauth.Server) http.Handler {
-	s := &srv{db: db, limits: newLimits(), confirms: newConfirms(), servers: map[string]*mcp.Server{}}
+// api — само приложение: изменения идут через его обработчики (api.go).
+func Handler(db *gorm.DB, o *oauth.Server, api http.Handler) http.Handler {
+	s := &srv{db: db, api: api, limits: newLimits(), confirms: newConfirms(), servers: map[string]*mcp.Server{}}
 	h := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
 		info := auth.TokenInfoFromContext(r.Context())
 		if info == nil {
@@ -159,6 +161,15 @@ func instructionsFor(rights []string) string {
 	out := instructionsAll
 	if hasAny(rights, recipeRights) {
 		out += "\n" + instructionsRecipes
+	}
+	if hasAny(rights, taskRights) {
+		out += "\n" + instructionsTasks
+	}
+	if hasAny(rights, menuRights) {
+		out += "\n" + instructionsMenu
+	}
+	if hasAny(rights, teamRights) {
+		out += "\n" + instructionsTeam
 	}
 	if hasAny(rights, shoppingRights) {
 		out += "\n" + instructionsShopping
@@ -394,7 +405,7 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 				"my_role": m.Role, "allowed": w.rights, "not_allowed": off})
 		})
 
-	tool(reg, recipeRights, &mcp.Tool{Name: "list_dish_types", Annotations: readOnly("Dish types"),
+	tool(reg, append([]string{oauth.RightTasks}, recipeRights...), &mcp.Tool{Name: "list_dish_types", Annotations: readOnly("Dish types"),
 		Description: "List the home's dish types (id and name). Every recipe has one type; recurring meals pick dishes by type."},
 		func(w *who, _ noInput) *mcp.CallToolResult {
 			var ts []models.DishType
@@ -508,7 +519,11 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 			}
 			return jsonResult(recipeView(*r, s.typeNames(w.orgID)))
 		})
+	s.addTaskTools(reg)
+	s.addRoutineTools(reg)
+	s.addMenuTools(reg)
 	s.addShoppingTools(reg)
+	s.addTeamTools(reg)
 	return reg.closed
 }
 
@@ -547,7 +562,7 @@ func recipeView(r models.Recipe, types map[uint]string) map[string]any {
 	return map[string]any{"id": r.ID, "name": r.Name, "description": r.Description, "dish_type": typeName(types, r.DishTypeID),
 		"dish_type_id": r.DishTypeID, "servings": r.Servings, "ingredients": ings, "instructions": r.Instructions,
 		"prep_time": r.PrepTime, "cook_time": r.CookTime, "tags": tags, "video_url": r.VideoURL, "source_url": r.SourceURL,
-		"cooking_now": r.IsActive, "updated_at": r.UpdatedAt.Format(time.RFC3339)}
+		"cooking_now": r.IsActive, "version": recipeVersion(r), "updated_at": r.UpdatedAt.Format(time.RFC3339)}
 }
 
 var template = fmt.Sprintf(`Recipe text format for preview_recipe_import / import_recipes (up to %d recipes, %d KB):

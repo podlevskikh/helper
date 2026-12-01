@@ -81,6 +81,8 @@ func Initialize(databaseURL string) error {
 		&models.TaskCategory{}, // M2: до ScheduleTask (FK)
 		&models.ScheduleTask{},
 		&models.MealSwap{},
+		&models.MealPin{},
+		&models.MCPOp{},
 		&models.RecurringTask{},
 		&models.RecurringTaskSkip{},
 		&models.ShoppingList{}, // до ShoppingListItem (list_id)

@@ -19,6 +19,9 @@ var (
 	limitRequests = limit{"request", 240, time.Minute} // любые обращения к /mcp
 	limitReads    = limit{"read", 60, time.Minute}
 	limitWrites   = []limit{{"write", 30, 10 * time.Minute}, {"write-day", 200, 24 * time.Hour}}
+	// Необратимое и то, что двигает дела людей, — ещё и по счёту в сутки.
+	limitDeletes = limit{"delete-day", 10, 24 * time.Hour}
+	limitTeam    = limit{"team-day", 20, 24 * time.Hour}
 )
 
 type bucket struct {

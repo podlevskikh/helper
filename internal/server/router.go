@@ -155,7 +155,7 @@ func NewRouter(d Deps) *gin.Engine {
 		middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: time.Hour}),        // регистрация клиента: у облачных приложений один адрес на всех
 		middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute}), // начало входа
 		middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute, OnlyFailures: true}))
-	mcpHandler := gin.WrapH(mcpserver.Handler(db, oauthServer))
+	mcpHandler := gin.WrapH(mcpserver.Handler(db, oauthServer, router))
 	router.POST("/mcp", mcpHandler)
 	router.GET("/mcp", mcpHandler)
 	router.DELETE("/mcp", mcpHandler)

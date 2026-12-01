@@ -264,6 +264,23 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 		}
 		have[slotKey(p.RoutineID, t)] = true
 	}
+	// Меню составили руками, а время приёма пищи в «Распорядке» поменяли: тот же приём пищи переезжает на новое время,
+	// а не появляется второй.
+	pinned := map[uint][]models.ScheduleTask{}
+	var pins []models.ScheduleTask
+	db.Select("id", "routine_id", "time").Where("schedule_id = ? AND routine_id IN ? AND completed = ? AND id IN (?)", schedule.ID, ids, false,
+		db.Model(&models.MealPin{}).Select("task_id").Where("organization_id = ?", orgID)).Order("time, id").Find(&pins)
+	for _, r := range due {
+		at := map[string]bool{}
+		for _, s := range slots(r) {
+			at[s.from] = true
+		}
+		for _, p := range pins {
+			if *p.RoutineID == r.ID && !at[p.Time] {
+				pinned[r.ID] = append(pinned[r.ID], p)
+			}
+		}
+	}
 	// Работает ли исполнитель — один раз на человека.
 	working := map[uint]bool{}
 	isWorking := func(uid uint) bool {
@@ -295,6 +312,15 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 		for _, s := range slots(r) {
 			if have[slotKey(r.ID, s.from)] {
 				continue
+			}
+			if p := pinned[r.ID]; len(p) > 0 {
+				pinned[r.ID] = p[1:]
+				if err := db.Model(&models.ScheduleTask{}).Where("id = ?", p[0].ID).
+					Updates(map[string]any{"time": s.from, "end_time": s.to}).Error; err == nil {
+					have[slotKey(r.ID, s.from)] = true
+					created = true
+					continue
+				}
 			}
 			if err := createTask(db, r, schedule, date, s, who); err != nil {
 				log.Printf("routines: routine %d, %s: %v", r.ID, date.Format("2006-01-02"), err)
@@ -476,6 +502,7 @@ func clearTasks(db *gorm.DB, routineID uint, cond string, arg any) error {
 		Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
 		Where("schedule_tasks.routine_id = ? AND schedule_tasks.completed = false AND "+cond, routineID, arg).
 		Where("NOT EXISTS (SELECT 1 FROM meal_swaps ms WHERE ms.task_id = schedule_tasks.id)").
+		Where("NOT EXISTS (SELECT 1 FROM meal_pins mp WHERE mp.task_id = schedule_tasks.id)"). // составили руками
 		Pluck("schedule_tasks.id", &ids)
 	if len(ids) == 0 {
 		return nil
