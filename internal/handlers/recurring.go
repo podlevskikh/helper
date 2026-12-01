@@ -10,7 +10,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
-	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
@@ -94,9 +93,18 @@ func materializeRecurringLocked(db *gorm.DB, orgID uint, schedule *models.DailyS
 		if n > 0 {
 			continue
 		}
-		// Исполнитель в этот день отдыхает — задачу на него не ставим.
-		if r.AssignedToUserID != nil && !calendar.IsWorking(db, orgID, *r.AssignedToUserID, day) {
+		if routines.DecidedRecurring(db, orgID, r.ID, day) {
 			continue
+		}
+		// Исполнитель в этот день отдыхает — задача у основного админа (кто её поставил, не записано).
+		who := r.AssignedToUserID
+		var from *uint
+		if who != nil && routines.HelperRests(db, orgID, *who, day) {
+			to := routines.RestPlace(db, orgID)
+			if to == 0 || to == *who {
+				continue
+			}
+			who, from = &to, r.AssignedToUserID
 		}
 		id := r.ID
 		task := models.ScheduleTask{
@@ -109,7 +117,8 @@ func materializeRecurringLocked(db *gorm.DB, orgID uint, schedule *models.DailyS
 			Title:            r.Title,
 			Description:      r.Description,
 			TaskCategoryID:   r.TaskCategoryID,
-			AssignedToUserID: r.AssignedToUserID,
+			AssignedToUserID: who,
+			RestFromUserID:   from,
 			RecurringTaskID:  &id,
 		}
 		if db.Create(&task).Error == nil {

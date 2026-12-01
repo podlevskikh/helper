@@ -201,6 +201,22 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 		}
 		title = tr(l, "day_off.title", "name", p.Name, "reason", tr(l, "reason."+reason))
 		body = trN(l, "day_off.body", p.Count, "list", plainList(p.Items, 3, l))
+	case KindRestTask:
+		reason := "weekly"
+		switch p.Reason {
+		case "holiday", "vacation", "day_off":
+			reason = p.Reason
+		}
+		key := "rest_task.today"
+		if tomorrow {
+			key = "day_off.title"
+		}
+		title = tr(l, key, "name", p.Name, "reason", tr(l, "reason."+reason))
+		body = task
+		if p.Time != "" {
+			body += " · " + p.Time
+		}
+		body = tr(l, "rest_task.body", "task", body)
 	case KindMemberJoined:
 		title = tr(l, "member_joined.title", "name", p.Name)
 		body = tr(l, "member_joined.body")

@@ -146,7 +146,13 @@ type ScheduleTask struct {
 	// «Что входит»: пункты на момент сборки дня и отметки — JSON [{"text":"Плита","done":false}].
 	Checklist string `gorm:"type:text" json:"checklist,omitempty"`
 	// Сколько порций готовить в этот приём пищи; 0 — по умолчанию (DefaultMealServings).
-	Servings  int       `gorm:"default:0" json:"servings"`
+	Servings int `gorm:"default:0" json:"servings"`
+	// Кто поставил разовую задачу: в выходной исполнителя она переходит к нему. nil — неизвестно (поставили до обновления).
+	CreatedBy *uint `json:"-"`
+	// Разовая перешла, потому что этот помощник отдыхает; вышел на работу — вернётся к нему.
+	RestFromUserID *uint `gorm:"index" json:"-"`
+	// Поставили на отдыхающего намеренно: выходной её не трогает.
+	RestKept  bool      `gorm:"default:false" json:"-"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 

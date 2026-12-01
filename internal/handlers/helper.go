@@ -106,7 +106,9 @@ func (h *HelperHandler) withRecurring(c *gin.Context, schedule *models.DailySche
 	}
 	a := materializeRecurring(h.db, h.orgID(c), schedule, date)
 	b := routines.MaterializeDay(h.db, h.orgID(c), schedule, date)
-	if !a && !b {
+	// Выходной могли узнать позже, чем поставили разовую (загрузились праздники).
+	moved := routines.SyncTasks(h.db, h.orgID(c), date, date)
+	if !a && !b && len(moved) == 0 {
 		return
 	}
 	var tasks []models.ScheduleTask
@@ -157,16 +159,20 @@ func (h *HelperHandler) respondSchedule(c *gin.Context, schedule models.DailySch
 // fillUsual — у задач «Ритма дома», которые сегодня делает другой, — чьи они обычно.
 func fillUsual(db *gorm.DB, orgID uint, tasks []models.ScheduleTask) {
 	ids := []uint{}
+	any := false
 	for i := range tasks {
 		if tasks[i].RoutineID != nil && tasks[i].AssignedToUserID != nil {
 			ids = append(ids, *tasks[i].RoutineID)
 		}
+		any = any || tasks[i].RestFromUserID != nil
 	}
-	if len(ids) == 0 {
+	if len(ids) == 0 && !any {
 		return
 	}
 	var list []models.Routine
-	db.Select("id", "assigned_to_user_id").Where("organization_id = ? AND id IN ?", orgID, ids).Find(&list)
+	if len(ids) > 0 {
+		db.Select("id", "assigned_to_user_id").Where("organization_id = ? AND id IN ?", orgID, ids).Find(&list)
+	}
 	who := map[uint]uint{}
 	for _, r := range list {
 		who[r.ID] = r.AssignedToUserID
@@ -174,10 +180,15 @@ func fillUsual(db *gorm.DB, orgID uint, tasks []models.ScheduleTask) {
 	names := map[uint]string{}
 	for i := range tasks {
 		t := &tasks[i]
-		if t.RoutineID == nil || t.AssignedToUserID == nil {
+		if t.AssignedToUserID == nil || (t.RoutineID == nil && t.RestFromUserID == nil) {
 			continue
 		}
-		uid := who[*t.RoutineID]
+		var uid uint
+		if t.RoutineID != nil {
+			uid = who[*t.RoutineID]
+		} else {
+			uid = *t.RestFromUserID
+		}
 		if uid == 0 || uid == *t.AssignedToUserID {
 			continue
 		}

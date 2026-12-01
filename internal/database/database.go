@@ -108,6 +108,7 @@ func Initialize(databaseURL string) error {
 		&models.RoutineChecklistItem{},
 		&models.RoutineSkip{},
 		&models.RoutineDayDecision{},
+		&models.TaskDayDecision{},
 		&models.TaskDish{},
 		&models.RecipeImport{}, // загрузка рецептов списком
 		// Коннектор для Claude (OAuth)

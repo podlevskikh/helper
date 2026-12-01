@@ -14,6 +14,7 @@ import (
 	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/recipeimport"
 	"podlevskikh/awesomeProject/internal/recipestore"
+	"podlevskikh/awesomeProject/internal/routines"
 	"podlevskikh/awesomeProject/internal/shopping"
 
 	"github.com/gin-gonic/gin"
@@ -663,7 +664,10 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 		RecipeIDs        *[]uint `json:"recipe_ids"`
 		TaskCategoryID   *uint   `json:"task_category_id"`
 		AssignedToUserID *uint   `json:"assigned_to_user_id"`
-		Priority         *string `json:"priority"`
+		// AssigneeSet — исполнителя выбирали в форме. Сборки до 6 его не шлют и у задачи на том, кто ведёт дом,
+		// присылали пустого: перешедшую в выходной задачу это сделало бы «любому».
+		AssigneeSet bool    `json:"assignee_set"`
+		Priority    *string `json:"priority"`
 		// Date — перенести разовую задачу на другой день (YYYY-MM-DD).
 		Date *string `json:"date"`
 	}
@@ -675,6 +679,7 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 	if !checkTaskRefs(c, h.db, h.orgID(c), input.TaskCategoryID, input.AssignedToUserID) {
 		return
 	}
+	oldSchedule := task.ScheduleID
 	if input.Date != nil && *input.Date != "" {
 		if task.TaskType != "custom" || task.RecurringTaskID != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "only one-off tasks can be moved", "code": "not_movable"})
@@ -693,6 +698,26 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 		task.ScheduleID = day.ID
 	}
 	before := task
+	if input.AssignedToUserID == nil && !input.AssigneeSet && task.RestFromUserID != nil {
+		input.AssignedToUserID = task.AssignedToUserID
+	}
+	// Исполнителя или день выбрали заново — выходной здесь больше ни при чём (или выбран намеренно).
+	newAssignee := (input.AssignedToUserID == nil) != (before.AssignedToUserID == nil) ||
+		(input.AssignedToUserID != nil && *input.AssignedToUserID != *before.AssignedToUserID)
+	dropDecision := false
+	if task.TaskType == "custom" && task.RoutineID == nil && (newAssignee || task.ScheduleID != oldSchedule) {
+		dropDecision = true
+		if newAssignee {
+			task.RestFromUserID = nil
+		}
+		task.RestKept = false
+		if input.AssignedToUserID != nil && task.RestFromUserID == nil {
+			var s models.DailySchedule
+			if h.db.First(&s, task.ScheduleID).Error == nil {
+				task.RestKept = routines.HelperRests(h.db, h.orgID(c), *input.AssignedToUserID, s.Date)
+			}
+		}
+	}
 	if input.Priority != nil {
 		task.Priority = *input.Priority
 	}
@@ -706,6 +731,14 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 	if err := h.db.Save(&task).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
+	}
+
+	if dropDecision {
+		if err := routines.DropTaskDecision(h.db, task.OrganizationID, task.ID); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		h.syncTaskDay(&task)
 	}
 
 	if input.RecipeIDs != nil && !h.replaceRecipes(c, &task, *input.RecipeIDs) {
@@ -1004,6 +1037,10 @@ func (h *AdminHandler) CreateCustomTask(c *gin.Context) {
 		AssignedToUserID: input.AssignedToUserID,
 		Completed:        false,
 	}
+	author := currentUserID(c)
+	task.CreatedBy = &author
+	// Человека выбрали на его выходной — так и задумано, переходить задаче не нужно.
+	task.RestKept = input.AssignedToUserID != nil && routines.HelperRests(h.db, h.orgID(c), *input.AssignedToUserID, date)
 	if err := h.db.Create(&task).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -1042,6 +1079,10 @@ func (h *AdminHandler) DeleteCustomTask(c *gin.Context) {
 		}
 	}
 	notify.TaskDeleted(h.db, currentUserID(c), &task)
+	if err := routines.DropTaskDecision(h.db, task.OrganizationID, task.ID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
 	// Связи задачи: блюда, зоны, замены блюд — иначе останутся строки без задачи.
 	_ = h.db.Model(&task).Association("Recipes").Clear()
 	_ = h.db.Model(&task).Association("Zones").Clear()
