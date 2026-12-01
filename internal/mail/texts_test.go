@@ -119,6 +119,10 @@ func TestCodeMail(t *testing.T) {
 			if !strings.Contains(m.Text, "048213") || !strings.Contains(m.HTML, "048213") || strings.Contains(m.Subject, "048213") || strings.ContainsAny(m.Text+m.HTML, "{}") {
 				t.Errorf("%s: код в письме: %q", l, m.Subject)
 			}
+			// Непрошеный код подтверждения — тревога: своя тема и своя приписка.
+			if reauth && (m.Subject == Code("a@b.c", l, "048213", false).Subject || strings.Contains(m.Text, tr(l, "code.foot"))) {
+				t.Errorf("%s: письмо подтверждения как письмо входа", l)
+			}
 		}
 	}
 }

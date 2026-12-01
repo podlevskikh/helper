@@ -37,7 +37,7 @@ func TestRenderRuEn(t *testing.T) {
 		{KindTaskCancelled, "ru", Params{Title: "Полить цветы", Day: "today"},
 			"Задача отменена", "Полить цветы: сегодня не нужно"},
 		{KindListClosed, "ru", Params{Done: 12, Total: 14, Left: 2},
-			"Покупки привезли", "Куплено 12 из 14. Ещё 2 — в новом списке"},
+			"Покупки привезли", "Куплено 12 из 14. Ещё 2 в новом списке"},
 		{KindListSent, "ru", Params{Actor: "Мария", Count: 5, Items: []string{"молоко", "яйца", "творог", "хлеб", "сыр"}},
 			"Мария: список покупок", "5 пунктов: молоко, яйца, творог, хлеб…"},
 		{KindListAdded, "en", Params{Actor: "Maria", Items: []string{"bread", "bananas"}},
@@ -78,7 +78,7 @@ func TestQuietSummary(t *testing.T) {
 		SummaryLine(KindTaskCancelled, "ru", Params{Title: "Ванная", TaskType: "cleaning"}),
 	}
 	title, body := Render(KindQuietSummary, "ru", Params{Titles: lines})
-	if title != "Что нового за ночь" || body != "Новая задача «Полить цветы»; покупки привезли; отменена «Уборка: Ванная»" {
+	if title != "Пока было тихо" || body != "Новая задача «Полить цветы»; покупки привезли; отменена «Уборка: Ванная»" {
 		t.Errorf("got %q | %q", title, body)
 	}
 	// В русском имя нового человека только в тексте пуша — в сводке оно всё равно есть.

@@ -42,6 +42,8 @@ func init() {
 		"code.reauth":       "Kode Anda untuk konfirmasi bahwa ini Anda di Helper's Day:",
 		"code.p2":           "Kode hanya bisa dipakai sekali dan berlaku 10 menit. Jangan berikan kepada siapa pun — kami tidak pernah memintanya.",
 		"code.foot":         "Jika Anda tidak meminta kode, abaikan saja email ini — tanpa kode tidak ada yang bisa masuk.",
+		"code.reauth_title": "Kode konfirmasi Anda",
+		"code.reauth_foot":  "Jika Anda tidak meminta kode, jangan berikan kepada siapa pun: mungkin ada orang lain yang masuk ke akun Anda. Buat kata sandi baru lewat “Lupa kata sandi?” di halaman masuk.",
 		"added.title":       "Cara masuk baru",
 		"added.p1":          "Sekarang Anda bisa masuk ke akun Helper's Day dengan {provider}.",
 		"removed.title":     "Cara masuk diputuskan",

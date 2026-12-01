@@ -42,6 +42,8 @@ func init() {
 		"code.reauth":       "Ang code ninyo para kumpirmahing kayo ito sa Helper's Day:",
 		"code.p2":           "Isang beses lang magagamit ang code, sa loob ng 10 minuto. Huwag itong ibigay kahit kanino — hindi namin ito hinihingi.",
 		"code.foot":         "Kung hindi kayo humingi ng code, huwag na lang pansinin ang email na ito — walang makakapag-sign in kung wala ito.",
+		"code.reauth_title": "Ang inyong confirmation code",
+		"code.reauth_foot":  "Kung hindi kayo humingi ng code, huwag itong ibigay kaninuman: maaaring may ibang naka-sign in sa inyong account. Gumawa ng bagong password gamit ang “Nakalimutan ang password?” sa sign-in page.",
 		"added.title":       "Bagong paraan ng pag-sign in",
 		"added.p1":          "Puwede na kayong mag-sign in sa account ninyo sa Helper's Day gamit ang {provider}.",
 		"removed.title":     "Inalis ang isang paraan ng pag-sign in",
