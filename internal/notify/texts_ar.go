@@ -14,7 +14,7 @@ func init() {
 		"morning.count":           "لا مهام اليوم|مهمة واحدة اليوم|مهمتان اليوم|{n} مهام اليوم|{n} مهمة اليوم|{n} مهمة اليوم",
 		"morning.high":            "، عالية الأولوية: {n}|، عالية الأولوية: {n}|، عالية الأولوية: {n}|، عالية الأولوية: {n}|، عالية الأولوية: {n}|، عالية الأولوية: {n}",
 		"morning.first":           ". الأولى: {task}",
-		"morning.first_at":        " الساعة {time}",
+		"morning.first_timed":     ". الأولى: {task} الساعة {time}",
 		"reminder.cook_title":     "{task}: بدء الطبخ الساعة {time}",
 		"reminder.cook_body":      "التقديم الساعة {time}",
 		"reminder.title":          "بعد {n} د · {task}",

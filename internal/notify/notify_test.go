@@ -21,9 +21,9 @@ func TestRenderRuEn(t *testing.T) {
 		body   string
 	}{
 		{KindMorning, "ru", Params{Name: "Мария", Count: 7, HighCount: 2, Title: "Завтрак - all", TaskType: "meal", FirstTime: "08:00"},
-			"Доброе утро, Мария", "Сегодня 7 задач, 2 важные. Первая — «Завтрак» в 08:00"},
+			"Доброе утро, Мария", "Сегодня 7 задач, 2 важные. Первая в 08:00: «Завтрак»"},
 		{KindMorning, "en", Params{Name: "Maria", Count: 1, Title: "Breakfast", FirstTime: "08:00"},
-			"Good morning, Maria", "1 task today. First: “Breakfast” at 08:00"},
+			"Good morning, Maria", "You have 1 task today. “Breakfast” is first, at 08:00"},
 		{KindReminder, "ru", Params{Title: "Забрать Соню", Time: "13:00", Lead: 15, Important: true},
 			"Через 15 мин · Забрать Соню", "13:00 · важная задача"},
 		{KindReminder, "en", Params{Title: "Lunch - all", TaskType: "meal", Time: "13:00", StartAt: "12:15", Lead: 15},
@@ -33,9 +33,9 @@ func TestRenderRuEn(t *testing.T) {
 		{KindTaskNew, "en", Params{Title: "Dry cleaning", Time: "11:00", Day: "tomorrow"},
 			"New task for tomorrow", "Dry cleaning · 11:00"},
 		{KindTaskMoved, "en", Params{Title: "Lunch", Time: "14:00", Actor: "Anna", Day: "tomorrow"},
-			"Lunch — tomorrow at 14:00", "New time · Anna"},
+			"Lunch: tomorrow at 14:00", "New time from Anna"},
 		{KindTaskCancelled, "ru", Params{Title: "Полить цветы", Day: "today"},
-			"Задача отменена", "Полить цветы — сегодня не нужно"},
+			"Задача отменена", "Полить цветы: сегодня не нужно"},
 		{KindListClosed, "ru", Params{Done: 12, Total: 14, Left: 2},
 			"Покупки привезли", "Куплено 12 из 14. Ещё 2 — в новом списке"},
 		{KindListSent, "ru", Params{Actor: "Мария", Count: 5, Items: []string{"молоко", "яйца", "творог", "хлеб", "сыр"}},
@@ -49,11 +49,19 @@ func TestRenderRuEn(t *testing.T) {
 		{KindDigest, "en", Params{Name: "Maria", Done: 8, Total: 8},
 			"Maria: all done", "8 of 8"},
 		{KindImportantDone, "ru", Params{Actor: "Мария", Title: "Забрать Соню из школы", At: "15:40"},
-			"Готово · Забрать Соню из школы", "Мария · отмечено в 15:40"},
-		{KindMemberJoined, "en", Params{Name: "Maria"}, "Maria joined your home team", "You can now assign tasks"},
-		{KindMemberJoined, "ru", Params{Name: "Мария"}, "Мария теперь в команде", "Можно ставить задачи"},
+			"Сделано: Забрать Соню из школы", "Мария, 15:40"},
+		{KindMemberJoined, "en", Params{Name: "Maria"}, "Maria accepted your invite", "You can start adding tasks for them"},
+		{KindMemberJoined, "ru", Params{Name: "Мария"}, "Приглашение принято", "Мария уже в команде, можно добавлять задачи"},
 		// Имя не склоняем: «Мария: завтра выходной», не «Завтра у Мария».
-		{KindDayOff, "ru", Params{Name: "Мария", Reason: "weekly", Count: 1, Items: []string{"Полить цветы"}}, "Мария: завтра выходной", "1 регулярная задача перейдёт к вам: Полить цветы"},
+		{KindDayOff, "ru", Params{Name: "Мария", Reason: "weekly", Count: 1, Items: []string{"Полить цветы"}}, "Мария: завтра выходной", "На вас 1 задача: Полить цветы"},
+		{KindDayOff, "ru", Params{Name: "Мария", Reason: "vacation", Count: 5, Items: []string{"А", "Б", "В", "Г", "Д"}}, "Мария: завтра отпуск", "На вас 5 задач: А, Б, В…"},
+		// Причина в английский заголовок не входит: «Tomorrow Maria is a day off» — не по-английски.
+		{KindDayOff, "en", Params{Name: "Maria", Reason: "weekly", Count: 2, Items: []string{"Walk", "Iron"}}, "Maria is off tomorrow", "You're covering 2 tasks: Walk, Iron"},
+		// Первая задача без времени и языки со старым переводом — как раньше.
+		{KindMorning, "en", Params{Name: "Maria", Count: 2, Title: "Iron"}, "Good morning, Maria", "You have 2 tasks today. First: “Iron”"},
+		{KindMorning, "uk", Params{Name: "Марія", Count: 1, Title: "Сніданок", FirstTime: "08:00"}, "Доброго ранку, Марія", "Сьогодні 1 завдання. Перше — «Сніданок» о 08:00"},
+		{KindTaskMoved, "ru", Params{Title: "Обед", Actor: "Анна", Day: "today"}, "Обед: в течение дня", "Анна: новое время"},
+		{KindTaskMoved, "ru", Params{Title: "Обед", Time: "14:00", Actor: "Анна", Day: "today"}, "Обед: теперь в 14:00", "Анна: новое время"},
 	}
 	for _, c := range cases {
 		title, body := Render(c.kind, c.locale, c.p)
@@ -70,8 +78,35 @@ func TestQuietSummary(t *testing.T) {
 		SummaryLine(KindTaskCancelled, "ru", Params{Title: "Ванная", TaskType: "cleaning"}),
 	}
 	title, body := Render(KindQuietSummary, "ru", Params{Titles: lines})
-	if title != "Пока вы отдыхали" || body != "Новая задача «Полить цветы»; покупки привезли; отменена «Уборка: Ванная»" {
+	if title != "Что нового за ночь" || body != "Новая задача «Полить цветы»; покупки привезли; отменена «Уборка: Ванная»" {
 		t.Errorf("got %q | %q", title, body)
+	}
+	// В русском имя нового человека только в тексте пуша — в сводке оно всё равно есть.
+	for _, l := range []string{"ru", "en", "uk"} {
+		if s := SummaryLine(KindMemberJoined, l, Params{Name: "Мария"}); !strings.Contains(s, "Мария") {
+			t.Errorf("%s: сводка без имени: %q", l, s)
+		}
+	}
+}
+
+// LANG-20: каждый пуш на каждом языке — все подстановки заполнены, заголовок и текст не пустые.
+func TestPushesFilled(t *testing.T) {
+	base := Params{Actor: "Анна", Name: "Мария", Title: "Обед", Time: "13:00", Day: "today", Lead: 15, Important: true, HighCount: 1, FirstTime: "08:00",
+		Items: []string{"А", "Б", "В", "Г", "Д", "Е"}, Done: 1, Total: 3, Left: 2, At: "15:40", Titles: []string{"х", "у"}, Reason: "vacation"}
+	kinds := []Kind{KindMorning, KindReminder, KindTaskNew, KindTaskMoved, KindTaskCancelled, KindListClosed, KindListSent, KindListAdded,
+		KindDigest, KindDayOff, KindImportantDone, KindMemberJoined, KindAccountGone, KindQuietSummary, KindTest}
+	for l := range catalogs {
+		for _, n := range []int{0, 1, 2, 5, 11, 21, 100} {
+			for _, k := range kinds {
+				for _, p := range []Params{base, {Actor: "Анна", Name: "Мария", Title: "Обед", Day: "tomorrow", Titles: []string{"х"}, Done: 1, Total: 1}} {
+					p.Count = n
+					title, body := Render(k, l, p)
+					if title == "" || body == "" && k != KindReminder || strings.ContainsAny(title+body+SummaryLine(k, l, p), "{}|") {
+						t.Errorf("%s %s n=%d: %q | %q", l, k, n, title, body)
+					}
+				}
+			}
+		}
 	}
 }
 
@@ -103,6 +138,8 @@ func TestCatalogsComplete(t *testing.T) {
 		}
 		return m
 	}
+	// Подстановки, которые есть не во всех языках: их заполняет Render (TestPushesFilled).
+	extra := map[string]string{"day_off.title": "reason", "member_joined.body": "name"}
 	forms := map[string]int{"ru": 3, "uk": 3, "id": 1, "ar": 6}
 	for lang, cat := range catalogs {
 		if lang == "en" {
@@ -116,7 +153,7 @@ func TestCatalogsComplete(t *testing.T) {
 			}
 			want := params(en)
 			for p := range params(v) {
-				if !want[p] {
+				if !want[p] && extra[key] != p {
 					t.Errorf("%s %q: параметр {%s} не из английской строки", lang, key, p)
 				}
 			}

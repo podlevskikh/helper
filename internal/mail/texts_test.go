@@ -18,6 +18,7 @@ func TestTextsFollowBrandVocabulary(t *testing.T) {
 			PasswordReset("a@b.c", loc, "https://x"),
 			PasswordChanged("a@b.c", loc, "https://x"),
 			EmailChangeConfirm("a@b.c", loc, "https://x"),
+			EmailChangeRequested("a@b.c", loc, "n***@b.c", "https://x"), EmailChanged("a@b.c", loc, "n***@b.c", "https://x"),
 			EmailChangeTaken("a@b.c", loc, "https://x"),
 			Code("a@b.c", loc, "123456", false), Code("a@b.c", loc, "123456", true),
 			MethodAdded("a@b.c", loc, "Google", "https://x"), MethodRemoved("a@b.c", loc, "Apple", "https://x"),
@@ -117,6 +118,33 @@ func TestCodeMail(t *testing.T) {
 			m := Code("a@b.c", l, "048213", reauth)
 			if !strings.Contains(m.Text, "048213") || !strings.Contains(m.HTML, "048213") || strings.Contains(m.Subject, "048213") || strings.ContainsAny(m.Text+m.HTML, "{}") {
 				t.Errorf("%s: код в письме: %q", l, m.Subject)
+			}
+		}
+	}
+}
+
+// MAIL-05: письма о смене почты — адрес там, где нужен, ссылка одна и та же в тексте и в кнопке;
+// на старый адрес новый уходит только замаскированным.
+func TestEmailChangeMails(t *testing.T) {
+	const link = "https://x/l?token=abc"
+	for _, l := range langs {
+		for name, c := range map[string]struct {
+			m     Message
+			email string
+		}{
+			"confirm":   {EmailChangeConfirm("nina@b.c", l, link), "nina@b.c"},
+			"taken":     {EmailChangeTaken("nina@b.c", l, link), "nina@b.c"},
+			"requested": {EmailChangeRequested("old@b.c", l, MaskEmail("nina@b.c"), link), "n***@b.c"},
+			"replaced":  {EmailChanged("old@b.c", l, MaskEmail("nina@b.c"), link), "n***@b.c"},
+		} {
+			if !strings.Contains(c.m.Text, c.email) || !strings.Contains(c.m.HTML, c.email) {
+				t.Errorf("%s %s: нет адреса %s", l, name, c.email)
+			}
+			if strings.HasPrefix(c.email, "n*") && strings.Contains(c.m.Text+c.m.HTML, "nina@") {
+				t.Errorf("%s %s: полный новый адрес в письме на старый", l, name)
+			}
+			if strings.Count(c.m.Text, link) != 1 || strings.Count(c.m.HTML, `href="`+link+`"`) != 1 {
+				t.Errorf("%s %s: ссылка потеряна или повторяется", l, name)
 			}
 		}
 	}

@@ -13,7 +13,7 @@ func init() {
 		"morning.count":           "आज {n} काम|आज {n} काम",
 		"morning.high":            ", {n} जरुरी|, {n} जरुरी",
 		"morning.first":           "। पहिले: {task}",
-		"morning.first_at":        " — {time} मा",
+		"morning.first_timed":     "। पहिले: {task} — {time} मा",
 		"reminder.cook_title":     "{task}: {time} मा पकाउन सुरु गर्नुहोस्",
 		"reminder.cook_body":      "{time} मा पस्कने",
 		"reminder.title":          "{n} मिनेटपछि · {task}",

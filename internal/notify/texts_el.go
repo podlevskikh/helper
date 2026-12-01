@@ -13,7 +13,7 @@ func init() {
 		"morning.count":           "Σήμερα έχετε {n} εργασία|Σήμερα έχετε {n} εργασίες",
 		"morning.high":            ", {n} σημαντική|, {n} σημαντικές",
 		"morning.first":           ". Πρώτη: {task}",
-		"morning.first_at":        " στις {time}",
+		"morning.first_timed":     ". Πρώτη: {task} στις {time}",
 		"reminder.cook_title":     "{task}: μαγείρεμα από τις {time}",
 		"reminder.cook_body":      "Σερβίρισμα στις {time}",
 		"reminder.title":          "Σε {n} λεπτά · {task}",
