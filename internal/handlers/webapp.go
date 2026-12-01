@@ -63,6 +63,16 @@ func webAppCacheControl(root, target string) string {
 	return "no-cache"
 }
 
+// Страницы веб-версии, которые нужны в поиске. Остальные — экраны приложения: без входа они пустые.
+var webAppIndexed = map[string]bool{"privacy.html": true, "terms.html": true, "support.html": true}
+
+// webAppNoIndex: закрыть ли файл от поиска (X-Robots-Tag). Только HTML — иконки и скрипты поиску нужны.
+// Не через robots.txt: закрытую там страницу робот не откроет и запрета на показ не увидит.
+func webAppNoIndex(root, target string) bool {
+	rel, err := filepath.Rel(root, target)
+	return filepath.Ext(target) == ".html" && (err != nil || !webAppIndexed[rel])
+}
+
 // RegisterWebApp подключает раздачу веб-версии из dir по адресу /app. Если сборки нет — ничего не делает.
 func RegisterWebApp(router *gin.Engine, dir string) bool {
 	root, err := filepath.Abs(dir)
@@ -73,6 +83,7 @@ func RegisterWebApp(router *gin.Engine, dir string) bool {
 		target := resolveWebAppFile(root, c.Param("path"))
 		if target == "" {
 			c.Header("Cache-Control", "no-cache")
+			c.Header("X-Robots-Tag", "noindex")
 			page, err := os.ReadFile(filepath.Join(root, "+not-found.html"))
 			if err != nil {
 				c.Status(http.StatusNotFound)
@@ -82,6 +93,9 @@ func RegisterWebApp(router *gin.Engine, dir string) bool {
 			return
 		}
 		c.Header("Cache-Control", webAppCacheControl(root, target))
+		if webAppNoIndex(root, target) {
+			c.Header("X-Robots-Tag", "noindex")
+		}
 		// В образе (alpine) этого типа нет в системе: без заголовка браузер получил бы text/plain вместе с nosniff.
 		if filepath.Ext(target) == ".webmanifest" {
 			c.Header("Content-Type", "application/manifest+json")

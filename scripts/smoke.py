@@ -137,6 +137,14 @@ check("PUB-02 /en → /en/", s == 301 and h.get("Location") == "/en/", f"({s} {h
 for path in ["/site/mascot.png", "/site/illustration.jpg", "/site/og.jpg", "/site/og-en.jpg"]:
     s, _, h = call("GET", path)
     check(f"PUB-02 картинка {path}", s == 200 and (h.get("Content-Type") or "").startswith("image/"), f"({s} {h.get('Content-Type')})")
+# PUB-12: поиск — разметка лендинга; экраны приложения закрыты от индексации, документы — нет
+for path in ["/", "/en/"]:
+    s, html, h = page(path)
+    check(f"PUB-12 {path} — разметка для поиска", s == 200 and "application/ld+json" in html
+          and 'hreflang="x-default" href="https://www.helperday.app/en/"' in html and not h.get("X-Robots-Tag"), f"({s})")
+for path, want in [("/app/", "noindex"), ("/app/login", "noindex"), ("/app/privacy", None), ("/app/support", None)]:
+    s, _, h = page(path)
+    check(f"PUB-12 индексация {path}", s == 200 and h.get("X-Robots-Tag") == want, f"({s} {h.get('X-Robots-Tag')})")
 for path in ["/admin2/", "/helper2/"]:
     s, _, h = call("GET", path)
     check(f"PUB-02 {path} → /app/", s == 302 and (h.get("Location") or "").endswith("/app/"), f"({s} {h.get('Location')})")

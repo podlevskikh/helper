@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -76,6 +77,53 @@ func TestLandingPages(t *testing.T) {
 	for _, p := range []string{"/admin2/", "/helper2/"} {
 		if w := get(p); w.Code != http.StatusFound || !strings.HasSuffix(w.Header().Get("Location"), "/app/") {
 			t.Errorf("%s: %d %s", p, w.Code, w.Header().Get("Location"))
+		}
+	}
+}
+
+// PUB-12: поиск — у лендинга канонический адрес, языки, описание и разметка schema.org;
+// экраны приложения закрыты от индексации, документы, иконки и сам лендинг — нет.
+func TestSEO(t *testing.T) {
+	t.Chdir("../..")
+	r := NewRouter(Deps{})
+	get := func(path string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		return w
+	}
+
+	const site = "https://www.helperday.app"
+	ld := regexp.MustCompile(`(?s)<script type="application/ld\+json">(.*?)</script>`)
+	for path, word := range map[string]string{"/": "няни", "/en/": "nanny"} {
+		body := get(path).Body.String()
+		for _, want := range []string{
+			`<link rel="canonical" href="` + site + path + `">`,
+			`hreflang="ru" href="` + site + `/"`,
+			`hreflang="en" href="` + site + `/en/"`,
+			`hreflang="x-default" href="` + site + `/en/"`,
+			`<meta name="description" content="`,
+		} {
+			if strings.Count(body, want) != 1 {
+				t.Errorf("%s: ждали один раз %s", path, want)
+			}
+		}
+		title := regexp.MustCompile(`<title>(.*?)</title>`).FindStringSubmatch(body)
+		if title == nil || !strings.Contains(title[1], word) || len([]rune(title[1])) > 60 {
+			t.Errorf("%s: заголовок %q", path, title)
+		}
+		m := ld.FindStringSubmatch(body)
+		if m == nil || !json.Valid([]byte(m[1])) {
+			t.Errorf("%s: нет разметки schema.org или это не JSON", path)
+		}
+	}
+
+	for path, noindex := range map[string]bool{
+		"/": false, "/en/": false, "/app/privacy": false, "/app/terms": false, "/app/support": false,
+		"/app/site-icon.png": false, "/app/manifest.webmanifest": false,
+		"/app/": true, "/app/login": true, "/app/recipes": true, "/app/task/1": true, "/app/no-such-page": true,
+	} {
+		if got := get(path).Header().Get("X-Robots-Tag") == "noindex"; got != noindex {
+			t.Errorf("%s: noindex %v, ждали %v", path, got, noindex)
 		}
 	}
 }
