@@ -265,7 +265,7 @@ func (s *srv) addRoutineTools(reg *registry) {
 		})
 
 	tool(reg, taskRights, &mcp.Tool{Name: "update_routine", Annotations: writes("Edit a routine", true),
-		Description: "Change a routine for all coming days, pause or resume it. Only the fields you pass change. The first call returns needs_confirmation: what changes and how many days will be rebuilt; edits made for single days may be lost."},
+		Description: "Change a routine for all coming days, pause or resume it. Only the fields you pass change. The first call returns needs_confirmation: what changes and how many days will be rebuilt; edits made for single days may be lost, except meals set by hand."},
 		func(w *who, in updateRoutineInput) *mcp.CallToolResult {
 			r, e := s.routine(w, in.ID)
 			if e == nil {
@@ -299,11 +299,6 @@ func (s *srv) addRoutineTools(reg *registry) {
 			if v = s.routineView(w, *r, types); v.Version != in.Version {
 				return errResult(toolError{Code: "stale", Message: "The routine has changed since you read it. Look at it again.", Details: map[string]any{"now": v}})
 			}
-			if in.Active != nil && !*in.Active {
-				if routines.Unpin(s.db, w.orgID, r.ID, true) != nil {
-					return dbError()
-				}
-			}
 			if !onlyActive {
 				body := routineBody(v, in.routineFields)
 				body["task_category_id"] = r.TaskCategoryID
@@ -316,6 +311,9 @@ func (s *srv) addRoutineTools(reg *registry) {
 			}
 			if e != nil {
 				return ref(e)
+			}
+			if in.Active != nil && !*in.Active && routines.ClearAll(s.db, w.orgID, r.ID) != nil { // пауза: и поправленные дни
+				return dbError()
 			}
 			if r, e = s.routine(w, in.ID); e != nil {
 				return ref(e)
@@ -345,11 +343,11 @@ func (s *srv) addRoutineTools(reg *registry) {
 			if b := s.limited(w, limitDeletes); b != nil {
 				return b
 			}
-			if routines.Unpin(s.db, w.orgID, r.ID, true) != nil { // обещали убрать все будущие дни
-				return dbError()
-			}
 			if e := s.call(w, "DELETE", fmt.Sprintf("/admin/api/routines/%d", r.ID), nil, nil); e != nil {
 				return ref(e)
+			}
+			if routines.ClearAll(s.db, w.orgID, r.ID) != nil { // обещали убрать все будущие дни
+				return dbError()
 			}
 			return jsonResult(map[string]any{"deleted": v.Title})
 		})
@@ -365,7 +363,7 @@ func (s *srv) addRoutineTools(reg *registry) {
 			if e != nil {
 				return ref(e)
 			}
-			tasks, e := s.dayTasks(w, d)
+			tasks, e := s.builtDay(w, d) // и далёкий день: собираем, чтобы было что убрать
 			if e != nil {
 				return ref(e)
 			}

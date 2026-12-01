@@ -9,7 +9,6 @@ import (
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/oauth"
 	"podlevskikh/awesomeProject/internal/recipestore"
-	"podlevskikh/awesomeProject/internal/routines"
 	"podlevskikh/awesomeProject/internal/shopping"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -115,7 +114,7 @@ func (s *srv) meal(w *who, id uint, version string) (*models.ScheduleTask, time.
 	models.FillMealInfo(s.db, list)
 	*t = list[0]
 	switch {
-	case d.After(s.lastMenuDay(w)):
+	case d.After(s.lastBuilt(w)):
 		return nil, d, &toolError{Code: "too_far", Message: "The menu can be changed only for the next 7 days."}
 	case d.Before(s.today(w)):
 		return nil, d, &toolError{Code: "past_date", Message: "This day has passed, its menu can't be changed."}
@@ -127,8 +126,6 @@ func (s *srv) meal(w *who, id uint, version string) (*models.ScheduleTask, time.
 	}
 	return t, d, nil
 }
-
-func (s *srv) lastMenuDay(w *who) time.Time { return s.today(w).AddDate(0, 0, routines.Days-1) }
 
 func (s *srv) mealNow(w *who, id uint, date string) *mcp.CallToolResult {
 	var t models.ScheduleTask
@@ -374,9 +371,7 @@ func (s *srv) applyMeal(w *who, c mealChange) *toolError {
 			return e
 		}
 	}
-	if len(c.swaps) > 0 {
-		s.pin(w, c.task.ID, true)
-	}
+	s.pin(w, c.task.ID, true) // и когда выбрали то, что уже стояло: теперь это выбор человека
 	if len(c.add) == 0 && len(c.remove) == 0 {
 		return nil
 	}

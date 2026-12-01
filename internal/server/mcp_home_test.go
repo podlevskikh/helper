@@ -557,6 +557,8 @@ func TestMCPHomeReview(t *testing.T) {
 		x.expect("рецепт", w, 201)
 		ids = append(ids, uint(x.json(w)["id"].(float64)))
 	}
+	// Подбор случайный: пока готовим только «А», чтобы исходное блюдо дня было известно.
+	x.db.Model(&models.Recipe{}).Where("id IN ?", ids[1:]).Update("is_active", false)
 	food := x.ok("create_routine", map[string]any{"request_id": "f", "kind": "food", "title": "Обед", "weekdays": all, "person_id": x.h.UserID, "time_mode": "exact", "times": []string{"23:30"},
 		"dishes": []map[string]any{{"dish_type_id": dt, "servings": 2}}})
 	meal := func(n int) map[string]any {
@@ -662,10 +664,35 @@ func TestMCPHomeReview(t *testing.T) {
 			t.Fatalf("%s: начало почты вместо имени: %s", c.name, s)
 		}
 	}
+	var mk models.StaffDayOverride
+	x.db.Where("user_id = ? AND start_date = ?", x.h.UserID, x.day(5)).First(&mk)
+	x.fail("only_in_app", "remove_day_mark", map[string]any{"person_id": x.h.UserID, "mark_id": mk.ID})
+
+	// Правка одной регулярной задачи не трогает передачи других (обычное приложение, без ИИ).
+	a1 := x.ok("create_routine", map[string]any{"request_id": "ra", "kind": "clean", "title": "Окна", "weekdays": all, "person_id": x.h.UserID, "time_mode": "any"})
+	b1 := x.ok("create_routine", map[string]any{"request_id": "rb", "kind": "clean", "title": "Полы", "weekdays": all, "person_id": x.h.UserID, "time_mode": "any"})
+	win := x.find(x.day(6), "Окна")
+	x.expect("передать на день", x.do(req{method: "PUT", path: fmt.Sprintf("/admin/api/tasks/%v", win["id"]), token: x.o.Token, org: x.o.Org,
+		body: map[string]any{"title": "Окна", "assigned_to_user_id": x.h2.UserID, "assignee_set": true}}), 200)
+	x.confirm("update_routine", map[string]any{"id": b1["id"], "version": b1["version"], "comment": "мягко"})
+	if p := x.find(x.day(6), "Окна")["person"].(map[string]any); p["id"] != float64(x.h2.UserID) {
+		t.Fatalf("правка «Полов» вернула «Окна»: %v", p)
+	}
+	// Отказ паузы с неверным полем ничего не стирает; далёкий день: что будет по правилам и убрать на день.
+	first = x.ok("update_routine", map[string]any{"id": a1["id"], "version": a1["version"], "active": false, "title": ""})
+	x.fail("bad_title", "update_routine", map[string]any{"id": a1["id"], "version": a1["version"], "active": false, "title": "", "confirm_token": first["confirm_token"]})
+	if x.find(x.day(6), "Окна") == nil {
+		t.Fatal("отказ стёр дни")
+	}
+	if s := str(x.ok("get_day", map[string]any{"date": x.day(20)})); !strings.Contains(s, "expected_routines") || !strings.Contains(s, "Окна") {
+		t.Fatalf("далёкий день: %s", s)
+	}
+	x.ok("skip_routine_day", map[string]any{"routine_id": a1["id"], "date": x.day(20)})
+
 	// Читая, ИИ не собирает прошедшие и далёкие дни.
 	var before, after int64
 	x.db.Model(&models.ScheduleTask{}).Where("organization_id = ?", x.o.Org).Count(&before)
-	for _, n := range []int{-1, -5, 20, 40} {
+	for _, n := range []int{-1, -5, 21, 40} {
 		x.ok("get_day", map[string]any{"date": x.day(n)})
 	}
 	if x.db.Model(&models.ScheduleTask{}).Where("organization_id = ?", x.o.Org).Count(&after); after != before {

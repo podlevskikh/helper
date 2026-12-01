@@ -114,7 +114,7 @@ func (s *srv) taskView(w *who, t models.ScheduleTask, date string) taskView {
 // dayTasks — день так, как его видит приложение (с регулярными задачами).
 // Прошедшие дни и дни дальше недели — только то, что уже есть: читая, ИИ не собирает дни задним числом и на месяцы вперёд.
 func (s *srv) dayTasks(w *who, d time.Time) ([]models.ScheduleTask, *toolError) {
-	if today := s.today(w); d.Before(today) || d.After(today.AddDate(0, 0, routines.Days)) {
+	if d.Before(s.today(w)) || d.After(s.lastBuilt(w)) {
 		var out []models.ScheduleTask
 		if s.db.Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
 			Where("schedule_tasks.organization_id = ? AND ds.organization_id = ? AND ds.date = ?", w.orgID, w.orgID, d).
@@ -125,6 +125,27 @@ func (s *srv) dayTasks(w *who, d time.Time) ([]models.ScheduleTask, *toolError) 
 		models.FillMealInfo(s.db, out)
 		return out, nil
 	}
+	return s.builtDay(w, d)
+}
+
+// lastBuilt — последний день, который приложение держит собранным.
+func (s *srv) lastBuilt(w *who) time.Time { return s.today(w).AddDate(0, 0, routines.Days-1) }
+
+// expected — что по правилам «Распорядка» будет в ещё не собранный день.
+func (s *srv) expected(w *who, d time.Time) []map[string]any {
+	var list []models.Routine
+	s.db.Where("organization_id = ? AND active = ? AND start_date <= ?", w.orgID, true, d).Order("id").Find(&list)
+	out := []map[string]any{}
+	for _, r := range list {
+		if routines.DueByRule(r, d) {
+			out = append(out, map[string]any{"routine_id": r.ID, "title": r.Title, "person": s.person(w, r.AssignedToUserID)})
+		}
+	}
+	return out
+}
+
+// builtDay — день, собранный приложением.
+func (s *srv) builtDay(w *who, d time.Time) ([]models.ScheduleTask, *toolError) {
 	var day struct {
 		Tasks []models.ScheduleTask `json:"tasks"`
 	}
@@ -390,7 +411,7 @@ func (s *srv) addTaskTools(reg *registry) {
 		})
 
 	tool(reg, taskRights, &mcp.Tool{Name: "get_day", Annotations: readOnly("Tasks of a day"),
-		Description: "All tasks of one day: what, when, who, important, done. Use ids and versions from here to change tasks."},
+		Description: "All tasks of one day: what, when, who, important, done. For days more than a week ahead — one-off tasks and the routines expected by their rules. Use ids and versions from here to change tasks."},
 		func(w *who, in dateInput) *mcp.CallToolResult {
 			d, e := s.day(w, in.Date, true)
 			if e != nil {
@@ -405,7 +426,12 @@ func (s *srv) addTaskTools(reg *registry) {
 				out = append(out, s.taskView(w, t, d.Format(dateFmt)))
 			}
 			sort.SliceStable(out, func(i, j int) bool { return out[i].Time < out[j].Time })
-			return jsonResult(map[string]any{"date": d.Format(dateFmt), "tasks": out})
+			res := map[string]any{"date": d.Format(dateFmt), "tasks": out}
+			if d.After(s.lastBuilt(w)) {
+				res["note"] = "Days more than a week ahead are not built yet: these routines are expected by their rules."
+				res["expected_routines"] = s.expected(w, d)
+			}
+			return jsonResult(res)
 		})
 
 	tool(reg, taskRights, &mcp.Tool{Name: "find_tasks", Annotations: readOnly("Find tasks"),
@@ -721,7 +747,7 @@ func (s *srv) updateTask(w *who, in updateTaskInput) *mcp.CallToolResult {
 		}
 	}
 	body := map[string]any{"time": next.Time, "end_time": next.EndTime, "title": next.Title, "description": next.Description,
-		"task_category_id": t.TaskCategoryID, "assigned_to_user_id": next.AssignedToUserID, "assignee_set": reassigned}
+		"task_category_id": fresh.TaskCategoryID, "assigned_to_user_id": next.AssignedToUserID, "assignee_set": reassigned}
 	if in.Important != nil {
 		body["priority"] = map[bool]string{true: "high", false: "normal"}[*in.Important]
 	}

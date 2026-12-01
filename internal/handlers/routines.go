@@ -221,9 +221,6 @@ func (h *AdminHandler) refreshRoutine(orgID, routineID uint) {
 	}
 	_ = routines.ClearFuture(h.db, orgID, routineID)
 	routines.EnsureDays(h.db, orgID, routines.Days)
-	// Дни, поправленные руками, не пересобираются, но делает их тот, кто назначен теперь.
-	today := clock.OrgToday(h.db, orgID)
-	routines.Reassign(h.db, orgID, today, today.AddDate(0, 0, routines.Days))
 }
 
 func saveParts(tx *gorm.DB, id uint, dishes []models.RoutineDish, items []models.RoutineChecklistItem) error {
@@ -309,6 +306,7 @@ func (h *AdminHandler) UpdateRoutine(c *gin.Context) {
 		bad(c, "bad_json", err.Error())
 		return
 	}
+	was := r.AssignedToUserID
 	dishes, items, ok := h.buildRoutine(c, in, r)
 	if !ok {
 		return
@@ -324,6 +322,9 @@ func (h *AdminHandler) UpdateRoutine(c *gin.Context) {
 		return
 	}
 	h.refreshRoutine(r.OrganizationID, r.ID)
+	if was != r.AssignedToUserID {
+		routines.AssignPinned(h.db, *r, was)
+	}
 	if out, ok := h.loadRoutine(c); ok {
 		c.JSON(http.StatusOK, out)
 	}

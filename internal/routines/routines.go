@@ -492,6 +492,31 @@ func Unpin(db *gorm.DB, orgID, routineID uint, swaps bool) error {
 	return db.Where("task_id IN (?)", future()).Delete(&models.MealSwap{}).Error
 }
 
+// AssignPinned — у регулярной задачи сменили человека: дни, составленные руками, не пересобираются, но делает их он.
+// Только те, что стояли на прежнем (was): переданные на день другому не трогаем.
+func AssignPinned(db *gorm.DB, r models.Routine, was uint) {
+	var rows []struct {
+		ID   uint
+		Date time.Time
+	}
+	db.Model(&models.ScheduleTask{}).Select("schedule_tasks.id, ds.date").Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
+		Where("schedule_tasks.routine_id = ? AND schedule_tasks.completed = ? AND schedule_tasks.assigned_to_user_id = ? AND ds.date >= ?", r.ID, false, was, clock.OrgToday(db, r.OrganizationID)).
+		Where("schedule_tasks.id IN (?)", db.Model(&models.MealPin{}).Select("task_id").Where("organization_id = ?", r.OrganizationID)).Scan(&rows)
+	for _, t := range rows {
+		if who, ok := assignee(db, r, day(t.Date)); ok {
+			db.Model(&models.ScheduleTask{}).Where("id = ?", t.ID).Update("assigned_to_user_id", who)
+		}
+	}
+}
+
+// ClearAll убирает все будущие несделанные дни регулярной задачи, и поправленные руками тоже.
+func ClearAll(db *gorm.DB, orgID, routineID uint) error {
+	if err := Unpin(db, orgID, routineID, true); err != nil {
+		return err
+	}
+	return ClearFuture(db, orgID, routineID)
+}
+
 // ClearPinned убирает и поставленные руками будущие дни: регулярную задачу удаляют.
 func ClearPinned(db *gorm.DB, orgID, routineID uint) error {
 	if err := Unpin(db, orgID, routineID, false); err != nil {

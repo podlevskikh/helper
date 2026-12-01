@@ -217,6 +217,9 @@ func (s *srv) addTeamTools(reg *registry) {
 			if o.StartDate.Before(s.today(w)) {
 				return errResult(toolError{Code: "past_date", Message: "It has already started or passed; it can be changed only in the app."})
 			}
+			if o.Paid != nil || o.Note != "" {
+				return errResult(toolError{Code: "only_in_app", Message: "This mark has details that can be changed only in the app."})
+			}
 			args := []any{in.PersonID, in.MarkID, markView(o)}
 			if in.ConfirmToken == "" {
 				return s.needsConfirmation(w, "remove_day_mark", args, map[string]any{"person": s.person(w, m.UserID), "will_remove": markView(o)}, "It will be removed.")

@@ -403,8 +403,14 @@ func TestMCPConnectedNotice(t *testing.T) {
 		put([]string{"shopping"})
 		put([]string{"tasks"})
 	}
-	if l := letters(adm.Email); len(l) > 4 {
-		t.Fatalf("писем о правах: %d", len(l))
+	n := len(letters(adm.Email))
+	if n > 4 {
+		t.Fatalf("писем о правах: %d", n)
+	}
+	before := pushes(o.UserID)
+	put([]string{"tasks", "team"}) // новый набор — объявляем и после переключений
+	if len(letters(adm.Email)) != n+1 || pushes(o.UserID) != before+1 {
+		t.Fatalf("расширили молча: писем %d, пушей %d", len(letters(adm.Email)), pushes(o.UserID))
 	}
 	p := pushes(o.UserID)
 	e.consent(o, o.Org, "", []string{"shopping"})

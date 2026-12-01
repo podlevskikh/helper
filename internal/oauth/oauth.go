@@ -58,7 +58,7 @@ type Server struct {
 	DB *gorm.DB
 
 	annMu     sync.Mutex
-	announced map[uint][]time.Time
+	announced map[string]time.Time
 }
 
 // New — сервер OAuth над базой.
@@ -667,7 +667,7 @@ func (s *Server) announce(r *http.Request, g models.OAuthGrant, more bool) {
 	if app == LocalClientName {
 		app = "AI"
 	}
-	if u.Email != "" {
+	if u.Email != "" && s.mayMail(g.ID, g.Scope, time.Now()) {
 		mail.SendAsync(mail.AppConnected(u.Email, u.Locale, app, org.Name, Issuer(r)+"/app/connections", more))
 	}
 	notify.AppConnected(s.DB, g.OrgID, g.UserID, g.ID, app, g.Scope)

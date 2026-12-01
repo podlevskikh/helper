@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -221,31 +222,31 @@ func (s *Server) setRights(c *gin.Context) {
 	case err != nil:
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "server error"})
 	default:
-		if more && s.mayAnnounce(g.ID, time.Now()) {
+		if more {
 			s.announce(c.Request, g, true)
 		}
 		c.JSON(http.StatusOK, gin.H{"id": g.ID, "scope": g.Scope, "rights": s.rightsOf(g), "offered": Offered()})
 	}
 }
 
-// mayAnnounce — не больше трёх писем о новых правах подключения в час: переключатель туда-обратно почту не засыпает.
-func (s *Server) mayAnnounce(grant uint, now time.Time) bool {
+// mayMail — письмо о новых правах: об одном и том же наборе — раз в сутки (наборов мало, почту переключателем не засыпать),
+// а новый набор объявляем всегда.
+func (s *Server) mayMail(grant uint, rights string, now time.Time) bool {
 	s.annMu.Lock()
 	defer s.annMu.Unlock()
-	if s.announced == nil || len(s.announced) > 1000 {
-		s.announced = map[uint][]time.Time{}
+	if s.announced == nil {
+		s.announced = map[string]time.Time{}
 	}
-	kept := []time.Time{}
-	for _, t := range s.announced[grant] {
-		if now.Sub(t) < time.Hour {
-			kept = append(kept, t)
+	for k, t := range s.announced {
+		if now.Sub(t) > 24*time.Hour {
+			delete(s.announced, k)
 		}
 	}
-	if len(kept) >= 3 {
-		s.announced[grant] = kept
+	key := strconv.FormatUint(uint64(grant), 10) + " " + rights
+	if _, done := s.announced[key]; done {
 		return false
 	}
-	s.announced[grant] = append(kept, now)
+	s.announced[key] = now
 	return true
 }
 

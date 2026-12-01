@@ -37,7 +37,7 @@ type srv struct {
 	limits   *limits
 	confirms *confirms
 
-	homes [64]sync.Mutex // очередь изменений дома
+	homes map[uint]chan struct{} // очередь изменений: у каждого дома своя
 
 	mu      sync.Mutex
 	servers map[string]*mcp.Server // по набору прав; наборов конечное число
@@ -49,7 +49,7 @@ const maxBody = 1 << 20
 // Handler — /mcp: проверка Bearer-токена (401 с WWW-Authenticate → приложение идёт в OAuth) и MCP-сервер.
 // api — само приложение: изменения идут через его обработчики (api.go).
 func Handler(db *gorm.DB, o *oauth.Server, api http.Handler) http.Handler {
-	s := &srv{db: db, api: api, limits: newLimits(), confirms: newConfirms(), servers: map[string]*mcp.Server{}}
+	s := &srv{db: db, api: api, limits: newLimits(), confirms: newConfirms(), homes: map[uint]chan struct{}{}, servers: map[string]*mcp.Server{}}
 	h := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
 		info := auth.TokenInfoFromContext(r.Context())
 		if info == nil {
@@ -110,6 +110,29 @@ func batch(r *bufio.Reader) bool {
 		}
 	}
 	return true // одни пробелы на весь буфер: настоящий клиент так не шлёт
+}
+
+// queueWait — сколько ждать своей очереди: дольше ИИ-приложению лучше ответить «занято».
+const queueWait = 8 * time.Second
+
+// queue — очередь изменений дома. ok = false — не дождались (или приложение ушло).
+func (s *srv) queue(ctx context.Context, orgID uint) (free func(), ok bool) {
+	s.mu.Lock()
+	q := s.homes[orgID]
+	if q == nil {
+		q = make(chan struct{}, 1)
+		s.homes[orgID] = q
+	}
+	s.mu.Unlock()
+	t := time.NewTimer(queueWait)
+	defer t.Stop()
+	select {
+	case q <- struct{}{}:
+		return func() { <-q }, true
+	case <-ctx.Done():
+	case <-t.C:
+	}
+	return nil, false
 }
 
 func seconds(d time.Duration) int { return int((d + time.Second - 1) / time.Second) }
@@ -370,7 +393,7 @@ func tool[In any](reg *registry, need []string, t *mcp.Tool, fn func(w *who, in 
 		return
 	}
 	s, reads := reg.s, t.Annotations != nil && t.Annotations.ReadOnlyHint
-	mcp.AddTool(reg.server, t, func(_ context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
+	mcp.AddTool(reg.server, t, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
 		w, err := s.who(req)
 		if err != nil {
 			return errResult(toolError{Code: "unauthorized", Message: "not authorized"}), nil, nil
@@ -386,9 +409,11 @@ func tool[In any](reg *registry, need []string, t *mcp.Tool, fn func(w *who, in 
 			return errResult(toolError{Code: "rate_limited", Message: "Too many requests from this app, try later.", Retry: true, Seconds: seconds(wait)}), nil, nil
 		}
 		if !reads { // изменения одного дома — по очереди: два одинаковых запроса сразу не задвоят
-			l := &s.homes[w.orgID%uint(len(s.homes))]
-			l.Lock()
-			defer l.Unlock()
+			free, ok := s.queue(ctx, w.orgID)
+			if !ok {
+				return errResult(toolError{Code: "busy", Message: "Another change in this home is in progress, try again in a minute.", Retry: true}), nil, nil
+			}
+			defer free()
 		}
 		return fn(w, in), nil, nil
 	})
