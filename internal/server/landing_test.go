@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// PUB-02: главная — лендинг (RU на /, EN на /en/), картинки на /site/; старые /admin2/ и /helper2/ ведут в приложение.
+// PUB-02: главная — лендинг (EN на /, RU на /ru/), картинки на /site/; старые /admin2/ и /helper2/ ведут в приложение.
 func TestLandingPages(t *testing.T) {
 	t.Chdir("../..")
 	r := NewRouter(Deps{})
@@ -21,7 +21,7 @@ func TestLandingPages(t *testing.T) {
 		return w
 	}
 
-	for _, c := range []struct{ path, lang, hash string }{{"/", `lang="ru"`, "?lang=ru"}, {"/en/", `lang="en"`, "?lang=en"}} {
+	for _, c := range []struct{ path, lang, hash string }{{"/", `lang="en"`, "?lang=en"}, {"/ru/", `lang="ru"`, "?lang=ru"}} {
 		w := get(c.path)
 		body := w.Body.String()
 		if w.Code != http.StatusOK || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/html") {
@@ -38,7 +38,7 @@ func TestLandingPages(t *testing.T) {
 	}
 
 	// PUB-11: шрифты со своего сервера — адреса посетителей не уходят в Google.
-	for _, path := range []string{"/", "/en/"} {
+	for _, path := range []string{"/", "/ru/"} {
 		body := get(path).Body.String()
 		if strings.Contains(body, "fonts.googleapis") || strings.Contains(body, "fonts.gstatic") {
 			t.Errorf("%s: шрифт грузится с серверов Google", path)
@@ -54,8 +54,11 @@ func TestLandingPages(t *testing.T) {
 		}
 	}
 
-	if w := get("/en"); w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != "/en/" {
-		t.Errorf("/en: %d %s", w.Code, w.Header().Get("Location"))
+	// Прежний адрес английской страницы — навсегда на главную, метки рекламы не теряются.
+	for from, to := range map[string]string{"/en": "/", "/en/": "/", "/en/?utm_source=x&y=1": "/?utm_source=x&y=1", "/ru": "/ru/"} {
+		if w := get(from); w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != to {
+			t.Errorf("%s: %d %s, ждали 301 на %s", from, w.Code, w.Header().Get("Location"), to)
+		}
 	}
 	for _, p := range []string{"/site/mascot.png", "/site/illustration.jpg", "/site/og.jpg", "/site/og-en.jpg"} {
 		if w := get(p); w.Code != http.StatusOK || !strings.HasPrefix(w.Header().Get("Content-Type"), "image/") {
@@ -96,13 +99,13 @@ func TestSEO(t *testing.T) {
 
 	const site = "https://www.helperday.app"
 	ld := regexp.MustCompile(`(?s)<script type="application/ld\+json">(.*?)</script>`)
-	for path, word := range map[string]string{"/": "няни", "/en/": "nanny"} {
+	for path, word := range map[string]string{"/": "nanny", "/ru/": "няни"} {
 		body := get(path).Body.String()
 		for _, want := range []string{
 			`<link rel="canonical" href="` + site + path + `">`,
-			`hreflang="ru" href="` + site + `/"`,
-			`hreflang="en" href="` + site + `/en/"`,
-			`hreflang="x-default" href="` + site + `/en/"`,
+			`hreflang="ru" href="` + site + `/ru/"`,
+			`hreflang="en" href="` + site + `/"`,
+			`hreflang="x-default" href="` + site + `/"`,
 			`<meta name="description" content="`,
 		} {
 			if strings.Count(body, want) != 1 {
@@ -120,7 +123,7 @@ func TestSEO(t *testing.T) {
 	}
 
 	for path, noindex := range map[string]bool{
-		"/": false, "/en/": false, "/app/privacy": false, "/app/terms": false, "/app/support": false,
+		"/": false, "/ru/": false, "/app/privacy": false, "/app/terms": false, "/app/support": false,
 		"/app/site-icon.png": false, "/app/manifest.webmanifest": false,
 		"/app/": true, "/app/login": true, "/app/recipes": true, "/app/task/1": true, "/app/no-such-page": true,
 	} {
@@ -143,7 +146,7 @@ func TestLandingDelivery(t *testing.T) {
 		r.ServeHTTP(w, req)
 		return w
 	}
-	for _, p := range []string{"/", "/en/", "/robots.txt", "/sitemap.xml"} {
+	for _, p := range []string{"/", "/ru/", "/robots.txt", "/sitemap.xml"} {
 		if w := do(http.MethodHead, p, ""); w.Code != http.StatusOK {
 			t.Errorf("HEAD %s: %d", p, w.Code)
 		}
@@ -158,7 +161,7 @@ func TestLandingDelivery(t *testing.T) {
 
 	// 404: браузеру — страница со ссылкой на главную, приложению и API — текст; чужие методы не трогаем.
 	w := do(http.MethodGet, "/no-such-page", "text/html,*/*")
-	if w.Code != http.StatusNotFound || !strings.Contains(w.Body.String(), `href="/en/"`) || w.Header().Get("X-Robots-Tag") != "noindex" {
+	if w.Code != http.StatusNotFound || !strings.Contains(w.Body.String(), `href="/ru/"`) || w.Header().Get("X-Robots-Tag") != "noindex" {
 		t.Errorf("404 браузеру: %d %s", w.Code, w.Body.String())
 	}
 	if w := do(http.MethodGet, "/no-such-page", "application/json"); w.Code != http.StatusNotFound || strings.Contains(w.Body.String(), "<html") {
@@ -168,7 +171,7 @@ func TestLandingDelivery(t *testing.T) {
 		t.Errorf("POST 404: %d", w.Code)
 	}
 	// 404.html и другие файлы папки как страницы не отдаются, из папки не выйти.
-	for _, p := range []string{"/404.html", "/en/index.html", "/../secrets.sealed.json", "/%2e%2e/secrets.sealed.json", "/site"} {
+	for _, p := range []string{"/404.html", "/ru/index.html", "/../secrets.sealed.json", "/%2e%2e/secrets.sealed.json", "/site"} {
 		if w := do(http.MethodGet, p, "application/json"); w.Code == http.StatusOK {
 			t.Errorf("%s: отдан файл", p)
 		}
@@ -210,7 +213,7 @@ func TestSiteLanguageOrder(t *testing.T) {
 		}
 		return strings.Join(out, " ")
 	}
-	for _, p := range []string{"/", "/en/"} {
+	for _, p := range []string{"/", "/ru/"} {
 		body := get(p, "text/html")
 		if got := langs(body); got != "en ru x-default" {
 			t.Errorf("%s: hreflang %q", p, got)
@@ -234,7 +237,7 @@ func TestSiteLanguageOrder(t *testing.T) {
 			t.Errorf("sitemap %s: языки %q", loc, got)
 		}
 	}
-	want := []string{"/en/", "/"}
+	want := []string{"/", "/ru/"}
 	for _, doc := range []string{"privacy", "terms", "support"} {
 		for _, l := range strings.Fields(all) {
 			want = append(want, "/app/"+doc+"/"+l)

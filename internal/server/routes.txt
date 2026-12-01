@@ -102,6 +102,7 @@ GET /system/sealing-key
 GET /version
 HEAD /
 HEAD /app/*path
+HEAD /en
 HEAD /en/
 HEAD /robots.txt
 HEAD /site/*path

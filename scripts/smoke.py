@@ -122,7 +122,7 @@ def page(path):
         return e.code, "", e.headers
 
 
-for path, lang, hsh in [("/", "ru", "?lang=ru"), ("/en/", "en", "?lang=en")]:
+for path, lang, hsh in [("/", "en", "?lang=en"), ("/ru/", "ru", "?lang=ru")]:
     s, html, h = page(path)
     check(f"PUB-02 лендинг {path}", s == 200 and (h.get("Content-Type") or "").startswith("text/html")
           and f'lang="{lang}"' in html and f'href="/app/?lang={lang}"' in html and "/app/site-icon.png?v=2" in html
@@ -132,27 +132,28 @@ for path in ["/robots.txt", "/sitemap.xml"]:
     expect(f"PUB-02 {path}", s, 200)
 s, _, h = call("GET", "/favicon.ico")
 check("PUB-02 /favicon.ico → иконка сайта", s == 301 and "site-icon.png" in (h.get("Location") or ""), f"({s} {h.get('Location')})")
-s, _, h = call("GET", "/en")
-check("PUB-02 /en → /en/", s == 301 and h.get("Location") == "/en/", f"({s} {h.get('Location')})")
+for path, to in [("/en", "/"), ("/en/", "/"), ("/en/?utm_source=x", "/?utm_source=x"), ("/ru", "/ru/")]:
+    s, _, h = call("GET", path)
+    check(f"PUB-02 {path} → {to}", s == 301 and h.get("Location") == to, f"({s} {h.get('Location')})")
 for path in ["/site/mascot.png", "/site/illustration.jpg", "/site/og.jpg", "/site/og-en.jpg"]:
     s, _, h = call("GET", path)
     check(f"PUB-02 картинка {path}", s == 200 and (h.get("Content-Type") or "").startswith("image/"), f"({s} {h.get('Content-Type')})")
 # LANG-22: английский первый в переключателе и в языках страницы
-for path in ["/", "/en/"]:
+for path in ["/", "/ru/"]:
     s, html, _ = page(path)
     check(f"LANG-22 {path} — английский первый", re.findall(r'hreflang="([a-z-]+)"', html)[:3] == ["en", "ru", "x-default"]
           and 0 < html.find(">EN</") < html.find(">RU</"), f"({s})")
 # PUB-12: поиск — разметка лендинга; экраны приложения закрыты от индексации, документы — нет
-for path in ["/", "/en/"]:
+for path in ["/", "/ru/"]:
     s, html, h = page(path)
     check(f"PUB-12 {path} — разметка для поиска", s == 200 and "application/ld+json" in html
-          and 'hreflang="x-default" href="https://www.helperday.app/en/"' in html and not h.get("X-Robots-Tag"), f"({s})")
+          and 'hreflang="x-default" href="https://www.helperday.app/"' in html and not h.get("X-Robots-Tag"), f"({s})")
 for path, want in [("/app/", "noindex"), ("/app/login", "noindex"), ("/app/privacy", None), ("/app/support", None)]:
     s, _, h = page(path)
     # документ без языка может вести на свою языковую версию (302) — запрета на индексацию нет и там
     check(f"PUB-12 индексация {path}", s in ((200,) if want else (200, 302)) and h.get("X-Robots-Tag") == want, f"({s} {h.get('X-Robots-Tag')})")
 # PUB-13: HEAD у страниц и файлов для поиска; 404 — браузеру страницей, приложению текстом
-for path in ["/", "/en/", "/robots.txt", "/sitemap.xml"]:
+for path in ["/", "/ru/", "/robots.txt", "/sitemap.xml"]:
     s, _, _ = call("HEAD", path)
     expect(f"PUB-13 HEAD {path}", s, 200)
 for accept, want in [("text/html", "text/html"), ("application/json", "text/plain")]:

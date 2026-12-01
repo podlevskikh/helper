@@ -11,8 +11,8 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Главная страница сайта (лендинг) — статические файлы из landing/: русская версия на /,
-// английская на /en/, картинки на /site/*. Исходник — макет на холсте Claude Design,
+// Главная страница сайта (лендинг) — статические файлы из landing/: английская версия на /,
+// русская на /ru/ (landing/ru, без своего маршрута — landingPage), картинки на /site/*. Исходник — макет на холсте Claude Design,
 // тексты по docs/brand/voice.md фронта.
 
 // RegisterLanding подключает лендинг из dir. Если папки нет — ничего не делает и возвращает false.
@@ -29,9 +29,14 @@ func RegisterLanding(router *gin.Engine, dir string) bool {
 	}
 	router.GET("/", page("index.html"))
 	router.HEAD("/", page("index.html"))
-	router.GET("/en", func(c *gin.Context) { c.Redirect(http.StatusMovedPermanently, "/en/") })
-	router.GET("/en/", page(filepath.Join("en", "index.html")))
-	router.HEAD("/en/", page(filepath.Join("en", "index.html"))) // HEAD спрашивают боты и проверяльщики ссылок
+	// До 12.2026 английская жила на /en/, а / была русской: старые ссылки — навсегда на /, метки рекламы сохраняем.
+	toRoot := func(c *gin.Context) {
+		c.Redirect(http.StatusMovedPermanently, (&url.URL{Path: "/", RawQuery: c.Request.URL.RawQuery}).String())
+	}
+	for _, p := range []string{"/en", "/en/"} {
+		router.GET(p, toRoot)
+		router.HEAD(p, toRoot)
+	}
 
 	for _, f := range []string{"robots.txt", "sitemap.xml"} {
 		router.GET("/"+f, page(f))
