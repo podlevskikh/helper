@@ -1,0 +1,358 @@
+package mcpserver
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/oauth"
+	"podlevskikh/awesomeProject/internal/quantity"
+	"podlevskikh/awesomeProject/internal/shopping"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// Покупки: живой список дома. Все изменения — через shopping.Do, как у приложения. Имён людей здесь нет: на них право
+// «Покупки» не даёт. «Купил» и «закончил поход» отмечает тот, кто в магазине, — таких инструментов нет.
+
+var shoppingRights = []string{oauth.RightShopping}
+
+const (
+	maxAddItems  = 30
+	maxLiveItems = 300 // больше список человеку не нужен: похоже на ошибку приложения
+	askAboveDel  = 5   // убрать больше — сначала показать, что
+)
+
+const instructionsShopping = `Shopping: one shared list of the home. Read it with get_shopping_list before changing: edit and remove need the item's id and version. Items already in someone's cart can't be changed. Only people in the shop mark items as bought.`
+
+type shopItem struct {
+	ID       uint     `json:"id"`
+	Item     string   `json:"item"`
+	Quantity string   `json:"quantity,omitempty"`
+	FromMenu bool     `json:"from_menu"`
+	For      []string `json:"for,omitempty"` // блюда — только вместе с правом на меню
+	InCart   bool     `json:"in_cart"`
+	Version  string   `json:"version"`
+}
+
+// itemVersion — правили пункт после чтения или нет.
+func itemVersion(it models.ShoppingListItem) string {
+	return hashOf(it.ID, it.Item, it.Quantity, it.Purchased)[:12]
+}
+
+func shopItemView(v shopping.ItemView, it models.ShoppingListItem, dishes bool) shopItem {
+	out := shopItem{ID: it.ID, Item: it.Item, Quantity: it.Quantity, FromMenu: it.FromMenu, InCart: it.Purchased, Version: itemVersion(it)}
+	if dishes {
+		for _, d := range v.Dishes {
+			out.For = append(out.For, d.Recipe+" · "+d.Date)
+		}
+	}
+	return out
+}
+
+func (w *who) seesMenu() bool { return hasAny(w.rights, []string{oauth.RightKitchen}) }
+
+func (s *srv) shopItemView(w *who, it models.ShoppingListItem) shopItem {
+	return shopItemView(shopping.PlainView(it), it, w.seesMenu())
+}
+
+// shopErr — отказы живого списка словами для ИИ. Имени того, у кого пункт в корзине, не называем.
+func shopErr(err error) *mcp.CallToolResult {
+	var te *toolErr
+	var taken *shopping.TakenError
+	switch {
+	case errors.As(err, &te):
+		return errResult(te.toolError)
+	case errors.As(err, &taken):
+		return errResult(toolError{Code: "taken", Message: "The item is already in someone's cart."})
+	case errors.Is(err, shopping.ErrNotFound):
+		return errResult(toolError{Code: "not_found", Message: "There is no such item in the list."})
+	case errors.Is(err, shopping.ErrNotHere):
+		return errResult(toolError{Code: "no_permission", Message: "The user is no longer in this home."})
+	case errors.Is(err, shopping.ErrTooLong):
+		return errResult(toolError{Code: "too_long", Message: "The quantity is too long. Nothing was changed."})
+	case errors.Is(err, shopping.ErrEmpty):
+		return errResult(toolError{Code: "bad_input", Message: "The item name is empty."})
+	case errors.Is(err, shopping.ErrOpReused):
+		return errResult(toolError{Code: "bad_input", Message: "This request_id was used for something else, use a new one."})
+	}
+	return dbError()
+}
+
+// toolErr — готовый отказ, который откатывает транзакцию.
+type toolErr struct{ toolError }
+
+func (e *toolErr) Error() string { return e.Code }
+
+func refuse(code, format string, a ...any) error {
+	return &toolErr{toolError{Code: code, Message: fmt.Sprintf(format, a...)}}
+}
+
+// opID — номер операции из request_id: повтор того же запроса ничего не делает второй раз; другой запрос с тем же номером — другой.
+func opID(w *who, requestID string, parts ...any) string {
+	return "mcp:" + hashOf(append([]any{w.grantID, requestID}, parts...)...)[:48]
+}
+
+func badRequestID(id string) *mcp.CallToolResult {
+	if id = strings.TrimSpace(id); id == "" || len(id) > 100 {
+		return errResult(toolError{Code: "bad_input", Message: "request_id is required: a new random id for every new request, the same one when you repeat a request."})
+	}
+	return nil
+}
+
+type menuDaysInput struct {
+	Days int `json:"days" jsonschema:"how many days from today, 1 to 7"`
+}
+
+type addItem struct {
+	Item     string `json:"item" jsonschema:"product name, one product"`
+	Quantity string `json:"quantity,omitempty" jsonschema:"how much: 1 l, 500 g, 2"`
+	Merge    bool   `json:"merge,omitempty" jsonschema:"the product is already in the list: add this quantity to it (only if the user agreed)"`
+}
+
+type addItemsInput struct {
+	Items     []addItem `json:"items" jsonschema:"1 to 30 products"`
+	RequestID string    `json:"request_id" jsonschema:"a new random id for every new request; repeat the same id only when repeating the same request"`
+}
+
+type editItemInput struct {
+	ID       uint    `json:"id"`
+	Version  string  `json:"version" jsonschema:"from get_shopping_list"`
+	Item     *string `json:"item,omitempty" jsonschema:"new name"`
+	Quantity *string `json:"quantity,omitempty" jsonschema:"new quantity; empty — no quantity"`
+}
+
+type itemRef struct {
+	ID      uint   `json:"id"`
+	Version string `json:"version" jsonschema:"from get_shopping_list"`
+}
+
+type removeItemsInput struct {
+	Items        []itemRef `json:"items" jsonschema:"1 to 30 items"`
+	ConfirmToken string    `json:"confirm_token,omitempty" jsonschema:"from needs_confirmation, after the user agreed"`
+}
+
+type addMenuInput struct {
+	Days      int    `json:"days" jsonschema:"how many days from today, 1 to 7"`
+	RequestID string `json:"request_id" jsonschema:"a new random id for every new request; repeat the same id only when repeating the same request"`
+}
+
+func badDays(n int) *mcp.CallToolResult {
+	if n < 1 || n > shopping.MaxDays {
+		return errResult(toolError{Code: "bad_input", Message: "days must be 1 to 7"})
+	}
+	return nil
+}
+
+// needsConfirmation — первый шаг: что будет и код на второй.
+func (s *srv) needsConfirmation(w *who, tool string, args any, summary map[string]any, message string) *mcp.CallToolResult {
+	summary["status"] = "needs_confirmation"
+	summary["message"] = message + " Nothing has changed yet. Tell the user and, only after they agree, call again with the same parameters and confirm_token."
+	summary["confirm_token"] = s.confirms.issue(w.grantID, tool, args, time.Now())
+	summary["expires_in_minutes"] = int(confirmTTL / time.Minute)
+	return jsonResult(summary)
+}
+
+var confirmationExpired = toolError{Code: "confirmation_expired", Message: "The confirmation is no longer valid or the parameters differ. Call without confirm_token to see the changes again."}
+
+func (s *srv) addShoppingTools(reg *registry) {
+	tool(reg, shoppingRights, &mcp.Tool{Name: "get_shopping_list", Annotations: readOnly("Shopping list"),
+		Description: "The home's shopping list: what to buy and how much, what is already in a cart, and what is usually at home (not in the list). Use ids and versions from here to edit or remove."},
+		func(w *who, _ noInput) *mcp.CallToolResult {
+			shopping.Fresh(s.db, w.orgID)
+			items, err := shopping.Live(s.db, w.orgID, w.userID)
+			if err != nil {
+				return shopErr(err)
+			}
+			pantry, err := shopping.Pantry(s.db, w.orgID, items)
+			if err != nil {
+				return shopErr(err)
+			}
+			out := make([]shopItem, 0, len(items))
+			for _, it := range items {
+				out = append(out, s.shopItemView(w, it))
+			}
+			return jsonResult(map[string]any{"items": out, "usually_at_home": pantry})
+		})
+
+	tool(reg, shoppingRights, &mcp.Tool{Name: "get_menu_products", Annotations: readOnly("Products for the menu"),
+		Description: "What add_menu_to_shopping would add for the menu of the next days, WITHOUT changing anything: new products, bigger quantities, what was bought today and what is usually at home."},
+		func(w *who, in menuDaysInput) *mcp.CallToolResult {
+			if bad := badDays(in.Days); bad != nil {
+				return bad
+			}
+			shopping.Fresh(s.db, w.orgID)
+			p, err := shopping.Preview(s.db, w.orgID, &w.userID, in.Days)
+			if err != nil {
+				return shopErr(err)
+			}
+			days := []map[string]any{}
+			for _, d := range p.Days {
+				v := map[string]any{"date": d.Date, "already_in_list": d.Added}
+				if w.seesMenu() {
+					v["dishes"] = d.Dishes
+				}
+				days = append(days, v)
+			}
+			add, more := []map[string]any{}, []map[string]any{}
+			for _, x := range p.Add {
+				add = append(add, map[string]any{"item": x.Item, "quantity": x.Quantity})
+			}
+			for _, x := range p.More {
+				more = append(more, map[string]any{"item": x.Item, "from": quantity.Format(x.PrevParts), "to": quantity.Format(x.Parts)})
+			}
+			return jsonResult(map[string]any{"days": days, "new_days": p.NewDays, "add": add, "more": more, "bought_today": p.Bought, "usually_at_home": p.Pantry})
+		})
+
+	tool(reg, shoppingRights, &mcp.Tool{Name: "add_shopping_items", Annotations: writes("Add to the shopping list", false),
+		Description: "Add products to the shopping list (up to 30). A product that is already there is not added twice: the answer says exists with its current quantity; ask the user and repeat it with merge."},
+		func(w *who, in addItemsInput) *mcp.CallToolResult {
+			if bad := badRequestID(in.RequestID); bad != nil {
+				return bad
+			}
+			if len(in.Items) < 1 || len(in.Items) > maxAddItems {
+				return errResult(toolError{Code: "bad_input", Message: "items: 1 to 30 products"})
+			}
+			out := []map[string]any{}
+			err := shopping.Do(s.db, w.orgID, &w.userID, func(sh *shopping.Session) error {
+				if len(sh.Items())+len(in.Items) > maxLiveItems {
+					return refuse("list_full", "The list is too long (%d items at most). Nothing was added.", maxLiveItems)
+				}
+				for i, x := range in.Items {
+					it, created, err := sh.Add(opID(w, in.RequestID, i, x), x.Item, x.Quantity, x.Merge)
+					var exists *shopping.ExistsError
+					switch {
+					case errors.As(err, &exists):
+						out = append(out, map[string]any{"status": "exists", "now": s.shopItemView(w, exists.Item)})
+					case errors.Is(err, shopping.ErrEmpty):
+						out = append(out, map[string]any{"status": "bad_input", "item": x.Item, "message": "the product name is empty"})
+					case errors.Is(err, shopping.ErrNotFound):
+						out = append(out, map[string]any{"status": "repeated", "item": x.Item})
+					case err != nil:
+						return err // сюда и too_long: сложенное количество не записано, всё откатываем
+					case created:
+						out = append(out, map[string]any{"status": "added", "now": s.shopItemView(w, it)})
+					case x.Merge:
+						out = append(out, map[string]any{"status": "merged", "now": s.shopItemView(w, it)})
+					default:
+						out = append(out, map[string]any{"status": "repeated", "now": s.shopItemView(w, it)})
+					}
+				}
+				return nil
+			})
+			if err != nil {
+				return shopErr(err)
+			}
+			return jsonResult(map[string]any{"items": out})
+		})
+
+	tool(reg, shoppingRights, &mcp.Tool{Name: "edit_shopping_item", Annotations: writes("Edit a shopping item", true),
+		Description: "Change the name or the quantity of one item of the shopping list. Only the fields you pass change."},
+		func(w *who, in editItemInput) *mcp.CallToolResult {
+			if in.Item == nil && in.Quantity == nil {
+				return errResult(toolError{Code: "bad_input", Message: "Pass item or quantity."})
+			}
+			var out models.ShoppingListItem
+			err := shopping.Do(s.db, w.orgID, &w.userID, func(sh *shopping.Session) error {
+				if _, err := checkItem(sh, itemRef{in.ID, in.Version}); err != nil {
+					return err
+				}
+				var err error
+				out, err = sh.Edit(in.ID, in.Item, in.Quantity)
+				return err
+			})
+			if err != nil {
+				return shopErr(err)
+			}
+			return jsonResult(s.shopItemView(w, out))
+		})
+
+	tool(reg, shoppingRights, &mcp.Tool{Name: "remove_shopping_items", Annotations: writes("Remove from the shopping list", true),
+		Description: "Remove items from the shopping list (up to 30), all or nothing. More than 5 items: the first call only lists them and asks for confirmation. Removed items can't be restored."},
+		func(w *who, in removeItemsInput) *mcp.CallToolResult {
+			if len(in.Items) < 1 || len(in.Items) > maxAddItems {
+				return errResult(toolError{Code: "bad_input", Message: "items: 1 to 30"})
+			}
+			seen := map[uint]bool{}
+			for _, x := range in.Items {
+				if seen[x.ID] {
+					return errResult(toolError{Code: "bad_input", Message: "The same item is listed twice."})
+				}
+				seen[x.ID] = true
+			}
+			ask := len(in.Items) > askAboveDel
+			if ask && in.ConfirmToken != "" && !s.confirms.take(in.ConfirmToken, w.grantID, "remove_shopping_items", in.Items, time.Now()) {
+				return errResult(confirmationExpired)
+			}
+			names := []string{}
+			err := shopping.Do(s.db, w.orgID, &w.userID, func(sh *shopping.Session) error {
+				for _, x := range in.Items {
+					it, err := checkItem(sh, x)
+					if err != nil {
+						return err
+					}
+					names = append(names, it.Item)
+				}
+				if ask && in.ConfirmToken == "" {
+					return nil
+				}
+				for _, x := range in.Items {
+					if err := sh.Delete(x.ID); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
+			if err != nil {
+				return shopErr(err)
+			}
+			if ask && in.ConfirmToken == "" {
+				return s.needsConfirmation(w, "remove_shopping_items", in.Items, map[string]any{"will_remove": names},
+					fmt.Sprintf("%d items will be removed from the shopping list; they can't be restored.", len(names)))
+			}
+			return jsonResult(map[string]any{"removed": names})
+		})
+
+	tool(reg, shoppingRights, &mcp.Tool{Name: "add_menu_to_shopping", Annotations: writes("Add the menu to the shopping list", false),
+		Description: "Add products for the menu of the next days to the shopping list. Days that were already added are skipped. Show the user get_menu_products first."},
+		func(w *who, in addMenuInput) *mcp.CallToolResult {
+			if bad := badRequestID(in.RequestID); bad != nil {
+				return bad
+			}
+			if bad := badDays(in.Days); bad != nil {
+				return bad
+			}
+			shopping.Fresh(s.db, w.orgID)
+			var days []string
+			err := shopping.Do(s.db, w.orgID, &w.userID, func(sh *shopping.Session) (err error) {
+				days, err = sh.CollectOnce(opID(w, in.RequestID, "menu", in.Days), in.Days)
+				return err
+			})
+			if err != nil {
+				return shopErr(err)
+			}
+			if days == nil {
+				days = []string{}
+			}
+			return jsonResult(map[string]any{"added_days": days})
+		})
+}
+
+// checkItem — пункт есть, его не правили после чтения и он ни у кого не в корзине.
+func checkItem(sh *shopping.Session, ref itemRef) (models.ShoppingListItem, error) {
+	for _, it := range sh.Items() {
+		if it.ID != ref.ID {
+			continue
+		}
+		if it.Purchased {
+			return it, refuse("taken", "“%s” is already in someone's cart. Nothing was changed.", it.Item)
+		}
+		if itemVersion(it) != ref.Version {
+			return it, refuse("stale", "“%s” has changed since you read it (now: %s). Read the list again. Nothing was changed.", it.Item, strings.TrimSpace(it.Item+" "+it.Quantity))
+		}
+		return it, nil
+	}
+	return models.ShoppingListItem{}, refuse("not_found", "There is no item %d in the list. Nothing was changed.", ref.ID)
+}

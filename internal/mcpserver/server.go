@@ -31,8 +31,9 @@ import (
 )
 
 type srv struct {
-	db     *gorm.DB
-	limits *limits
+	db       *gorm.DB
+	limits   *limits
+	confirms *confirms
 
 	mu      sync.Mutex
 	servers map[string]*mcp.Server // по набору прав; наборов конечное число
@@ -43,7 +44,7 @@ const maxBody = 1 << 20
 
 // Handler — /mcp: проверка Bearer-токена (401 с WWW-Authenticate → приложение идёт в OAuth) и MCP-сервер.
 func Handler(db *gorm.DB, o *oauth.Server) http.Handler {
-	s := &srv{db: db, limits: newLimits(), servers: map[string]*mcp.Server{}}
+	s := &srv{db: db, limits: newLimits(), confirms: newConfirms(), servers: map[string]*mcp.Server{}}
 	h := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
 		info := auth.TokenInfoFromContext(r.Context())
 		if info == nil {
@@ -158,6 +159,9 @@ func instructionsFor(rights []string) string {
 	out := instructionsAll
 	if hasAny(rights, recipeRights) {
 		out += "\n" + instructionsRecipes
+	}
+	if hasAny(rights, shoppingRights) {
+		out += "\n" + instructionsShopping
 	}
 	return out
 }
@@ -504,6 +508,7 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 			}
 			return jsonResult(recipeView(*r, s.typeNames(w.orgID)))
 		})
+	s.addShoppingTools(reg)
 	return reg.closed
 }
 

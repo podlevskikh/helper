@@ -298,7 +298,7 @@ func TestMCPRightsSecurity(t *testing.T) {
 	if st, _ := e.form("/oauth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {wideRefresh}}); st != 400 {
 		t.Fatalf("прежнее подключение обновилось: %d", st)
 	}
-	if n := e.toolNames(narrow); len(n) != 1 || len(e.connections(o)) != 1 {
+	if n := e.toolNames(narrow); n["find_recipes"] || len(e.connections(o)) != 1 {
 		t.Fatalf("осталось новое: %v, подключений %d", n, len(e.connections(o)))
 	}
 

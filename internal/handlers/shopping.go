@@ -12,7 +12,6 @@ import (
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/models"
-	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/quantity"
 	"podlevskikh/awesomeProject/internal/shopping"
 )
@@ -55,23 +54,12 @@ func (h *HelperHandler) shopOK(c *gin.Context, err error) bool {
 
 // shopFresh — перед чтением и отметками: заканчивает забытые походы и подстраивает список под меню.
 func (h *HelperHandler) shopFresh(c *gin.Context) {
-	done, err := shopping.Expire(h.db, h.orgID(c))
-	if err != nil {
-		log.Printf("shopping: expire org %d: %v", h.orgID(c), err)
-	}
-	notifyTrips(h.db, h.orgID(c), done)
-	if err := shopping.SyncNow(h.db, h.orgID(c)); err != nil {
-		log.Printf("shopping: sync org %d: %v", h.orgID(c), err)
-	}
+	shopping.Fresh(h.db, h.orgID(c))
 }
 
 // notifyTrips — пуш помощникам «Куплено 7 из 10».
 func notifyTrips(db *gorm.DB, orgID uint, done []shopping.Finished) {
-	for _, f := range done {
-		if f.TripID != nil {
-			notify.TripFinished(db, orgID, f.UserID, *f.TripID, f.Bought, f.Total)
-		}
-	}
+	shopping.NotifyTrips(db, orgID, done)
 }
 
 // RunShopping — фоновый проход ведущего сервера: походы без отметок два часа; черновики, которые успела создать
