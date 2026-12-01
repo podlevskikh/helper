@@ -78,6 +78,8 @@ type deleteRoutineInput struct {
 type routineDayInput struct {
 	RoutineID uint   `json:"routine_id"`
 	Date      string `json:"date" jsonschema:"YYYY-MM-DD"`
+
+	ConfirmToken string `json:"confirm_token,omitempty" jsonschema:"from needs_confirmation, after the user agreed"`
 }
 
 func weekdayList(s string) []int {
@@ -286,7 +288,7 @@ func (s *srv) addRoutineTools(reg *registry) {
 			args := in
 			args.ConfirmToken = ""
 			if in.ConfirmToken == "" {
-				return s.needsConfirmation(w, "update_routine", args, map[string]any{"now": v, "will_change": in.routineFields, "active": in.Active, "days_to_rebuild": s.futureDays(w, r.ID)},
+				return s.needsConfirmation(w, "update_routine", args, map[string]any{"now": v, "will_change": in.routineFields, "active": in.Active, "days_to_rebuild": s.futureDays(w, r.ID), "cooked_for_two_times": s.routineBatches(w, r.ID)},
 					"The routine will change for all coming days.")
 			}
 			if !s.confirms.take(in.ConfirmToken, w.grantID, "update_routine", args, time.Now()) {
@@ -334,7 +336,7 @@ func (s *srv) addRoutineTools(reg *registry) {
 			}
 			args := []any{in.ID, in.Version}
 			if in.ConfirmToken == "" {
-				return s.needsConfirmation(w, "delete_routine", args, map[string]any{"routine": v, "days_to_remove": s.futureDays(w, r.ID)},
+				return s.needsConfirmation(w, "delete_routine", args, map[string]any{"routine": v, "days_to_remove": s.futureDays(w, r.ID), "cooked_for_two_times": s.routineBatches(w, r.ID)},
 					"The routine and its coming days will be deleted; this can't be undone.")
 			}
 			if !s.confirms.take(in.ConfirmToken, w.grantID, "delete_routine", args, time.Now()) {
@@ -380,6 +382,16 @@ func (s *srv) addRoutineTools(reg *registry) {
 			if len(ids) == 0 {
 				return errResult(toolError{Code: "not_due", Message: "The routine is not scheduled on this day."})
 			}
+			if n := s.taskBatches(w, ids); n > 0 {
+				args := []any{in.RoutineID, in.Date, n}
+				if in.ConfirmToken == "" {
+					return s.needsConfirmation(w, "skip_routine_day", args, map[string]any{"warnings": []any{map[string]any{"code": "cooked_for_two_times",
+						"message": "A dish of this meal is cooked for two times: the second part and its reminder will be cancelled too."}}}, "Check this with the user.")
+				}
+				if !s.confirms.take(in.ConfirmToken, w.grantID, "skip_routine_day", args, time.Now()) {
+					return errResult(confirmationExpired)
+				}
+			}
 			for _, id := range ids {
 				if e := s.call(w, "DELETE", fmt.Sprintf("/admin/api/custom-tasks/%d", id), nil, nil); e != nil && e.Code != "not_found" {
 					return ref(e)
@@ -387,6 +399,23 @@ func (s *srv) addRoutineTools(reg *registry) {
 			}
 			return jsonResult(map[string]any{"removed": r.Title, "date": d.Format(dateFmt)})
 		})
+}
+
+// routineBatches — сколько еды этой регулярной задачи готовят на два раза: правка и удаление могут это отменить.
+func (s *srv) routineBatches(w *who, routineID uint) int64 {
+	var n int64
+	s.db.Model(&models.Batch{}).Where("organization_id = ? AND state IN ?", w.orgID, []string{models.BatchPlanned, models.BatchCooked}).
+		Where("cook_task_id IN (?) OR eat_task_id IN (?)", s.db.Model(&models.ScheduleTask{}).Select("id").Where("routine_id = ? AND completed = ?", routineID, false),
+			s.db.Model(&models.ScheduleTask{}).Select("id").Where("routine_id = ? AND completed = ?", routineID, false)).Count(&n)
+	return n
+}
+
+// taskBatches — участвует ли эта еда в готовке на два раза (убрать её на день — отменить и вторую часть).
+func (s *srv) taskBatches(w *who, ids []uint) int64 {
+	var n int64
+	s.db.Model(&models.Batch{}).Where("organization_id = ? AND state IN ? AND (cook_task_id IN ? OR eat_task_id IN ?)", w.orgID,
+		[]string{models.BatchPlanned, models.BatchCooked}, ids, ids).Count(&n)
+	return n
 }
 
 // limited — засчитать действие в его суточный счёт; не nil — счёт исчерпан.

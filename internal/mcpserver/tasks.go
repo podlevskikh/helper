@@ -44,7 +44,7 @@ var hhmmRe = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
 
 type taskView struct {
 	ID        uint     `json:"id"`
-	Kind      string   `json:"kind"` // one_off | routine | repeating | meal | cleaning
+	Kind      string   `json:"kind"` // one_off | routine | repeating | thaw | meal | cleaning
 	Date      string   `json:"date"`
 	Title     string   `json:"title"`
 	Comment   string   `json:"comment,omitempty"`
@@ -69,6 +69,8 @@ func taskVersion(t models.ScheduleTask) string {
 
 func taskKind(t models.ScheduleTask) string {
 	switch {
+	case t.ThawBatchID != nil:
+		return "thaw" // «Достать из морозилки»: держит партия «на два раза»
 	case t.RoutineID != nil:
 		return "routine"
 	case t.RecurringTaskID != nil:
@@ -86,8 +88,8 @@ func hiddenTask(t models.ScheduleTask) bool { return t.TaskType == "childcare" &
 func (s *srv) taskView(w *who, t models.ScheduleTask, date string) taskView {
 	v := taskView{ID: t.ID, Kind: taskKind(t), Date: date, Title: t.Title, Comment: t.Description, Time: t.Time, EndTime: t.EndTime,
 		Important: notify.EffectivePriority(s.db, &t) == "high", Done: t.Completed, RoutineID: t.RoutineID, Version: taskVersion(t)}
-	if t.TaskType == "meal" && !w.seesMenu() {
-		v.Comment = "" // у еды здесь названия блюд
+	if (t.TaskType == "meal" || t.ThawBatchID != nil) && !w.seesMenu() {
+		v.Comment = "" // у еды и «Достать из морозилки» здесь названия блюд
 	}
 	if t.AssignedToUserID != nil {
 		p := s.person(w, *t.AssignedToUserID)
@@ -190,8 +192,11 @@ func (s *srv) changeable(w *who, t *models.ScheduleTask, d time.Time, version st
 }
 
 func notOneOff(t *models.ScheduleTask) *toolError {
-	if taskKind(*t) == kindOneOff {
+	switch taskKind(*t) {
+	case kindOneOff:
 		return nil
+	case "thaw":
+		return &toolError{Code: "is_thaw", Message: "This reminder belongs to a dish cooked for two times; it changes together with the menu. Only the person can be changed."}
 	}
 	return &toolError{Code: "is_routine", Message: "This task repeats. For this day use decide_day_off or skip_routine_day; for all days — update_routine.",
 		Details: map[string]any{"routine_id": t.RoutineID}}
@@ -455,7 +460,7 @@ func (s *srv) addTaskTools(reg *registry) {
 				if w.seesMenu() {
 					q = q.Where(`(LOWER(schedule_tasks.title) LIKE ? ESCAPE '\' OR LOWER(schedule_tasks.description) LIKE ? ESCAPE '\')`, like, like)
 				} else { // у еды в комментарии названия блюд
-					q = q.Where(`(LOWER(schedule_tasks.title) LIKE ? ESCAPE '\' OR schedule_tasks.task_type <> 'meal' AND LOWER(schedule_tasks.description) LIKE ? ESCAPE '\')`, like, like)
+					q = q.Where(`(LOWER(schedule_tasks.title) LIKE ? ESCAPE '\' OR schedule_tasks.task_type <> 'meal' AND schedule_tasks.thaw_batch_id IS NULL AND LOWER(schedule_tasks.description) LIKE ? ESCAPE '\')`, like, like)
 				}
 			}
 			if in.PersonID != 0 {
@@ -549,6 +554,10 @@ func (s *srv) addTaskTools(reg *registry) {
 			}
 			path := fmt.Sprintf("/admin/api/routines/%d/day-decision", in.RoutineID)
 			if in.TaskID != 0 {
+				// Достать накануне: перенести на другой день — значит, после еды. Не делать и передать — можно.
+				if t, _, e := s.task(w, in.TaskID); e == nil && t.ThawBatchID != nil && in.Action == models.DecisionMove {
+					return errResult(toolError{Code: "is_thaw", Message: "It must be taken out of the freezer the evening before the meal, it can't be moved to another day."})
+				}
 				path = fmt.Sprintf("/admin/api/tasks/%d/day-decision", in.TaskID)
 			}
 			if e := s.call(w, "PUT", path, body, nil); e != nil {
@@ -657,7 +666,11 @@ func (s *srv) createTasks(w *who, in createTasksInput) *mcp.CallToolResult {
 func (s *srv) updateTask(w *who, in updateTaskInput) *mcp.CallToolResult {
 	t, d, e := s.task(w, in.ID)
 	if e == nil {
-		e = notOneOff(t)
+		// «Достать из морозилки» — только передать другому: время, день и слова держит партия.
+		onlyPerson := in.PersonID != nil && in.Title == nil && in.Comment == nil && in.Date == nil && in.Time == nil && in.EndTime == nil && in.Important == nil
+		if t.ThawBatchID == nil || !onlyPerson {
+			e = notOneOff(t)
+		}
 	}
 	if e == nil {
 		e = s.changeable(w, t, d, in.Version)
