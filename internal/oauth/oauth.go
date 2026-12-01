@@ -24,8 +24,10 @@ import (
 	"sync"
 	"time"
 
+	"podlevskikh/awesomeProject/internal/mail"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/notify"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -646,7 +648,26 @@ func (s *Server) exchangeCode(c *gin.Context, f url.Values) {
 	for _, id := range old {
 		s.revokeGrant(id)
 	}
+	s.announce(c.Request, *g, false)
 	s.issue(c, g)
+}
+
+// announce — о подключении (more — о том, что подключённому разрешили больше) узнаёт сам человек письмом,
+// а о чужом — основной админ. Чужой, завладевший открытым приложением, молча ИИ не подключит.
+func (s *Server) announce(r *http.Request, g models.OAuthGrant, more bool) {
+	var u models.User
+	var org models.Organization
+	if s.DB.Select("id", "email", "locale").First(&u, g.UserID).Error != nil || s.DB.Select("id", "name").First(&org, g.OrgID).Error != nil {
+		return
+	}
+	app := g.ClientName
+	if app == LocalClientName {
+		app = "AI"
+	}
+	if u.Email != "" {
+		mail.SendAsync(mail.AppConnected(u.Email, u.Locale, app, org.Name, Issuer(r)+"/app/connections", more))
+	}
+	notify.AppConnected(s.DB, g.OrgID, g.UserID, g.ID, app)
 }
 
 func (s *Server) refresh(c *gin.Context, f url.Values) {

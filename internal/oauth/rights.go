@@ -183,6 +183,7 @@ func (s *Server) setRights(c *gin.Context) {
 		return
 	}
 	var g models.OAuthGrant
+	more := false
 	err := s.DB.Transaction(func(tx *gorm.DB) error {
 		// Две правки сразу и «Отключить» навстречу: вторая ждёт и видит итог первой.
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
@@ -203,6 +204,9 @@ func (s *Server) setRights(c *gin.Context) {
 		if err != nil {
 			return err
 		}
+		for _, r := range rights {
+			more = more || !contains(strings.Fields(g.Scope), r)
+		}
 		g.Scope = withOffline(rights, g.Scope)
 		return tx.Model(&models.OAuthGrant{}).Where("id = ?", g.ID).Update("scope", g.Scope).Error
 	})
@@ -216,6 +220,9 @@ func (s *Server) setRights(c *gin.Context) {
 	case err != nil:
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "server error"})
 	default:
+		if more {
+			s.announce(c.Request, g, true)
+		}
 		c.JSON(http.StatusOK, gin.H{"id": g.ID, "scope": g.Scope, "rights": s.rightsOf(g), "offered": Offered()})
 	}
 }

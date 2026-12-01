@@ -6,8 +6,10 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 
+	"podlevskikh/awesomeProject/internal/mail"
 	"podlevskikh/awesomeProject/internal/models"
 )
 
@@ -355,4 +357,47 @@ func TestMCPRightsSecurity(t *testing.T) {
 	id := e.authorize(c)
 	e.expect("rights null", e.do(req{method: "POST", path: "/oauth/requests/" + id + "/decision", token: o.Token,
 		body: map[string]any{"approve": true, "org_id": o.Org, "rights": nil}}), 400)
+}
+
+// MCP-43: о подключении и о новом праве — письмо самому человеку, основному админу — пуш, если подключил другой.
+func TestMCPConnectedNotice(t *testing.T) {
+	e := newEnv(t, 1400)
+	t.Setenv("MCP_RIGHTS", allRights)
+	o := e.owner("notice")
+	adm := e.member(o, "admin", "notice")
+	var mu sync.Mutex
+	var sent []mail.Message
+	mail.TestHook = func(m mail.Message) { mu.Lock(); sent = append(sent, m); mu.Unlock() }
+	t.Cleanup(func() { mail.TestHook = nil })
+	letters := func(to string) (out []string) {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, m := range sent {
+			if m.To == to && strings.Contains(m.Text, "Claude") {
+				out = append(out, m.Text)
+			}
+		}
+		return out
+	}
+	pushes := func(u uint) (n int64) {
+		e.db.Model(&models.Notification{}).Where("user_id = ? AND kind = 'app_connected'", u).Count(&n)
+		return n
+	}
+	e.consent(adm, o.Org, "", []string{"shopping"})
+	if l := letters(adm.Email); len(l) != 1 || !strings.Contains(l[0], "Дом notice") || pushes(o.UserID) != 1 || pushes(adm.UserID) != 0 {
+		t.Fatalf("подключил админ: писем %d, пушей %d", len(letters(adm.Email)), pushes(o.UserID))
+	}
+	id := e.connections(adm)[0]["id"].(float64)
+	put := func(r []string) {
+		e.expect("права", e.do(req{method: "PUT", path: fmt.Sprintf("/me/connections/%.0f/rights", id), token: adm.Token, body: map[string]any{"rights": r}}), 200)
+	}
+	put([]string{"shopping", "tasks"})
+	put([]string{"tasks"}) // убавили — писать не о чем
+	if l := letters(adm.Email); len(l) != 2 {
+		t.Fatalf("новое право: писем %d", len(l))
+	}
+	e.consent(o, o.Org, "", []string{"shopping"})
+	if len(letters(o.Email)) != 1 || pushes(o.UserID) != 1 {
+		t.Fatalf("подключил основной админ: писем %d, пушей %d", len(letters(o.Email)), pushes(o.UserID))
+	}
 }
