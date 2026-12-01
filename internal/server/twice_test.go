@@ -157,7 +157,7 @@ func TestTwiceBasics(t *testing.T) {
 	for _, d := range objs(days["days"]) {
 		got = append(got, fmt.Sprint(d["date"], " ", d["place"], " ", d["replaces"], " ", d["servings"]))
 	}
-	if strings.Join(got, "; ") != "2026-11-17 fridge Рыба 2; 2026-11-18 fridge Курица 2; 2026-11-20 freezer Суп 3" || days["servings"] != 2.0 {
+	if strings.Join(got, "; ") != "2026-11-17 fridge Рыба 2; 2026-11-18 freezer Курица 2; 2026-11-20 freezer Суп 3" || days["servings"] != 2.0 {
 		t.Errorf("дни: %v", days)
 	}
 	// Помощник видит, но не меняет; модератор меняет.
@@ -177,7 +177,7 @@ func TestTwiceBasics(t *testing.T) {
 	s.want2("понедельник", mon.ID, "4=2+2 planned")
 	s.want2("среда", wed.ID, "4=2+2 planned")
 	s.wantDishes("среда", wed.ID, "Говядина")
-	if b := s.batch(wed.ID); b["role"] != "eat" || b["place"] != "fridge" || b["cook_date"] != "2026-11-16" || b["eat_date"] != "2026-11-18" {
+	if b := s.batch(wed.ID); b["role"] != "eat" || b["place"] != "freezer" || b["cook_date"] != "2026-11-16" || b["eat_date"] != "2026-11-18" {
 		t.Errorf("среда: %v", b)
 	}
 	doubled := sortedList("Говядина 800 г; Рыба 200 г; Овощи 150 г")
@@ -534,11 +534,16 @@ func TestTwiceThaw(t *testing.T) {
 	if tk == nil || tk["assigned_to_user_id"] != float64(s.o.UserID) {
 		t.Fatalf("выходной: %v", tk)
 	}
-	// Ближе двух дней — холодильник, напоминания нет.
+	// Послезавтра — морозилка, напоминание завтра; на завтра — холодильник, напоминания нет.
 	thu := s.meal(2, "Обед", soup, 2)
 	s.set(tue.ID, beef, thu.ID)
-	if thaw("2026-11-22") != nil || s.batch(thu.ID)["place"] != "fridge" {
-		t.Errorf("перенесли ближе: %v", thaw("2026-11-22"))
+	if thaw("2026-11-22") != nil || thaw("2026-11-18") == nil || s.batch(thu.ID)["place"] != "freezer" {
+		t.Errorf("послезавтра: %v, %v", s.batch(thu.ID), thaw("2026-11-18"))
+	}
+	wed := s.meal(1, "Обед", soup, 2)
+	s.set(tue.ID, beef, wed.ID)
+	if thaw("2026-11-18") != nil || s.batch(wed.ID)["place"] != "fridge" {
+		t.Errorf("завтра: %v, %v", s.batch(wed.ID), thaw("2026-11-18"))
 	}
 	// Отменили — напоминание ушло.
 	s.set(tue.ID, beef, sun.ID)

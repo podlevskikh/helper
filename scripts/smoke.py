@@ -426,6 +426,10 @@ try:
     s, js, _ = call("GET", f"/admin/api/tasks/{first.get('id')}/batch-days?recipe_id={dish}", token=tokA, org=orgA)
     opt = next((o for o in (js or {}).get("days", []) if o.get("task_id") == second.get("id")), {})
     check("TWICE-01 на какой день оставить", s == 200 and opt.get("place") == "freezer", f"({s} {js})")
+    places = {o.get("date"): o.get("place") for o in (js or {}).get("days", [])}
+    cook = date.fromisoformat(today) + timedelta(days=1)
+    check("TWICE-08 холодильник только на следующий день", places and all(
+        p == ("fridge" if d == (cook + timedelta(days=1)).isoformat() else "freezer") for d, p in places.items()), f"({places})")
     body = {"recipe_id": dish, "eat_task_id": second.get("id")}
     s, _, _ = call("PUT", f"/admin/api/tasks/{first.get('id')}/batch", body, tokH, orgA)
     expect("TWICE-03 помощник не меняет", s, 403)

@@ -27,8 +27,9 @@ const (
 // ReheatMinutes — за сколько до еды начинать, если блюдо только разогреть.
 const ReheatMinutes = 20
 
-// FridgeDays — столько дней вторая часть лежит в холодильнике, дальше — морозилка.
-const FridgeDays = 2
+// FridgeDays — столько дней вторая часть лежит в холодильнике, дальше — морозилка. Один: при двух завтрак понедельника
+// лежал бы до ужина среды 59 часов, а надёжный срок — 48 (helper/docs/work/meal-prep/food-safety.md).
+const FridgeDays = 1
 
 type Batch struct {
 	ID             uint `gorm:"primaryKey" json:"id"`
