@@ -53,7 +53,9 @@ func TestRenderRuEn(t *testing.T) {
 		{KindMemberJoined, "en", Params{Name: "Maria"}, "Maria joined your home team", "You can now assign tasks"},
 		{KindMemberJoined, "ru", Params{Name: "Мария"}, "Мария теперь в команде", "Можно ставить задачи"},
 		// Имя не склоняем: «Мария: завтра выходной», не «Завтра у Мария».
-		{KindDayOff, "ru", Params{Name: "Мария", Reason: "weekly", Count: 1, Items: []string{"Полить цветы"}}, "Мария: завтра выходной", "1 регулярная задача перейдёт к вам: Полить цветы"},
+		{KindDayOff, "ru", Params{Name: "Мария", Reason: "weekly", Count: 1, Items: []string{"Полить цветы"}}, "Мария: завтра выходной", "1 задача перейдёт к вам: Полить цветы"},
+		{KindRestTask, "ru", Params{Name: "Анна", Reason: "day_off", Title: "Встретить мастера", TaskType: "custom", Time: "15:00", Day: "today"}, "Анна: сегодня отгул", "На вас: Встретить мастера · 15:00"},
+		{KindRestTask, "en", Params{Name: "Anna", Reason: "vacation", Title: "Plumber", TaskType: "custom", Day: "tomorrow"}, "Tomorrow Anna is on vacation", "Yours now: Plumber"},
 	}
 	for _, c := range cases {
 		title, body := Render(c.kind, c.locale, c.p)
