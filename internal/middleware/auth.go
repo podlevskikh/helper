@@ -22,6 +22,11 @@ var TokenVersionLookup func(userID uint) (version int, ok bool)
 // Возвращает 401 если токен отсутствует, невалиден или истёк.
 func Auth() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		if id, ok := internalActorFrom(c.Request.Context()); ok { // внутренний вызов, см. internal.go
+			c.Set(ContextKeyUserID, id)
+			c.Next()
+			return
+		}
 		header := c.GetHeader("Authorization")
 		if !strings.HasPrefix(header, "Bearer ") {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing or invalid Authorization header"})

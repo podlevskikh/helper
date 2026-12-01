@@ -32,12 +32,17 @@ func RunRetention(db *gorm.DB) {
 		// Дни удаливших аккаунт: без имени, месяц.
 		{"staff_former_days", db.Where("former_id IN (?)", db.Model(&models.StaffFormer{}).Select("id").Where("delete_after < ?", time.Now())), &models.StaffFormerDay{}},
 		{"staff_formers", db.Where("delete_after < ?", time.Now()), &models.StaffFormer{}},
+		// Ответы на запросы ИИ-приложений (в них бывают имена и задачи): нужны двое суток, от повторов.
+		{"mcp_ops", db.Where("created_at < ?", time.Now().Add(-48*time.Hour)), &models.MCPOp{}},
 		// Отзыв Apple не получился за месяц (например, вход через Apple выключен) — токен больше не храним.
 		{"apple_revocations", db.Where("created_at < ?", old), &models.AppleRevocation{}},
 	} {
 		if err := s.q.Delete(s.m).Error; err != nil {
 			log.Printf("retention: %s: %v", s.what, err)
 		}
+	}
+	if err := db.Exec("DELETE FROM meal_pins p WHERE NOT EXISTS (SELECT 1 FROM schedule_tasks t WHERE t.id = p.task_id)").Error; err != nil {
+		log.Printf("retention: meal_pins: %v", err) // приём пищи убрали
 	}
 	// Дни и журнал без хозяина: аккаунт или дом удалила прежняя версия сервера (выкатка, откат) — она о них не знает.
 	for _, q := range []string{

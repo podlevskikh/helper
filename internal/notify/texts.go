@@ -221,6 +221,9 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 	case KindMemberJoined:
 		title = tr(l, "member_joined.title", "name", p.Name)
 		body = tr(l, "member_joined.body", "name", p.Name)
+	case KindAppConnected:
+		title = tr(l, "connected.title")
+		body = tr(l, "connected.body", "name", p.Name, "app", p.Title)
 	case KindAccountGone:
 		title = tr(l, "account_gone.title")
 		body = tr(l, "account_gone.body", "n", p.Count)

@@ -215,6 +215,10 @@ func (h *AdminHandler) loadRoutine(c *gin.Context) (*models.Routine, bool) {
 // refreshRoutine — после правки: будущие невыполненные задачи — заново по новым правилам.
 func (h *AdminHandler) refreshRoutine(orgID, routineID uint) {
 	routines.DropStash(h.db, routineID)
+	var active int64
+	if h.db.Model(&models.Routine{}).Where("id = ? AND active = ?", routineID, true).Count(&active); active == 0 {
+		_ = routines.Unpin(h.db, orgID, routineID, false) // пауза: поставленные руками дни тоже уходят
+	}
 	_ = routines.ClearFuture(h.db, orgID, routineID)
 	routines.EnsureDays(h.db, orgID, routines.Days)
 }
@@ -302,6 +306,7 @@ func (h *AdminHandler) UpdateRoutine(c *gin.Context) {
 		bad(c, "bad_json", err.Error())
 		return
 	}
+	was := r.AssignedToUserID
 	dishes, items, ok := h.buildRoutine(c, in, r)
 	if !ok {
 		return
@@ -317,6 +322,9 @@ func (h *AdminHandler) UpdateRoutine(c *gin.Context) {
 		return
 	}
 	h.refreshRoutine(r.OrganizationID, r.ID)
+	if was != r.AssignedToUserID {
+		routines.AssignPinned(h.db, *r, was)
+	}
 	if out, ok := h.loadRoutine(c); ok {
 		c.JSON(http.StatusOK, out)
 	}
@@ -351,6 +359,7 @@ func (h *AdminHandler) DeleteRoutine(c *gin.Context) {
 		return
 	}
 	_ = routines.ClearFuture(h.db, r.OrganizationID, r.ID)
+	_ = routines.ClearPinned(h.db, r.OrganizationID, r.ID)
 	err := h.db.Transaction(func(tx *gorm.DB) error {
 		for _, m := range []any{&models.RoutineDish{}, &models.RoutineChecklistItem{}, &models.RoutineSkip{}, &models.RoutineDayDecision{}} {
 			if err := tx.Where("routine_id = ?", r.ID).Delete(m).Error; err != nil {

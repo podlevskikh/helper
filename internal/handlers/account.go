@@ -370,6 +370,7 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.EmailChange{}).Error },
 		func() error { return dropOAuth(tx, "user_id = ?", userID) },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.OAuthRequest{}).Error },
+		func() error { return tx.Where("user_id = ?", userID).Delete(&models.MCPOp{}).Error },
 		func() error { return dropIdentities(tx, userID, 0) },
 		func() error {
 			return dropTickets(tx, "user_id = ? OR LOWER(email) = (SELECT LOWER(email) FROM users WHERE id = ?)", userID, userID)
@@ -504,6 +505,8 @@ func deleteOrganization(tx *gorm.DB, orgID uint) error {
 		&models.StaffDayEvent{},
 		&models.StaffFormerDay{},
 		&models.StaffFormer{},
+		&models.MealPin{},
+		&models.MCPOp{},
 		&models.RecipeComment{},
 		&models.ShoppingTrip{},
 		&models.ShoppingOp{},

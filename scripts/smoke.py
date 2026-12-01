@@ -205,6 +205,10 @@ check("MCP-01 метаданные OAuth: регистрация, PKCE S256", s 
 s, _, h = call("POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, headers={"Accept": "application/json, text/event-stream"})
 check("MCP-01 /mcp без токена → 401 с resource_metadata", s == 401 and "resource_metadata=" in (h.get("WWW-Authenticate") or ""),
       f"({s} {h.get('WWW-Authenticate')})")
+known = {"recipes", "tasks", "kitchen", "shopping", "team", "offline_access"}
+check("MCP-21 права подключения: только знакомые", set((js or {}).get("scopes_supported") or ["?"]) <= known, f"({(js or {}).get('scopes_supported')})")
+s, _, _ = call("PUT", "/me/connections/1/rights", {"rights": ["tasks"]})
+expect("MCP-23 сменить права без входа", s, 401)
 s, _, _ = call("POST", "/oauth/register", {"redirect_uris": ["https://evil.example/cb"]})
 expect("MCP-02 регистрация клиента с чужим адресом возврата", s, 400)
 s, _, h = call("OPTIONS", "/mcp", headers={"Origin": "https://chatgpt.com", "Access-Control-Request-Method": "POST"})

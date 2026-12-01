@@ -139,6 +139,9 @@ func view(it models.ShoppingListItem, names map[uint]string) ItemView {
 	return v
 }
 
+// PlainView — пункт без имён людей.
+func PlainView(it models.ShoppingListItem) ItemView { return view(it, nil) }
+
 // View — один пункт.
 func View(db *gorm.DB, it models.ShoppingListItem) ItemView {
 	return view(it, namesFor(db, it.OrganizationID, []models.ShoppingListItem{it}))
