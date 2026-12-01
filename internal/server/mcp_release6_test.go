@@ -232,3 +232,52 @@ func TestThawAndDayOffSync(t *testing.T) {
 		})
 	}
 }
+
+// TWICE-16: «Достать из морозилки» в выходной не переносим (она встала бы после самой еды); остальные ответы — как у разовых.
+func TestThawCannotMove(t *testing.T) {
+	s := newTwice(t, "thawMove"+uniq())
+	const day = "2026-11-19"
+	beef, soup := s.recipe("Говядина", "Говядина — 200 г"), s.recipe("Суп", "Овощи — 50 г")
+	mon, fri := s.meal(0, "Ужин", beef, 2), s.meal(4, "Ужин", soup, 2)
+	s.db.Model(&models.ScheduleTask{}).Where("id IN ?", []uint{mon.ID, fri.ID}).Update("assigned_to_user_id", s.h.UserID)
+	s.set(mon.ID, beef, fri.ID)
+	var th models.ScheduleTask
+	if s.db.Where("organization_id = ? AND thaw_batch_id IS NOT NULL", s.o.Org).First(&th).Error != nil {
+		t.Fatal("нет «Достать»")
+	}
+	id := float64(th.ID)
+	plain := s.oneOff(s.o, day, "Почта", s.h.UserID)
+	s.dayOff(s.o, s.h.UserID, day)
+	plan := func(when string, id float64, action string, canMove bool) {
+		t.Helper()
+		for _, v := range s.dayPlan(s.o, day)["tasks"].([]any) {
+			if x := v.(map[string]any); x["task_id"] == id {
+				if x["action"] != action || x["can_move"] != canMove || (x["move_date"] != nil) != canMove {
+					t.Errorf("%s: %v", when, x)
+				}
+				return
+			}
+		}
+		t.Errorf("%s: нет в плане", when)
+	}
+	refuse := func(when string) {
+		t.Helper()
+		if r := s.oneDecide(s.o, id, day, "move", 0, 400); r["code"] != "cannot_move_meal" {
+			t.Errorf("%s: %v", when, r)
+		}
+	}
+	plan("перешла", id, "me", false)
+	plan("обычная переносится", plain, "me", true)
+	refuse("перенести")
+	s.on("осталась", s.o, day, th.Title, id, s.o.UserID)
+	s.oneDecide(s.o, id, day, "user", s.m.UserID, 200)
+	plan("отдали", id, "user", false)
+	refuse("перенести отданную")
+	s.on("у другого", s.o, day, th.Title, id, s.m.UserID)
+	s.oneDecide(s.o, id, day, "skip", 0, 200)
+	plan("не делаем", id, "skip", false)
+	refuse("перенести убранную")
+	plan("всё ещё не делаем", id, "skip", false)
+	s.oneDecide(s.o, id, day, "me", 0, 200)
+	s.on("снова у того, кто поставил", s.o, day, th.Title, id, s.o.UserID)
+}
