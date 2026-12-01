@@ -13,7 +13,7 @@ func init() {
 		"morning.count":           "Σήμερα έχετε {n} εργασία|Σήμερα έχετε {n} εργασίες",
 		"morning.high":            ", {n} σημαντική|, {n} σημαντικές",
 		"morning.first":           ". Πρώτη: {task}",
-		"morning.first_at":        " στις {time}",
+		"morning.first_timed":     ". Πρώτη: {task} στις {time}",
 		"reminder.cook_title":     "{task}: μαγείρεμα από τις {time}",
 		"reminder.cook_body":      "Σερβίρισμα στις {time}",
 		"reminder.title":          "Σε {n} λεπτά · {task}",
@@ -43,7 +43,7 @@ func init() {
 		"important_done.body":     "{actor} · σημειώθηκε στις {time}",
 		"day_off.title":           "{name}: αύριο {reason}",
 		// ДОЛГ перевода (выходной, разовые; docs/work/languages/debt-oneoff.md фронта): пока по-английски.
-		"rest_task.today":      "Today {name} is {reason}",
+		"rest_task.today":      "{name} is off today",
 		"rest_task.body":       "Yours now: {task}",
 		"day_off.body":         "{n} τακτική εργασία περνά σε εσάς: {list}|{n} τακτικές εργασίες περνούν σε εσάς: {list}",
 		"member_joined.title":  "{name}: νέο μέλος της ομάδας",

@@ -13,7 +13,7 @@ func init() {
 		"morning.count":           "Hari ini {n} tugas",
 		"morning.high":            ", {n} penting",
 		"morning.first":           ". Pertama: {task}",
-		"morning.first_at":        " pukul {time}",
+		"morning.first_timed":     ". Pertama: {task} pukul {time}",
 		"reminder.cook_title":     "{task}: mulai masak pukul {time}",
 		"reminder.cook_body":      "Sajikan pukul {time}",
 		"reminder.title":          "{n} menit lagi · {task}",
@@ -43,7 +43,7 @@ func init() {
 		"important_done.body":     "{actor} · dicentang pukul {time}",
 		"day_off.title":           "Besok {name}: {reason}",
 		// ДОЛГ перевода (выходной, разовые; docs/work/languages/debt-oneoff.md фронта): пока по-английски.
-		"rest_task.today":      "Today {name} is {reason}",
+		"rest_task.today":      "{name} is off today",
 		"rest_task.body":       "Yours now: {task}",
 		"day_off.body":         "{n} tugas rutin pindah ke Anda: {list}",
 		"member_joined.title":  "{name} bergabung ke tim rumah",

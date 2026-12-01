@@ -111,9 +111,10 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 			body += trN(l, "morning.high", p.HighCount)
 		}
 		if task != "" {
-			body += tr(l, "morning.first", "task", quote(l, task))
 			if p.FirstTime != "" {
-				body += tr(l, "morning.first_at", "time", p.FirstTime)
+				body += tr(l, "morning.first_timed", "task", quote(l, task), "time", p.FirstTime)
+			} else {
+				body += tr(l, "morning.first", "task", quote(l, task))
 			}
 		}
 	case KindReminder:
@@ -219,7 +220,7 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 		body = tr(l, "rest_task.body", "task", body)
 	case KindMemberJoined:
 		title = tr(l, "member_joined.title", "name", p.Name)
-		body = tr(l, "member_joined.body")
+		body = tr(l, "member_joined.body", "name", p.Name)
 	case KindAccountGone:
 		title = tr(l, "account_gone.title")
 		body = tr(l, "account_gone.body", "n", p.Count)
@@ -249,7 +250,10 @@ func SummaryLine(kind Kind, locale string, p Params) string {
 	case KindListSent:
 		return tr(l, "summary.list_sent", "actor", p.Actor)
 	}
-	t, _ := Render(kind, locale, p)
+	t, b := Render(kind, locale, p)
+	if kind == KindMemberJoined && !strings.Contains(t, p.Name) {
+		return b // имя только в тексте («Приглашение принято» без имени в сводке ничего не говорит)
+	}
 	return t
 }
 

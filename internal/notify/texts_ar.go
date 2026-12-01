@@ -14,7 +14,7 @@ func init() {
 		"morning.count":           "لا مهام اليوم|مهمة واحدة اليوم|مهمتان اليوم|{n} مهام اليوم|{n} مهمة اليوم|{n} مهمة اليوم",
 		"morning.high":            "، عالية الأولوية: {n}|، عالية الأولوية: {n}|، عالية الأولوية: {n}|، عالية الأولوية: {n}|، عالية الأولوية: {n}|، عالية الأولوية: {n}",
 		"morning.first":           ". الأولى: {task}",
-		"morning.first_at":        " الساعة {time}",
+		"morning.first_timed":     ". الأولى: {task} الساعة {time}",
 		"reminder.cook_title":     "{task}: بدء الطبخ الساعة {time}",
 		"reminder.cook_body":      "التقديم الساعة {time}",
 		"reminder.title":          "بعد {n} د · {task}",
@@ -44,7 +44,7 @@ func init() {
 		"important_done.body":     "{actor} · عُلّمت الساعة {time}",
 		"day_off.title":           "غدًا لدى {name}: {reason}",
 		// ДОЛГ перевода (выходной, разовые; docs/work/languages/debt-oneoff.md фронта): пока по-английски.
-		"rest_task.today":      "Today {name} is {reason}",
+		"rest_task.today":      "{name} is off today",
 		"rest_task.body":       "Yours now: {task}",
 		"day_off.body":         "لن تنتقل إليك مهام متكررة|ستنتقل إليك مهمة متكررة واحدة: {list}|ستنتقل إليك مهمتان متكررتان: {list}|ستنتقل إليك {n} مهام متكررة: {list}|ستنتقل إليك {n} مهمة متكررة: {list}|ستنتقل إليك {n} مهمة متكررة: {list}",
 		"member_joined.title":  "{name} الآن في فريق المنزل",

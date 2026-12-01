@@ -13,7 +13,7 @@ func init() {
 		"morning.count":           "Сьогодні {n} завдання|Сьогодні {n} завдання|Сьогодні {n} завдань",
 		"morning.high":            ", {n} важливе|, {n} важливі|, {n} важливих",
 		"morning.first":           ". Перше — {task}",
-		"morning.first_at":        " о {time}",
+		"morning.first_timed":     ". Перше — {task} о {time}",
 		"reminder.cook_title":     "{task}: почати готувати о {time}",
 		"reminder.cook_body":      "Подати о {time}",
 		"reminder.title":          "Через {n} хв · {task}",
@@ -43,7 +43,7 @@ func init() {
 		"important_done.body":     "{actor} · позначено о {time}",
 		"day_off.title":           "{name}: завтра {reason}",
 		// ДОЛГ перевода (выходной, разовые; docs/work/languages/debt-oneoff.md фронта): пока по-английски.
-		"rest_task.today":      "Today {name} is {reason}",
+		"rest_task.today":      "{name} is off today",
 		"rest_task.body":       "Yours now: {task}",
 		"day_off.body":         "{n} регулярне завдання перейде до вас: {list}|{n} регулярні завдання перейдуть до вас: {list}|{n} регулярних завдань перейдуть до вас: {list}",
 		"member_joined.title":  "{name} тепер у команді",

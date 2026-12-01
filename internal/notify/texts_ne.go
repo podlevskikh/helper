@@ -13,7 +13,7 @@ func init() {
 		"morning.count":           "आज {n} काम|आज {n} काम",
 		"morning.high":            ", {n} जरुरी|, {n} जरुरी",
 		"morning.first":           "। पहिले: {task}",
-		"morning.first_at":        " — {time} मा",
+		"morning.first_timed":     "। पहिले: {task} — {time} मा",
 		"reminder.cook_title":     "{task}: {time} मा पकाउन सुरु गर्नुहोस्",
 		"reminder.cook_body":      "{time} मा पस्कने",
 		"reminder.title":          "{n} मिनेटपछि · {task}",
@@ -43,7 +43,7 @@ func init() {
 		"important_done.body":     "{actor} · {time} मा चिन्ह लगाइयो",
 		"day_off.title":           "{name}: भोलि {reason}",
 		// ДОЛГ перевода (выходной, разовые; docs/work/languages/debt-oneoff.md фронта): пока по-английски.
-		"rest_task.today":      "Today {name} is {reason}",
+		"rest_task.today":      "{name} is off today",
 		"rest_task.body":       "Yours now: {task}",
 		"day_off.body":         "{n} दोहोरिने काम तपाईंको जिम्मामा आउँछ: {list}|{n} दोहोरिने काम तपाईंको जिम्मामा आउँछन्: {list}",
 		"member_joined.title":  "{name}: घरको टोलीमा जोडिनुभयो",
