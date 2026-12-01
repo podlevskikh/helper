@@ -144,7 +144,15 @@ for path in ["/", "/en/"]:
           and 'hreflang="x-default" href="https://www.helperday.app/en/"' in html and not h.get("X-Robots-Tag"), f"({s})")
 for path, want in [("/app/", "noindex"), ("/app/login", "noindex"), ("/app/privacy", None), ("/app/support", None)]:
     s, _, h = page(path)
-    check(f"PUB-12 индексация {path}", s == 200 and h.get("X-Robots-Tag") == want, f"({s} {h.get('X-Robots-Tag')})")
+    # документ без языка может вести на свою языковую версию (302) — запрета на индексацию нет и там
+    check(f"PUB-12 индексация {path}", s in ((200,) if want else (200, 302)) and h.get("X-Robots-Tag") == want, f"({s} {h.get('X-Robots-Tag')})")
+# PUB-13: HEAD у страниц и файлов для поиска; 404 — браузеру страницей, приложению текстом
+for path in ["/", "/en/", "/robots.txt", "/sitemap.xml"]:
+    s, _, _ = call("HEAD", path)
+    expect(f"PUB-13 HEAD {path}", s, 200)
+for accept, want in [("text/html", "text/html"), ("application/json", "text/plain")]:
+    s, _, h = call("GET", "/no-such-page", headers={"Accept": accept})
+    check(f"PUB-13 404 [{accept}]", s == 404 and (h.get("Content-Type") or "").startswith(want), f"({s} {h.get('Content-Type')})")
 for path in ["/admin2/", "/helper2/"]:
     s, _, h = call("GET", path)
     check(f"PUB-02 {path} → /app/", s == 302 and (h.get("Location") or "").endswith("/app/"), f"({s} {h.get('Location')})")

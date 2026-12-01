@@ -63,14 +63,15 @@ func webAppCacheControl(root, target string) string {
 	return "no-cache"
 }
 
-// Страницы веб-версии, которые нужны в поиске. Остальные — экраны приложения: без входа они пустые.
-var webAppIndexed = map[string]bool{"privacy.html": true, "terms.html": true, "support.html": true}
+// Документы, которые нужны в поиске: privacy.html и языковые версии privacy/ru.html. Остальные страницы
+// веб-версии — экраны приложения: без входа они пустые.
+var webAppIndexed = regexp.MustCompile(`^(privacy|terms|support)(/[^/]+)?\.html$`)
 
 // webAppNoIndex: закрыть ли файл от поиска (X-Robots-Tag). Только HTML — иконки и скрипты поиску нужны.
 // Не через robots.txt: закрытую там страницу робот не откроет и запрета на показ не увидит.
 func webAppNoIndex(root, target string) bool {
 	rel, err := filepath.Rel(root, target)
-	return filepath.Ext(target) == ".html" && (err != nil || !webAppIndexed[rel])
+	return filepath.Ext(target) == ".html" && (err != nil || !webAppIndexed.MatchString(filepath.ToSlash(rel)))
 }
 
 // RegisterWebApp подключает раздачу веб-версии из dir по адресу /app. Если сборки нет — ничего не делает.
