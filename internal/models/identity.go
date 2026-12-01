@@ -39,7 +39,7 @@ type User struct {
 	Name         string `json:"name"`
 	Phone        string `json:"phone,omitempty"` // задел под P1 (магик-ссылка/OTP)
 	AvatarURL    string `json:"avatar_url,omitempty"`
-	Locale       string `gorm:"default:'ru'" json:"locale"`  // ru|en|el
+	Locale       string `gorm:"default:'en'" json:"locale"`  // язык интерфейса, список — handlers.supportedLocales
 	TokenVersion int    `gorm:"not null;default:0" json:"-"` // +1 при смене пароля — старые access-токены недействительны
 	// EmailVerifiedAt — когда человек доказал, что почта его (ссылка из письма, код, Apple, Google).
 	// Пусто — почту при регистрации никто не проверял: по ней одной аккаунт не связываем.
