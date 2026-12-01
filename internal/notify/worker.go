@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
@@ -177,6 +178,7 @@ func (w *Worker) SendDue() {
 		}
 		var user models.User
 		w.DB.Select("id", "locale").First(&user, k.user)
+		home := homeLabel(w.DB, k.user, k.org)
 
 		// Накопленное за тихие часы — одним пушем.
 		var deferred, single []models.Notification
@@ -201,6 +203,9 @@ func (w *Worker) SendDue() {
 
 		for _, unit := range units {
 			msg := w.message(unit, user.Locale, k.org)
+			if home != "" {
+				msg.Title = home + " · " + msg.Title
+			}
 			for _, d := range devices {
 				m := msg
 				m.To = d.Token
@@ -270,6 +275,31 @@ func (w *Worker) SendDue() {
 func (w *Worker) disableDevice(id uint) {
 	now := Now()
 	w.DB.Model(&models.PushDevice{}).Where("id = ?", id).Update("disabled_at", &now)
+}
+
+// homeLabel — название дома в начале заголовка, если у человека домов несколько: иначе не понять, где эта задача.
+// Название — чужой текст любого направления: отделяем его (FSI…PDI), чтобы остаток заголовка не переставлялся.
+func homeLabel(db *gorm.DB, userID, orgID uint) string {
+	var homes int64
+	db.Model(&models.Membership{}).Where("user_id = ? AND status = ?", userID, models.MembershipActive).Count(&homes)
+	if homes < 2 {
+		return ""
+	}
+	var org models.Organization
+	if db.Select("id", "name").First(&org, orgID).Error != nil || org.Name == "" {
+		return ""
+	}
+	// Название, записанное до проверки, могло содержать переводы строк и свою смену направления.
+	name := strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Cf, r) && r != '\u200d' && r != '\u200c' {
+			return -1
+		}
+		return r
+	}, org.Name)), " ")
+	if name == "" {
+		return ""
+	}
+	return "\u2068" + clip(name, 24) + "\u2069"
 }
 
 // message собирает текст на языке получателя и данные для перехода по тапу.

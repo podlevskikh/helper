@@ -403,6 +403,22 @@ try:
     check("INV-15 никого больше не ждём", s == 200 and js == [], f"({s} {js})")
     s, _, _ = call("POST", f"/orgs/{orgA}/leave", {}, tokJ, orgA)
     expect("INV-10 ушёл из дома — свой дом остался", s, 204)
+    # HOME-10…12 «Мои дома»: завести ещё один дом, переименовать
+    s, _, _ = call("POST", "/orgs", {"name": "Smoke дача"})
+    expect("HOME-10 завести дом без входа нельзя", s, 401)
+    s, js, _ = call("POST", "/orgs", {"name": " Smoke  дача "}, tokJ)
+    orgJ2 = (js or {}).get("organization_id")
+    mine = [(m.get("organization_id"), m.get("role"), m.get("org_name")) for m in (js or {}).get("memberships") or []]
+    check("HOME-10 второй дом: основной админ, первый дом на месте", s == 201 and mine[:1] and mine[0][0] == orgJ
+          and mine[-1] == (orgJ2, "owner", "Smoke дача"), f"({s} {mine})")
+    s, _, _ = call("POST", "/orgs", {"name": "  "}, tokJ)
+    expect("HOME-11 дом без названия", s, 400)
+    s, js, _ = call("PATCH", f"/orgs/{orgJ2}", {"name": "Smoke у моря"}, tokJ, orgJ2)
+    check("HOME-12 основной админ переименовал дом", s == 200 and (js or {}).get("name") == "Smoke у моря", f"({s})")
+    s, _, _ = call("PATCH", f"/orgs/{orgA}", {"name": "нет"}, tokH, orgA)
+    expect("HOME-12 помощник дом не переименует", s, 403)
+    s, _, _ = call("PATCH", f"/orgs/{orgJ2}", {"name": "нет"}, tokA, orgA)
+    expect("HOME-12 чужой дом не переименовать", s, 403)
     s, js, _ = call("GET", "/helper/api/schedule/today", token=tokH, org=orgA)
     titles = [t.get("title") for t in (js or {}).get("tasks", [])]
     check("DAY-01 помощник видит задачи дня (и только своего дня недели)", s == 200 and "Smoke задача" in titles
