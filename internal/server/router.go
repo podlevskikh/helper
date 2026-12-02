@@ -44,6 +44,7 @@ func NewRouter(d Deps) *gin.Engine {
 	}
 	router.Use(observability.Middleware()...)
 	router.Use(securityHeaders())
+	router.Use(canonicalHost())
 	router.Use(middleware.AppVersion())
 	registerHealth(router, db)
 	// До CORS: Apple возвращает форму с чужого адреса (Origin: https://appleid.apple.com), и CORS ответил бы 403.
@@ -157,7 +158,8 @@ func NewRouter(d Deps) *gin.Engine {
 		middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute, OnlyFailures: true}))
 	mcpHandler := gin.WrapH(mcpserver.Handler(db, oauthServer, router))
 	router.POST("/mcp", mcpHandler)
-	router.GET("/mcp", mcpHandler)
+	// Адрес открыли в браузере — страница с инструкцией (web_trust.go), если она есть в веб-сборке.
+	router.GET("/mcp", mcpPage(fileExists("./webapp/mcp/en.html"), mcpHandler))
 	router.DELETE("/mcp", mcpHandler)
 
 	authGroup := router.Group("/auth")
@@ -514,6 +516,7 @@ func NewRouter(d Deps) *gin.Engine {
 
 	// Главная: лендинг (landing/), без него — редирект в приложение
 	router.GET("/.well-known/apple-app-site-association", handlers.AppleAppSiteAssociation)
+	router.GET("/.well-known/change-password", changePassword)
 	if !handlers.RegisterLanding(router, "./landing") {
 		router.GET("/", func(c *gin.Context) {
 			if hasWebApp {

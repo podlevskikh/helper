@@ -14,7 +14,7 @@ import (
 // Адрес без языка (/app/privacy) стоит в App Store, Google и старых сборках: он ведёт на язык из ?lang=
 // (его передаёт приложение), иначе на язык браузера, иначе на английский.
 
-var legalDocs = map[string]bool{"privacy": true, "terms": true, "support": true}
+var legalDocs = map[string]bool{"privacy": true, "terms": true, "support": true, "mcp": true}
 
 // legalAliases — коды языка браузера, которые означают наш язык (как ALIASES в src/i18n фронта).
 var legalAliases = map[string]string{"tl": "fil", "in": "id", "be": "ru"}
