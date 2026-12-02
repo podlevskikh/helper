@@ -354,7 +354,7 @@ func (h *InviteHandler) GetInvite(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"org_name":        org.Name,
 		"inviter_name":    inviterName(h.db, &invite), // «Анна зовёт вас помогать по дому»
-		"organization_id": invite.OrganizationID, // вошедший: «вы уже в этом доме» — по id, а не по названию
+		"organization_id": invite.OrganizationID,      // вошедший: «вы уже в этом доме» — по id, а не по названию
 		"role":            invite.Role,
 		"email":           invite.Email,
 		"name":            invite.Name,

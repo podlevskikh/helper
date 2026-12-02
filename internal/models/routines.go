@@ -73,8 +73,8 @@ type Routine struct {
 	AssigneeKey   string    `gorm:"type:varchar(32);not null;default:''" json:"assignee_key"`
 	AssigneeLabel string    `gorm:"type:varchar(40);not null;default:''" json:"assignee_label"`
 	CreatedBy     uint      `gorm:"not null" json:"created_by"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 
 	Dishes    []RoutineDish          `gorm:"foreignKey:RoutineID" json:"dishes"`
 	Checklist []RoutineChecklistItem `gorm:"foreignKey:RoutineID" json:"checklist"`

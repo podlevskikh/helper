@@ -102,9 +102,9 @@ type Invite struct {
 	// Ключ человека из плана онбординга («nanny»): вступив, он забирает несделанные задачи с этой меткой (Routine.AssigneeKey).
 	Label string `gorm:"type:varchar(32);not null;default:''" json:"label"`
 	// Выходные, выбранные в приглашении («6,7»; "" — без выходных); nil — по поясу дома.
-	DaysOff *string `gorm:"type:varchar(16)" json:"-"`
-	CreatedAt      time.Time    `json:"created_at"`
-	UpdatedAt      time.Time    `json:"updated_at"`
+	DaysOff   *string   `gorm:"type:varchar(16)" json:"-"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // RefreshToken — серверный refresh-токен (хранится хэш) с ротацией и отзывом.
