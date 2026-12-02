@@ -169,9 +169,12 @@ func (h *NotificationsHandler) GetPrefs(c *gin.Context) {
 	m := middleware.MustMembership(c)
 	var devices int64
 	notify.ActiveDevices(h.db, h.Web != nil, m.UserID).Count(&devices)
+	switches, noHelpers := notify.Switches(h.db, m.OrganizationID, m.Role)
 	c.JSON(http.StatusOK, gin.H{
-		"prefs":   notify.LoadPrefs(h.db, m.UserID, m.OrganizationID),
-		"devices": devices,
+		"prefs":      notify.LoadPrefs(h.db, m.UserID, m.OrganizationID),
+		"devices":    devices,
+		"switches":   switches,
+		"no_helpers": noHelpers,
 	})
 }
 

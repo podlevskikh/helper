@@ -152,7 +152,7 @@ func (w *Worker) SendDue() {
 				switch Kind(n.Kind) {
 				case KindTest:
 					continue
-				case KindReminder:
+				case KindReminder, KindLeft: // «ещё N на сегодня» утром уже неправда
 					mark(w.DB, []uint{n.ID}, models.NotificationSkipped, "quiet hours")
 				default:
 					w.DB.Model(&n).Updates(map[string]any{"scheduled_for": end, "deferred": true})
@@ -454,9 +454,6 @@ func (w *Worker) timedForOrg(orgID uint) {
 	day := local.Format("2006-01-02")
 	helperIDs := helpers(w.DB, orgID)
 	employerIDs := employers(w.DB, orgID)
-	if len(helperIDs) == 0 {
-		return
-	}
 	var devCount int64
 	ActiveDevices(w.DB, w.Web != nil, append(append([]uint{}, helperIDs...), employerIDs...)...).Count(&devCount)
 	if devCount == 0 {
@@ -467,6 +464,10 @@ func (w *Worker) timedForOrg(orgID uint) {
 		w.EnsureDay(orgID, d)
 	}
 	tasks := dayTasks(w.DB, orgID, day)
+	if len(helperIDs) == 0 {
+		w.timedSolo(orgID, local, tasks)
+		return
+	}
 
 	// П1 — план на день.
 	d, _ := time.Parse("2006-01-02", day)
@@ -476,61 +477,13 @@ func (w *Worker) timedForOrg(orgID uint) {
 		if !calendar.IsWorking(w.DB, orgID, uid, d) || !p.Enabled(KindMorning) || !within(local, p.MorningTime, 10) {
 			continue
 		}
-		mine := tasksOf(tasks, uid)
-		if len(mine) == 0 {
-			continue
+		if mine := tasksOf(tasks, uid); len(mine) > 0 {
+			w.morning(orgID, uid, day, mine, false, "/today")
 		}
-		sortByTime(mine)
-		high := 0
-		for i := range mine {
-			if EffectivePriority(w.DB, &mine[i]) == "high" {
-				high++
-			}
-		}
-		first := mine[0]
-		Enqueue(w.DB, Item{OrgID: orgID, UserID: uid, Kind: KindMorning,
-			DedupKey: fmt.Sprintf("morning:%d:%d:%s", orgID, uid, day),
-			Params: Params{Name: UserName(w.DB, uid), Count: len(mine), HighCount: high,
-				Title: first.Title, TaskType: first.TaskType, FirstTime: first.Time},
-			URL: "/today"})
 	}
 
 	// П2 — напоминания о задачах со временем.
-	now := local.Hour()*60 + local.Minute()
-	for i := range tasks {
-		t := &tasks[i]
-		if t.Completed || t.Time == "" {
-			continue
-		}
-		start := StartAt(t)
-		base := t.Time
-		if start != "" {
-			base = start
-		}
-		for _, uid := range taskAssignees(w.DB, orgID, t.AssignedToUserID) {
-			p := LoadPrefs(w.DB, uid, orgID)
-			if !p.Enabled(KindReminder) {
-				continue
-			}
-			fire := minutesOf(base) - p.ReminderLeadMin
-			last := minutesOf(base)
-			if t.Thaw != nil { // «Достаньте из морозилки» — в само время задачи
-				fire, last = minutesOf(base), minutesOf(base)+5
-			}
-			if now < fire || now >= fire+5 || now >= last {
-				continue
-			}
-			params := Params{Title: t.Title, TaskType: t.TaskType, Time: t.Time, StartAt: start,
-				Lead: p.ReminderLeadMin, Important: EffectivePriority(w.DB, t) == "high"}
-			if t.Thaw != nil {
-				params.Dish, params.Meal = t.Thaw.Recipe, t.Thaw.EatMeal
-			}
-			Enqueue(w.DB, Item{OrgID: orgID, UserID: uid, Kind: KindReminder,
-				DedupKey: fmt.Sprintf("remind:%d:%d:%s:%s", t.ID, uid, day, base),
-				Params:   params,
-				URL:      taskURL(t.ID, day)})
-		}
-	}
+	w.reminders(orgID, local, tasks, func(t *models.ScheduleTask) []uint { return taskAssignees(w.DB, t) })
 
 	// Н3 — итог дня по каждому помощнику.
 	for _, eid := range employerIDs {
@@ -566,6 +519,109 @@ func (w *Worker) timedForOrg(orgID uint) {
 				URL:      "/home"})
 		}
 	}
+}
+
+// morning — план на день одному человеку по его задачам (mine не пустой). own — «на вас»: «Дом» показывает задачи всех.
+func (w *Worker) morning(orgID, uid uint, day string, mine []models.ScheduleTask, own bool, url string) {
+	sortByTime(mine)
+	high := 0
+	for i := range mine {
+		if EffectivePriority(w.DB, &mine[i]) == "high" {
+			high++
+		}
+	}
+	first := mine[0]
+	Enqueue(w.DB, Item{OrgID: orgID, UserID: uid, Kind: KindMorning,
+		DedupKey: fmt.Sprintf("morning:%d:%d:%s", orgID, uid, day),
+		Params: Params{Name: UserName(w.DB, uid), Count: len(mine), HighCount: high,
+			Title: first.Title, TaskType: first.TaskType, FirstTime: first.Time, Own: own},
+		URL: url})
+}
+
+// reminders — напоминания о задачах со временем; to — кому относится задача.
+func (w *Worker) reminders(orgID uint, local time.Time, tasks []models.ScheduleTask, to func(*models.ScheduleTask) []uint) {
+	day := local.Format("2006-01-02")
+	now := local.Hour()*60 + local.Minute()
+	for i := range tasks {
+		t := &tasks[i]
+		if t.Completed || t.Time == "" {
+			continue
+		}
+		start := StartAt(t)
+		base := t.Time
+		if start != "" {
+			base = start
+		}
+		for _, uid := range to(t) {
+			p := LoadPrefs(w.DB, uid, orgID)
+			if !p.Enabled(KindReminder) {
+				continue
+			}
+			fire := minutesOf(base) - p.ReminderLeadMin
+			last := minutesOf(base)
+			if t.Thaw != nil { // «Достаньте из морозилки» — в само время задачи
+				fire, last = minutesOf(base), minutesOf(base)+5
+			}
+			if now < fire || now >= fire+5 || now >= last {
+				continue
+			}
+			params := Params{Title: t.Title, TaskType: t.TaskType, Time: t.Time, StartAt: start,
+				Lead: p.ReminderLeadMin, Important: EffectivePriority(w.DB, t) == "high"}
+			if t.Thaw != nil {
+				params.Dish, params.Meal = t.Thaw.Recipe, t.Thaw.EatMeal
+			}
+			Enqueue(w.DB, Item{OrgID: orgID, UserID: uid, Kind: KindReminder,
+				DedupKey: fmt.Sprintf("remind:%d:%d:%s:%s", t.ID, uid, day, base),
+				Params:   params,
+				URL:      taskURL(t.ID, day)})
+		}
+	}
+}
+
+// timedSolo — дом без помощников: задачи делают те, кто ведёт дом. Каждому — план, напоминания и вечером
+// «что осталось» о своих; одна задача — один получатель, друг за другом не следим. Выходные ведущих дом не в счёт.
+func (w *Worker) timedSolo(orgID uint, local time.Time, tasks []models.ScheduleTask) {
+	day := local.Format("2006-01-02")
+	team := activeMembers(w.DB, orgID, employerRoles...)
+	own := map[uint]uint{} // задача → на ком
+	for i := range tasks {
+		own[tasks[i].ID] = soloOwner(w.DB, &tasks[i], team)
+	}
+	for _, m := range team {
+		uid := m.UserID
+		var left []models.ScheduleTask
+		for _, t := range tasks {
+			if !t.Completed && own[t.ID] == uid {
+				left = append(left, t)
+			}
+		}
+		if len(left) == 0 {
+			continue
+		}
+		p := LoadPrefs(w.DB, uid, orgID)
+		if p.Enabled(KindMorning) && within(local, p.MorningTime, 10) {
+			w.morning(orgID, uid, day, left, len(team) > 1, "/home")
+		}
+		if p.Enabled(KindLeft) && within(local, p.DigestTime, 10) && !p.inQuiet(local) {
+			sortByTime(left)
+			sort.SliceStable(left, func(i, j int) bool {
+				return prioRank(EffectivePriority(w.DB, &left[i])) < prioRank(EffectivePriority(w.DB, &left[j]))
+			})
+			var items, types []string
+			for _, t := range left {
+				items, types = append(items, t.Title), append(types, t.TaskType)
+			}
+			Enqueue(w.DB, Item{OrgID: orgID, UserID: uid, Kind: KindLeft,
+				DedupKey: fmt.Sprintf("left:%d:%d:%s", orgID, uid, day),
+				Params:   Params{Count: len(left), Items: items, ItemTypes: types}, URL: "/home"})
+		}
+	}
+	w.reminders(orgID, local, tasks, func(t *models.ScheduleTask) []uint {
+		if uid := own[t.ID]; uid != 0 {
+			return []uint{uid}
+		}
+		return nil
+	})
 }
 
 // dayOffTomorrow — вместе с итогом дня: завтра помощник отдыхает, его регулярные задачи перейдут

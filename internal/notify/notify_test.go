@@ -2,6 +2,7 @@ package notify
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -59,6 +60,13 @@ func TestRenderRuEn(t *testing.T) {
 		{KindDayOff, "ru", Params{Name: "Мария", Reason: "vacation", Count: 5, Items: []string{"А", "Б", "В", "Г", "Д"}}, "Мария: завтра отпуск", "На вас 5 задач: А, Б, В…"},
 		// Причина в английский заголовок не входит: «Tomorrow Maria is a day off» — не по-английски.
 		{KindDayOff, "en", Params{Name: "Maria", Reason: "weekly", Count: 2, Items: []string{"Walk", "Iron"}}, "Maria is off tomorrow", "You're covering 2 tasks: Walk, Iron"},
+		// NOTIF-45: дом без помощников.
+		{KindMorning, "ru", Params{Name: "Анна", Count: 3, HighCount: 1, Title: "Завтрак - all", TaskType: "meal", FirstTime: "08:00", Own: true},
+			"Доброе утро, Анна", "На вас сегодня 3 задачи, 1 важная. Первая в 08:00: «Завтрак»"},
+		{KindLeft, "ru", Params{Count: 2, Items: []string{"Полить цветы", "Погладить бельё"}}, "На сегодня ещё 2 задачи", "«Полить цветы», «Погладить бельё»"},
+		{KindLeft, "en", Params{Count: 2, Items: []string{"Walk", "Iron"}}, "2 tasks left today", "“Walk”, “Iron”"},
+		{KindMemberJoined, "en", Params{Name: "Boris", Leads: true}, "Invite accepted", "Boris is on your team now"},
+		{KindMemberJoined, "ru", Params{Name: "Борис", Leads: true}, "Приглашение принято", "Борис уже в команде"},
 		// Первая задача без времени и языки со старым переводом — как раньше.
 		{KindMorning, "en", Params{Name: "Maria", Count: 2, Title: "Iron"}, "Good morning, Maria", "You have 2 tasks today. First: “Iron”"},
 		{KindMorning, "uk", Params{Name: "Марія", Count: 1, Title: "Сніданок", FirstTime: "08:00"}, "Доброго ранку, Марія", "Сьогодні 1 завдання. Перше — «Сніданок» о 08:00"},
@@ -85,7 +93,7 @@ func TestQuietSummary(t *testing.T) {
 	}
 	// В русском имя нового человека только в тексте пуша — в сводке оно всё равно есть.
 	for _, l := range []string{"ru", "en", "uk"} {
-		if s := SummaryLine(KindMemberJoined, l, Params{Name: "Мария"}); !strings.Contains(s, "Мария") {
+		if s := SummaryLine(KindMemberJoined, l, Params{Name: "Мария"}) + SummaryLine(KindMemberJoined, l, Params{Name: "Борис", Leads: true}); !strings.Contains(s, "Мария") || !strings.Contains(s, "Борис") {
 			t.Errorf("%s: сводка без имени: %q", l, s)
 		}
 	}
@@ -96,12 +104,17 @@ func TestPushesFilled(t *testing.T) {
 	base := Params{Actor: "Анна", Name: "Мария", Title: "Обед", Time: "13:00", Day: "today", Lead: 15, Important: true, HighCount: 1, FirstTime: "08:00",
 		Items: []string{"А", "Б", "В", "Г", "Д", "Е"}, Done: 1, Total: 3, Left: 2, At: "15:40", Titles: []string{"х", "у"}, Reason: "vacation"}
 	kinds := []Kind{KindMorning, KindReminder, KindTaskNew, KindTaskMoved, KindTaskCancelled, KindListClosed, KindListSent, KindListAdded,
-		KindDigest, KindDayOff, KindImportantDone, KindMemberJoined, KindAccountGone, KindQuietSummary, KindTest}
+		KindDigest, KindDayOff, KindImportantDone, KindMemberJoined, KindAccountGone, KindQuietSummary, KindTest, KindLeft}
 	for l := range catalogs {
 		for _, n := range []int{0, 1, 2, 5, 11, 21, 100} {
 			for _, k := range kinds {
 				for _, p := range []Params{base, {Actor: "Анна", Name: "Мария", Title: "Обед", Day: "tomorrow", Titles: []string{"х"}, Done: 1, Total: 1}} {
 					p.Count = n
+					if k == KindLeft { // «что осталось» без задач не бывает
+						p.Items = base.Items
+					}
+					// Те же виды в доме без помощников: «на вас» и «вступил не помощник».
+					p.Own, p.Leads = n%2 == 1, n%2 == 0
 					title, body := Render(k, l, p)
 					if title == "" || body == "" && k != KindReminder || strings.ContainsAny(title+body+SummaryLine(k, l, p), "{}|") {
 						t.Errorf("%s %s n=%d: %q | %q", l, k, n, title, body)
@@ -109,6 +122,25 @@ func TestPushesFilled(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// NOTIF-45: тексты дома без помощников на всех языках — без длинного тире, с формами числа языка.
+func TestSoloTextsNoDash(t *testing.T) {
+	for l, cat := range catalogs {
+		for _, k := range []string{"morning.count_own", "left.title", "team_joined.title", "team_joined.body"} {
+			if v := cat[k]; v == "" || strings.Contains(v, "—") {
+				t.Errorf("%s %s: %q", l, k, v)
+			}
+		}
+		for _, n := range []int{1, 2, 3, 11, 100} {
+			if title, _ := Render(KindLeft, l, Params{Count: n, Items: []string{"А"}}); !strings.Contains(title, fmt.Sprint(n)) && l != "ar" {
+				t.Errorf("%s n=%d: %q", l, n, title)
+			}
+		}
+	}
+	if title, _ := Render(KindLeft, "ar", Params{Count: 2, Items: []string{"А"}}); title != "بقيت مهمتان لليوم" {
+		t.Errorf("ar двойственное: %q", title)
 	}
 }
 

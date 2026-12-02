@@ -352,6 +352,15 @@ try:
     s, _, _ = call("POST", "/admin/api/zones", {"name": "Smoke кухня", "frequency_per_week": 7, "priority": "high"}, tokA, orgA)
     expect("ZONE-01 зона уборки", s, 201)
 
+    def switches(case, tok, org, want, solo):
+        s, js, _ = call("GET", f"/orgs/{org}/notification-prefs", token=tok, org=org)
+        got = ((js or {}).get("switches"), (js or {}).get("no_helpers"))
+        check(case, s == 200 and got == (want, solo), f"({s} {got})")
+
+    switches("NOTIF-42 переключатели: один в доме", tokA, orgA, ["morning", "remind", "digest"], True)
+    s, _, _ = call("PUT", f"/orgs/{orgA}/notification-prefs", {"disabled": ["left"]}, tokA, orgA)
+    expect("NOTIF-42 незнакомый переключатель", s, 400)
+
     section("Приглашение и помощник")
     s, js, _ = call("POST", f"/orgs/{orgA}/invites", {"email": email("h"), "role": "helper"}, tokA, orgA)
     expect("INV-01 приглашение", s, 201)
@@ -369,6 +378,8 @@ try:
     # Смоук не должен зависеть от дня недели: снимаем выходные (CAL-кейсы проверяют их отдельно).
     s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{uidH}/schedule-settings", {"days_off": [], "holiday_country": "-"}, tokA, orgA)
     expect("CAL-04 помощник без выходных (смоук в любой день)", s, 200)
+    switches("NOTIF-42 переключатели: ведёт дом с помощником", tokA, orgA, ["digest", "important"], False)
+    switches("NOTIF-42 переключатели: помощник", tokH, orgA, ["morning", "remind", "changes", "bought"], False)
     s, js, _ = call("GET", f"/orgs/{orgA}/members/{uidH}/day-history", None, tokA, orgA)
     expect("CAL-07 история дней: смена графика в журнале", s, 200)
     check("CAL-07 смена выходных в журнале", any(e.get("kind") == "days_off" for e in (js or {}).get("events", [])))
@@ -739,6 +750,7 @@ try:
     helperId = next((m.get("user_id") for m in (js or []) if m.get("role") == "helper"), None)
     s, js, _ = call("PATCH", f"/orgs/{orgA}/members/{helperId}", {"role": "manager"}, tokAdm, orgA)
     check("ROLE-11 админ меняет роль помощника", s == 200 and (js or {}).get("role") == "manager", f"({s} {js})")
+    switches("NOTIF-42 переключатели: ведут несколько, помощников нет", tokA, orgA, ["morning", "remind", "changes", "digest", "important"], True)
     s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{helperId}", {"role": "helper"}, tokAdm, orgA)
     expect("ROLE-11 роль вернули", s, 200)
     s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{helperId}", {"name": "Не своё имя"}, tokAdm, orgA)
