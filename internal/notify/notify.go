@@ -40,6 +40,7 @@ const (
 	KindAccountGone   Kind = "account_deleted"  // админам: человек удалил аккаунт, его дни ещё месяц без имени
 	KindQuietSummary  Kind = "quiet_summary"    // склейка накопленного за тихие часы
 	KindTest          Kind = "test"
+	KindLeft          Kind = "tasks_left" // дом без помощников, вечером: что из своих задач на сегодня ещё не сделано
 )
 
 // prefKey — какой переключатель в «Настройках → Уведомления» управляет видом.
@@ -56,7 +57,7 @@ func prefKey(k Kind) string {
 		return "bought"
 	case KindListSent, KindListAdded:
 		return "lists"
-	case KindDigest, KindDayOff, KindRestTask:
+	case KindDigest, KindDayOff, KindRestTask, KindLeft:
 		return "digest"
 	case KindImportantDone:
 		return "important"
@@ -72,7 +73,7 @@ func channel(k Kind) string {
 	switch k {
 	case KindListSent, KindListAdded, KindListClosed:
 		return "shopping"
-	case KindDigest, KindQuietSummary, KindDayOff:
+	case KindDigest, KindQuietSummary, KindDayOff, KindLeft:
 		return "digest"
 	case KindMemberJoined, KindAccountGone, KindAppConnected:
 		return "team"
@@ -161,12 +162,64 @@ func helpers(db *gorm.DB, orgID uint) []uint {
 	return ids
 }
 
-// taskAssignees — кому относится задача: исполнитель, а если его нет — все помощники дома.
-func taskAssignees(db *gorm.DB, orgID uint, assigned *uint) []uint {
-	if assigned != nil && *assigned != 0 {
-		return []uint{*assigned}
+// taskAssignees — кому относится задача: исполнитель; без него — все помощники дома,
+// а если помощников нет — один из тех, кто ведёт дом (см. soloOwner).
+func taskAssignees(db *gorm.DB, t *models.ScheduleTask) []uint {
+	if t.AssignedToUserID != nil && *t.AssignedToUserID != 0 {
+		return []uint{*t.AssignedToUserID}
 	}
-	return helpers(db, orgID)
+	if ids := helpers(db, t.OrganizationID); len(ids) > 0 {
+		return ids
+	}
+	if uid := soloOwner(db, t, activeMembers(db, t.OrganizationID, employerRoles...)); uid != 0 {
+		return []uint{uid}
+	}
+	return nil
+}
+
+var employerRoles = []models.Role{models.RoleOwner, models.RoleAdmin, models.RoleManager}
+
+// soloOwner — на ком задача в доме без помощников; ms — те, кто ведёт дом. Исполнитель; без него тот, кто её
+// поставил (у «Достать из морозилки» — кто оставил вторую часть); он ушёл или не записан — основной админ.
+// В базе задача остаётся без исполнителя: правило только для уведомлений.
+func soloOwner(db *gorm.DB, t *models.ScheduleTask, ms []models.Membership) uint {
+	in := func(id *uint) bool {
+		for _, m := range ms {
+			if id != nil && m.UserID == *id {
+				return true
+			}
+		}
+		return false
+	}
+	if in(t.AssignedToUserID) {
+		return *t.AssignedToUserID
+	}
+	by := t.CreatedBy
+	if t.ThawBatchID != nil {
+		var b models.Batch
+		if db.Select("id", "created_by_user_id").First(&b, *t.ThawBatchID).Error == nil {
+			by = b.CreatedByUserID
+		}
+	}
+	if in(by) {
+		return *by
+	}
+	for _, m := range ms {
+		if m.Role == models.RoleOwner {
+			return m.UserID
+		}
+	}
+	return 0
+}
+
+// cancelledURL — куда ведёт «Задача отменена»: помощника на его «Сегодня», тех, кто ведёт дом, — на «Дом».
+func cancelledURL(db *gorm.DB, orgID, userID uint) string {
+	for _, id := range employers(db, orgID) {
+		if id == userID {
+			return "/home"
+		}
+	}
+	return "/today"
 }
 
 func without(ids []uint, actor uint) []uint {
@@ -280,7 +333,7 @@ func TaskCreated(db *gorm.DB, actorID uint, t *models.ScheduleTask) {
 		return
 	}
 	actor := MemberName(db, t.OrganizationID, actorID)
-	for _, uid := range without(taskAssignees(db, t.OrganizationID, t.AssignedToUserID), actorID) {
+	for _, uid := range without(taskAssignees(db, t), actorID) {
 		Enqueue(db, Item{
 			OrgID: t.OrganizationID, UserID: uid, Kind: KindTaskNew,
 			DedupKey: fmt.Sprintf("task-new:%d:%d", t.ID, uid),
@@ -300,8 +353,8 @@ func TaskUpdated(db *gorm.DB, actorID uint, before, after *models.ScheduleTask) 
 		return
 	}
 	actor := MemberName(db, after.OrganizationID, actorID)
-	oldTo := without(taskAssignees(db, before.OrganizationID, before.AssignedToUserID), actorID)
-	newTo := without(taskAssignees(db, after.OrganizationID, after.AssignedToUserID), actorID)
+	oldTo := without(taskAssignees(db, before), actorID)
+	newTo := without(taskAssignees(db, after), actorID)
 	stamp := Now().Unix()
 	in := func(ids []uint, id uint) bool {
 		for _, x := range ids {
@@ -325,7 +378,7 @@ func TaskUpdated(db *gorm.DB, actorID uint, before, after *models.ScheduleTask) 
 		if !in(newTo, uid) {
 			Enqueue(db, Item{OrgID: after.OrganizationID, UserID: uid, Kind: KindTaskCancelled,
 				DedupKey: fmt.Sprintf("task-cancel:%d:%d:%d", after.ID, uid, stamp),
-				Params:   Params{Title: before.Title, TaskType: before.TaskType, Day: rel}, URL: "/today"})
+				Params:   Params{Title: before.Title, TaskType: before.TaskType, Day: rel}, URL: cancelledURL(db, after.OrganizationID, uid)})
 		}
 	}
 }
@@ -344,7 +397,7 @@ func TaskHanded(db *gorm.DB, actorID uint, t *models.ScheduleTask, was, now, res
 	}
 	if was != 0 && was != actorID && was != resting {
 		Enqueue(db, Item{OrgID: t.OrganizationID, UserID: was, Kind: KindTaskCancelled, DedupKey: fmt.Sprintf("task-cancel:%d:%d:%d", t.ID, was, stamp),
-			Params: Params{Title: t.Title, TaskType: t.TaskType, Day: rel}, URL: "/today"})
+			Params: Params{Title: t.Title, TaskType: t.TaskType, Day: rel}, URL: cancelledURL(db, t.OrganizationID, was)})
 	}
 }
 
@@ -372,10 +425,10 @@ func TaskDeleted(db *gorm.DB, actorID uint, t *models.ScheduleTask) {
 	if rel == "" {
 		return
 	}
-	for _, uid := range without(taskAssignees(db, t.OrganizationID, t.AssignedToUserID), actorID) {
+	for _, uid := range without(taskAssignees(db, t), actorID) {
 		Enqueue(db, Item{OrgID: t.OrganizationID, UserID: uid, Kind: KindTaskCancelled,
 			DedupKey: fmt.Sprintf("task-cancel:%d:%d", t.ID, uid),
-			Params:   Params{Title: t.Title, TaskType: t.TaskType, Day: rel}, URL: "/today"})
+			Params:   Params{Title: t.Title, TaskType: t.TaskType, Day: rel}, URL: cancelledURL(db, t.OrganizationID, uid)})
 	}
 }
 
@@ -418,10 +471,12 @@ func TripFinished(db *gorm.DB, orgID uint, buyer *uint, tripID uint, bought, tot
 // MemberJoined — по приглашению вошёл новый человек (Н5).
 func MemberJoined(db *gorm.DB, orgID, userID uint) {
 	name := MemberName(db, orgID, userID)
+	var m models.Membership
+	leads := db.Select("role").Where("user_id = ? AND organization_id = ?", userID, orgID).First(&m).Error == nil && m.Role != models.RoleHelper
 	for _, uid := range without(employers(db, orgID), userID) {
 		Enqueue(db, Item{OrgID: orgID, UserID: uid, Kind: KindMemberJoined,
 			DedupKey: fmt.Sprintf("joined:%d:%d:%d", orgID, userID, uid),
-			Params:   Params{Name: name}, URL: "/members"})
+			Params:   Params{Name: name, Leads: leads}, URL: "/members"})
 	}
 }
 

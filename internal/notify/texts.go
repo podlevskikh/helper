@@ -31,6 +31,8 @@ type Params struct {
 	Dish      string   `json:"dish,omitempty"`   // что достать из морозилки
 	Meal      string   `json:"meal,omitempty"`   // для какой еды
 	Reason    string   `json:"reason,omitempty"` // почему помощник отдыхает: weekly | holiday | vacation | day_off
+	Own       bool     `json:"own,omitempty"`    // план: дом ведут несколько, это задачи получателя («На вас сегодня…»)
+	Leads     bool     `json:"leads,omitempty"`  // вступил тот, кто ведёт дом (админ, участник), а не помощник
 }
 
 const maxTitle = 60
@@ -124,7 +126,11 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 	switch kind {
 	case KindMorning:
 		title = tr(l, "morning.title", "name", p.Name)
-		body = trN(l, "morning.count", p.Count)
+		count := "morning.count"
+		if p.Own {
+			count = "morning.count_own"
+		}
+		body = trN(l, count, p.Count)
 		if p.HighCount > 0 {
 			body += trN(l, "morning.high", p.HighCount)
 		}
@@ -201,17 +207,12 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 			title = tr(l, "digest.all_title", "name", p.Name)
 			body = tr(l, "digest.all_body", "done", p.Done, "total", p.Total)
 		} else {
-			items := make([]string, len(p.Items))
-			for i, it := range p.Items {
-				tt := ""
-				if i < len(p.ItemTypes) {
-					tt = p.ItemTypes[i]
-				}
-				items[i] = TaskTitle(tt, it, locale)
-			}
 			title = tr(l, "digest.title", "name", p.Name, "done", p.Done, "total", p.Total)
-			body = tr(l, "digest.not_done", "list", quoteList(items, 2, l))
+			body = tr(l, "digest.not_done", "list", quoteList(itemTitles(p, locale), 2, l))
 		}
+	case KindLeft:
+		title = trN(l, "left.title", p.Count)
+		body = quoteList(itemTitles(p, locale), 2, l)
 	case KindImportantDone:
 		title = tr(l, "important_done.title", "task", task)
 		body = tr(l, "important_done.body", "actor", p.Actor, "time", p.At)
@@ -240,8 +241,13 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 		}
 		body = tr(l, "rest_task.body", "task", body)
 	case KindMemberJoined:
-		title = tr(l, "member_joined.title", "name", p.Name)
-		body = tr(l, "member_joined.body", "name", p.Name)
+		if p.Leads { // задачи из формы ставят помощникам: «можно добавлять задачи» ему не про то
+			title = tr(l, "team_joined.title", "name", p.Name)
+			body = tr(l, "team_joined.body", "name", p.Name)
+		} else {
+			title = tr(l, "member_joined.title", "name", p.Name)
+			body = tr(l, "member_joined.body", "name", p.Name)
+		}
 	case KindAppConnected:
 		title = tr(l, "connected.title")
 		body = tr(l, "connected.body", "name", p.Name, "app", p.Title)
@@ -256,6 +262,19 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 		body = tr(l, "test.body")
 	}
 	return clip(title, 90), clip(body, 180)
+}
+
+// itemTitles — названия задач из Items словами получателя.
+func itemTitles(p Params, locale string) []string {
+	items := make([]string, len(p.Items))
+	for i, it := range p.Items {
+		tt := ""
+		if i < len(p.ItemTypes) {
+			tt = p.ItemTypes[i]
+		}
+		items[i] = TaskTitle(tt, it, locale)
+	}
+	return items
 }
 
 // SummaryLine — строка для сводки «Пока вы отдыхали»: коротко и с названием задачи.

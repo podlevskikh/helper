@@ -47,6 +47,21 @@ func (p Prefs) Enabled(k Kind) bool {
 	return true
 }
 
+// Switches — какие переключатели экрана «Уведомления» относятся к человеку этой роли в этом доме сейчас;
+// noHelpers — в доме нет помощников и задачи делают те, кто его ведёт.
+func Switches(db *gorm.DB, orgID uint, role models.Role) (keys []string, noHelpers bool) {
+	noHelpers = len(helpers(db, orgID)) == 0
+	switch {
+	case role == models.RoleHelper:
+		return []string{"morning", "remind", "changes", "bought"}, noHelpers
+	case !noHelpers:
+		return []string{"digest", "important"}, false
+	case len(employers(db, orgID)) < 2: // один в доме: перенести или отметить за него некому
+		return []string{"morning", "remind", "digest"}, true
+	}
+	return []string{"morning", "remind", "changes", "digest", "important"}, true
+}
+
 // LoadPrefs — настройки с подставленными значениями по умолчанию.
 func LoadPrefs(db *gorm.DB, userID, orgID uint) Prefs {
 	p := DefaultPrefs()
