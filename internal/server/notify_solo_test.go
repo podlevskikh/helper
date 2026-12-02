@@ -39,7 +39,7 @@ func TestSoloOne(t *testing.T) {
 	h := soloHome(t, "solo1")
 	food := h.task(h.o, soloSun, "Завтрак", "08:00", "high", h.o.UserID)
 	h.task(h.o, soloSun, "Забрать посылку", "15:00", "normal", 0)
-	iron := h.task(h.o, soloSun, "Погладить", "", "normal", 0)
+	iron := h.task(h.o, soloSun, "Погладить", "", "high", 0) // важная без времени: в «что осталось» — первой
 	h.at(soloSun + "T06:00")
 	h.edit(h.o, iron, "Погладить", "")
 	h.expect("сам себе ничего")
@@ -48,7 +48,7 @@ func TestSoloOne(t *testing.T) {
 
 	h.tick(soloSun + "T07:31")
 	h.tick(soloSun + "T07:32")
-	h.expect("план", "morning_plan Анна /home | Доброе утро, Анна | Сегодня 3 задачи, 1 важная. Первая в 08:00: «Завтрак»")
+	h.expect("план", "morning_plan Анна /home | Доброе утро, Анна | Сегодня 3 задачи, 2 важные. Первая в 08:00: «Завтрак»")
 	h.tick(soloSun + "T07:46")
 	h.tick(soloSun + "T07:47")
 	h.expect("своя", "task_reminder Анна /task | Через 15 мин · Завтрак | 08:00 · важная задача")
@@ -58,7 +58,7 @@ func TestSoloOne(t *testing.T) {
 	h.expect("сам отметил важную")
 	h.tick(soloSun + "T19:01")
 	h.tick(soloSun + "T19:02")
-	h.expect("что осталось", "tasks_left Анна /home | На сегодня ещё 2 задачи | «Забрать посылку», «Погладить»")
+	h.expect("что осталось", "tasks_left Анна /home | На сегодня ещё 2 задачи | «Погладить», «Забрать посылку»")
 
 	// Выключено — не шлём; в тихие часы — тоже.
 	prefs := func(body map[string]any) {
