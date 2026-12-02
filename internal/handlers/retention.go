@@ -36,6 +36,8 @@ func RunRetention(db *gorm.DB) {
 		{"mcp_ops", db.Where("created_at < ?", time.Now().Add(-48*time.Hour)), &models.MCPOp{}},
 		// Отзыв Apple не получился за месяц (например, вход через Apple выключен) — токен больше не храним.
 		{"apple_revocations", db.Where("created_at < ?", old), &models.AppleRevocation{}},
+		// События онбординга (без людей и домов): для метрик хватает года.
+		{"app_events", db.Where("created_at < ?", time.Now().AddDate(-1, 0, 0)), &models.AppEvent{}},
 	} {
 		if err := s.q.Delete(s.m).Error; err != nil {
 			log.Printf("retention: %s: %v", s.what, err)

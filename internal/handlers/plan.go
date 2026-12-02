@@ -318,7 +318,7 @@ func (h *AdminHandler) ensureDishType(tx *gorm.DB, orgID uint, name string, seen
 		return id, nil
 	}
 	var dt models.DishType
-	err := tx.Where("organization_id = ? AND LOWER(name) = ?", orgID, low).Order("id").First(&dt).Error
+	err := tx.Where("organization_id = ? AND LOWER(name) = LOWER(?)", orgID, name).Order("id").First(&dt).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		var last int
 		if err := tx.Model(&models.DishType{}).Where("organization_id = ?", orgID).Select("COALESCE(MAX(position), 0)").Scan(&last).Error; err != nil {

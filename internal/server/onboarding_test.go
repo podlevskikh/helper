@@ -318,16 +318,22 @@ func TestOnboardingEventsAndFeedback(t *testing.T) {
 	tag := uniq()
 	w := e.do(req{method: "POST", path: "/events", token: o.Token, body: map[string]any{"platform": "ios", "events": []map[string]any{
 		{"name": "people_answered", "count": 2, "roles": []string{"nanny", "Мария Иванова", "husband"}, "email": "a@b.c"},
-		{"name": "heard_from", "answer": "friends_" + tag[:6]},
+		{"name": "heard_from", "answer": "anna_petrova_1985"}, // не из списка — выброшено
+		{"name": "push_offer", "place": "evening_" + tag[:6], "answer": "yes"},
 		{"name": "worries_answered", "main": nil, "count": 1.5},
 		{"name": "first_done", "hours_from_save": 1}, // только сервер
 		{"name": "drop table"},
 	}}})
 	e.expect("события", w, 204)
 	var rows []models.AppEvent
-	e.db.Where("name = ? AND props LIKE ?", "heard_from", "%"+tag[:6]+"%").Find(&rows)
-	if len(rows) != 1 || rows[0].Platform != "ios" {
-		t.Errorf("heard_from: %+v", rows)
+	e.db.Where("name = ? AND props LIKE ?", "push_offer", "%"+tag[:6]+"%").Find(&rows)
+	if len(rows) != 1 || rows[0].Platform != "ios" || rows[0].CreatedAt.Minute() != 0 {
+		t.Errorf("push_offer: %+v", rows)
+	}
+	var leaked int64
+	e.db.Model(&models.AppEvent{}).Where("props LIKE ?", "%anna_petrova%").Count(&leaked)
+	if leaked != 0 {
+		t.Error("ответ не из списка сохранился")
 	}
 	var people models.AppEvent
 	e.db.Where("name = ?", "people_answered").Order("id DESC").First(&people)

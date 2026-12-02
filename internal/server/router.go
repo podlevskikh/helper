@@ -231,7 +231,8 @@ func NewRouter(d Deps) *gin.Engine {
 	router.GET("/me/day-history", authMw, staffCalHandler.MyHistory)
 
 	// События онбординга для метрик, без личных данных (internal/handlers/events.go).
-	router.POST("/events", authMw, middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute, ByUser: true}), handlers.PostEvents(db))
+	router.POST("/events", authMw, middleware.RateLimit(middleware.RateLimitOptions{Max: 30, Per: 15 * time.Minute, ByUser: true}),
+		middleware.RateLimit(middleware.RateLimitOptions{Max: 3000, Per: time.Hour, Global: true}), handlers.PostEvents(db))
 
 	// Ещё один свой дом («Мои дома»): без дома в заголовке, вошедший становится в нём основным админом.
 	router.POST("/orgs", authMw, middleware.RateLimit(middleware.RateLimitOptions{Max: 20, Per: time.Hour}), authHandler.CreateHome)
