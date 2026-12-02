@@ -46,7 +46,8 @@ const (
 	ErrNameTooLong   = "name_too_long"
 	ErrNoIngredients = "no_ingredients"
 	ErrBadNumber     = "bad_number"
-	ErrRepeated      = "repeated" // такое же название выше в этой загрузке
+	ErrRepeated      = "repeated"  // такое же название выше в этой загрузке
+	ErrBadValue      = "bad_value" // «Сейчас готовим: может быть» — не да и не нет
 
 	WarnServings       = "servings"        // не на 1 порцию — сохраним как есть
 	WarnNoQty          = "no_qty"          // у ингредиентов нет количества
@@ -65,7 +66,9 @@ type Item struct {
 	PrepTime     int     `json:"prep_time"`
 	CookTime     int     `json:"cook_time"`
 	Servings     int     `json:"servings"`
-	Kcal         int     `json:"kcal"` // ккал на порцию; 0 — не указана
+	Kcal         int     `json:"kcal"`        // ккал на порцию; 0 — не указана
+	CookingNow   bool    `json:"cooking_now"` // «Сейчас готовим»: в ротации меню; по умолчанию да
+	CookingSet   bool    `json:"-"`           // строка «Сейчас готовим» была в тексте (замена дубля меняет только тогда)
 	Tags         string  `json:"tags"`
 	VideoURL     string  `json:"video_url"`
 	SourceURL    string  `json:"source_url"`
@@ -97,6 +100,7 @@ const (
 	kLink
 	kIngredients
 	kInstructions
+	kCooking
 )
 
 var keys = map[string]key{
@@ -118,6 +122,9 @@ var keys = map[string]key{
 	"ингредиенты": kIngredients, "состав": kIngredients, "продукты": kIngredients, "ingredients": kIngredients,
 	"как готовить": kInstructions, "приготовление": kInstructions, "способ приготовления": kInstructions,
 	"инструкция": kInstructions, "шаги": kInstructions, "how to cook": kInstructions, "instructions": kInstructions,
+	// «Готовим:» и «Active:» сами по себе не подписи: так начинают шаги и пишут «активное время».
+	"сейчас готовим": kCooking, "готовим сейчас": kCooking, "в меню": kCooking, "в ротации": kCooking,
+	"cooking now": kCooking, "cook now": kCooking, "in rotation": kCooking, "in menu": kCooking,
 	"method": kInstructions, "directions": kInstructions, "steps": kInstructions, "preparation steps": kInstructions,
 }
 
@@ -338,6 +345,14 @@ func (b *block) item(idx int) Item {
 			it.Errors = append(it.Errors, Issue{Code: ErrBadNumber, Field: "kcal", Value: v})
 		}
 	}
+	it.CookingNow = true
+	if v, ok := b.meta[kCooking]; ok && strings.TrimSpace(v) != "" {
+		if on, ok := YesNo(v); ok {
+			it.CookingNow, it.CookingSet = on, true
+		} else {
+			it.Errors = append(it.Errors, Issue{Code: ErrBadValue, Field: "cooking_now", Value: v})
+		}
+	}
 	if it.Servings != 1 {
 		it.Warnings = append(it.Warnings, Issue{Code: WarnServings, Value: strconv.Itoa(it.Servings)})
 	}
@@ -481,6 +496,26 @@ func NormalizeName(s string) string {
 		}
 	}
 	return b.String()
+}
+
+var (
+	yes = map[string]bool{"да": true, "yes": true, "y": true, "true": true, "1": true, "+": true, "вкл": true, "on": true,
+		"готовим": true, "сейчас готовим": true, "в меню": true}
+	no = map[string]bool{"нет": true, "no": true, "n": true, "false": true, "0": true, "-": true, "—": true, "выкл": true,
+		"off": true, "не готовим": true, "сейчас не готовим": true, "not now": true, "не в меню": true}
+)
+
+// YesNo — «да», «Нет», «yes», «не готовим» → true/false; ok = false, если это ни то ни другое.
+func YesNo(v string) (on, ok bool) {
+	v = strings.ToLower(strings.Join(strings.Fields(strings.Trim(strings.TrimSpace(v), ".!*_")), " "))
+	v = strings.ReplaceAll(v, "ё", "е")
+	switch {
+	case yes[v]:
+		return true, true
+	case no[v]:
+		return false, true
+	}
+	return false, false
 }
 
 // Minutes — «15 мин», «1 ч 30 мин», «1.5 h», «25 min (includes 20 min soaking)», «40» → минуты.

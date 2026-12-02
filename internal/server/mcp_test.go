@@ -274,12 +274,12 @@ func TestMCPConnector(t *testing.T) {
 		tools[tl["name"].(string)] = ann
 	}
 	for _, n := range []string{"list_dish_types", "find_recipes", "get_recipe", "get_recipe_template", "preview_recipe_import",
-		"import_recipes", "undo_recipe_import", "update_recipe"} {
+		"import_recipes", "undo_recipe_import", "update_recipe", "update_recipes"} {
 		if tools[n] == nil {
 			t.Fatalf("нет инструмента %s: %v", n, tools)
 		}
 	}
-	if tools["find_recipes"]["readOnlyHint"] != true || tools["update_recipe"]["destructiveHint"] != true || tools["import_recipes"]["readOnlyHint"] == true {
+	if tools["find_recipes"]["readOnlyHint"] != true || tools["update_recipe"]["destructiveHint"] != true || tools["update_recipes"]["destructiveHint"] != true || tools["import_recipes"]["readOnlyHint"] == true {
 		t.Fatalf("пометки инструментов: %v", tools)
 	}
 	if txt, isErr := e.tool(access, "list_dish_types", nil); isErr || !strings.Contains(txt, "Обед") {

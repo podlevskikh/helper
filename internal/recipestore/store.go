@@ -157,12 +157,26 @@ func (h *house) typeByName(tx *gorm.DB, orgID uint, name string) (*uint, error) 
 	return &t.ID, nil
 }
 
-// newRecipe — рецепт из загрузки: сразу «готовим сейчас», на всех.
+// newRecipe — рецепт из загрузки: на всех; «готовим сейчас» — как в тексте (по умолчанию да).
 func newRecipe(orgID uint, who Actor, it recipeimport.Item, typeID *uint, importID uint) models.Recipe {
 	return models.Recipe{OrganizationID: orgID, Name: it.Name, Description: it.Description,
 		Ingredients: it.Ingredients, Instructions: it.Instructions, PrepTime: it.PrepTime, CookTime: it.CookTime,
 		Servings: it.Servings, Kcal: it.Kcal, FamilyMember: "all", Tags: it.Tags, VideoURL: it.VideoURL, SourceURL: it.SourceURL,
-		IsActive: true, DishTypeID: typeID, ImportID: &importID, UpdatedByID: &who.UserID, UpdatedByName: who.Name}
+		IsActive: it.CookingNow, DishTypeID: typeID, ImportID: &importID, UpdatedByID: &who.UserID, UpdatedByName: who.Name}
+}
+
+// createRecipe — сохранить новый рецепт. У is_active в базе default:true, и GORM не пишет false при вставке:
+// «Сейчас готовим: нет» ставим вторым шагом в той же транзакции.
+func createRecipe(tx *gorm.DB, r *models.Recipe) error {
+	active := r.IsActive
+	if err := tx.Create(r).Error; err != nil {
+		return err
+	}
+	if active {
+		return nil
+	}
+	r.IsActive = false
+	return tx.Model(r).Update("is_active", false).Error
 }
 
 func load(db *gorm.DB, orgID uint, in ImportInput) (*house, *Error) {
@@ -323,11 +337,14 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 				if err := tx.Where("organization_id = ?", orgID).First(&r, it.DuplicateOf.ID).Error; err != nil {
 					return err
 				}
-				// Заменяем текст; оценка, «готовим сейчас», «для кого», заметки и ротации остаются.
+				// Заменяем текст; оценка, «для кого», заметки и ротации остаются; «готовим сейчас» — только если строка есть в тексте.
 				r.Description, r.Ingredients, r.Instructions = it.Description, it.Ingredients, it.Instructions
 				r.PrepTime, r.CookTime, r.Servings, r.Tags = it.PrepTime, it.CookTime, it.Servings, it.Tags
 				if it.Kcal > 0 {
 					r.Kcal = it.Kcal // в загрузке калорий нет — прежние не стираем
+				}
+				if it.CookingSet {
+					r.IsActive = it.CookingNow
 				}
 				if it.VideoURL != "" {
 					r.VideoURL = it.VideoURL
@@ -347,7 +364,7 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 				continue
 			}
 			r := newRecipe(orgID, who, it.Item, typeID, imp.ID)
-			if err := tx.Create(&r).Error; err != nil {
+			if err := createRecipe(tx, &r); err != nil {
 				return err
 			}
 			imp.Created++
@@ -470,40 +487,129 @@ func Update(db *gorm.DB, orgID, recipeID uint, who Actor, p Patch) (*models.Reci
 	if err := db.Where("organization_id = ?", orgID).First(&r, recipeID).Error; err != nil {
 		return nil, fail(http.StatusNotFound, "not_found", "Recipe not found")
 	}
-	if !Editable(r) {
-		return nil, fail(http.StatusForbidden, "read_only", "this recipe can't be edited")
+	if e := apply(db, orgID, &r, p); e != nil {
+		return nil, e
+	}
+	r.UpdatedByID, r.UpdatedByName = &who.UserID, who.Name
+	if err := db.Omit("MealTimes").Save(&r).Error; err != nil {
+		return nil, dbFail(err)
+	}
+	return &r, nil
+}
+
+// MaxBulk — сколько рецептов UpdateMany меняет за раз (то же число — в описании update_recipes в mcpserver).
+const MaxBulk = 100
+
+// BulkPatch — правка одного рецепта в UpdateMany.
+type BulkPatch struct {
+	ID    uint
+	Patch Patch
+}
+
+// UpdateMany — правка нескольких рецептов дома одной транзакцией: всё или ничего.
+// Ошибка в одном — в Extra его номер в списке (index, с 1) и id. Порядок ответа — как в списке.
+func UpdateMany(db *gorm.DB, orgID uint, who Actor, list []BulkPatch) ([]models.Recipe, *Error) {
+	if len(list) == 0 {
+		return nil, fail(http.StatusBadRequest, "bad_input", "nothing to change")
+	}
+	if len(list) > MaxBulk {
+		e := fail(http.StatusRequestEntityTooLarge, "too_many", fmt.Sprintf("up to %d recipes per call, split the list", MaxBulk))
+		e.Extra = map[string]any{"max": MaxBulk, "found": len(list)}
+		return nil, e
+	}
+	ids := make([]uint, 0, len(list))
+	seen := map[uint]bool{}
+	for _, x := range list {
+		if seen[x.ID] {
+			e := fail(http.StatusBadRequest, "bad_input", "the same recipe twice in one call")
+			e.Extra = map[string]any{"id": x.ID}
+			return nil, e
+		}
+		seen[x.ID] = true
+		ids = append(ids, x.ID)
+	}
+	out := make([]models.Recipe, 0, len(list))
+	var failed *Error
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var found []models.Recipe
+		if err := tx.Where("organization_id = ? AND id IN ?", orgID, ids).Find(&found).Error; err != nil {
+			return err
+		}
+		byID := make(map[uint]models.Recipe, len(found))
+		for _, r := range found {
+			byID[r.ID] = r
+		}
+		var missing []uint
+		for _, id := range ids {
+			if _, ok := byID[id]; !ok {
+				missing = append(missing, id)
+			}
+		}
+		if len(missing) > 0 {
+			failed = fail(http.StatusNotFound, "not_found", "some recipes are not found in this home")
+			failed.Extra = map[string]any{"ids": missing}
+			return failed
+		}
+		for i, x := range list {
+			r := byID[x.ID]
+			if e := apply(tx, orgID, &r, x.Patch); e != nil {
+				e.Extra = map[string]any{"index": i + 1, "id": x.ID}
+				failed = e
+				return e
+			}
+			r.UpdatedByID, r.UpdatedByName = &who.UserID, who.Name
+			if err := tx.Omit("MealTimes").Save(&r).Error; err != nil {
+				return err
+			}
+			out = append(out, r)
+		}
+		return nil
+	})
+	if failed != nil {
+		return nil, failed
+	}
+	if err != nil {
+		return nil, dbFail(err)
+	}
+	return out, nil
+}
+
+// apply — проверить правку и перенести в рецепт (без сохранения).
+func apply(db *gorm.DB, orgID uint, r *models.Recipe, p Patch) *Error {
+	if !Editable(*r) {
+		return fail(http.StatusForbidden, "read_only", "this recipe can't be edited")
 	}
 	if p.Name != nil {
 		n := strings.TrimSpace(*p.Name)
 		if n == "" || len([]rune(n)) > recipeimport.MaxName {
-			return nil, fail(http.StatusBadRequest, "bad_name", "name must be 1–120 characters")
+			return fail(http.StatusBadRequest, "bad_name", "name must be 1–120 characters")
 		}
 		r.Name = n
 	}
 	if p.Description != nil {
 		if len([]rune(*p.Description)) > maxDescription {
-			return nil, fail(http.StatusBadRequest, "too_long", "description is too long")
+			return fail(http.StatusBadRequest, "too_long", "description is too long")
 		}
 		r.Description = strings.TrimSpace(*p.Description)
 	}
 	if p.Ingredients != nil {
 		lines := recipeimport.NormalizeIngredients(*p.Ingredients)
 		if len(lines) == 0 {
-			return nil, fail(http.StatusBadRequest, "no_ingredients", "ingredients can't be empty")
+			return fail(http.StatusBadRequest, "no_ingredients", "ingredients can't be empty")
 		}
 		if len(lines) > maxIngredients {
-			return nil, fail(http.StatusBadRequest, "too_long", "too many ingredients")
+			return fail(http.StatusBadRequest, "too_long", "too many ingredients")
 		}
 		for _, l := range lines {
 			if len([]rune(l)) > maxLine {
-				return nil, fail(http.StatusBadRequest, "too_long", "an ingredient line is too long")
+				return fail(http.StatusBadRequest, "too_long", "an ingredient line is too long")
 			}
 		}
 		r.Ingredients = strings.Join(lines, "\n")
 	}
 	if p.Instructions != nil {
 		if len([]rune(*p.Instructions)) > maxInstructions {
-			return nil, fail(http.StatusBadRequest, "too_long", "instructions are too long")
+			return fail(http.StatusBadRequest, "too_long", "instructions are too long")
 		}
 		r.Instructions = strings.TrimSpace(*p.Instructions)
 	}
@@ -518,32 +624,32 @@ func Update(db *gorm.DB, orgID, recipeID uint, who Actor, p Patch) (*models.Reci
 		return nil
 	}
 	if e := minutes(p.PrepTime, "prep_time", &r.PrepTime); e != nil {
-		return nil, e
+		return e
 	}
 	if e := minutes(p.CookTime, "cook_time", &r.CookTime); e != nil {
-		return nil, e
+		return e
 	}
 	if p.Servings != nil {
 		if *p.Servings < 1 || *p.Servings > 100 {
-			return nil, fail(http.StatusBadRequest, "bad_number", "servings must be 1–100")
+			return fail(http.StatusBadRequest, "bad_number", "servings must be 1–100")
 		}
 		r.Servings = *p.Servings
 	}
 	if p.Kcal != nil {
 		if *p.Kcal < 0 || *p.Kcal > MaxKcal {
-			return nil, fail(http.StatusBadRequest, "bad_number", "kcal must be 0–5000")
+			return fail(http.StatusBadRequest, "bad_number", "kcal must be 0–5000")
 		}
 		r.Kcal = *p.Kcal
 	}
 	if p.Tags != nil {
 		if len(*p.Tags) > maxTags {
-			return nil, fail(http.StatusBadRequest, "too_long", "too many tags")
+			return fail(http.StatusBadRequest, "too_long", "too many tags")
 		}
 		var tags []string
 		for _, t := range *p.Tags {
 			if t = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(t), "#")); t != "" {
 				if len([]rune(t)) > 60 {
-					return nil, fail(http.StatusBadRequest, "too_long", "a tag is too long")
+					return fail(http.StatusBadRequest, "too_long", "a tag is too long")
 				}
 				tags = append(tags, t)
 			}
@@ -566,10 +672,10 @@ func Update(db *gorm.DB, orgID, recipeID uint, who Actor, p Patch) (*models.Reci
 		return nil
 	}
 	if e := link(p.VideoURL, "video_url", &r.VideoURL); e != nil {
-		return nil, e
+		return e
 	}
 	if e := link(p.SourceURL, "source_url", &r.SourceURL); e != nil {
-		return nil, e
+		return e
 	}
 	if p.DishTypeID != nil {
 		if *p.DishTypeID == 0 {
@@ -578,7 +684,7 @@ func Update(db *gorm.DB, orgID, recipeID uint, who Actor, p Patch) (*models.Reci
 			var n int64
 			db.Model(&models.DishType{}).Where("id = ? AND organization_id = ?", *p.DishTypeID, orgID).Count(&n)
 			if n == 0 {
-				return nil, fail(http.StatusBadRequest, "bad_dish_type", "unknown dish_type_id")
+				return fail(http.StatusBadRequest, "bad_dish_type", "unknown dish_type_id")
 			}
 			id := *p.DishTypeID
 			r.DishTypeID = &id
@@ -587,11 +693,7 @@ func Update(db *gorm.DB, orgID, recipeID uint, who Actor, p Patch) (*models.Reci
 	if p.IsActive != nil {
 		r.IsActive = *p.IsActive
 	}
-	r.UpdatedByID, r.UpdatedByName = &who.UserID, who.Name
-	if err := db.Omit("MealTimes").Save(&r).Error; err != nil {
-		return nil, dbFail(err)
-	}
-	return &r, nil
+	return nil
 }
 
 // ActorName — имя для «Изменено: …»: имя человека и, если не из приложения, откуда.

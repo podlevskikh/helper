@@ -666,6 +666,10 @@ try:
                                                           "dry_run": True}, tokA, orgA)
     items = (js or {}).get("items") or [{}]
     check("RIMP-13 «Ккал: 450» в загрузке списком", s == 200 and items[0].get("kcal") == 450, f"({s} {js})")
+    s, js, _ = call("POST", "/admin/api/recipe-imports", {"text": "## Smoke не готовим\nСейчас готовим: нет\nИнгредиенты:\nРис — 80 г\n",
+                                                          "dry_run": True}, tokA, orgA)
+    items = (js or {}).get("items") or [{}]
+    check("RIMP-14 «Сейчас готовим: нет» в загрузке списком", s == 200 and items[0].get("cooking_now") is False, f"({s} {js})")
 
     section("Изоляция домов")
     s, tokB, orgB = register("b")
