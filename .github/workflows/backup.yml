@@ -1,8 +1,10 @@
 # Ночной бэкап базы прода: pg_dump под пользователем только для чтения → шифрование age → артефакт на 30 дней.
 # Репозиторий публичный: файл зашифрован публичным ключом, расшифровать его можно только закрытым ключом,
-# который хранится у владелицы (не в GitHub). Как настроить и как восстановить — docs/ops/backup.md.
-# Без секретов PROD_DATABASE_URL_READONLY и BACKUP_AGE_RECIPIENT запуск падает (красный): «зелёный» без бэкапа
-# выглядел как бэкап, а его не было.
+# который хранится вне GitHub, в менеджере паролей. Как настроить и как восстановить — docs/ops/backup.md.
+# Пока не задан ни один из секретов PROD_DATABASE_URL_READONLY и BACKUP_AGE_RECIPIENT, ночной прогон по расписанию
+# не падает (без письма каждую ночь): предупреждение «Бэкап НЕ сделан», задача с дампом пропущена (серая).
+# Зелёный прогон сам по себе не значит, что бэкап есть, — смотреть на задачу с дампом и артефакт.
+# Задан только один секрет или запуск вручную без секретов — красный. С обоими секретами любая ошибка — красный.
 name: backup
 on:
   schedule:
@@ -11,37 +13,56 @@ on:
 permissions:
   contents: read
 jobs:
+  config:
+    name: Секреты заданы?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.cfg.outputs.ready }}
+    env:
+      DB_URL: ${{ secrets.PROD_DATABASE_URL_READONLY }}
+      AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+    steps:
+      - name: Проверить секреты
+        id: cfg
+        shell: bash
+        run: |
+          msg="Бэкап НЕ сделан: нужны секреты PROD_DATABASE_URL_READONLY и BACKUP_AGE_RECIPIENT (docs/ops/backup.md)"
+          if [ -n "$DB_URL" ] && [ -n "$AGE_RECIPIENT" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          elif [ -z "$DB_URL" ] && [ -z "$AGE_RECIPIENT" ] && [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            echo "::warning title=Бэкапа нет::$msg"
+            echo "### ⚠️ $msg" >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::$msg"
+            exit 1
+          fi
+
   dump:
+    name: Дамп базы
+    needs: config
+    if: needs.config.outputs.ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       DB_URL: ${{ secrets.PROD_DATABASE_URL_READONLY }}
       AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
     steps:
-      - name: Секреты заданы?
-        id: cfg
-        run: |
-          if [ -z "$DB_URL" ] || [ -z "$AGE_RECIPIENT" ]; then
-            echo "::error::Бэкап НЕ сделан: нужны секреты PROD_DATABASE_URL_READONLY и BACKUP_AGE_RECIPIENT (docs/ops/backup.md)"
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            exit 1
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
       - name: pg_dump → age
-        if: steps.cfg.outputs.ready == 'true'
+        # bash явно: с ним включается pipefail, и оборвавшийся pg_dump не даст «зелёный» обрезанный дамп.
+        shell: bash
         run: |
-          sudo apt-get install -y -qq age >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq age >/dev/null
           name="helper-$(date -u +%Y-%m-%d).dump.age"
-          # pg_dump 17 читает и более старые серверы Postgres.
-          docker run --rm -e DB_URL postgres:17 sh -c 'pg_dump --format=custom --no-owner --no-privileges "$DB_URL"' \
+          # pg_dump не снимает дамп с сервера новее себя, а более старые читает — поэтому берём свежий.
+          docker run --rm -e DB_URL postgres:18 sh -c 'pg_dump --format=custom --no-owner --no-privileges "$DB_URL"' \
             | age -r "$AGE_RECIPIENT" > "$name"
           size="$(stat -c %s "$name")"
           [ "$size" -gt 1000 ] || { echo "::error::Бэкап подозрительно мал: $size байт"; exit 1; }
           echo "NAME=$name" >> "$GITHUB_ENV"
           echo "Бэкап $name: $size байт"
       - uses: actions/upload-artifact@v4
-        if: steps.cfg.outputs.ready == 'true'
         with:
           name: ${{ env.NAME }}
           path: ${{ env.NAME }}

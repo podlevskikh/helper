@@ -23,7 +23,7 @@ A web application for managing household tasks, meal planning, cleaning schedule
 ### Prerequisites
 - Go 1.24 or higher
 - Docker and Docker Compose (for local development)
-- PostgreSQL database (local via Docker or cloud via Neon)
+- PostgreSQL database (local via Docker or Railway Postgres)
 
 ### Option 1: Run Locally with Docker Compose (Recommended for Development)
 
@@ -103,13 +103,12 @@ go run cmd/server/main.go
 - Admin interface: http://localhost:8080/admin
 - Helper interface: http://localhost:8080/helper
 
-### Option 3: Deploy to Production (Railway with Neon PostgreSQL)
+### Option 3: Deploy to Production (Railway with PostgreSQL)
 
-#### Step 1: Set up Neon PostgreSQL
+#### Step 1: Set up PostgreSQL
 
-1. Go to [Neon](https://neon.tech) and create a free account
-2. Create a new project
-3. Copy the connection string (it looks like: `postgres://user:password@host/database?sslmode=require`)
+1. In the Railway project: **Add → Database → PostgreSQL**
+2. The connection string is the service variable `DATABASE_URL`
 
 #### Step 2: Deploy to Railway
 
@@ -121,7 +120,7 @@ go run cmd/server/main.go
 
 4. Add environment variable in Railway:
    - Key: `DATABASE_URL`
-   - Value: Your Neon connection string
+   - Value: `${{Postgres.DATABASE_URL}}`
 
 5. Railway will automatically:
    - Detect the Dockerfile
@@ -288,7 +287,7 @@ docker-compose down -v  # Remove volumes
 docker-compose up -d    # Restart with fresh database
 ```
 
-For production, you'll need to manually drop and recreate the database in your PostgreSQL provider (Neon, etc.).
+For production, you'll need to manually drop and recreate the database in your PostgreSQL provider (Railway, etc.).
 
 ## Future Enhancements
 
