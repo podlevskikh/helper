@@ -225,6 +225,22 @@ s, _, _ = call("DELETE", "/auth/me")
 expect("PUB-03 DELETE /auth/me без входа", s, 401)
 s, _, _ = call("GET", "/admin/api/recipes")
 expect("PUB-03 /admin/api без входа", s, 401)
+# PUB-19: /.well-known/change-password — на «Забыли пароль?»; PUB-18: страницы с адреса Railway — на www.helperday.app
+s, _, h = call("GET", "/.well-known/change-password")
+check("PUB-19 change-password", s == 302 and (h.get("Location") or "").endswith("/app/forgot-password"), f"({s} {h.get('Location')})")
+if ".up.railway.app" in BASE:
+    s, _, h = call("GET", "/app/login", headers={"Accept": "text/html"})
+    check("PUB-18 Railway → www", s == 301 and (h.get("Location") or "") == "https://www.helperday.app/app/login", f"({s} {h.get('Location')})")
+    s, _, _ = call("GET", "/healthz", headers={"Accept": "text/html"})
+    expect("PUB-18 /healthz на Railway без переадресации", s, 200)
+else:
+    s, _, h = call("GET", "/app/login", headers={"Accept": "text/html"})
+    check("PUB-18 свой адрес без переадресации", s == 200, f"({s} {h.get('Location')})")
+# MCP-51: /mcp из браузера — страница-инструкция (если она в сборке), программам — 401
+s, _, h = call("GET", "/mcp", headers={"Accept": "text/html"})
+check("MCP-51 /mcp в браузере", (s == 302 and h.get("Location") == "/app/mcp") or s == 401, f"({s} {h.get('Location')})")
+s, _, h = call("GET", "/mcp", headers={"Accept": "text/event-stream"})
+check("MCP-51 /mcp программе — 401", s == 401 and "resource_metadata" in (h.get("WWW-Authenticate") or ""), f"({s})")
 # LINK-01: универсальные ссылки iOS — файла нет (Team ID не задан) или в нём только экраны приложения.
 s, js, h = call("GET", "/.well-known/apple-app-site-association")
 paths = [c.get("/") for d in (js or {}).get("applinks", {}).get("details", []) for c in d.get("components", [])] if s == 200 and isinstance(js, dict) else []

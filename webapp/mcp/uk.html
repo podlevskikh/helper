@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="uk" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../site-icon.png?v=e6ac0f4e">
+<link rel="apple-touch-icon" href="../site-touch-icon.png?v=8f234536">
+<title>Це адреса для ШІ-застосунку · Helper's Day</title>
+<meta name="description" content="У браузері її відкривати не потрібно. Додайте адресу у свій ШІ-застосунок, і він зможе працювати з вашим домом у Helper's Day.">
+<link rel="canonical" href="https://www.helperday.app/app/mcp/uk">
+<link rel="alternate" hreflang="en" href="https://www.helperday.app/app/mcp/en">
+<link rel="alternate" hreflang="es" href="https://www.helperday.app/app/mcp/es">
+<link rel="alternate" hreflang="ar" href="https://www.helperday.app/app/mcp/ar">
+<link rel="alternate" hreflang="id" href="https://www.helperday.app/app/mcp/id">
+<link rel="alternate" hreflang="ru" href="https://www.helperday.app/app/mcp/ru">
+<link rel="alternate" hreflang="fil" href="https://www.helperday.app/app/mcp/fil">
+<link rel="alternate" hreflang="uk" href="https://www.helperday.app/app/mcp/uk">
+<link rel="alternate" hreflang="ne" href="https://www.helperday.app/app/mcp/ne">
+<link rel="alternate" hreflang="si" href="https://www.helperday.app/app/mcp/si">
+<link rel="alternate" hreflang="el" href="https://www.helperday.app/app/mcp/el">
+<link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/mcp">
+<style>
+  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
+  [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
+  html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  main { max-width: 792px; margin: 0 auto; }
+  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
+  header a { color: var(--cream); text-decoration: none; }
+  .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+  .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
+  .lang { max-width: 100%; }
+  .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+  .lang summary::-webkit-details-marker { display: none; }
+  .lang[open] .chev { transform: rotate(180deg); }
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+             display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
+  .lang li { margin: 0; }
+  .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
+  .lang li a[aria-current], .lang li a:hover, .lang li a:target { color: var(--cherry); font-weight: 800; }
+  h1 { margin: 8px 0 6px; font-size: 1.625rem; line-height: 1.25; text-wrap: balance; }
+  .docs { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .docs a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; border-bottom: 3px solid transparent; }
+  .docs a[aria-current] { border-color: var(--gold); }
+  main { padding: 12px 16px 56px; }
+  main a { color: var(--cherry); }
+  .date, .note { color: var(--muted); }
+  h2 { color: var(--cherry); margin: 1.75rem 0 .5rem; font-size: 1.25rem; line-height: 1.35; }
+  ul, ol { padding-inline-start: 1.5rem; }
+  li { margin: .4rem 0; }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+  .faq h2 { margin-top: 1.5rem; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
+  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card li { margin: 0; }
+  .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
+  .most .card a { font-weight: 600; }
+  .toc summary { font-weight: 700; cursor: pointer; list-style: none; }
+  .toc summary::-webkit-details-marker { display: none; }
+  .toc details[open] summary { color: var(--cherry); }
+  .toc details[open] .chev { transform: rotate(180deg); }
+  .toc small { color: var(--muted); font-size: 1em; font-weight: 500; }
+  .toc ul { list-style: none; margin: 0; padding: 0 0 10px; }
+  .toc li a { display: flex; align-items: center; min-height: 44px; padding: 7px 0; line-height: 1.4; text-decoration: none; }
+  .card svg { flex: none; }
+  [dir="rtl"] .next { transform: scaleX(-1); }
+  h3 { margin: 1.5rem 0 .25rem; font-size: 1.125rem; line-height: 1.35; scroll-margin-top: 12px; }
+  main h3 a { color: inherit; text-decoration: none; }
+  h3:target { color: var(--cherry); }
+  .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--cream); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .wide .wrap { max-width: 1060px; }
+  .wide main { max-width: 1092px; }
+  @media (min-width: 900px) {
+    .faq { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 40px; grid-template-areas: "toc intro" "toc most" "toc answers"; grid-template-rows: auto auto 1fr; }
+    .intro { grid-area: intro; } .most { grid-area: most; } .answers { grid-area: answers; } .toc { grid-area: toc; }
+    .toc > div { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding-bottom: 8px; }
+    .toc h2 { margin-top: 1rem; }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11pt; }
+    header { background: none; color: #000; padding: 0; }
+    .lang, .docs, .toc, .most, .up, .mail { display: none; }
+    .faq { display: block; }
+    .contact { background: none; padding: 0; }
+    .contact h2, .contact h3, main .contact a { color: #000; }
+    header a, main a, h2 { color: #000; }
+    h2 { break-after: avoid; }
+    li, p { orphans: 3; widows: 3; }
+  }
+  .mcp .lead { font-size: 1.125rem; font-weight: 600; }
+  .mcp h2 { margin-top: 2rem; }
+  .mcp h3 { font-size: 1rem; margin: 1.25rem 0 .25rem; }
+  .copy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: .75rem 0; padding: 8px 8px 8px 14px; border-radius: 16px; background: rgba(213,178,114,.22); }
+  .copy code { flex: 1 1 14rem; min-width: 0; font: 700 1rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; direction: ltr; text-align: start; unicode-bidi: isolate; }
+  .copy.cmd { background: #2A1F22; color: #FAECD2; }
+  .copy.cmd code { font-size: .875rem; font-weight: 500; }
+  .copy button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--card); color: var(--cherry); font: inherit; font-weight: 800; cursor: pointer; }
+  .copy.cmd button { background: #FAECD2; color: #3A0E1C; }
+  .copy button.done { background: #CFE7D2; color: #1D4A2A; }
+  .copy button:focus-visible, .tabs a:focus-visible, .panel:focus-visible, .go:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+  main .mcp code { color: inherit; }
+  .mcp p code, .mcp li code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; padding: 1px 6px; border-radius: 6px; background: rgba(213,178,114,.22); direction: ltr; unicode-bidi: isolate; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: .5rem 0 1rem; }
+  main .tabs a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #E3D8C6; background: var(--card); color: var(--ink); font-weight: 800; text-decoration: none; }
+  main .tabs a[aria-selected="true"] { background: rgba(213,178,114,.35); border-color: var(--gold); }
+  .panel, .other { padding: 4px 20px 12px; margin: 0 0 1rem; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
+  .js .tab-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .panel > h2.tab-title, .other > h2 { margin-top: 1rem; }
+  .panel ol { padding-inline-start: 1.5rem; }
+  .panel ol li { padding-inline-start: .25rem; }
+  .notes { list-style: none; margin: 1rem 0; padding: 12px 14px; border-radius: 14px; background: rgba(172,187,158,.26); color: #3E4F33; }
+  .notes li { display: flex; gap: 8px; margin: .35rem 0; font-size: .9375rem; }
+  .notes svg { flex: none; margin-top: .3em; }
+  main .go { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 20px; border-radius: 18px; background: var(--gold); color: var(--ink); font-size: 1.0625rem; font-weight: 800; text-decoration: none; box-shadow: 0 10px 24px rgba(213,178,114,.45); }
+  .prog { margin-bottom: 0; }
+  main .home-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 800; text-decoration: none; }
+  [dir="rtl"] .home-link .next { transform: scaleX(-1); }
+  @media print {
+    .tabs, .copy button, .go, .home-link { display: none; }
+    .panel[hidden] { display: block; }
+  }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="top">
+<a class="home" href="/"><bdi>Helper's Day</bdi></a>
+<details class="lang">
+<summary><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sr">Мова: </span>Українська<svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul>
+<li><a id="en" href="../mcp/en" hreflang="en"><bdi lang="en" dir="ltr">English</bdi></a></li>
+<li><a id="es" href="../mcp/es" hreflang="es"><bdi lang="es" dir="ltr">Español</bdi></a></li>
+<li><a id="ar" href="../mcp/ar" hreflang="ar"><bdi lang="ar" dir="rtl">العربية</bdi></a></li>
+<li><a id="id" href="../mcp/id" hreflang="id"><bdi lang="id" dir="ltr">Bahasa Indonesia</bdi></a></li>
+<li><a id="ru" href="../mcp/ru" hreflang="ru"><bdi lang="ru" dir="ltr">Русский</bdi></a></li>
+<li><a id="fil" href="../mcp/fil" hreflang="fil"><bdi lang="fil" dir="ltr">Filipino</bdi></a></li>
+<li><a id="uk" href="../mcp/uk" hreflang="uk" aria-current="true"><bdi lang="uk" dir="ltr">Українська</bdi><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></a></li>
+<li><a id="ne" href="../mcp/ne" hreflang="ne"><bdi lang="ne" dir="ltr">नेपाली</bdi></a></li>
+<li><a id="si" href="../mcp/si" hreflang="si"><bdi lang="si" dir="ltr">සිංහල</bdi></a></li>
+<li><a id="el" href="../mcp/el" hreflang="el"><bdi lang="el" dir="ltr">Ελληνικά</bdi></a></li>
+</ul>
+</details>
+</div>
+<h1>Це адреса для ШІ-застосунку</h1>
+
+</div></header>
+<main>
+<div class="mcp">
+<p class="lead">У браузері її відкривати не потрібно. Додайте адресу у свій ШІ-застосунок, і він зможе працювати з вашим домом у Helper's Day.</p>
+<div class="copy"><code>https://www.helperday.app/mcp</code><button type="button" hidden data-copy="https://www.helperday.app/mcp" data-label="Скопіювати адресу"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>Скопіювати адресу</span></button></div>
+<p>Під час підключення відкриється сторінка Helper's Day. Увійдіть, оберіть дім і натисніть <strong>Дозволити</strong>. Що дозволити застосунку, вирішуєте ви.</p>
+<h2 id="how">Як підключити</h2>
+<nav class="tabs" aria-label="ШІ-застосунок">
+<a id="tab-claude" href="#claude" aria-controls="claude">Claude</a>
+<a id="tab-chatgpt" href="#chatgpt" aria-controls="chatgpt">ChatGPT</a>
+<a id="tab-perplexity" href="#perplexity" aria-controls="perplexity">Perplexity</a>
+<a id="tab-grok" href="#grok" aria-controls="grok">Grok</a>
+<a id="tab-terminal" href="#terminal" aria-controls="terminal"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M7.5 10l3 2.5-3 2.5"/><path d="M13 15.5h4"/></svg>Термінал</a>
+</nav>
+<section class="panel" id="claude" aria-labelledby="tab-claude">
+<h2 class="tab-title">Claude</h2>
+<p>Відкриється Claude, адресу Helper's Day уже буде вписано.</p>
+<p><a class="go" href="https://claude.ai/customize/connectors?modal=add-custom-connector&amp;connectorName=Helper%27s%20Day&amp;connectorUrl=https%3A%2F%2Fwww.helperday.app%2Fmcp" target="_blank" rel="noopener"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg><span>Додати в Claude</span></a></p>
+<h3>Далі в Claude</h3>
+<ol>
+<li>Перевірте назву й адресу та натисніть «Add». Якщо Claude покаже налаштування входу, залиште позначені «Detected».</li>
+<li>Натисніть «Connect».</li>
+<li>Відкриється сторінка Helper's Day. Увійдіть, оберіть дім і натисніть <strong>Дозволити</strong>.</li>
+<li>У чаті натисніть «+», відкрийте «Connectors» і ввімкніть Helper's Day.</li>
+</ol>
+<ul class="notes">
+<li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>Helper's Day немає в каталозі Claude, шукати його там не потрібно.</span></li>
+<li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>На безкоштовному тарифі можна додати одне своє підключення.</span></li>
+<li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>У тарифах Team і Enterprise підключення додає власник акаунта в «Organization settings». Потім ви натискаєте «Connect».</span></li>
+<li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>З телефона: додайте один раз на компʼютері або в браузері, і Helper's Day запрацює й у застосунку Claude.</span></li>
+</ul class="notes">
+<h3>Якщо посилання не відкрилося</h3>
+<ol>
+<li>Відкрийте <a href="https://claude.ai/customize/connectors">claude.ai/customize/connectors</a>.</li>
+<li>Натисніть «Add», потім «Add custom connector».</li>
+<li>Впишіть назву Helper's Day і адресу з початку цієї сторінки.</li>
+</ol>
+</section>
+<section class="panel" id="chatgpt" aria-labelledby="tab-chatgpt">
+<h2 class="tab-title">ChatGPT</h2>
+<p>Це працює лише в браузері на компʼютері.</p>
+<ol>
+<li>Відкрийте <a href="https://chatgpt.com/plugins">chatgpt.com/plugins</a>, натисніть «+» і виберіть «Add custom MCP server».</li>
+<li>Впишіть назву Helper's Day і вставте адресу в «Server URL». Спосіб входу оберіть OAuth.</li>
+<li>Поставте позначку «I understand and want to continue» і натисніть «Create as a plugin».</li>
+<li>Установіть плагін і увійдіть. Відкриється сторінка Helper's Day: оберіть дім і натисніть <strong>Дозволити</strong>.</li>
+<li>У чаті наберіть @ і виберіть Helper's Day. Так потрібно робити для кожного повідомлення.</li>
+</ol>
+<ul class="notes">
+<li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>Додавати рецепти й завдання ChatGPT може в тарифах Business, Enterprise і Edu. У Pro він може лише читати.</span></li>
+<li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>У Business додати може лише адміністратор або власник робочого простору.</span></li>
+</ul class="notes">
+</section>
+<section class="panel" id="perplexity" aria-labelledby="tab-perplexity">
+<h2 class="tab-title">Perplexity</h2>
+<ol>
+<li>На бічній панелі відкрийте «Plugins», натисніть «Add custom» і виберіть «Add MCP connector».</li>
+<li>Виберіть «Remote». Впишіть назву Helper's Day і вставте адресу в «MCP server URL».</li>
+<li>Поставте позначку й натисніть «Add».</li>
+<li>Натисніть картку Helper's Day. Відкриється сторінка Helper's Day: увійдіть, оберіть дім і натисніть <strong>Дозволити</strong>.</li>
+<li>У запиті назвіть Helper's Day.</li>
+</ol>
+<ul class="notes">
+<li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>Працює в тарифах Pro, Max і Enterprise.</span></li>
+<li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>В організації підключення додає адміністратор або дозволяє учасникам додавати свої.</span></li>
+</ul class="notes">
+</section>
+<section class="panel" id="grok" aria-labelledby="tab-grok">
+<h2 class="tab-title">Grok</h2>
+<ol>
+<li>Відкрийте <a href="https://grok.com/connectors">grok.com/connectors</a>.</li>
+<li>Натисніть «New Connector» і виберіть «Custom».</li>
+<li>Вставте адресу й продовжте.</li>
+<li>Відкриється сторінка Helper's Day. Увійдіть, оберіть дім і натисніть <strong>Дозволити</strong>.</li>
+</ol>
+<ul class="notes">
+<li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>У Grok Business підключення додає адміністратор у console.x.ai. Потім ви підключаєте його на grok.com/connectors.</span></li>
+</ul class="notes">
+</section>
+<section class="panel" id="terminal" aria-labelledby="tab-terminal">
+<h2 class="tab-title">Термінал</h2>
+<p>Для програм, які додають MCP командою. Скопіюйте команду, виконайте її в терміналі й увійдіть.</p>
+<h3 class="prog">Claude Code</h3><div class="copy cmd"><code>claude mcp add --transport http helpers-day https://www.helperday.app/mcp</code><button type="button" hidden data-copy="claude mcp add --transport http helpers-day https://www.helperday.app/mcp" data-label="Скопіювати" aria-label="Скопіювати команду: claude mcp add --transport http helpers-day https://www.helperday.app/mcp"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>Скопіювати</span></button></div>
+<p>Потім наберіть <code>/mcp</code> у Claude Code, виберіть helpers-day і увійдіть. Відкриється браузер: оберіть дім і натисніть <strong>Дозволити</strong>.</p>
+<h3 class="prog">Codex</h3><div class="copy cmd"><code>codex mcp add helpers-day --url https://www.helperday.app/mcp</code><button type="button" hidden data-copy="codex mcp add helpers-day --url https://www.helperday.app/mcp" data-label="Скопіювати" aria-label="Скопіювати команду: codex mcp add helpers-day --url https://www.helperday.app/mcp"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>Скопіювати</span></button></div>
+<div class="copy cmd"><code>codex mcp login helpers-day</code><button type="button" hidden data-copy="codex mcp login helpers-day" data-label="Скопіювати" aria-label="Скопіювати команду: codex mcp login helpers-day"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>Скопіювати</span></button></div>
+<p>Відкриється браузер. Увійдіть, оберіть дім і натисніть <strong>Дозволити</strong>.</p>
+<h3 class="prog">Gemini CLI</h3><div class="copy cmd"><code>gemini mcp add --transport http helpers-day https://www.helperday.app/mcp</code><button type="button" hidden data-copy="gemini mcp add --transport http helpers-day https://www.helperday.app/mcp" data-label="Скопіювати" aria-label="Скопіювати команду: gemini mcp add --transport http helpers-day https://www.helperday.app/mcp"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>Скопіювати</span></button></div>
+<p>Потім наберіть <code>/mcp auth helpers-day</code> у Gemini CLI. Відкриється браузер: оберіть дім і натисніть <strong>Дозволити</strong>.</p>
+<ul class="notes">
+<li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>Якщо ви додали Helper's Day у Claude, у Claude Code він уже є, коли ви входите в той самий акаунт.</span></li>
+</ul class="notes">
+</section>
+<section class="other" id="other"><h2>Інший застосунок</h2>
+<p>Знайдіть у налаштуваннях застосунку «Connectors», «Plugins» або «MCP» і додайте цю адресу. Якщо застосунок запитає, оберіть OAuth і Streamable HTTP.</p>
+<div class="copy"><code>https://www.helperday.app/mcp</code><button type="button" hidden data-copy="https://www.helperday.app/mcp" data-label="Скопіювати адресу"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>Скопіювати адресу</span></button></div>
+<p>Потрапили сюди випадково? Helper's Day складає план на день для всього дому.</p>
+<p><a class="home-link" href="/">Відкрити Helper's Day<svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></p>
+</section>
+<p class="status sr" role="status" aria-live="polite" data-copied="Скопійовано" data-failed="Не вдалося скопіювати. Виділіть текст і скопіюйте його."></p>
+</div>
+</main>
+<script>function go(){var h=location.hash,e=h.length>1&&document.getElementById(h.slice(1));if(e&&e.href){if(!e.hasAttribute("aria-current"))location.replace(e.href)}else document.querySelectorAll(".lang a").forEach(function(l){l.href=l.href.split("#")[0]+(e?h:"")})}go();addEventListener("hashchange",go);</script>
+<script>(function(){var root=document.querySelector(".mcp");if(!root)return;var nav=root.querySelector(".tabs"),tabs=[].slice.call(nav.querySelectorAll("a")),rtl=document.dir==="rtl";
+function panel(t){return document.getElementById(t.getAttribute("aria-controls"))}
+function pick(t,focus){tabs.forEach(function(x){var on=x===t;x.setAttribute("aria-selected",on);x.tabIndex=on?0:-1;panel(x).hidden=!on});if(focus)t.focus()}
+root.classList.add("js");nav.setAttribute("role","tablist");tabs.forEach(function(t){t.setAttribute("role","tab");var p=panel(t);p.setAttribute("role","tabpanel");p.tabIndex=0;
+t.addEventListener("click",function(e){e.preventDefault();pick(t);history.replaceState(null,"","#"+p.id);if(window.go)go()});
+t.addEventListener("keydown",function(e){var i=tabs.indexOf(t),k=e.key,n=k==="Home"?0:k==="End"?tabs.length-1:k===(rtl?"ArrowLeft":"ArrowRight")?(i+1)%tabs.length:k===(rtl?"ArrowRight":"ArrowLeft")?(i+tabs.length-1)%tabs.length:-1;if(n<0)return;e.preventDefault();pick(tabs[n],true)})});
+var h=location.hash.slice(1),start=tabs.filter(function(t){return t.getAttribute("aria-controls")===h})[0];pick(start||tabs[0]);
+var st=root.querySelector(".status");if(!(navigator.clipboard&&navigator.clipboard.writeText))return;
+[].slice.call(root.querySelectorAll("button[data-copy]")).forEach(function(b){b.hidden=false;var l=b.querySelector("span"),timer;b.addEventListener("click",function(){navigator.clipboard.writeText(b.getAttribute("data-copy")).then(function(){l.textContent=st.getAttribute("data-copied");b.classList.add("done");st.textContent=st.getAttribute("data-copied");clearTimeout(timer);timer=setTimeout(function(){l.textContent=b.getAttribute("data-label");b.classList.remove("done");st.textContent=""},3000)},function(){st.textContent=st.getAttribute("data-failed")})})})})();</script>
+</body>
+</html>
