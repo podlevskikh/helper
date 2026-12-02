@@ -135,3 +135,11 @@ func reDelim(s, d string) string {
 	flush()
 	return b.String()
 }
+
+// RIMP-13: столбец «Ккал на порцию» в таблице.
+func TestParseCSVKcal(t *testing.T) {
+	rows, err := ParseCSV([]byte("Название,Тип блюда,Ингредиенты,Ккал на порцию\nСуп,Обед,Свёкла — 80 г,310\n"))
+	if err != nil || len(rows) != 1 || !rows[0].OK || rows[0].Item.Kcal != 310 {
+		t.Fatalf("ккал из таблицы: %v %+v", err, rows)
+	}
+}

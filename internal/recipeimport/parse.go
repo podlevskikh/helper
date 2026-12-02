@@ -27,13 +27,15 @@ const (
 	MaxRecipes = 50
 	MaxBytes   = 200 * 1024
 	MaxName    = 120
+	// MaxKcal — больше ккал на одну порцию не бывает: это опечатка (или калорийность всего блюда).
+	MaxKcal = 5000
 )
 
 // Issue — ошибка или предупреждение по рецепту. Текст собирает клиент по коду (переводы — во фронте).
 type Issue struct {
 	Code  string   `json:"code"`
 	Value string   `json:"value,omitempty"` // что написано: «час», «4», название ссылки
-	Field string   `json:"field,omitempty"` // prep | cook | servings | link
+	Field string   `json:"field,omitempty"` // prep | cook | servings | kcal | link
 	Names []string `json:"names,omitempty"` // ингредиенты без количества
 	First int      `json:"first,omitempty"` // номер первого такого же рецепта в загрузке
 }
@@ -63,6 +65,7 @@ type Item struct {
 	PrepTime     int     `json:"prep_time"`
 	CookTime     int     `json:"cook_time"`
 	Servings     int     `json:"servings"`
+	Kcal         int     `json:"kcal"` // ккал на порцию; 0 — не указана
 	Tags         string  `json:"tags"`
 	VideoURL     string  `json:"video_url"`
 	SourceURL    string  `json:"source_url"`
@@ -85,6 +88,7 @@ const (
 	kType
 	kDescription
 	kServings
+	kKcal
 	kPrep
 	kCook
 	kTotal
@@ -100,7 +104,9 @@ var keys = map[string]key{
 	"тип": kType, "тип блюда": kType, "type": kType, "dish type": kType, "category": kType, "категория": kType,
 	"описание": kDescription, "description": kDescription, "about": kDescription,
 	"порций": kServings, "порции": kServings, "порция": kServings, "servings": kServings, "serves": kServings,
-	"portions":   kServings,
+	"portions": kServings,
+	"ккал":     kKcal, "калории": kKcal, "калорийность": kKcal, "ккал на порцию": kKcal, "калорий на порцию": kKcal,
+	"kcal": kKcal, "calories": kKcal, "kcal per serving": kKcal, "calories per serving": kKcal,
 	"подготовка": kPrep, "время подготовки": kPrep, "prep": kPrep, "prep time": kPrep, "preparation": kPrep,
 	"preparation time": kPrep,
 	"готовка":          kCook, "время готовки": kCook, "время приготовления": kCook, "cooking": kCook, "cook": kCook,
@@ -322,6 +328,14 @@ func (b *block) item(idx int) Item {
 			}
 		} else {
 			it.Errors = append(it.Errors, Issue{Code: ErrBadNumber, Field: "servings", Value: v})
+		}
+	}
+	if v, ok := b.meta[kKcal]; ok && strings.TrimSpace(v) != "" {
+		n, _ := strconv.Atoi(numRe.FindString(v))
+		if n > 0 && n <= MaxKcal {
+			it.Kcal = n
+		} else {
+			it.Errors = append(it.Errors, Issue{Code: ErrBadNumber, Field: "kcal", Value: v})
 		}
 	}
 	if it.Servings != 1 {

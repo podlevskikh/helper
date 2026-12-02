@@ -651,6 +651,22 @@ try:
     s, js, _ = call("POST", "/admin/api/recipe-imports/csv", {"data": base64.b64encode("Название\nСуп\n".encode()).decode()}, tokA, orgA)
     check("RIMP-11 нет обязательных столбцов → 400 bad_file", s == 400 and (js or {}).get("code") == "bad_file", f"({s} {js})")
 
+    section("Калории рецепта")
+    s, js, _ = call("POST", "/admin/api/recipes", {"name": "Smoke ккал", "ingredients": "Рис — 80 г", "family_member": "all",
+                                                   "servings": 1, "kcal": 320}, tokA, orgA)
+    kid = (js or {}).get("id")
+    expect("REC-10 создать рецепт с ккал", s, 201)
+    call("PUT", f"/admin/api/recipes/{kid}", {"name": "Smoke ккал", "servings": 1}, tokA, orgA)
+    s, js, _ = call("GET", f"/admin/api/recipes/{kid}", token=tokA, org=orgA)
+    check("REC-10 правка без поля не стирает ккал", s == 200 and (js or {}).get("kcal") == 320, f"({s} {js})")
+    s, js, _ = call("PUT", f"/admin/api/recipes/{kid}", {"name": "Smoke ккал", "kcal": 99999}, tokA, orgA)
+    check("REC-10 больше 5000 → 400 bad_kcal", s == 400 and (js or {}).get("code") == "bad_kcal", f"({s} {js})")
+    call("DELETE", f"/admin/api/recipes/{kid}", None, tokA, orgA)
+    s, js, _ = call("POST", "/admin/api/recipe-imports", {"text": "## Smoke ккал списком\nПорций: 1 · Ккал: 450\nИнгредиенты:\nРис — 80 г\n",
+                                                          "dry_run": True}, tokA, orgA)
+    items = (js or {}).get("items") or [{}]
+    check("RIMP-13 «Ккал: 450» в загрузке списком", s == 200 and items[0].get("kcal") == 450, f"({s} {js})")
+
     section("Изоляция домов")
     s, tokB, orgB = register("b")
     expect("AUTH-01 регистрация второго дома", s, 201)
