@@ -367,6 +367,9 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 			AssignedToUserID: &uid,
 			RoutineID:        &id,
 		}
+		if who == r.AssignedToUserID {
+			task.AssigneeLabel = r.AssigneeLabel // для кого задача, пока человек не вступил (онбординг)
+		}
 		if len(r.Checklist) > 0 {
 			items := make([]models.ChecklistEntry, 0, len(r.Checklist))
 			for _, c := range r.Checklist {

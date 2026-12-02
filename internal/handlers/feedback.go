@@ -44,6 +44,8 @@ type feedbackRequest struct {
 	Platform   string   `json:"platform"`
 	OS         string   `json:"os"`
 	AppVersion string   `json:"app_version"`
+	// Откуда письмо: "" — «Сообщить об ошибке», "week7" — «Чего не хватило?» с карточки седьмого дня (онбординг).
+	Kind string `json:"kind"`
 }
 
 // supportAddress — куда приходят сообщения.
@@ -127,7 +129,11 @@ func SendFeedback(db *gorm.DB) gin.HandlerFunc {
 		}
 
 		answer := "нет"
-		m := mail.Message{To: supportAddress(), Subject: fmt.Sprintf("Сообщение об ошибке: %s %s", platform, version)}
+		subject, about := "Сообщение об ошибке", "Что случилось"
+		if req.Kind == "week7" {
+			subject, about = "Чего не хватило", "Чего не хватило"
+		}
+		m := mail.Message{To: supportAddress(), Subject: fmt.Sprintf("%s: %s %s", subject, platform, version)}
 		if req.Reply && user.Email != "" {
 			m.ReplyTo, answer = user.Email, "да, "+safeLine(user.Email, 254)
 			if user.EmailVerifiedAt == nil {
@@ -138,8 +144,8 @@ func SendFeedback(db *gorm.DB) gin.HandlerFunc {
 		// подделать верхние строки ими нельзя.
 		m.Text = fmt.Sprintf("Аккаунт: %d\nМожно ответить: %s\n\n"+
 			"Со слов приложения (проверить нельзя):\nИмя: %q\nВерсия: %s %s, %s\nПоследние экраны: %s\n\n"+
-			"Что случилось, со слов человека:\n%s\n",
-			user.ID, answer, safeLine(user.Name, 60), platform, version, osName, strings.Join(screens, " > "), text)
+			"%s, со слов человека:\n%s\n",
+			user.ID, answer, safeLine(user.Name, 60), platform, version, osName, strings.Join(screens, " > "), about, text)
 
 		if err := mail.SendWithin(m, feedbackSendLimit); err != nil {
 			log.Printf("feedback: письмо не ушло: %s", mail.SafeError(err))

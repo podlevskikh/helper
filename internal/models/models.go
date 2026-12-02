@@ -155,6 +155,8 @@ type ScheduleTask struct {
 	RestFromUserID *uint `gorm:"index" json:"-"`
 	// Поставили на отдыхающего намеренно: выходной её не трогает.
 	RestKept bool `gorm:"default:false" json:"-"`
+	// Метка регулярной задачи (Routine.AssigneeLabel), пока человек не вступил: «няня». Пусто — нет.
+	AssigneeLabel string `gorm:"type:varchar(40);not null;default:''" json:"assignee_label,omitempty"`
 	// «Достать из морозилки» для партии «на два раза».
 	ThawBatchID *uint     `gorm:"index" json:"thaw_batch_id,omitempty"`
 	CreatedAt   time.Time `json:"created_at"`

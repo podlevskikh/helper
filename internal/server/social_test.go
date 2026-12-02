@@ -188,7 +188,8 @@ func TestSocialSignup(t *testing.T) {
 	// Билет одноразовый и не подходит для другого шага.
 	m, _ := s.social(social.Google, "s-"+uniq(), gmail("t"), nil, nil)
 	s.expect("чужой шаг", s.post("/auth/ticket/link", M{"ticket": m["ticket"], "new_password": "long-enough-pw"}, ""), 410)
-	s.expect("без дома", s.post("/auth/ticket/signup", M{"ticket": m["ticket"], "name": "А"}, ""), 400)
+	// Название дома, которое не название, — отказ; билет не потрачен.
+	s.expect("плохое название", s.post("/auth/ticket/signup", M{"ticket": m["ticket"], "name": "А", "org_name": "\u200b"}, ""), 400)
 	s.expect("первый раз", s.post("/auth/ticket/signup", M{"ticket": m["ticket"], "name": "А", "org_name": "Д"}, ""), 200)
 	s.expect("второй раз", s.post("/auth/ticket/signup", M{"ticket": m["ticket"], "name": "А", "org_name": "Д"}, ""), 410)
 	// Нет почты в токене — просим другой способ.

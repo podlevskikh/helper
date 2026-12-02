@@ -66,8 +66,13 @@ type Routine struct {
 	TimeMode string `gorm:"type:varchar(8);not null;default:'any'" json:"time_mode"`
 	Times    string `gorm:"type:text" json:"times"` // JSON []string
 
-	AssignedToUserID uint      `gorm:"index;not null" json:"assigned_to_user_id"`
-	CreatedBy        uint      `gorm:"not null" json:"created_by"`
+	AssignedToUserID uint `gorm:"index;not null" json:"assigned_to_user_id"`
+	// Задача из онбординга для человека, которого ещё нет в доме: стоит на том, кто собирал день, с меткой.
+	// AssigneeKey — ключ человека из плана («nanny»), с ним же приглашение (Invite.Label); вступил — задача его,
+	// метка снимается (joinHome). AssigneeLabel — подпись на языке интерфейса («няня»). Пусто — метки нет.
+	AssigneeKey   string    `gorm:"type:varchar(32);not null;default:''" json:"assignee_key"`
+	AssigneeLabel string    `gorm:"type:varchar(40);not null;default:''" json:"assignee_label"`
+	CreatedBy     uint      `gorm:"not null" json:"created_by"`
 	CreatedAt        time.Time `json:"created_at"`
 	UpdatedAt        time.Time `json:"updated_at"`
 

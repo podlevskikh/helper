@@ -81,6 +81,28 @@ type createInviteRequest struct {
 	Email string      `json:"email"` // опционально
 	Role  models.Role `json:"role" binding:"required"`
 	Name  string      `json:"name"` // как человека зовут в команде; опционально
+	// Онбординг: ключ человека из плана («nanny») — вступив, он заберёт задачи с этой меткой; выходные из формы приглашения.
+	Label   string `json:"label"`
+	DaysOff *[]int `json:"days_off"`
+}
+
+// inviteDaysOff — выходные из приглашения: ISO-дни без повторов, хотя бы один рабочий день. nil — не прислали.
+func inviteDaysOff(days *[]int) (*string, bool) {
+	if days == nil {
+		return nil, true
+	}
+	seen := map[int]bool{}
+	for _, d := range *days {
+		if d < 1 || d > 7 || seen[d] {
+			return nil, false
+		}
+		seen[d] = true
+	}
+	if len(seen) == 7 {
+		return nil, false
+	}
+	v := calendar.FormatDaysOff(*days)
+	return &v, true
 }
 
 func (h *InviteHandler) CreateInvite(c *gin.Context) {
@@ -107,7 +129,17 @@ func (h *InviteHandler) CreateInvite(c *gin.Context) {
 		return
 	}
 
-	invite, created, err := h.createOrRenewInvite(m, req.Role, name, strings.ToLower(strings.TrimSpace(req.Email)))
+	if req.Label != "" && !planKeyRe.MatchString(req.Label) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "label: [a-z0-9_-]{1,32}", "code": "bad_label"})
+		return
+	}
+	daysOff, ok := inviteDaysOff(req.DaysOff)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "days_off: 1 = Mon … 7 = Sun, no repeats, at least one working day", "code": "bad_days_off"})
+		return
+	}
+
+	invite, created, err := h.createOrRenewInvite(m, req.Role, name, strings.ToLower(strings.TrimSpace(req.Email)), req.Label, daysOff)
 	if errors.Is(err, errNotManager) {
 		c.JSON(http.StatusForbidden, gin.H{"error": "only owner/admin can invite"})
 		return
@@ -153,7 +185,7 @@ func lockHome(tx *gorm.DB, orgID uint) error {
 // (имя без учёта регистра и почта), которое создал этот же админ: срок продлеваем, второй ссылки не заводим.
 // Безымянные приглашения без почты не склеиваем — неизвестно, один ли это человек.
 // Строка дома на время проверки заблокирована: двойное нажатие не создаст двух приглашений.
-func (h *InviteHandler) createOrRenewInvite(m *models.Membership, role models.Role, name, email string) (*models.Invite, bool, error) {
+func (h *InviteHandler) createOrRenewInvite(m *models.Membership, role models.Role, name, email, label string, daysOff *string) (*models.Invite, bool, error) {
 	var invite models.Invite
 	created := false
 	err := h.db.Transaction(func(tx *gorm.DB) error {
@@ -181,6 +213,12 @@ func (h *InviteHandler) createOrRenewInvite(m *models.Membership, role models.Ro
 					return err
 				}
 				updates := map[string]any{"expires_at": now.Add(inviteTTL)}
+				if label != "" {
+					updates["label"] = label
+				}
+				if daysOff != nil {
+					updates["days_off"] = *daysOff
+				}
 				if removed > 0 {
 					updates = map[string]any{"status": models.InviteRevoked}
 				}
@@ -190,8 +228,7 @@ func (h *InviteHandler) createOrRenewInvite(m *models.Membership, role models.Ro
 					return res.Error
 				}
 				if removed == 0 && res.RowsAffected == 1 {
-					invite.ExpiresAt = now.Add(inviteTTL)
-					return nil
+					return tx.First(&invite, invite.ID).Error
 				}
 			}
 		}
@@ -208,6 +245,8 @@ func (h *InviteHandler) createOrRenewInvite(m *models.Membership, role models.Ro
 			Status:         models.InvitePending,
 			ExpiresAt:      now.Add(inviteTTL),
 			InvitedBy:      m.UserID,
+			Label:          label,
+			DaysOff:        daysOff,
 		}
 		created = true
 		return tx.Create(&invite).Error
@@ -217,11 +256,16 @@ func (h *InviteHandler) createOrRenewInvite(m *models.Membership, role models.Ro
 
 // inviteView — приглашение в списке «Ждём» и в ответе на создание и правку.
 func inviteView(c *gin.Context, inv models.Invite) gin.H {
-	return gin.H{
+	v := gin.H{
 		"id": inv.ID, "email": inv.Email, "name": inv.Name, "role": inv.Role, "expires_at": inv.ExpiresAt, "created_at": inv.CreatedAt,
 		"invited_by": inv.InvitedBy, // кто пригласил: в карточке видно, если это другой админ
 		"invite_url": fmt.Sprintf("%s/invite?token=%s", webOrigin(c), inv.Token),
+		"label":      inv.Label, // онбординг: чьи задачи человек заберёт («nanny»)
 	}
+	if inv.DaysOff != nil {
+		v["days_off"] = daysOffList(*inv.DaysOff)
+	}
+	return v
 }
 
 // UpdateInvite — PATCH /orgs/:orgId/invites/:id {name?, role?} (manage_team): поправить имя или роль
@@ -309,12 +353,26 @@ func (h *InviteHandler) GetInvite(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"org_name":        org.Name,
+		"inviter_name":    inviterName(h.db, &invite), // «Анна зовёт вас помогать по дому»
 		"organization_id": invite.OrganizationID, // вошедший: «вы уже в этом доме» — по id, а не по названию
 		"role":            invite.Role,
 		"email":           invite.Email,
 		"name":            invite.Name,
 		"expires_at":      invite.ExpiresAt,
 	})
+}
+
+// inviterName — как зовут позвавшего в этом доме (имя в команде, иначе из аккаунта); не в команде или нет имени — "".
+func inviterName(db *gorm.DB, inv *models.Invite) string {
+	var mb models.Membership
+	if db.Where("organization_id = ? AND user_id = ? AND status = ?", inv.OrganizationID, inv.InvitedBy, models.MembershipActive).First(&mb).Error != nil {
+		return ""
+	}
+	var u models.User
+	if db.Select("id", "name").First(&u, inv.InvitedBy).Error != nil {
+		return ""
+	}
+	return safeLine(strings.TrimSpace(memberView(mb, u).Name), 60)
 }
 
 // --- POST /invites/:token/accept ---
@@ -610,6 +668,18 @@ func joinHome(tx *gorm.DB, invite *models.Invite, userID uint) (joined bool, err
 	if err != nil {
 		return false, err
 	}
+	// Выходные, выбранные в приглашении (онбординг). UpdateColumn: Create подставил бы значение по умолчанию вместо
+	// пустой строки, а updated_at решает, пустит ли ссылка убранного человека.
+	if invite.DaysOff != nil {
+		if err := tx.Model(&models.Membership{}).Where("user_id = ? AND organization_id = ?", userID, invite.OrganizationID).
+			UpdateColumn("days_off", *invite.DaysOff).Error; err != nil {
+			return false, err
+		}
+	}
+	// Задачи, которые ждали его с меткой («няня»), — его, в этой же транзакции.
+	if err := takeLabelledTasks(tx, invite.OrganizationID, invite.Label, userID); err != nil {
+		return false, err
+	}
 	if err := beginHistory(tx, invite.OrganizationID, userID); err != nil {
 		return false, err
 	}
@@ -637,6 +707,7 @@ func revokeDuplicates(tx *gorm.DB, invite *models.Invite, email string) error {
 // afterJoin — пуш команде и приветственное письмо новому участнику.
 func afterJoin(c *gin.Context, db *gorm.DB, invite *models.Invite, user *models.User) {
 	notify.MemberJoined(db, invite.OrganizationID, user.ID)
+	recordEvent(db, "invite_joined", map[string]any{"role": string(invite.Role)}, "")
 	var org models.Organization
 	db.First(&org, invite.OrganizationID)
 	mail.SendAsync(mail.Welcome(user.Email, user.Locale, user.Name, org.Name, webOrigin(c), true))
