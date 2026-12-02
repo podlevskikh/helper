@@ -388,7 +388,9 @@ func dayTasks(db *gorm.DB, orgID uint, day string) []models.ScheduleTask {
 		return nil
 	}
 	var tasks []models.ScheduleTask
-	db.Preload("Recipes").Preload("TaskCategory").Where("schedule_id = ?", s.ID).Find(&tasks)
+	// Порядок постановки: без него Postgres после правок отдаёт строки как придётся, и списки в пушах
+	// (итог дня, «что осталось») при равной важности и времени меняли порядок от раза к разу.
+	db.Preload("Recipes").Preload("TaskCategory").Where("schedule_id = ?", s.ID).Order("id").Find(&tasks)
 	models.FillBatches(db, tasks)
 	return tasks
 }
