@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="ne" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../site-icon.png?v=e6ac0f4e">
+<link rel="apple-touch-icon" href="../site-touch-icon.png?v=8f234536">
+<title>गोपनीयता नीति · Helper's Day</title>
+<meta name="description" content="Helper's Day ले घर सम्हाल्ने व्यक्ति र उहाँका सहयोगीलाई घरको तालिका मिलाउन मद्दत गर्छ: काम, दोहोरिने काम (“दिनचर्या”), रेसिपीअनुसार पकाउने, सरसफाइ, बच्चाको…">
+<link rel="canonical" href="https://www.helperday.app/app/privacy/ne">
+<link rel="alternate" hreflang="en" href="https://www.helperday.app/app/privacy/en">
+<link rel="alternate" hreflang="es" href="https://www.helperday.app/app/privacy/es">
+<link rel="alternate" hreflang="ar" href="https://www.helperday.app/app/privacy/ar">
+<link rel="alternate" hreflang="id" href="https://www.helperday.app/app/privacy/id">
+<link rel="alternate" hreflang="ru" href="https://www.helperday.app/app/privacy/ru">
+<link rel="alternate" hreflang="fil" href="https://www.helperday.app/app/privacy/fil">
+<link rel="alternate" hreflang="uk" href="https://www.helperday.app/app/privacy/uk">
+<link rel="alternate" hreflang="ne" href="https://www.helperday.app/app/privacy/ne">
+<link rel="alternate" hreflang="si" href="https://www.helperday.app/app/privacy/si">
+<link rel="alternate" hreflang="el" href="https://www.helperday.app/app/privacy/el">
+<link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/privacy">
+<style>
+  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
+  [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
+  html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  main { max-width: 792px; margin: 0 auto; }
+  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
+  header a { color: var(--cream); text-decoration: none; }
+  .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+  .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
+  .lang { max-width: 100%; }
+  .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+  .lang summary::-webkit-details-marker { display: none; }
+  .lang[open] .chev { transform: rotate(180deg); }
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+             display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
+  .lang li { margin: 0; }
+  .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
+  .lang li a[aria-current], .lang li a:hover, .lang li a:target { color: var(--cherry); font-weight: 800; }
+  h1 { margin: 8px 0 6px; font-size: 1.625rem; line-height: 1.25; text-wrap: balance; }
+  .docs { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .docs a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; border-bottom: 3px solid transparent; }
+  .docs a[aria-current] { border-color: var(--gold); }
+  main { padding: 12px 16px 56px; }
+  main a { color: var(--cherry); }
+  .date, .note { color: var(--muted); }
+  h2 { color: var(--cherry); margin: 1.75rem 0 .5rem; font-size: 1.25rem; line-height: 1.35; }
+  ul, ol { padding-inline-start: 1.5rem; }
+  li { margin: .4rem 0; }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+  .faq h2 { margin-top: 1.5rem; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
+  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card li { margin: 0; }
+  .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
+  .most .card a { font-weight: 600; }
+  .toc summary { font-weight: 700; cursor: pointer; list-style: none; }
+  .toc summary::-webkit-details-marker { display: none; }
+  .toc details[open] summary { color: var(--cherry); }
+  .toc details[open] .chev { transform: rotate(180deg); }
+  .toc small { color: var(--muted); font-size: 1em; font-weight: 500; }
+  .toc ul { list-style: none; margin: 0; padding: 0 0 10px; }
+  .toc li a { display: flex; align-items: center; min-height: 44px; padding: 7px 0; line-height: 1.4; text-decoration: none; }
+  .card svg { flex: none; }
+  [dir="rtl"] .next { transform: scaleX(-1); }
+  h3 { margin: 1.5rem 0 .25rem; font-size: 1.125rem; line-height: 1.35; scroll-margin-top: 12px; }
+  main h3 a { color: inherit; text-decoration: none; }
+  h3:target { color: var(--cherry); }
+  .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--cream); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .wide .wrap { max-width: 1060px; }
+  .wide main { max-width: 1092px; }
+  @media (min-width: 900px) {
+    .faq { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 40px; grid-template-areas: "toc intro" "toc most" "toc answers"; grid-template-rows: auto auto 1fr; }
+    .intro { grid-area: intro; } .most { grid-area: most; } .answers { grid-area: answers; } .toc { grid-area: toc; }
+    .toc > div { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding-bottom: 8px; }
+    .toc h2 { margin-top: 1rem; }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11pt; }
+    header { background: none; color: #000; padding: 0; }
+    .lang, .docs, .toc, .most, .up, .mail { display: none; }
+    .faq { display: block; }
+    .contact { background: none; padding: 0; }
+    .contact h2, .contact h3, main .contact a { color: #000; }
+    header a, main a, h2 { color: #000; }
+    h2 { break-after: avoid; }
+    li, p { orphans: 3; widows: 3; }
+  }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="top">
+<a class="home" href="/"><bdi>Helper's Day</bdi></a>
+<details class="lang">
+<summary><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sr">भाषा: </span>नेपाली<svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul>
+<li><a id="en" href="../privacy/en" hreflang="en"><bdi lang="en" dir="ltr">English</bdi></a></li>
+<li><a id="es" href="../privacy/es" hreflang="es"><bdi lang="es" dir="ltr">Español</bdi></a></li>
+<li><a id="ar" href="../privacy/ar" hreflang="ar"><bdi lang="ar" dir="rtl">العربية</bdi></a></li>
+<li><a id="id" href="../privacy/id" hreflang="id"><bdi lang="id" dir="ltr">Bahasa Indonesia</bdi></a></li>
+<li><a id="ru" href="../privacy/ru" hreflang="ru"><bdi lang="ru" dir="ltr">Русский</bdi></a></li>
+<li><a id="fil" href="../privacy/fil" hreflang="fil"><bdi lang="fil" dir="ltr">Filipino</bdi></a></li>
+<li><a id="uk" href="../privacy/uk" hreflang="uk"><bdi lang="uk" dir="ltr">Українська</bdi></a></li>
+<li><a id="ne" href="../privacy/ne" hreflang="ne" aria-current="true"><bdi lang="ne" dir="ltr">नेपाली</bdi><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></a></li>
+<li><a id="si" href="../privacy/si" hreflang="si"><bdi lang="si" dir="ltr">සිංහල</bdi></a></li>
+<li><a id="el" href="../privacy/el" hreflang="el"><bdi lang="el" dir="ltr">Ελληνικά</bdi></a></li>
+</ul>
+</details>
+</div>
+<h1>गोपनीयता नीति</h1>
+<nav class="docs"><a href="../privacy/ne" aria-current="page">गोपनीयता</a><a href="../terms/ne">सर्त</a><a href="../support/ne">सहायता</a></nav>
+</div></header>
+<main>
+<p class="date">2026 डिसेम्बर 1 देखि लागू</p>
+<p>Helper's Day ले घर सम्हाल्ने व्यक्ति र उहाँका सहयोगीलाई घरको तालिका मिलाउन मद्दत गर्छ: काम, दोहोरिने काम (“दिनचर्या”), रेसिपीअनुसार पकाउने, सरसफाइ, बच्चाको हेरचाह र किनमेल सूची। हामी कुन डाटा पाउँछौं, किन पाउँछौं र तपाईं त्यसलाई कसरी नियन्त्रण गर्न सक्नुहुन्छ भन्ने कुरा यो नीतिमा लेखिएको छ।</p>
+<p><strong>को जिम्मेवार छ।</strong> डाटा नियन्त्रक (data controller) Helper's Day को विकासकर्ता हुनुहुन्छ, उहाँको नाम App Store मा एपको पेजमा लेखिएको छ। डाटाबारे कुनै पनि कुराका लागि सम्पर्क: <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>।</p>
+<h2>हामीले पाउने डाटा</h2>
+<ol>
+<li><strong>खाता:</strong> इमेल, नाम, एपको भाषा र, तपाईंले राख्नुभएको भए, पासवर्ड (bcrypt ह्यासका रूपमा मात्र राखिन्छ)। तपाईंले लग इन गर्ने इमेल बदल्नुभएको भए पुरानो र नयाँ ठेगाना: तपाईंले नगरेको परिवर्तन फिर्ता गर्न यी चाहिन्छन्।
+</li>
+<li><strong>Apple वा Google बाट लग इन</strong> (तपाईंले छान्नुभएको भए): “Apple, Google र कोडबाट लग इन” भाग हेर्नुहोस्।
+</li>
+<li><strong>घर र टोली:</strong> घरको नाम, समय क्षेत्र र हप्ताको पहिलो दिन, घरमा को-को हुनुहुन्छ र उहाँहरूको भूमिका (मुख्य एडमिन, एडमिन, सदस्य वा सहयोगी), एडमिनले तपाईंलाई दिएको नाम, निम्तो (लेखिएको भए नाम र इमेल)।
+</li>
+<li><strong>तपाईंले एपमा लेख्ने कुरा:</strong> काम, तिनको समय, टिप्पणी र काम सकिएको चिन्ह, दोहोरिने काम र तिनका बुँदा, रेसिपी र परिकारका प्रकार (तपाईंले थप्नुभएको भए फोटो, भिडियो र स्रोतका लिंकसहित), रेसिपीका टिप्पणी, बच्चाको हेरचाहको तालिका र नोट, किनमेल सूची, कामका वर्ग, सहयोगीका कामका दिन, बिदाका दिन, छुट्टी र सार्वजनिक बिदा कुन देशको हो, काम सुरु गरेको मिति, थप बिदाको पैसा दिइन्छ कि दिइँदैन, दिनका नोट, दिनको इतिहास र त्यसका परिवर्तनको लग। कृपया दिनका नोटमा स्वास्थ्यबारे नलेख्नुहोस्: एपलाई त्यो चाहिँदैन।
+</li>
+<li><strong>सूचना</strong> (तपाईंले अनुमति दिनुभएको भए): फोनमा डिभाइसको पुश टोकन, डिभाइसको प्रकार र नाम; ब्राउजरमा ब्राउजरको सेवाले दिने सदस्यता ठेगाना र त्यस सदस्यताका कीहरू (ब्राउजरको नाम हामी राख्दैनौं)। साथै तपाईंको समय क्षेत्र, भाषा, एपको संस्करण, एप पछिल्लो पटक कहिले खोलियो र तपाईंको सूचनाको सेटिङ। ब्राउजरमा तपाईंले “अन गर्नुहोस्” थिचेपछि र ब्राउजरले तपाईंको सहमति लिएपछि मात्र सूचना सुरु हुन्छ; रोक्न ब्राउजरको साइट सेटिङ प्रयोग गर्नुहोस् वा लग आउट गर्नुहोस्। सूचनाको टेक्स्टमा टोलीका मानिसका नाम, कामको नाम र समय तथा किनमेल सूचीका सामान हुन सक्छन्।
+</li>
+<li><strong>प्राविधिक डाटा:</strong> सेवा चलाउन र सुरक्षित राख्न सर्भरका लग (अनुरोधको समय, पाथ, IP ठेगाना)।
+</li>
+<li><strong>क्र्यास रिपोर्ट:</strong> कुनै स्क्रिन क्र्यास भयो भने एपले हाम्रो सर्भरमा त्रुटिको टेक्स्ट, कोडमा त्यसको ठाउँ, स्क्रिनको नाम, प्लेटफर्म र एपको संस्करण पठाउँछ। रिपोर्टमा हामी नाम, इमेल वा तपाईंका कामको सामग्री थप्दैनौं।
+</li>
+<li><strong>सहायतामा पठाएका इमेल:</strong> तपाईंको इमेल ठेगाना र सन्देशको टेक्स्ट।
+</li></ol>
+<p>तपाईंको डिभाइसमा एपले लग इन कीहरू (फोनमा सिस्टमको सुरक्षित भण्डारमा, वेब संस्करणमा ब्राउजरको भण्डारमा), तपाईंको डाटाको क्यास गरिएको प्रतिलिपि र सेवाका चिन्ह (जस्तै, तपाईंले कुन संकेत बन्द गर्नुभयो र सूचना अन छ भन्ने कुरा) राख्छ। विज्ञापनका कुकी छैनन्।</p>
+<p>हामी स्थान, सम्पर्क, तपाईंको डिभाइसका फोटो, भुक्तानी वा स्वास्थ्यको डाटा <strong>लिँदैनौं</strong>। विज्ञापन, एनालिटिक्स वा ट्र्याकिङ छैन। हामी तपाईंको डाटा बेच्दैनौं, विज्ञापनका लागि दिँदैनौं र त्यसबाट कृत्रिम बुद्धिमत्ताका मोडेललाई तालिम दिँदैनौं।</p>
+<h2>Apple, Google र कोडबाट लग इन</h2>
+<p>तपाईं Apple वा Google बाट लग इन गर्नुहुन्छ भने हामी तीबाट त्यो सेवामा तपाईंको खाताको पहिचान, तपाईंको इमेल (Apple ले असली ठेगाना लुकाउने रिले ठेगाना दिन सक्छ) र, तपाईंले दिनुभएको भए, तपाईंको नाम पाउँछौं। अरू केही राख्दैनौं (जस्तै, प्रोफाइल फोटो): तपाईंको मेल, सम्पर्क, फाइल वा Apple वा Google का अरू डाटामा हाम्रो पहुँच छैन र त्यहाँको तपाईंको पासवर्ड हामी कहिल्यै देख्दैनौं।</p>
+<p>यो डाटा हामी तपाईं लग इन गर्दा तपाईंलाई चिन्न, तपाईंको खाता बनाउन, घरको टोलीलाई तपाईंको नाम देखाउन, सेवाका इमेल पठाउन र लग इन सुरक्षित राख्न प्रयोग गर्छौं। हामी यसलाई विज्ञापनका लागि प्रयोग गर्दैनौं, बेच्दैनौं र तल लेखिएका सेवा प्रदायकबाहेक कसैलाई दिँदैनौं।</p>
+<ul>
+<li><strong>Hide My Email (इमेल लुकाउने)।</strong> तपाईंले यो छान्नुभयो भने हामीलाई रिले ठेगाना मात्र थाहा हुन्छ; हाम्रा इमेल Apple ले तपाईंलाई पठाइदिन्छ। तपाईंको असली ठेगाना हामी थाहा पाउँदैनौं र माग्दैनौं।
+</li>
+<li><strong>टोकन।</strong> Google का टोकन हाम्रो सर्भरमा राखिँदैनन्। Apple को टोकन इन्क्रिप्ट गरेर राखिन्छ र पहुँच फिर्ता लिन मात्र प्रयोग हुन्छ।
+</li>
+<li>Apple वा Google <strong>विच्छेद गर्न</strong> एपमा जानुहोस्: प्रोफाइल → लग इन गर्ने तरिका। सेवातिरबाट एप हटाउन Apple को सेटिङ (Sign in with Apple) वा Google को सेटिङ (myaccount.google.com/connections) प्रयोग गर्नुहोस्।
+</li>
+<li><strong>तपाईंले खाता मेटाउँदा</strong> पहिचान र टोकन मेटिन्छन् र Apple को पहुँच फिर्ता लिइन्छ: अनुरोध Apple लाई तुरुन्तै जान्छ, असफल भए करिब डेढ दिनसम्म फेरि प्रयास गर्छौं, त्यसपछि टोकन मेटिन्छ (अनुरोध पठाउनै सकिएन भने एक महिनाभित्र)। फोनमा, एप पछिल्लो पटक सुरु भएपछि तपाईं Google बाट लग इन गर्नुभएको भए एपले Google को पहुँच फिर्ता लिन्छ; अरू अवस्थामा आफ्नो Google को सेटिङबाट हटाउनुहोस्।
+</li>
+<li><strong>इमेलमा आउने कोड।</strong> कोड तपाईंको इमेलमा आउँछ र 10 मिनेट काम गर्छ। हामी त्यसलाई ह्यासका रूपमा मात्र राख्छौं।
+</li></ul>
+<p>Google बाट पाएको डाटा हामी Google API Services User Data Policy अनुसार प्रयोग गर्छौं।</p>
+<h2>किन</h2>
+<p>एप चलाउन मात्र: लग इन, पूरै टोलीको साझा घर, तालिका र काम, सम्झना, काम गरेका दिनको हिसाब मिलाउने, तपाईंका इमेलको जवाफ दिने। कानुनी आधार: तपाईंसँगको सम्झौता (प्रयोगका सर्तहरू) पूरा गर्नु र वैध हित (legitimate interests): हाम्रो हित सेवा सुरक्षित राख्नु हो, घर र सहयोगीको हित दुवैले काम गरेका दिनको हिसाब मिलाउन सक्नु हो। एपले रकम, दर वा हाजिरी राख्दैन: इतिहासमा तालिकाअनुसार सहमति भएका दिन देखिन्छन्।</p>
+<p>सहयोगी र परिवारका मानिसबारे के लेख्ने भन्ने निर्णय घर सम्हाल्ने व्यक्तिले गर्नुहुन्छ। त्यसो गर्ने अधिकार आफूसँग हुनु र आफूले डाउनलोड गरेका फाइलको जिम्मेवारी उहाँकै हो। एपले घरका लागि काम गरोस् भनेर हामी यो जानकारी राख्छौं।</p>
+<h2>तपाईंको डाटा कसले देख्न सक्छ</h2>
+<ul>
+<li><strong>तपाईंको घरका मानिस।</strong> मुख्य एडमिन, एडमिन र “सदस्य” भूमिका भएका मानिसले आफ्नो घरका काम, काम सकिएको चिन्ह र आफ्ना सहयोगीको नाम देख्नुहुन्छ। सहयोगीको इमेल र बिदाको सेटिङ मुख्य एडमिन र एडमिनले मात्र देख्नुहुन्छ। सहयोगीले आफ्ना काम, रेसिपी, किनमेल सूची र आफ्नै दिनको इतिहास देख्नुहुन्छ (एडमिनले आफ्ना लागि लेखेका नोटबाहेक)। अरूको दिनको इतिहास र परिवर्तनको लग घरका एडमिनले मात्र देख्नुहुन्छ; “सदस्य” ले दिनको पट्टीमा अहिलेका सहयोगीमध्ये को काम गर्नुहुन्छ र किन बिदामा हुनुहुन्छ भन्ने देख्नुहुन्छ।
+</li>
+<li><strong>एप चलाउन हामीलाई चाहिने सेवा प्रदायक:</strong> सर्भर र डाटाबेस होस्टिङ (Railway); फोनमा पुश सूचना पुर्‍याउने (Expo, Apple, Google: डिभाइसको टोकन र सूचनाको टेक्स्ट); ब्राउजरमा सूचना पुर्‍याउने (तपाईंको ब्राउजरको सेवा: Google, Mozilla, Apple वा Microsoft: सदस्यता ठेगाना, समय र सन्देशको आकार; टेक्स्ट इन्क्रिप्ट गरिएको हुन्छ र यी सेवाले पढ्न सक्दैनन्); इमेल पठाउने (Resend: ठेगाना र सेवाका इमेलको टेक्स्ट); सहायताको मेल (Cloudflare ले अगाडि पठाउँछ, Google ले Gmail को मेलबक्समा राख्छ); डाटाबेसका इन्क्रिप्ट गरिएका ब्याकअप (GitHub)। क्र्यास रिपोर्ट त्रुटि ट्र्याक गर्ने सेवामा (Sentry) पठाउन सकिन्छ। Apple र Google बाट लग इनको जाँच Apple र Google आफैंले गर्छन्। सेवा प्रदायकले सेवा चलाउन मात्र डाटा प्रयोग गर्छन्। तीमध्ये केहीले युरोपेली संघ बाहिर, अमेरिकामा समेत, त्यसो गर्छन्।
+</li>
+<li><strong>तपाईं आफैंले जोड्ने वा खोल्ने सेवा।</strong> घरको एडमिनले AI एप (जस्तै, Anthropic को Claude) जोड्नुभयो भने त्यो कम्पनीले घरका रेसिपी र परिकारका प्रकार पाउँछ, र एपले तपाईंको अनुरोधमा ती बदल्छ। हामी टोलीका नाम वा इमेल पठाउँदैनौं; AI एपले काम वा सूची देख्न सक्दैन। हाम्रो एपले अरू AI सेवा जोड्न दिन्छ भने तिनलाई पनि यही लागू हुन्छ; सेवाले के पाउँछ भन्ने अनुमतिको स्क्रिनमा लेखिएको हुन्छ। जुनसुकै बेला विच्छेद गर्न सकिन्छ: सेटिङ → जडानहरू। “अनुवाद गर्नुहोस्” थिच्दा काम वा रेसिपीको टेक्स्टसहित Google Translate खुल्न सक्छ। त्यसपछि ती सेवाका आफ्नै सर्त लागू हुन्छन्।
+</li>
+<li>सरकारी निकाय, कानुनले माग्दा मात्र।
+</li></ul>
+<h2>कति समय राख्छौं</h2>
+<ul>
+<li><strong>तपाईंको खाता र घरमा भएको सबै कुरा:</strong> खाता र घर रहुन्जेल। बितेका दिन, सकिएका काम र बन्द गरिएका सूची घर रहुन्जेल घरमै रहन्छन्; एपमा तीन महिना पछाडिसम्म जान सकिन्छ; सहयोगीका काम गरेका दिन दिनको इतिहासमा सबै समयका हुन्छन्।
+</li>
+<li><strong>तपाईं टोलीबाट निस्कनुभयो वा हटाइनुभयो भने</strong> तपाईं घरमा हुनुहुन्थ्यो भन्ने रेकर्ड रहन्छ, ताकि नयाँ लिंकले तपाईंलाई आफ्नो सेटिङमा फर्काओस्। यो तपाईंको खाता वा घरसँगै मेटिन्छ।
+</li>
+<li><strong>सहयोगीको दिनको इतिहास।</strong> कामका दिन, बिदाका दिन, छुट्टी र तिनका परिवर्तन, कसले र कहिले बदल्यो भन्नेसहित, घर रहुन्जेल राखिन्छन्, सहयोगी टोलीबाट निस्केपछि पनि: काम गरेका दिनको हिसाब मिलाउन यी चाहिन्छन्। सहयोगीले आफ्नो खाता मेटाउनुभयो भने दिनका रेकर्ड <strong>थप 30 दिन नाम बिना</strong> घरमा रहन्छन्, नोट वा परिवर्तनको लगबिना, ताकि घरले हिसाब मिलाउन सकोस्, र त्यसपछि मेटिन्छन्। घर मेटाइयो भने त्यसको इतिहास पनि त्यससँगै तुरुन्तै मेटिन्छ। डाउनलोड गरिएको फाइल डाउनलोड गर्ने व्यक्तिसँगै रहन्छ।
+</li>
+<li><strong>निम्तो:</strong> निम्तो स्वीकार हुनेबित्तिकै नाम र इमेल मेटिन्छन्; प्रयोग नभएको निम्तो म्याद सकिएपछि बढीमा 31 दिनभित्र मेटिन्छ (लिंक 7 दिन काम गर्छ)।
+</li>
+<li><strong>सूचना:</strong> सूचना पठाइएपछि वा रद्द भएपछि टेक्स्ट मेटिन्छ; त्यसको रेकर्ड 30 दिनपछि मेटिन्छ।
+</li>
+<li><strong>पूरा नभएको Apple, Google वा कोडबाट लग इन</strong> (इमेल, नाम): करिब एक दिन। कोड मागिएको इमेल ठेगाना: करिब दुई दिन, इमेलको संख्या सीमित गर्न।
+</li>
+<li><strong>ब्राउजरको सूचना सदस्यता:</strong> तपाईंले लग आउट नगरेसम्म, पासवर्ड नबदलेसम्म वा रिसेट नगरेसम्म, इमेल नबदलेसम्म, खाता नमेटाएसम्म, वा ब्राउजरको सेवाले सदस्यता सकियो भनेर खबर नदिएसम्म। <strong>फोनको टोकन:</strong> तपाईंले लग आउट नगरेसम्म वा खाता नमेटाएसम्म।
+</li>
+<li><strong>डाटाबेसका ब्याकअप:</strong> बढीमा 30 दिन। यी गडबडी भएको अवस्थाका लागि मात्र हुन्।
+</li>
+<li><strong>सर्भरका लग:</strong> बढीमा 30 दिन।
+</li>
+<li><strong>सहायतामा पठाएका इमेल:</strong> जवाफ दिन चाहिने बेलासम्म; तपाईंले अनुरोध गर्दा मेटाउँछौं।
+</li></ul>
+<h2>खाता मेटाउने</h2>
+<p>आफ्नो खाता एपमै मेटाउनुहोस्: <strong>सेटिङ → खाता मेटाउनुहोस्</strong> (सहयोगी: “आज” स्क्रिनमा आफ्नो नाम थिच्नुहोस् → खाता मेटाउनुहोस्)। एपले यो तपाईं नै हो भनेर पुष्टि गर्न भन्छ (पासवर्ड, Apple, Google वा इमेलमा आएको कोड) र फेरि एक पटक सोध्छ।</p>
+<ul>
+<li>तपाईंको खाता, नाम, इमेल, लग इन गर्ने तरिका, जडान, डिभाइसका टोकन, ब्राउजरका सूचना सदस्यता र सेटिङ <strong>तुरुन्तै र सधैंका लागि</strong> मेटिन्छन्। त्यसअघि आफ्नो दिनको इतिहास डाउनलोड गर्न सक्नुहुन्छ।
+</li>
+<li>तपाईं मुख्य एडमिन हुनुहुन्छ भने घर अर्को एडमिनलाई सुम्पनुहुन्छ वा पूरै मेटाउनुहुन्छ, त्यसका सबै काम, रेसिपी, सूची, निम्तो र टोलीसमेत। अरूका खाता रहन्छन्, तर मेटाइएको घरमा उहाँहरूको पहुँच रहँदैन।
+</li>
+<li>अरू कसैको घरमा तपाईंले लेखेका कुरा (काम, रेसिपी, सूची) त्यही घरमा <strong>तपाईंको नाम बिना</strong> रहन्छन्। काम वा नोटमा तपाईं आफैंले नाम वा अरू विवरण लेख्नुभएको भए घरलाई हटाउन भन्नुहोस् वा हामीलाई लेख्नुहोस्।
+</li>
+<li>अर्को घरले यही इमेलमा तपाईंलाई निम्तो दिएको छ र तपाईं सामेल हुनुभएको छैन भने, इमेल पुष्टि भइसकेको भए निम्तो तुरुन्तै रद्द हुन्छ, नत्र म्याद सकिएपछि।
+</li>
+<li>पठाउने लाइनमा बसिसकेको सूचना घरका अरू मानिसकहाँ अझै पुग्न सक्छ; पठाएपछि त्यसको टेक्स्ट मेटिन्छ।
+</li>
+<li>तपाईंको इमेलको फर्काउन नमिल्ने डिजिटल छाप (fingerprint) करिब दुई दिन राखिन्छ, खाता मेटाएर इमेलको सीमा छल्न नमिलोस् भनेर मात्र।
+</li>
+<li>ब्याकअपमा डाटा ती नमेटिएसम्म रहन्छ, बढीमा 30 दिन। मेटाइएका खाताको अभिलेख हामी राख्दैनौं, सहयोगीका काम गरेका दिनका रेकर्डबाहेक, जुन 30 दिन नाम बिना घरमा रहन्छन् (“कति समय राख्छौं” भाग हेर्नुहोस्)।
+</li></ul>
+<p>एपमा मेटाउन सकिएन भने आफ्नो खाताको इमेल ठेगानाबाट <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> मा लेख्नुहोस्, हामी 30 दिनभित्र जवाफ दिन्छौं।</p>
+<h2>तपाईंका अधिकार</h2>
+<p>तपाईं एपमा आफ्नो डाटा हेर्न र बदल्न तथा आफ्नो दिनको इतिहास CSV फाइलका रूपमा डाउनलोड गर्न सक्नुहुन्छ।</p>
+<p><strong>इतिहासमा कुनै दिन गलत छ भने</strong> घरको एडमिनलाई सच्याउन भन्नुहोस् वा हामीलाई लेख्नुहोस्। <strong>इतिहास राखिएकोमा तपाईंको आपत्ति छ भने</strong> (तपाईं टोलीबाट निस्कनुभयो वा खाता मेटाउनुभयो र घरले त्यो नदेखोस् भन्ने चाहनुहुन्छ) <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> मा लेख्नुहोस्: घरलाई आफ्ना अधिकारको रक्षा गर्न (जस्तै, तलबबारेको विवादमा) त्यो चाहिएको छैन भने हामी समयअघि नै मेटाउँछौं। मेटाइएको खाताका रेकर्ड भेट्टाउन हामीलाई घरको नाम र काम गरेका मिति चाहिन्छ: तिनमा अब नाम हुँदैन।</p>
+<p>तपाईं युरोपेली संघमा हुनुहुन्छ भने GDPR अनुसार पहुँच, सच्याउने, मेटाउने, प्रशोधन सीमित गर्ने, डाटा अन्यत्र लैजाने र आपत्ति जनाउने अधिकार तपाईंसँग छन्, <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> मा लेख्नुहोस्। तपाईं आफ्नो देशको डाटा संरक्षण निकायमा उजुरी गर्न सक्नुहुन्छ (साइप्रसमा Commissioner for Personal Data Protection)।</p>
+<h2>बालबालिका</h2>
+<p>एप प्रयोग गर्न, सहयोगीका रूपमा पनि, तपाईं कम्तीमा 16 वर्षको हुनुपर्छ। बच्चाको हेरचाहका नोटमा कुनै बच्चाको कुरा छ भने त्यो परिवारका वयस्क मानिसले लेख्नुहुन्छ, कृपया हेरचाहका लागि चाहिने कुरा मात्र लेख्नुहोस्।</p>
+<h2>सुरक्षा</h2>
+<p>सर्भरसँगको आदानप्रदान HTTPS बाट हुन्छ। पासवर्ड र कोड ह्यासका रूपमा राखिन्छन्, Apple को टोकन इन्क्रिप्ट गरिएको हुन्छ, फोनमा लग इन कीहरू सुरक्षित भण्डारमा राखिन्छन्, र ब्याकअप इन्क्रिप्ट गरिएका हुन्छन्।</p>
+<h2>परिवर्तन</h2>
+<p>महत्त्वपूर्ण परिवर्तनबारे हामी एपमा वा यस पेजमा खबर दिन्छौं र माथिको मिति बदल्छौं। Apple वा Google बाट पाएको डाटा नयाँ तरिकाले प्रयोग गर्नुअघि हामी तपाईंलाई जानकारी दिन्छौं र सहमति माग्छौं।</p>
+</main>
+<script>function go(){var h=location.hash,e=h.length>1&&document.getElementById(h.slice(1));if(e&&e.href){if(!e.hasAttribute("aria-current"))location.replace(e.href)}else document.querySelectorAll(".lang a").forEach(function(l){l.href=l.href.split("#")[0]+(e?h:"")})}go();addEventListener("hashchange",go);</script>
+</body>
+</html>

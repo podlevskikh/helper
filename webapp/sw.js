@@ -40,6 +40,14 @@ function target(url) {
   return full.startsWith(SCOPE) ? full : SCOPE;
 }
 
+/** Приложение закрыто: адрес его начала с уведомлением — оно само откроет нужный дом, потом экран. Без дома — сразу экран. */
+function start(data) {
+  if (typeof data.org_id !== "number") return target(data.url);
+  const url = new URL(SCOPE);
+  url.searchParams.set("push", JSON.stringify({ org_id: data.org_id, url: data.url }));
+  return url.href;
+}
+
 /** Открытое приложение отвечает само; страница документа или экран входа молчат. */
 function ask(client, message) {
   return new Promise((resolve) => {
@@ -66,7 +74,7 @@ self.addEventListener("notificationclick", (e) => {
           // окно уже закрывается — откроем новое
         }
       }
-      await self.clients.openWindow(target(data.url));
+      await self.clients.openWindow(start(data));
     })(),
   );
 });

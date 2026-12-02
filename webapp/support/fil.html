@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="fil" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../site-icon.png?v=e6ac0f4e">
+<link rel="apple-touch-icon" href="../site-touch-icon.png?v=8f234536">
+<title>Support · Helper's Day</title>
+<meta name="description" content="Narito ang mga sagot sa mga madalas itanong tungkol sa Helper's Day. Wala rito ang tanong ninyo? Sumulat sa support@helperday.app, sasagot kami sa loob ng 2…">
+<link rel="canonical" href="https://www.helperday.app/app/support/fil">
+<link rel="alternate" hreflang="en" href="https://www.helperday.app/app/support/en">
+<link rel="alternate" hreflang="es" href="https://www.helperday.app/app/support/es">
+<link rel="alternate" hreflang="ar" href="https://www.helperday.app/app/support/ar">
+<link rel="alternate" hreflang="id" href="https://www.helperday.app/app/support/id">
+<link rel="alternate" hreflang="ru" href="https://www.helperday.app/app/support/ru">
+<link rel="alternate" hreflang="fil" href="https://www.helperday.app/app/support/fil">
+<link rel="alternate" hreflang="uk" href="https://www.helperday.app/app/support/uk">
+<link rel="alternate" hreflang="ne" href="https://www.helperday.app/app/support/ne">
+<link rel="alternate" hreflang="si" href="https://www.helperday.app/app/support/si">
+<link rel="alternate" hreflang="el" href="https://www.helperday.app/app/support/el">
+<link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/support">
+<style>
+  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
+  [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
+  html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  main { max-width: 792px; margin: 0 auto; }
+  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
+  header a { color: var(--cream); text-decoration: none; }
+  .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+  .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
+  .lang { max-width: 100%; }
+  .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+  .lang summary::-webkit-details-marker { display: none; }
+  .lang[open] .chev { transform: rotate(180deg); }
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+             display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
+  .lang li { margin: 0; }
+  .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
+  .lang li a[aria-current], .lang li a:hover, .lang li a:target { color: var(--cherry); font-weight: 800; }
+  h1 { margin: 8px 0 6px; font-size: 1.625rem; line-height: 1.25; text-wrap: balance; }
+  .docs { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .docs a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; border-bottom: 3px solid transparent; }
+  .docs a[aria-current] { border-color: var(--gold); }
+  main { padding: 12px 16px 56px; }
+  main a { color: var(--cherry); }
+  .date, .note { color: var(--muted); }
+  h2 { color: var(--cherry); margin: 1.75rem 0 .5rem; font-size: 1.25rem; line-height: 1.35; }
+  ul, ol { padding-inline-start: 1.5rem; }
+  li { margin: .4rem 0; }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+  .faq h2 { margin-top: 1.5rem; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
+  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card li { margin: 0; }
+  .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
+  .most .card a { font-weight: 600; }
+  .toc summary { font-weight: 700; cursor: pointer; list-style: none; }
+  .toc summary::-webkit-details-marker { display: none; }
+  .toc details[open] summary { color: var(--cherry); }
+  .toc details[open] .chev { transform: rotate(180deg); }
+  .toc small { color: var(--muted); font-size: 1em; font-weight: 500; }
+  .toc ul { list-style: none; margin: 0; padding: 0 0 10px; }
+  .toc li a { display: flex; align-items: center; min-height: 44px; padding: 7px 0; line-height: 1.4; text-decoration: none; }
+  .card svg { flex: none; }
+  [dir="rtl"] .next { transform: scaleX(-1); }
+  h3 { margin: 1.5rem 0 .25rem; font-size: 1.125rem; line-height: 1.35; scroll-margin-top: 12px; }
+  main h3 a { color: inherit; text-decoration: none; }
+  h3:target { color: var(--cherry); }
+  .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--cream); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .wide .wrap { max-width: 1060px; }
+  .wide main { max-width: 1092px; }
+  @media (min-width: 900px) {
+    .faq { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 40px; grid-template-areas: "toc intro" "toc most" "toc answers"; grid-template-rows: auto auto 1fr; }
+    .intro { grid-area: intro; } .most { grid-area: most; } .answers { grid-area: answers; } .toc { grid-area: toc; }
+    .toc > div { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding-bottom: 8px; }
+    .toc h2 { margin-top: 1rem; }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11pt; }
+    header { background: none; color: #000; padding: 0; }
+    .lang, .docs, .toc, .most, .up, .mail { display: none; }
+    .faq { display: block; }
+    .contact { background: none; padding: 0; }
+    .contact h2, .contact h3, main .contact a { color: #000; }
+    header a, main a, h2 { color: #000; }
+    h2 { break-after: avoid; }
+    li, p { orphans: 3; widows: 3; }
+  }
+</style>
+</head>
+<body class="wide">
+<header><div class="wrap">
+<div class="top">
+<a class="home" href="/"><bdi>Helper's Day</bdi></a>
+<details class="lang">
+<summary><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sr">Wika: </span>Filipino<svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul>
+<li><a id="en" href="../support/en" hreflang="en"><bdi lang="en" dir="ltr">English</bdi></a></li>
+<li><a id="es" href="../support/es" hreflang="es"><bdi lang="es" dir="ltr">Español</bdi></a></li>
+<li><a id="ar" href="../support/ar" hreflang="ar"><bdi lang="ar" dir="rtl">العربية</bdi></a></li>
+<li><a id="id" href="../support/id" hreflang="id"><bdi lang="id" dir="ltr">Bahasa Indonesia</bdi></a></li>
+<li><a id="ru" href="../support/ru" hreflang="ru"><bdi lang="ru" dir="ltr">Русский</bdi></a></li>
+<li><a id="fil" href="../support/fil" hreflang="fil" aria-current="true"><bdi lang="fil" dir="ltr">Filipino</bdi><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></a></li>
+<li><a id="uk" href="../support/uk" hreflang="uk"><bdi lang="uk" dir="ltr">Українська</bdi></a></li>
+<li><a id="ne" href="../support/ne" hreflang="ne"><bdi lang="ne" dir="ltr">नेपाली</bdi></a></li>
+<li><a id="si" href="../support/si" hreflang="si"><bdi lang="si" dir="ltr">සිංහල</bdi></a></li>
+<li><a id="el" href="../support/el" hreflang="el"><bdi lang="el" dir="ltr">Ελληνικά</bdi></a></li>
+</ul>
+</details>
+</div>
+<h1>Support</h1>
+<nav class="docs"><a href="../privacy/fil">Privacy</a><a href="../terms/fil">Terms</a><a href="../support/fil" aria-current="page">Support</a></nav>
+</div></header>
+<main>
+<div class="faq">
+<div class="intro"><p>Narito ang mga sagot sa mga madalas itanong tungkol sa Helper's Day. Wala rito ang tanong ninyo? Sumulat sa <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>, sasagot kami sa loob ng 2 araw ng trabaho.</p></div>
+<section class="most"><h2>Madalas itanong</h2>
+<ul class="card">
+<li><a href="#invite"><span>Paano ako mag-iimbita ng helper?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#link-broken"><span>Hindi bumubukas ang link ng imbitasyon</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#no-task"><span>Bakit hindi makita ng helper ko ang gawain?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#routine-missing"><span>Hindi lumabas ang regular na gawain</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#no-push"><span>Wala akong natatanggap na notification</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#forgot"><span>Nakalimutan ko ang password, o hindi dumarating ang code</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#android"><span>Android ang phone ng helper ko. Paano niya ito magagamit?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#delete-account"><span>Paano ko buburahin ang account ko?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+</ul></section>
+<nav class="toc" id="all" aria-label="Lahat ng tanong"><div><h2>Lahat ng tanong</h2>
+<div class="card">
+<details><summary><span>Tungkol sa app <small>8</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#what">Ano ang Helper's Day at para kanino ito?</a></li><li><a href="#price">Magkano ito? Magkakaroon ba ng subscription?</a></li><li><a href="#android">Android ang phone ng helper ko. Paano niya ito magagamit?</a></li><li><a href="#devices">Puwede ba itong gamitin sa computer o iPad?</a></li><li><a href="#alone">Magagamit ko ba ito kahit walang helper?</a></li><li><a href="#languages">Anong mga wika ang mayroon sa app?</a></li><li><a href="#age">Ilang taon dapat ang gagamit nito? Puwede ba akong magdagdag ng bata?</a></li><li><a href="#not-control">Binabantayan ba nito ang helper ko? Ginagamit ba nito ang lokasyon?</a></li></ul></details>
+<details><summary><span>Pagsisimula <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#start">Nagawa ko na ang bahay. Saan ako magsisimula?</a></li><li><a href="#helper-no-home">Helper ako. Saan ako gagawa ng account?</a></li><li><a href="#wrong-home">Nakagawa ako ng bagong bahay nang hindi sinasadya, pero iba ang kailangan ko</a></li><li><a href="#where-things">Hindi ko makita ang settings</a></li><li><a href="#change-language">Paano ko papalitan ang wika?</a></li><li><a href="#two-homes">Dalawang bahay ang pinagtatrabahuhan ko. Kailangan ko ba ng dalawang account?</a></li></ul></details>
+<details><summary><span>Team <small>11</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#invite">Paano ako mag-iimbita ng helper?</a></li><li><a href="#link-broken">Hindi bumubukas ang link ng imbitasyon</a></li><li><a href="#email-taken">Nakalagay na naka-register na ang email na ito</a></li><li><a href="#roles">Ano ang pagkakaiba ng mga papel?</a></li><li><a href="#change-role">Paano ko papalitan ang papel ng isang tao?</a></li><li><a href="#main-admin">Paano ko ipapasa ang pamamahala ng bahay sa ibang admin?</a></li><li><a href="#rename">Paano ko papalitan ang pangalan ng tao sa team?</a></li><li><a href="#remove-person">Hindi na rito nagtatrabaho ang helper. Paano ko siya aalisin sa team?</a></li><li><a href="#leave">Paano ako aalis sa team?</a></li><li><a href="#no-home">Nakalagay na hindi ako kasali sa anumang bahay</a></li><li><a href="#member-limits">Bakit hindi makapag-imbita ng tao o makapagbago ng routine ang miyembro?</a></li></ul></details>
+<details><summary><span>Mga gawain <small>10</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#add-task">Paano ko bibigyan ng gawain ang helper ko?</a></li><li><a href="#no-task">Bakit hindi makita ng helper ko ang gawain?</a></li><li><a href="#any-helper">Ano ang ibig sabihin ng gawain para sa kahit sinong helper?</a></li><li><a href="#done">Paano ko lalagyan ng check ang gawain? Paano kung nagkamali ako ng tap?</a></li><li><a href="#see-done">Paano ko makikita ang natapos ng helper ko?</a></li><li><a href="#helper-tasks">Puwede bang magdagdag ng gawain ang helper?</a></li><li><a href="#edit-delete">Paano ko babaguhin, ililipat o aalisin ang gawain?</a></li><li><a href="#important">Ano ang ibig sabihin ng ★, at bakit hindi ako makapagdagdag ng mahalagang gawain?</a></li><li><a href="#translate-task">Nasa ibang wika ang gawain. Paano ko ito isasalin?</a></li><li><a href="#past-days">Nasaan ang mga nakaraang araw? Bakit may hangganan ang mga araw?</a></li></ul></details>
+<details><summary><span>Mga routine <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#routine-add">Paano ko gagawing inuulit ang gawain?</a></li><li><a href="#routine-missing">Hindi lumabas ang regular na gawain</a></li><li><a href="#routine-change">Binago ko ang routine. Ano ang mangyayari sa mga susunod na araw?</a></li><li><a href="#checklist">Paano ko hahatiin sa mga item ang paglilinis?</a></li><li><a href="#pause-routine">Paano ko ihihinto muna ang gawain?</a></li><li><a href="#categories">Paano ako magdadagdag ng sarili kong kategorya?</a></li></ul></details>
+<details><summary><span>Pagkain <small>8</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#menu-how">Paano ginagawa ang menu?</a></li><li><a href="#menu-empty">Bakit walang ulam sa menu?</a></li><li><a href="#replace-dish">Ayaw ko ng ulam na ito ngayon. Paano ko ito papalitan?</a></li><li><a href="#servings">May darating na bisita o kaunti lang kami. Paano ko babaguhin ang serving?</a></li><li><a href="#twice">Paano magluto nang isang beses para sa dalawang kain?</a></li><li><a href="#recipe-add">Paano ako magdadagdag ng maraming recipe nang sabay-sabay?</a></li><li><a href="#recipe-amounts">Bakit iba ang dami sa recipe?</a></li><li><a href="#recipe-edit-helper">Puwede bang baguhin ng helper ang recipe?</a></li></ul></details>
+<details><summary><span>Pamimili <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#shop-how">Paano gumagana ang listahan ng bibilhin?</a></li><li><a href="#shop-menu-empty">Walang naidadagdag mula sa menu</a></li><li><a href="#shop-changed">Nagbago ang listahan habang nasa tindahan ako</a></li><li><a href="#shop-two">Dalawa kami sa tindahan. Madodoble ba ang bibilhin namin?</a></li><li><a href="#shop-offline">Walang signal sa tindahan</a></li></ul></details>
+<details><summary><span>Mga day off <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#dayoff-set">Paano ko ilalagay ang day off o bakasyon ng helper ko?</a></li><li><a href="#dayoff-tasks">Day off ng helper ko. Ano ang mangyayari sa mga gawain niya?</a></li><li><a href="#work-dayoff">Papasok ang helper ko sa day off o holiday</a></li><li><a href="#holidays">Paano ko pipiliin ang bansa para sa mga holiday?</a></li><li><a href="#history">Nasaan ang kasaysayan ng mga araw na may pasok at paano ko ito ida-download?</a></li><li><a href="#history-wrong">May maling araw sa kasaysayan</a></li></ul></details>
+<details><summary><span>Mga notification <small>4</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#no-push">Wala akong natatanggap na notification</a></li><li><a href="#push-browser">Magkakaroon ba ng notification sa browser at sa Android?</a></li><li><a href="#push-settings">Anong mga notification ang mayroon, at paano ko io-off ang ilan?</a></li><li><a href="#push-why-late">Bakit huli o sabay-sabay dumating ang mga notification?</a></li></ul></details>
+<details><summary><span>Pag-sign in <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#forgot">Nakalimutan ko ang password, o hindi dumarating ang code</a></li><li><a href="#apple-android">Nagsa-sign in ako gamit ang Apple o Google sa iPhone. Paano ako magsa-sign in sa Android o computer?</a></li><li><a href="#ways">Paano ko ikokonekta o ididiskonekta ang Apple, Google o password?</a></li><li><a href="#change-email">Paano ko papalitan ang email ko?</a></li><li><a href="#not-me">May natanggap akong email tungkol sa pagpalit ng address, pero hindi ko ito hiningi</a></li></ul></details>
+<details><summary><span>Data at pagbura <small>2</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#who-sees">Sino ang nakakakita ng data ko?</a></li><li><a href="#delete-account">Paano ko buburahin ang account ko?</a></li></ul></details>
+<details><summary><span>Mga AI app <small>1</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#ai">Paano ko ikokonekta ang Claude o ChatGPT, at ano ang makikita nito?</a></li></ul></details>
+<details><summary><span>May hindi gumagana <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#try-first">May hindi gumagana. Ano ang una kong susubukan?</a></li><li><a href="#not-saved">Nakalagay na offline ako o hindi na-save</a></li><li><a href="#signed-out">Bakit kailangan kong mag-sign in ulit?</a></li><li><a href="#update">Nakalagay na luma na ang bersyon ng app ko</a></li><li><a href="#all-gone">Nawala ang lahat: walang laman ang bahay, walang gawain</a></li></ul></details>
+<details><summary><span>Sumulat sa amin <small>1</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#contact">Walang sagot sa tanong ninyo? Paano kami makokontak?</a></li></ul></details>
+</div></div></nav>
+<div class="answers">
+<section><h2 id="about">Tungkol sa app</h2>
+<h3 id="what"><a href="#what">Ano ang Helper's Day at para kanino ito?</a></h3>
+<p>Gumagawa ang Helper's Day ng plano ng araw para sa bahay ninyo. Para ito sa namamahala sa bahay at sa mga helper nila: yaya, driver, lola.</p>
+<p>Halimbawa, makikita sa plano kung ano ang hapunan at sino ang maglilinis ng kusina. Ang admin ang nagdadagdag ng mga gawain. Nakikita ng helper ang mga gawain niya at nilalagyan ng check ang tapos na.</p>
+<h3 id="price"><a href="#price">Magkano ito? Magkakaroon ba ng subscription?</a></h3>
+<p>Libre ang app ngayon. Walang ads, walang subscription at walang binibili sa loob ng app. Kung magbago ang mga tuntunin, sasabihin namin sa app o sa page ng <a href="../terms/fil">Mga tuntunin</a>.</p>
+<h3 id="android"><a href="#android">Android ang phone ng helper ko. Paano niya ito magagamit?</a></h3>
+<p>Mabubuksan niya ang Helper's Day sa browser. Wala pa ang app sa Google Play.</p>
+<ol>
+<li>Buksan ang imbitasyon o ang <bdi><a href="https://www.helperday.app/app">www.helperday.app/app</a></bdi> sa Chrome.</li>
+<li>Mag-sign in gamit ang password o code na ipinadala sa email. Wala pang button ng Apple at Google sa browser.</li>
+<li>Para mabuksan ito mula sa home screen, i-tap ang inyong pangalan, tapos ang card na may pangalan ninyo → <strong>Idagdag sa home screen</strong>. Kung wala ito, hanapin ang ganito ring item sa menu ng Chrome.</li>
+</ol>
+<p>Buksan ang <strong>Notification</strong> (makikita rin pagka-tap sa inyong pangalan). Kung may <strong>I-on ang notification</strong>, i-tap ito: darating ang mga notification sa browser. Kung walang button, tingnan ang plano sa app.</p>
+<h3 id="devices"><a href="#devices">Puwede ba itong gamitin sa computer o iPad?</a></h3>
+<p>Oo. Buksan ang <bdi><a href="https://www.helperday.app/app">www.helperday.app/app</a></bdi> sa browser at mag-sign in sa parehong account. Nabubuksan din ang app sa iPad, pero kasinlaki ng sa iPhone. Sa browser, gumamit ng password o code sa email: wala pang button ng Apple at Google doon.</p>
+<h3 id="alone"><a href="#alone">Magagamit ko ba ito kahit walang helper?</a></h3>
+<p>Oo. Habang walang helper, ang nagdagdag ng regular na gawain sa <strong>Mga routine</strong> ang gagawa nito: nakalagay sa <strong>Sino ang gagawa</strong> ang <strong>Ako na ang bahala</strong>. Imbitahan ang asawa ninyo o ibang adult bilang admin o miyembro, at pareho ninyong makikita ang plano. Puwede ring magdagdag ang admin ng sarili niyang regular na gawain.</p>
+<p>May mga limitasyon pa sa ngayon. Hindi maibibigay ang isang-beses na gawain sa sarili, sa admin o sa miyembro. Kung walang helper, walang makakapaglagay ng check dito. Hindi rin darating ang plano ng araw, mga paalala at buod ng araw kung walang helper.</p>
+<p>Kung gusto ninyong magbigay ng isang-beses na gawain sa kapamilya, imbitahan siya sa papel na <strong>Helper</strong>. Pagkatapos nito, sa mga helper na lang din maibibigay ang mga bagong regular na gawain. Mananatili sa inyo ang mga nasa inyo na.</p>
+<h3 id="languages"><a href="#languages">Anong mga wika ang mayroon sa app?</a></h3>
+<p>10 wika: Filipino, English, Spanish, Indonesian, Greek, Ukrainian, Russian, Nepali, Sinhala at Arabic.</p>
+<p>May sariling wika ang bawat isa sa team: puwedeng Filipino ang sa inyo at Nepali ang sa helper ninyo. Nananatili sa orihinal na wika ang isinusulat ng mga tao. <a href="#translate-task">Paano isalin ang gawain</a></p>
+<h3 id="age"><a href="#age">Ilang taon dapat ang gagamit nito? Puwede ba akong magdagdag ng bata?</a></h3>
+<p>Puwedeng magkaroon ng account simula 16 na taong gulang. Kung teenager na 16 pataas, imbitahan siya sa papel na <strong>Helper</strong>. Kung mas bata pa, hindi kailangan ng account: sa <strong>Mga routine</strong>, magdagdag ng gawain para sa isang adult at bigyan ito ng malinaw na pangalan, gaya ng “Si Pedro ang magtatapon ng basura”. Ang adult ang maglalagay ng check.</p>
+<h3 id="not-control"><a href="#not-control">Binabantayan ba nito ang helper ko? Ginagamit ba nito ang lokasyon?</a></h3>
+<p>Hindi. Hindi alam ng app kung nasaan ang tao, o kung kailan siya dumating at umalis. Wala itong camera at hindi nito nakikita ang contacts.</p>
+<p>Nakikita ng mga admin at miyembro ang plano, ang mga may check na, at ang napagkasunduang araw na may pasok. Nakikita ng helper ang sarili niyang mga gawain at mga araw na may pasok. Hindi nakakatanggap ang mga admin at miyembro ng notification sa bawat karaniwang gawain.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Bumalik sa lahat ng tanong</a></p></section>
+<section><h2 id="getting-started">Pagsisimula</h2>
+<h3 id="start"><a href="#start">Nagawa ko na ang bahay. Saan ako magsisimula?</a></h3>
+<p>Magsimula sa dalawa o tatlong gawain. Maidadagdag ninyo ang iba sa ibang araw.</p>
+<ol>
+<li>Buksan ang <strong>Settings</strong> → <strong>Team ng bahay</strong> at imbitahan ang helper. Mapipili ninyo siya sa mga gawain kapag tinanggap na niya ang imbitasyon.</li>
+<li>Buksan ang <strong>Settings</strong> → <strong>Mga recipe</strong> at magdagdag ng ilang recipe. Pumili ng <strong>Uri ng ulam</strong> sa bawat isa.</li>
+<li>Buksan ang <strong>Settings</strong> → <strong>Mga routine</strong> at magdagdag ng mga gawaing inuulit. Halimbawa, tanghalian araw-araw at paglilinis tuwing Martes.</li>
+<li>Sa tab na <strong>Bahay</strong>, i-tap ang + at bigyan ang helper ng unang gawain.</li>
+</ol>
+<p>Nagdagdag ba kayo ng regular na gawain bago sumali ang helper? Nasa inyo ang mga iyon. Buksan sa <strong>Mga routine</strong> at palitan kung sino ang gagawa.</p>
+<h3 id="helper-no-home"><a href="#helper-no-home">Helper ako. Saan ako gagawa ng account?</a></h3>
+<p>Kailangan ninyo ng link mula sa admin. Hindi ninyo kailangang gumawa ng bahay.</p>
+<ol>
+<li>Humingi sa admin ng link o QR code.</li>
+<li>Sa iPhone, i-install muna ang Helper's Day mula sa App Store para doon magbukas ang link.</li>
+<li>Buksan ang link. Sa <strong>Bago ako rito</strong>, ilagay ang inyong pangalan, email at password, at i-tap ang <strong>Sumali</strong>.</li>
+<li>Kung may account na kayo, piliin ang <strong>May account na ako</strong>, ilagay ang email at password, at i-tap ang <strong>Mag-sign in at sumali</strong>.</li>
+</ol>
+<p>Nakagawa na ng bahay nang hindi sinasadya? Tingnan ang <a href="#wrong-home">sagot na ito</a>.</p>
+<h3 id="wrong-home"><a href="#wrong-home">Nakagawa ako ng bagong bahay nang hindi sinasadya, pero iba ang kailangan ko</a></h3>
+<p>Ayos lang iyon. Magagamit pa rin ninyo ang account na ito.</p>
+<ol>
+<li>Huwag mag-log out at buksan ang link ng imbitasyon.</li>
+<li>Tanggapin ang imbitasyon. Madadagdag ang bahay sa account ninyo.</li>
+<li>Para lumipat ng bahay, buksan ang <strong>Settings</strong> → <strong>Mga bahay ko</strong>. Kung helper kayo: i-tap ang inyong pangalan → <strong>Mga bahay ko</strong>.</li>
+</ol>
+<p>Walang problema kahit may sobrang bahay. Hindi pa puwedeng ang bahay lang na iyon ang burahin: mabubura ito kasama ng account.</p>
+<h3 id="where-things"><a href="#where-things">Hindi ko makita ang settings</a></h3>
+<p>Kung helper kayo, may tatlo kayong tab: <strong>Ngayon</strong>, <strong>Mga recipe</strong> at <strong>Pamimili</strong>. Para makita ang wika, notification at account, i-tap ang inyong pangalan sa screen na <strong>Ngayon</strong>.</p>
+<p>Kung miyembro kayo, may tab kayong <strong>Settings</strong>, pero admin lang ang nakakakita ng <strong>Team ng bahay</strong> at <strong>Mga koneksiyon</strong>. Admin lang din ang nakakapagbago ng mga routine, kategorya at bilang ng mahahalagang gawain. Kung kailangan ninyo ng higit pa, pakiusapan ang admin na <a href="#change-role">palitan ang inyong papel</a>.</p>
+<h3 id="change-language"><a href="#change-language">Paano ko papalitan ang wika?</a></h3>
+<p>Sa screen ng pag-sign in at sa imbitasyon, gamitin ang button ng wika sa sulok. Kung naka-sign in na kayo:</p>
+<ul>
+<li>Mga admin at miyembro: <strong>Settings</strong> → <strong>Wika</strong>.</li>
+<li>Mga helper: i-tap ang inyong pangalan sa screen na <strong>Ngayon</strong> → <strong>Wika</strong>.</li>
+</ul>
+<p>Sa inyo lang ito magbabago. Sa wikang iyon din darating ang mga email at notification. Sa phone, pagkapili ng Arabic, isara ang app at buksan ulit.</p>
+<h3 id="two-homes"><a href="#two-homes">Dalawang bahay ang pinagtatrabahuhan ko. Kailangan ko ba ng dalawang account?</a></h3>
+<p>Hindi, sapat na ang isa. Humingi ng link sa admin ng pangalawang bahay at buksan ito habang naka-sign in kayo. Para lumipat ng bahay, i-tap ang inyong pangalan → <strong>Mga bahay ko</strong>.</p>
+<p>Hindi nagkakahalo ang mga gawain ng magkaibang bahay. Hiwalay ang settings ng notification sa bawat bahay.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Bumalik sa lahat ng tanong</a></p></section>
+<section><h2 id="team">Team</h2>
+<h3 id="invite"><a href="#invite">Paano ako mag-iimbita ng helper?</a></h3>
+<p>Magpadala ng link o magpakita ng QR code. Admin ang gumagawa nito.</p>
+<ol>
+<li>Buksan ang <strong>Settings</strong> → <strong>Team ng bahay</strong> at i-tap ang + (<strong>Idagdag sa team</strong>).</li>
+<li>Ilagay ang pangalan, pumili ng papel at i-tap ang <strong>Gumawa ng link</strong>.</li>
+<li>Sa <strong>Wika ng imbitasyon</strong>, piliin ang wikang nababasa ng helper.</li>
+<li>I-tap ang <strong>Ipadala ang link</strong> o <strong>Ipakita ang QR code</strong>.</li>
+</ol>
+<p>Gumagana ang link nang 7 araw at para sa isang tao lang. Dapat ay hindi bababa sa 16 na taong gulang ang helper.</p>
+<h3 id="link-broken"><a href="#link-broken">Hindi bumubukas ang link ng imbitasyon</a></h3>
+<p>Tingnan ang sinasabi ng screen.</p>
+<ul>
+<li>Nagamit na ang imbitasyon: may sumali na gamit ang link na ito. Kung kayo iyon, buksan ang app at mag-sign in. Kung hindi, humingi ng bagong link.</li>
+<li>Expired na ito: gumagana ang link nang 7 araw. Kailangan ninyo ng bago.</li>
+<li>Hindi na ito gumagana: binura ito, o wala na sa team ang gumawa nito. Kailangan ninyo ng bagong link.</li>
+<li>Walang ganitong imbitasyon: kulang ang link. Hingin itong muli.</li>
+<li>Para ito sa ibang email: mag-sign in gamit ang email na nasa screen, o humingi ng bagong link.</li>
+</ul>
+<p>Hindi pa rin ayos? Kopyahin ang link at buksan sa Safari o Chrome.</p>
+<p>Kung admin kayo: habang gumagana ang link, nasa <strong>Settings</strong> → <strong>Team ng bahay</strong> → <strong>Hinihintay</strong> ito. I-tap ang pangalan at ipadala ulit ang link. Kung wala roon ang pangalan, gumawa ng bagong link.</p>
+<h3 id="email-taken"><a href="#email-taken">Nakalagay na naka-register na ang email na ito</a></h3>
+<p>May account na sa email na ito. Hindi na kailangan ng pangalawa.</p>
+<ol>
+<li>Sa imbitasyon, piliin ang <strong>May account na ako</strong>.</li>
+<li>Ilagay ang password ng account na iyon.</li>
+<li>Hindi na maalala? I-tap ang <strong>Nakalimutan ang password?</strong> o <strong>Kumuha ng code sa email</strong>.</li>
+</ol>
+<p>Makikita rin ninyo ito kapag gumagawa ng bagong bahay. I-tap ang <strong>Mag-sign in gamit ang email na ito →</strong>. Hindi pa puwedeng gumawa ng pangalawang bahay gamit ang parehong email.</p>
+<p>Hindi pa rin ayos? Tingnan kung may maling letra sa email.</p>
+<h3 id="roles"><a href="#roles">Ano ang pagkakaiba ng mga papel?</a></h3>
+<p>May apat na papel sa isang bahay.</p>
+<ul>
+<li><strong>Pangunahing admin</strong>: isa lang sa bawat bahay. Nagagawa niya ang lahat ng nagagawa ng admin, at puwede rin niyang ipasa ang pamamahala ng bahay sa ibang admin o burahin ang bahay kasama ng account niya.</li>
+<li><strong>Admin</strong>: namamahala sa bahay. Nagdadagdag ng gawain, nagbabago ng mga routine at recipe, nag-iimbita at nag-aalis ng tao, naglalagay ng day off.</li>
+<li><strong>Miyembro</strong>: nakikita ang plano ng lahat ng helper, nagdadagdag at nagbabago ng gawain, nagpapalit ng ulam, nagbabago ng recipe. Hindi niya mababago ang team, mga routine at day off.</li>
+<li><strong>Helper</strong>: nakikita ang mga gawain niya at ang para sa lahat. Nilalagyan ng check ang tapos na, nagbabago ng recipe, gumagamit ng listahan ng bibilhin.</li>
+</ul>
+<h3 id="change-role"><a href="#change-role">Paano ko papalitan ang papel ng isang tao?</a></h3>
+<p>Admin ang gumagawa nito.</p>
+<ol>
+<li>Buksan ang <strong>Settings</strong> → <strong>Team ng bahay</strong> at i-tap ang tao.</li>
+<li>I-tap ang <strong>Palitan ang papel</strong>, pumili ng papel at i-tap ang <strong>I-save</strong>.</li>
+</ol>
+<p>Hindi ninyo mapapalitan ang sarili ninyong papel sa ganitong paraan. Ang papel ng pangunahing admin ay puwede lang <a href="#main-admin">ipasa sa iba</a>.</p>
+<h3 id="main-admin"><a href="#main-admin">Paano ko ipapasa ang pamamahala ng bahay sa ibang admin?</a></h3>
+<p>Pangunahing admin lang ang puwedeng gumawa nito.</p>
+<ol>
+<li>Kung hindi pa admin ang tao, <a href="#change-role">palitan muna ang papel niya</a>.</li>
+<li>Buksan ang <strong>Settings</strong> → <strong>Team ng bahay</strong> at i-tap ang taong ito.</li>
+<li>I-tap ang <strong>Gawing pangunahing admin</strong> at kumpirmahing kayo ito.</li>
+</ol>
+<p>Mananatili kayong admin. Ang bagong pangunahing admin lang ang makakapagbalik ng papel sa inyo.</p>
+<h3 id="rename"><a href="#rename">Paano ko papalitan ang pangalan ng tao sa team?</a></h3>
+<p>Bawat isa ang nagpapalit ng sarili niyang pangalan: i-tap ang card na may pangalan ninyo sa <strong>Settings</strong> at bubukas ang <strong>Profile</strong>. Kung helper kayo: sa screen na <strong>Ngayon</strong>, i-tap ang inyong pangalan, tapos ang card na may pangalan ninyo.</p>
+<p>Hangga't hindi pa tinatanggap ang imbitasyon, mapapalitan ng admin ang pangalang nakalagay rito: <strong>Settings</strong> → <strong>Team ng bahay</strong> → <strong>Hinihintay</strong> → <strong>Palitan ang pangalan o papel</strong>.</p>
+<h3 id="remove-person"><a href="#remove-person">Hindi na rito nagtatrabaho ang helper. Paano ko siya aalisin sa team?</a></h3>
+<p>Admin ang gumagawa nito.</p>
+<ol>
+<li>Buksan ang <strong>Settings</strong> → <strong>Team ng bahay</strong> at i-tap ang tao.</li>
+<li>I-tap ang <strong>Alisin sa team</strong>.</li>
+</ol>
+<p>Hindi na niya agad makikita ang bahay ninyo, pero mananatili ang account niya. Mananatili sa inyo ang mga natapos na gawain at ang kasaysayan ng mga araw.</p>
+<p>Mapupunta ang mga regular na gawain sa nagdagdag ng mga ito. Kung wala na siya sa team, mapupunta ang mga ito sa pangunahing admin. Mawawalan ng pangalan ang mga isang-beses na gawain, at makikita ito ng ibang helper. Kung wala nang natitirang helper, burahin ang mga gawaing ito: wala nang makakapaglagay ng check.</p>
+<h3 id="leave"><a href="#leave">Paano ako aalis sa team?</a></h3>
+<p>Buksan ang <strong>Settings</strong> → <strong>Umalis sa team</strong>. Kung helper kayo: i-tap ang inyong pangalan → <strong>Umalis sa team</strong>.</p>
+<p>Mananatili ang account ninyo at ang iba ninyong bahay. Para makabalik, humingi ng bagong link sa admin.</p>
+<p>Kung pangunahing admin kayo, kailangan munang <a href="#main-admin">ipasa ang pamamahala ng bahay</a>.</p>
+<h3 id="no-home"><a href="#no-home">Nakalagay na hindi ako kasali sa anumang bahay</a></h3>
+<p>Umalis kayo sa team, inalis kayo ng admin, o binura ang bahay. Nandiyan pa rin ang account ninyo.</p>
+<ol>
+<li>Humingi ng bagong link sa admin. Hindi na gagana ang luma.</li>
+<li>Buksan ito at mag-sign in gamit ang parehong email.</li>
+</ol>
+<p>Hindi ninyo kailangan ng bagong account.</p>
+<p>Hindi pa rin ayos? Baka ibang email ang ginamit ninyo. Subukan ang iba o <a href="#contact">sumulat sa amin</a>.</p>
+<h3 id="member-limits"><a href="#member-limits">Bakit hindi makapag-imbita ng tao o makapagbago ng routine ang miyembro?</a></h3>
+<p>Admin lang ang puwedeng gumawa nito. Ang miyembro ay nagdadagdag at nagbabago ng gawain para sa lahat ng helper, nagpapalit ng ulam, at nagpapasya kung sino ang gagawa ng mga gawain kapag day off. Para makapag-imbita ng tao at makapagbago ng routine, pakiusapan ang admin na <a href="#change-role">palitan ang inyong papel</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Bumalik sa lahat ng tanong</a></p></section>
+<section><h2 id="tasks">Mga gawain</h2>
+<h3 id="add-task"><a href="#add-task">Paano ko bibigyan ng gawain ang helper ko?</a></h3>
+<p>Admin o miyembro ang gumagawa nito.</p>
+<ol>
+<li>Sa tab na <strong>Bahay</strong>, i-tap ang +.</li>
+<li>Sa <strong>Para kanino</strong>, pumili ng helper o <strong>Kahit sinong helper</strong>.</li>
+<li>Isulat kung ano ang gagawin.</li>
+<li>Piliin ang oras: <strong>Eksaktong oras</strong>, <strong>Mula–hanggang</strong> o <strong>Anumang oras</strong>.</li>
+<li>Piliin ang araw at i-tap ang <strong>Tapos na</strong>.</li>
+</ol>
+<p>Mahigit isang linggo pa ba ang araw? Buksan muna ito sa hanay ng mga araw, tapos i-tap ang +.</p>
+<h3 id="no-task"><a href="#no-task">Bakit hindi makita ng helper ko ang gawain?</a></h3>
+<p>Suriin nang sunod-sunod.</p>
+<ol>
+<li>Tamang araw ba ang nakabukas?</li>
+<li>Para kanino ang gawain? Ang nakikita lang ng helper ay ang sarili niyang mga gawain at ang para sa <strong>Kahit sinong helper</strong>.</li>
+<li>Tamang bahay ba ang nakabukas? Kung marami siyang bahay, i-tap ng helper ang pangalan niya → <strong>Mga bahay ko</strong>.</li>
+<li>Day off ba ng helper o holiday? Sa araw na iyon, ang mga gawain niya ay <a href="#dayoff-tasks">nasa nagdagdag ng mga ito</a>, at hindi niya nakikita ang mga para sa lahat. Tingnan din ang <a href="#holidays">bansa para sa mga holiday</a>: kadalasan, Cyprus ito kapag bago ang helper.</li>
+<li>May internet ba? Sa app, hilahin pababa ang screen. Sa browser, i-reload ang page.</li>
+</ol>
+<p>Hindi pa rin ayos? <a href="#contact">Sumulat sa amin</a> at ilagay ang pangalan ng gawain at ang araw.</p>
+<h3 id="any-helper"><a href="#any-helper">Ano ang ibig sabihin ng gawain para sa kahit sinong helper?</a></h3>
+<p>Nakikita ito ng lahat ng helper na may pasok sa araw na iyon. Kahit sino ay puwedeng gumawa nito. Kapag nilagyan ito ng check ng isa, tapos na ito para sa lahat.</p>
+<p>Puwede pa ring makatanggap ng notification tungkol dito ang mga naka-day off. Kung mahalaga kung sino ang gagawa, pumili ng pangalan sa halip na <strong>Kahit sinong helper</strong>.</p>
+<h3 id="done"><a href="#done">Paano ko lalagyan ng check ang gawain? Paano kung nagkamali ako ng tap?</a></h3>
+<p>I-tap ang bilog sa tabi ng gawain. O buksan ito at i-tap ang <strong>Tapos na</strong>.</p>
+<p>Nagkamali ng tap? I-tap agad ang <strong>Ibalik</strong>. Kung mamaya na ninyo napansin, buksan ang gawain at i-tap ang <strong>Markahang hindi pa tapos</strong>.</p>
+<p>Nilalagyan ng check ng helper ang sarili niyang mga gawain at ang para sa lahat. Nilalagyan ng check ng mga admin at miyembro ang mga gawain lang na nasa kanila, para sa ngayon at sa mga nakaraang araw.</p>
+<h3 id="see-done"><a href="#see-done">Paano ko makikita ang natapos ng helper ko?</a></h3>
+<p>Sa tab na <strong>Bahay</strong>, i-tap ang pangalan sa itaas at piliin ang helper. Makikita ninyo kung aling gawain ang tapos na. Kung may mga item ang gawain, buksan ito para makita kung ilan ang tapos, halimbawa 2 sa 4.</p>
+<p>Kung naka-on ang mga notification, darating sa gabi ang <strong>Buod ng araw</strong>. Sasabihin din namin agad kapag nilagyan na ng check ang mahalagang gawain ★.</p>
+<h3 id="helper-tasks"><a href="#helper-tasks">Puwede bang magdagdag ng gawain ang helper?</a></h3>
+<p>Hindi pa. Mga admin at miyembro ang nagdadagdag ng gawain. Puwedeng magdagdag ang helper sa <strong>Pamimili</strong> at magbago ng recipe.</p>
+<h3 id="edit-delete"><a href="#edit-delete">Paano ko babaguhin, ililipat o aalisin ang gawain?</a></h3>
+<p>Buksan ang gawain. Magagawa ito ng mga admin at miyembro.</p>
+<ul>
+<li>Para baguhin ito o ilipat sa ibang araw, i-tap ang <strong>Baguhin</strong>. Magagawa ito hangga't hindi pa tapos ang gawain.</li>
+<li>Para alisin ang isang-beses na gawain, i-tap ang <strong>Burahin</strong>. Hindi na ito maibabalik.</li>
+<li>Para alisin ang regular na gawain sa isang araw, i-tap ang <strong>Alisin sa araw na ito</strong>.</li>
+<li>Para tuluyang alisin ang regular na gawain, burahin ito sa <strong>Settings</strong> → <strong>Mga routine</strong>. Admin lang ang makakagawa nito.</li>
+</ul>
+<p>Hindi maililipat sa ibang araw ang pagkain at mga regular na gawain. Kung day off ng helper, tingnan ang <a href="#dayoff-tasks">sagot na ito</a>.</p>
+<h3 id="important"><a href="#important">Ano ang ibig sabihin ng ★, at bakit hindi ako makapagdagdag ng mahalagang gawain?</a></h3>
+<p>Ang bituin ★ ay para sa mahalagang gawain, ang dapat unahin. Kadalasan, makakapagdagdag ng 3 mahahalagang gawain bawat araw para sa isang helper. Kung nandiyan na ang mga iyon, hindi mapipili ang <strong>Mahalaga</strong>.</p>
+<p>Gawing karaniwan ang isa sa mga ito. O pakiusapan ang admin na baguhin ang bilang, mula 1 hanggang 10: <strong>Settings</strong> → <strong>Mga kategorya at mahahalagang gawain</strong>.</p>
+<h3 id="translate-task"><a href="#translate-task">Nasa ibang wika ang gawain. Paano ko ito isasalin?</a></h3>
+<p>Buksan ang gawain at i-tap ang <strong>Isalin</strong>. Kadalasan, bubukas ang Google Translate na may teksto na. Ganoon talaga ito. Kung walang button, hindi nakilala ng app ang wika, nangyayari ito sa maiikling gawain. Kopyahin ang teksto sa kahit anong translator.</p>
+<p>Hindi namin isinasalin ang mga pangalan ng gawain at recipe. Wala pang button ng pagsasalin sa mga recipe, pamimili at tala: kopyahin ang teksto at buksan sa kahit anong translator.</p>
+<h3 id="past-days"><a href="#past-days">Nasaan ang mga nakaraang araw? Bakit may hangganan ang mga araw?</a></h3>
+<p>Makakabalik kayo nang 3 buwan at makakatingin nang 3 buwan pasulong. Hindi mabubuksan sa app ang mas lumang gawain.</p>
+<p>Mas matagal na naka-save ang mga araw na may pasok ng mga helper. Nasa <a href="#history">kasaysayan ng mga araw</a> ang mga ito. Hindi na puwedeng magdagdag ng bagong gawain sa araw na lumipas na.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Bumalik sa lahat ng tanong</a></p></section>
+<section><h2 id="routines">Mga routine</h2>
+<h3 id="routine-add"><a href="#routine-add">Paano ko gagawing inuulit ang gawain?</a></h3>
+<p>Idagdag ito sa inyong mga routine. Admin ang gumagawa nito.</p>
+<ol>
+<li>Buksan ang <strong>Settings</strong> → <strong>Mga routine</strong> at i-tap ang +.</li>
+<li>Piliin ang uri, halimbawa <strong>Paglilinis</strong>, at isulat kung ano ang gagawin.</li>
+<li>Piliin ang <strong>Sa piling araw</strong> o <strong>Tuwing N araw</strong>. Halimbawa, ang 3 ay ngayong araw at pagkatapos ay tuwing ikatlong araw.</li>
+<li>Piliin ang oras.</li>
+<li>Sa <strong>Sino ang gagawa</strong>, pumili ng helper at i-tap ang <strong>Tapos na</strong>. Kung pagkain, pumili rin ng uri ng ulam.</li>
+</ol>
+<p>May isa pang paraan: i-tap ang <strong>Gawing regular na gawain</strong> sa bagong gawain. Laging para sa isang tao ang regular na gawain, hindi para sa kahit sinong helper. Hindi pa puwedeng ulitin ang gawain nang isang beses sa isang buwan.</p>
+<h3 id="routine-missing"><a href="#routine-missing">Hindi lumabas ang regular na gawain</a></h3>
+<p>Admin ang susuri nito. Buksan ang gawain sa <strong>Settings</strong> → <strong>Mga routine</strong> at tingnan nang sunod-sunod.</p>
+<ol>
+<li>Tamang araw ng linggo ba ang napili?</li>
+<li>Dumating na ba ang petsa sa <strong>Simula sa</strong>?</li>
+<li>Naka-on ba ang <strong>Aktibo</strong>?</li>
+<li>Day off ba ng helper o holiday? Kung oo, ang gawain ay <a href="#dayoff-tasks">nasa nagdagdag nito</a>. Tingnan din ang <a href="#holidays">bansa para sa mga holiday</a>.</li>
+<li>Inalis ba ito sa araw na ito?</li>
+<li>Tamang tao ba ang napili sa tab na <strong>Bahay</strong>? I-tap ang pangalan sa itaas.</li>
+</ol>
+<p>Hindi idinadagdag ang gawain sa mga araw na lumipas na.</p>
+<p>Hindi pa rin ayos? <a href="#contact">Sumulat sa amin</a> at ilagay ang pangalan ng gawain at ang araw.</p>
+<h3 id="routine-change"><a href="#routine-change">Binago ko ang routine. Ano ang mangyayari sa mga susunod na araw?</a></h3>
+<p>Magbabago ang mga gawain ngayon at sa mga susunod na araw. Hindi magbabago ang mga natapos na. Hindi rin magbabago ang mga araw na pinalitan ninyo ang ulam o nagluluto kayo para sa dalawang kain.</p>
+<p>Puwedeng maiba ang ulam sa mga susunod na araw. Babalik sa dati ang serving, oras at komentong binago ninyo para sa isang araw lang. Tingnan ang mga araw na iyon.</p>
+<p>Isang araw lang ba ang babaguhin? Buksan ang gawain sa araw na iyon at huwag galawin ang routine.</p>
+<h3 id="checklist"><a href="#checklist">Paano ko hahatiin sa mga item ang paglilinis?</a></h3>
+<p>Admin ang gumagawa nito. Sa <strong>Mga routine</strong>, buksan ang gawaing nasa uring <strong>Paglilinis</strong> o <strong>Iba pa</strong> at magdagdag ng mga item sa <strong>Ano ang kasama (opsyonal)</strong>: halimbawa, kalan, lababo, sahig. Puwedeng magdagdag ng hanggang 15.</p>
+<p>Bubuksan ng helper ang gawain at lalagyan ng check ang bawat item. Makikita ninyo kung ilan ang tapos, halimbawa 2 sa 4. Wala pang mga item sa ibang uri at sa mga isang-beses na gawain.</p>
+<h3 id="pause-routine"><a href="#pause-routine">Paano ko ihihinto muna ang gawain?</a></h3>
+<p>Buksan ito sa <strong>Settings</strong> → <strong>Mga routine</strong> at i-off ang <strong>Aktibo</strong>. Mawawala ang gawain simula ngayong araw, at mananatili ang mga natapos na. I-on ulit kapag kailangan na. Admin ang gumagawa nito.</p>
+<h3 id="categories"><a href="#categories">Paano ako magdadagdag ng sarili kong kategorya?</a></h3>
+<p>Buksan ang <strong>Settings</strong> → <strong>Mga kategorya at mahahalagang gawain</strong> → <strong>Idagdag ang kategorya</strong>. Pumili ng icon, kulay at prayoridad. Admin ang gumagawa nito.</p>
+<p>Hindi pa mapapalitan ang pangalan ng kategorya at hindi pa ito mabubura, kaya tingnang mabuti ang pangalan.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Bumalik sa lahat ng tanong</a></p></section>
+<section><h2 id="food">Pagkain</h2>
+<h3 id="menu-how"><a href="#menu-how">Paano ginagawa ang menu?</a></h3>
+<p>Mula sa mga recipe ninyo. Para sa bawat araw, pinipili namin ang isa na matagal nang hindi naluluto.</p>
+<ol>
+<li>Sa recipe, pumili ng <strong>Uri ng ulam</strong>, halimbawa sabaw, at i-on ang <strong>Isama sa menu</strong>.</li>
+<li>Sa <strong>Mga routine</strong>, magdagdag ng kain, halimbawa tanghalian, at piliin ang parehong uri.</li>
+</ol>
+<p>Mula ngayon, may isa sa mga sabaw ninyo sa bawat tanghalian. Kayo ang gumagawa ng mga uri. Kung isa lang ang recipe sa isang uri, iyon ang lalabas lagi.</p>
+<h3 id="menu-empty"><a href="#menu-empty">Bakit walang ulam sa menu?</a></h3>
+<p>Suriin nang sunod-sunod.</p>
+<ol>
+<li>May kain ba para sa araw na ito sa <strong>Mga routine</strong>?</li>
+<li>May <strong>Uri ng ulam</strong> ba ang recipe, at pareho ba ito sa nasa routine?</li>
+<li>Naka-on ba ang <strong>Isama sa menu</strong> sa recipe?</li>
+<li>Bago ba ang recipe? Hindi ito kusang papasok sa susunod na 7 araw. Kung admin kayo: buksan ang kain sa <strong>Mga routine</strong> at i-tap ang <strong>Tapos na</strong>. Pipiliin ulit ang mga ulam ng kain na ito sa mga araw na iyon at puwedeng magbago.</li>
+</ol>
+<p>Hindi pa rin ayos? <a href="#contact">Sumulat sa amin</a> at ilagay ang araw at ang ulam.</p>
+<h3 id="replace-dish"><a href="#replace-dish">Ayaw ko ng ulam na ito ngayon. Paano ko ito papalitan?</a></h3>
+<p>Buksan ang kain at i-tap ang <strong>Palitan</strong> sa tabi ng ulam. Magagawa ito ng mga admin at miyembro.</p>
+<p>Ang araw na ito lang ang magbabago. Ia-update namin ang listahan ng bibilhin mula sa menu. Nagbago ang isip? I-tap ang <strong>Ibalik</strong>. Hindi pa puwedeng magdagdag o mag-alis ng ulam para sa isang araw lang, sa <strong>Mga routine</strong> lang.</p>
+<h3 id="servings"><a href="#servings">May darating na bisita o kaunti lang kami. Paano ko babaguhin ang serving?</a></h3>
+<p>Buksan ang kain, i-tap ang bilang ng serving at baguhin ito. Aayusin namin ang dami sa recipe at sa listahan ng bibilhin. Ang araw na ito lang ang magbabago, at ibabalik ng <strong>Gaya ng dati</strong> ang karaniwang bilang. Magagawa ito ng mga admin at miyembro.</p>
+<p>Admin ang nagbabago ng karaniwang bilang sa <strong>Mga routine</strong>.</p>
+<h3 id="twice"><a href="#twice">Paano magluto nang isang beses para sa dalawang kain?</a></h3>
+<p>Buksan ang kain at i-tap ang <strong>Magluto rin para sa ibang araw</strong>. Piliin ang ulam at ang kain na paglalaanan nito, sa loob ng susunod na 7 araw. Magagawa ito ng mga admin at miyembro.</p>
+<p>Kung kinabukasan pagkatapos magluto ang pangalawang kain, sa ref itatabi ang ulam. Kung mas matagal pa, sa freezer. Sa araw bago nito, 20:00, makikita ninyo ang gawaing <strong>Ilabas sa freezer</strong>. Nasa listahan ng bibilhin para sa unang araw ang mga kailangan para sa dalawang kain.</p>
+<h3 id="recipe-add"><a href="#recipe-add">Paano ako magdadagdag ng maraming recipe nang sabay-sabay?</a></h3>
+<p>I-upload ang mga ito bilang file. Admin ang gumagawa nito.</p>
+<ol>
+<li>Buksan ang <strong>Settings</strong> → <strong>Mga recipe</strong>, i-tap ang + → <strong>Mag-upload ng spreadsheet</strong>.</li>
+<li>I-tap ang <strong>I-download ang template</strong> at punan ito.</li>
+<li>I-save ang file bilang CSV. Hindi gagana ang Excel file (.xlsx).</li>
+<li>I-tap ang <strong>Pumili ng file</strong>. Hanggang 50 recipe ang puwedeng i-upload sa isang beses.</li>
+</ol>
+<p>Kailangan ng bawat recipe ng pangalan, uri ng ulam at mga sangkap. Kung may mali sa isang row, ipapakita namin ang numero nito. Lalaktawan namin ang recipe na may pangalang mayroon na kayo. Mababawi ito sa loob ng isang araw: i-tap agad ang <strong>I-undo ang pag-upload</strong> o ang <strong>Ibalik</strong> sa <strong>Mga recipe</strong>.</p>
+<h3 id="recipe-amounts"><a href="#recipe-amounts">Bakit iba ang dami sa recipe?</a></h3>
+<p>Nakasulat ang recipe para sa 1 serving. Kung binuksan ninyo ito mula sa gawain, mina-multiply namin sa bilang ng serving sa araw na iyon. Kung binuksan mula sa <strong>Mga recipe</strong>, para ito sa 1 serving.</p>
+<p>Mali ba ang dami? Buksan ang recipe → <strong>Baguhin ang recipe</strong>. Hindi nagbabago ang mga oras, mga ratio gaya ng 1:2 at mga bilang na isinulat sa salita.</p>
+<h3 id="recipe-edit-helper"><a href="#recipe-edit-helper">Puwede bang baguhin ng helper ang recipe?</a></h3>
+<p>Oo. Mababago ng helper ang pangalan, mga sangkap at paraan ng pagluluto. Makikita kung sino ang nagbago ng recipe at kailan. Hindi na maibabalik ang lumang bersyon.</p>
+<p>Admin lang ang makakapagdagdag at makakapagbura ng recipe, makakapili ng uri ng ulam at makakapagsama ng recipe sa menu. Hindi pa puwedeng maglagay ng litrato, pero puwede ang link ng video o page.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Bumalik sa lahat ng tanong</a></p></section>
+<section><h2 id="shopping">Pamimili</h2>
+<h3 id="shop-how"><a href="#shop-how">Paano gumagana ang listahan ng bibilhin?</a></h3>
+<p>Iisa ang listahan ng bahay ninyo. Nakikita ito ng lahat at puwede nilang baguhin.</p>
+<ol>
+<li>I-tap ang + para magdagdag ng bibilhin.</li>
+<li>I-tap ang <strong>Kunin mula sa menu</strong> para idagdag ang mga kailangan para sa 1 hanggang 7 araw.</li>
+<li>Sa tindahan, lagyan ng check ang nasa cart na.</li>
+<li>Sa dulo, i-tap ang <strong>Tapusin ang pamimili</strong>.</li>
+</ol>
+<p>Mananatili sa listahan ang hindi nabili. Para burahin ang isang linya, i-swipe ito. Sa computer, itapat dito ang mouse at i-click ang icon ng basurahan. Kung walang nilagyan ng check sa loob ng 2 oras, matatapos ang pamimili kahit hindi pindutin ang button. Hindi namin idinadagdag ang karaniwang mayroon sa bahay, gaya ng asin: tingnan sa <strong>Karaniwang mayroon sa bahay — tingnan</strong>.</p>
+<h3 id="shop-menu-empty"><a href="#shop-menu-empty">Walang naidadagdag mula sa menu</a></h3>
+<p>Malamang ay walang kailangang idagdag. Tingnan:</p>
+<ol>
+<li>May ulam ba para sa mga araw na ito? Kung wala, tingnan ang <a href="#menu-empty">sagot na ito</a>.</li>
+<li>May mga sangkap ba ang mga ulam na ito?</li>
+<li>Baka nasa listahan na o nabili na ngayong araw ang mga ito.</li>
+<li>Baka nasa <strong>Karaniwang mayroon sa bahay — tingnan</strong> ang mga ito. I-tap ang + sa tabi ng kailangan ninyo.</li>
+</ol>
+<p>Wala ba ang button na <strong>Kunin mula sa menu</strong>? Nagsimula na kasi kayong maglagay ng check: babalik ito pagkatapos ng <strong>Tapusin ang pamimili</strong>.</p>
+<p>Hindi pa rin ayos? <a href="#contact">Sumulat sa amin</a> at ilagay ang mga araw at ulam.</p>
+<h3 id="shop-changed"><a href="#shop-changed">Nagbago ang listahan habang nasa tindahan ako</a></h3>
+<p>Iisa ang listahan ng lahat, kaya baka may nagbago nito sa team. Nagbabago rin ito kapag pinalitan ang ulam o bilang ng serving sa menu. Makikita ang bago sa itaas ng listahan, sa <strong>Mga pagbabago</strong>. Lalabas ito kapag nagsimula na kayong maglagay ng check. Hindi namin ginagalaw ang idinagdag o binago ninyo mismo.</p>
+<h3 id="shop-two"><a href="#shop-two">Dalawa kami sa tindahan. Madodoble ba ang bibilhin namin?</a></h3>
+<p>Hindi, kung lalagyan agad ng check. Makikita kung sino ang naglagay ng bawat isa sa cart. Sa tindahan, nag-a-update ang listahan bawat ilang segundo. Puwede ninyong alisin ang check ng iba, pero magtatanong muna ang app.</p>
+<h3 id="shop-offline"><a href="#shop-offline">Walang signal sa tindahan</a></h3>
+<p>Ituloy lang ang paglalagay ng check. Sine-save ito ng phone at ipapadala pagbalik ng signal, kahit isara ninyo ang app. Hangga't wala pang signal, huwag mag-log out.</p>
+<p>Hindi makakapagdagdag o makakapagbago ng bibilhin kapag walang signal.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Bumalik sa lahat ng tanong</a></p></section>
+<section><h2 id="days-off">Mga day off</h2>
+<h3 id="dayoff-set"><a href="#dayoff-set">Paano ko ilalagay ang day off o bakasyon ng helper ko?</a></h3>
+<p>Admin ang gumagawa nito. Buksan ang <strong>Settings</strong> → <strong>Team ng bahay</strong>, i-tap ang helper → <strong>Day off, holiday, bakasyon</strong>.</p>
+<ul>
+<li>Regular na day off: i-tap ang mga araw ng linggo.</li>
+<li>Bakasyon o dagdag na day off: <strong>Bakasyon at espesyal na araw</strong> → <strong>Idagdag</strong>. Sa dagdag na day off, mapipili kung may bayad o wala.</li>
+</ul>
+<p>Isang day off lang ba ang kailangan? Sa tab na <strong>Bahay</strong>, piliin ang helper at ang araw: nasa ibaba ng mga gawain niya ang button.</p>
+<p>Makikita ng helper ang mga day off niya sa hanay ng mga araw. Hindi pa puwedeng humingi ng day off sa app, kaya makipag-usap po sa admin.</p>
+<h3 id="dayoff-tasks"><a href="#dayoff-tasks">Day off ng helper ko. Ano ang mangyayari sa mga gawain niya?</a></h3>
+<p>Mapupunta ang gawain sa nagdagdag nito. Magpapaalala kami sa gabi bago ang day off, kasama ng <strong>Buod ng araw</strong> kung naka-on ito sa inyo. Buksan ang araw ng helper sa tab na <strong>Bahay</strong> at piliin kung sino ang gagawa:</p>
+<ul>
+<li>kayo mismo ang gagawa;</li>
+<li>ibigay sa ibang tao;</li>
+<li>ilipat sa susunod na araw na may pasok ang helper (hindi puwede ang pagkain);</li>
+<li>i-tap ang <strong>Huwag gawin</strong>.</li>
+</ul>
+<p>Para sa araw na ito lang iyon. Kung sinadya ninyong ilagay ang gawain sa day off, mananatili ito sa helper. Mga admin at miyembro ang makakapagpasya.</p>
+<h3 id="work-dayoff"><a href="#work-dayoff">Papasok ang helper ko sa day off o holiday</a></h3>
+<p>Gawin itong araw na may pasok. Sa tab na <strong>Bahay</strong>, piliin ang helper, buksan ang araw at i-tap ang <strong>Gawing may pasok</strong>. Babalik sa kanya ang mga gawain niya. Nagbago ang plano? I-tap ang <strong>Ibalik</strong> doon. Admin ang gumagawa nito.</p>
+<h3 id="holidays"><a href="#holidays">Paano ko pipiliin ang bansa para sa mga holiday?</a></h3>
+<p>Buksan ang <strong>Settings</strong> → <strong>Team ng bahay</strong>, i-tap ang helper → <strong>Day off, holiday, bakasyon</strong> → <strong>Mga holiday</strong>. Pumili ng bansa. Kung may pasok ang helper tuwing holiday o wala sa listahan ang bansa niya, piliin ang <strong>Walang holiday</strong>. Kung papasok siya sa isang holiday lang, <a href="#work-dayoff">gawing may pasok ang araw na iyon</a>.</p>
+<p>Tingnan ang bansa kapag may bagong helper: kadalasan, Cyprus ito sa simula. Kung wala kayong nakikitang holiday, maghintay nang kaunti: mamaya pa malo-load ang listahan.</p>
+<h3 id="history"><a href="#history">Nasaan ang kasaysayan ng mga araw na may pasok at paano ko ito ida-download?</a></h3>
+<ul>
+<li>Mga admin: <strong>Settings</strong> → <strong>Team ng bahay</strong>, i-tap ang helper → <strong>Kasaysayan ng mga araw</strong> → <strong>I-download ang kasaysayan</strong>. Nasa ibaba, sa <strong>Mga umalis</strong>, ang mga wala na sa team.</li>
+<li>Mga helper: i-tap ang inyong pangalan sa screen na <strong>Ngayon</strong> → <strong>Kasaysayan ng aking mga araw</strong> → <strong>I-download ang kasaysayan</strong>.</li>
+</ul>
+<p>CSV file ito na mabubuksan sa Excel at Google Sheets. Makikita rito ang mga napagkasunduang araw ayon sa iskedyul. Hindi alam ng app kung kailan dumating at umalis ang tao.</p>
+<p>Nakikita ng mga admin ang kasaysayan ng lahat. Nakikita ng helper ang sa kanya, pero wala ang mga tala ng admin. May dagdag na detalye sa <a href="../privacy/fil">Patakaran sa privacy</a>.</p>
+<h3 id="history-wrong"><a href="#history-wrong">May maling araw sa kasaysayan</a></h3>
+<p>Ita-tap ng admin ang araw at itatama ito. Makikita sa <strong>Sino ang nagbago ng ano</strong> kung sino ang gumawa nito at kailan. Kung helper kayo, pakiusapan ang admin.</p>
+<p>Ang ibig sabihin ng nakasulat na <strong>ayon sa iskedyul</strong> ay walang tala, kaya pinunan ang araw mula sa iskedyul. Tingnan ninyo ito nang magkasama.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Bumalik sa lahat ng tanong</a></p></section>
+<section><h2 id="notifications">Mga notification</h2>
+<h3 id="no-push"><a href="#no-push">Wala akong natatanggap na notification</a></h3>
+<p>Dumarating ang mga ito sa app sa iPhone. Sa browser, <a href="#push-browser">depende ito sa button</a>. Suriin nang sunod-sunod.</p>
+<ol>
+<li>Buksan ang <strong>Settings</strong> → <strong>Notification</strong>. Kung helper kayo: i-tap ang inyong pangalan → <strong>Notification</strong>.</li>
+<li>Kung may <strong>I-on ang notification</strong> o <strong>Buksan ang settings ng phone</strong>, i-tap ito at payagan ang mga notification. Kung naka-block ang mga ito sa browser, payagan sa settings ng site.</li>
+<li>Naka-on ba ang ganitong uri ng notification?</li>
+<li><strong>Tahimik na oras</strong> ba ngayon? Kadalasan ay 21:00–07:00 ito.</li>
+<li>Naka-sign in ba kayo sa account ninyo sa device na ito? Kapag napalitan ang password, mag-sign in ulit.</li>
+<li>May oras ba ang gawain? Kung walang oras, walang paalala. Hindi dumarating ang plano ng araw kapag day off.</li>
+<li>Para sa anong araw ang gawain? Nagpapaalam lang kami tungkol sa bagong gawain kung para ito sa ngayon o bukas.</li>
+<li>May helper ba sa bahay? Kung wala, hindi darating ang plano, mga paalala at buod.</li>
+</ol>
+<p>Sumusunod sa time zone ng bahay ang oras ng mga notification. Hindi pa ito mababago sa app.</p>
+<p>Hindi pa rin ayos? <a href="#contact">Sumulat sa amin</a> at sabihin kung aling notification ang hinintay ninyo at kailan.</p>
+<h3 id="push-browser"><a href="#push-browser">Magkakaroon ba ng notification sa browser at sa Android?</a></h3>
+<p>Depende kung nakikita ninyo ang button. Buksan ang <strong>Settings</strong> → <strong>Notification</strong>. Kung helper kayo: i-tap ang inyong pangalan → <strong>Notification</strong>.</p>
+<p>Kung may <strong>I-on ang notification</strong>, i-tap ito at payagan: darating ang mga notification sa browser na ito. Sa Android, buksan ang Helper's Day sa Chrome. Sa iPhone, sa app lang dumarating ang mga notification, hindi sa browser.</p>
+<p>Kung walang button at nakalagay na dumarating ang notification sa app sa iPhone, buksan ang Helper's Day sa umaga para makita ang plano. Habang nakabukas ito, lumalabas ang mga bagong gawain sa loob ng isang minuto.</p>
+<h3 id="push-settings"><a href="#push-settings">Anong mga notification ang mayroon, at paano ko io-off ang ilan?</a></h3>
+<p>Buksan ang <strong>Settings</strong> → <strong>Notification</strong>. Kung helper kayo: i-tap ang inyong pangalan → <strong>Notification</strong>.</p>
+<ul>
+<li>Para sa mga helper: <strong>Plano ng araw</strong>, <strong>Paalala sa gawain</strong>, <strong>Bago at binagong gawain</strong>, <strong>Dumating na ang pinamili</strong>.</li>
+<li>Para sa mga admin at miyembro: <strong>Buod ng araw</strong> at <strong>Natapos ang mahahalagang gawain</strong>. Kasama ng <strong>Buod ng araw</strong> ang paalala kung may helper na naka-day off bukas.</li>
+</ul>
+<p>Doon din mababago ang oras at ang <strong>Huwag istorbohin</strong>. Walang notification kapag natapos ang karaniwang gawain. Lagi naming ipinaaalam sa mga admin at miyembro kapag may bagong tao sa team, at hindi ito mao-off.</p>
+<h3 id="push-why-late"><a href="#push-why-late">Bakit huli o sabay-sabay dumating ang mga notification?</a></h3>
+<p><strong>Tahimik na oras</strong> kasi noon. Kadalasan ay 21:00–07:00 ito, at mababago sa <strong>Notification</strong>. Darating ang mga naipon bilang isang notification. Ang mga paalala sa gawain na tumapat sa mga oras na iyon ay hindi na darating, kahit mamaya.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Bumalik sa lahat ng tanong</a></p></section>
+<section><h2 id="sign-in">Pag-sign in</h2>
+<h3 id="forgot"><a href="#forgot">Nakalimutan ko ang password, o hindi dumarating ang code</a></h3>
+<p>I-tap ang <strong>Nakalimutan ang password?</strong> o <strong>Kumuha ng code sa email</strong>. Gumagana ang link para sa bagong password nang 1 oras at isang beses lang. Gumagana ang code nang 10 minuto.</p>
+<p>Kung walang dumating na email:</p>
+<ol>
+<li>Tingnan kung may mali sa address at kung ito ang ginamit ninyo dati sa pag-sign in.</li>
+<li>Tingnan ang spam.</li>
+<li>Buksan ang pinakabagong email: hindi gagana ang lumang code.</li>
+<li>Maghintay ng isang minuto at humingi ulit.</li>
+</ol>
+<p>Pagkatapos ng code, pangalan ng bahay ba ang hinihingi? Walang account sa email na ito. Huwag gumawa ng bahay, subukan ang ibang email.</p>
+<p>Nakalagay ba na masyadong maraming subok? Hintayin ang oras na nakasulat. Hindi pa rin ayos? <a href="#contact">Sumulat sa amin</a> mula sa email ng account ninyo.</p>
+<h3 id="apple-android"><a href="#apple-android">Nagsa-sign in ako gamit ang Apple o Google sa iPhone. Paano ako magsa-sign in sa Android o computer?</a></h3>
+<p>Gumamit ng code sa email. Wala pang button ng Apple at Google sa browser.</p>
+<ol>
+<li>Sa iPhone, i-tap ang card na may pangalan ninyo sa <strong>Settings</strong> at hanapin ang email sa <strong>Profile</strong>. Kung helper kayo: i-tap ang inyong pangalan, tapos ang card na may pangalan ninyo.</li>
+<li>Sa ibang device, i-tap ang <strong>Kumuha ng code sa email</strong> at ilagay ang email na ito.</li>
+<li>Ilagay ang code mula sa email.</li>
+</ol>
+<p>Kung itinatago ng Apple ang email ninyo, isulat ito nang eksakto kung paano nakalagay sa profile. Ipapadala ng Apple ang email sa karaniwan ninyong address. Huwag gumawa ng bagong bahay.</p>
+<p>Hindi pa rin ayos? Tingnan ang spam o <a href="#contact">sumulat sa amin</a>.</p>
+<h3 id="ways"><a href="#ways">Paano ko ikokonekta o ididiskonekta ang Apple, Google o password?</a></h3>
+<p>I-tap ang card na may pangalan ninyo sa <strong>Settings</strong> para mabuksan ang <strong>Profile</strong> → <strong>Mga paraan ng pag-sign in</strong>. Kung helper kayo: i-tap ang inyong pangalan, tapos ang card na may pangalan ninyo. Maikokonekta ang Apple at Google sa app sa iPhone. Hihilingin naming kumpirmahing kayo ito.</p>
+<p>Hindi maididiskonekta ang kaisa-isang paraan ng pag-sign in. Gumawa muna ng password. Doon din magagawa o mapapalitan ang password, pero hindi ito maaalis.</p>
+<h3 id="change-email"><a href="#change-email">Paano ko papalitan ang email ko?</a></h3>
+<ol>
+<li>I-tap ang card na may pangalan ninyo sa <strong>Settings</strong>: <strong>Profile</strong> → <strong>Email sa pag-sign in</strong>. Kung helper kayo: i-tap ang inyong pangalan, tapos ang card na may pangalan ninyo.</li>
+<li>Ilagay ang bagong email at kumpirmahing kayo ito.</li>
+<li>Buksan ang email na ipinadala namin sa bagong address at i-tap ang link. Gumagana ito nang 24 oras.</li>
+</ol>
+<p>Hangga't hindi pa ito nagagawa, mag-sign in gamit ang lumang email. Pagkatapos, mag-sign in ulit sa lahat ng device ninyo. Susulat din kami sa lumang address.</p>
+<h3 id="not-me"><a href="#not-me">May natanggap akong email tungkol sa pagpalit ng address, pero hindi ko ito hiningi</a></h3>
+<p>Buksan ang link sa email na iyon at i-tap ang <strong>Hindi ako — kanselahin</strong>. Kung napalitan na ang address, may darating na pangalawang email: buksan ang link nito at i-tap ang <strong>Hindi ako — ibalik ang email ko</strong>. Gumagana ang link na iyon nang 14 araw.</p>
+<p>Hindi na gagana ang lumang password, at kailangan ninyong mag-sign in ulit sa lahat ng device. I-tap ang <strong>Gumawa ng bagong password</strong>. Pagkatapos, <a href="#contact">sumulat sa amin</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Bumalik sa lahat ng tanong</a></p></section>
+<section><h2 id="data">Data at pagbura</h2>
+<h3 id="who-sees"><a href="#who-sees">Sino ang nakakakita ng data ko?</a></h3>
+<p>Ang team lang ng bahay ninyo, at ang bawat isa ayon sa papel niya. Hindi nakikita ng helper ang personal na gawain ng ibang helper, ang mga day off nila o ang mga tala ng admin. Hindi nakikita ng ibang helper at mga miyembro ang email ninyo. Hindi kayo nakikita ng ibang bahay.</p>
+<p>Walang ads, at hindi kami nagbebenta ng data. May mga serbisyong tumutulong para gumana ang app, halimbawa sa pagpapadala ng email. Nasa <a href="../privacy/fil">Patakaran sa privacy</a> ang listahan at kung gaano katagal namin itinatago ang data.</p>
+<h3 id="delete-account"><a href="#delete-account">Paano ko buburahin ang account ko?</a></h3>
+<ol>
+<li>Buksan ang <strong>Settings</strong> → <strong>Burahin ang account</strong>. Kung helper kayo: i-tap ang inyong pangalan sa screen na <strong>Ngayon</strong> → <strong>Burahin ang account</strong>. Sa browser, puwedeng buksan ang <bdi><a href="https://www.helperday.app/app/delete-account">www.helperday.app/app/delete-account</a></bdi> at mag-sign in.</li>
+<li>Kung pangunahing admin kayo, piliin kung ano ang mangyayari sa bahay. Puwede ninyong ipasa ang pamamahala nito sa ibang admin o burahin ito. Wala bang ibang admin? Gawin munang admin ang isa sa team. Kung wala nang iba sa bahay, mabubura ito kasama ng account ninyo.</li>
+<li>I-download ang kasaysayan ng mga araw kung kailangan ninyo.</li>
+<li>Kumpirmahing kayo ito: password, Apple, Google o code sa email.</li>
+</ol>
+<p>Agad mabubura ang account ninyo, at hindi na ito maibabalik. Kung buburahin din ninyo ang bahay, mawawala para sa lahat ang mga gawain, recipe at listahan nito. Mananatili ang account ng ibang tao.</p>
+<p>Mananatili ang idinagdag ninyo sa bahay ng iba, pero wala na ang pangalan ninyo. Kung helper kayo, makikita ng bahay ang mga araw na may pasok kayo nang 30 araw pa, wala na ring pangalan. Nasa mga backup ang data nang hindi hihigit sa 30 araw.</p>
+<p>Hindi ninyo magawa? Sumulat sa <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> mula sa email ng account ninyo, at sasagot kami sa loob ng 30 araw. May dagdag na detalye sa <a href="../privacy/fil">Patakaran sa privacy</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Bumalik sa lahat ng tanong</a></p></section>
+<section><h2 id="ai-apps">Mga AI app</h2>
+<h3 id="ai"><a href="#ai">Paano ko ikokonekta ang Claude o ChatGPT, at ano ang makikita nito?</a></h3>
+<p>Makikita nito ang mga recipe at uri ng ulam ng bahay ninyo, at puwede nitong dagdagan at baguhin ang mga iyon. Hindi nito makukuha ang mga pangalan at email, o ang password ninyo. Hindi pa nito magagamit ang mga gawain, menu at pamimili.</p>
+<p>Admin ang nagkokonekta nito.</p>
+<ol>
+<li>Buksan ang <strong>Settings</strong> → <strong>Mga koneksiyon</strong> at i-tap ang <strong>Kopyahin ang address</strong>.</li>
+<li>I-paste ang address sa AI app ninyo: Claude, ChatGPT, Grok o Perplexity. Kadalasan, inilalagay ito sa settings ng app, sa connectors, plugins o MCP.</li>
+<li>Bubukas ang isang page ng Helper's Day. Mag-sign in, piliin ang bahay at i-tap ang <strong>Payagan</strong>. Gawin lang ito kung kayo ang nagsimula.</li>
+</ol>
+<p>Para idiskonekta, buksan ang <strong>Mga koneksiyon</strong> → <strong>Idiskonekta</strong>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Bumalik sa lahat ng tanong</a></p></section>
+<section><h2 id="troubleshooting">May hindi gumagana</h2>
+<h3 id="try-first"><a href="#try-first">May hindi gumagana. Ano ang una kong susubukan?</a></h3>
+<ol>
+<li>Tingnan kung may internet.</li>
+<li>Sa app, hilahin pababa ang screen para ma-update.</li>
+<li>Isara ang app at buksan ulit.</li>
+<li>I-update ito sa App Store. Sa browser, i-reload ang page.</li>
+<li>Tingnan kung tamang account at bahay ang nakabukas.</li>
+</ol>
+<p>Hindi kailangang burahin ang app o ang account ninyo. Hindi pa rin ayos? <a href="#contact">Sumulat sa amin</a>.</p>
+<h3 id="not-saved"><a href="#not-saved">Nakalagay na offline ako o hindi na-save</a></h3>
+<p>Hindi na-save ang huli ninyong binago. Tingnan ang internet at subukan ulit. Kung may internet, maghintay ng isang minuto at subukan ulit.</p>
+<p>Kapag walang internet, makikita ninyo ang na-load na dati. Kung may oras sa screen, mula sa oras na iyon ang impormasyon. Ang mga check sa pamimili ay <a href="#shop-offline">nase-save kahit offline</a>.</p>
+<p>Hindi pa rin ayos? <a href="#contact">Sumulat sa amin</a> at sabihin kung ano ang binabago ninyo.</p>
+<h3 id="signed-out"><a href="#signed-out">Bakit kailangan kong mag-sign in ulit?</a></h3>
+<p>Natapos na ang pag-sign in ninyo. Nangyayari ito kung hindi ninyo binuksan ang app nang 30 araw, o kung pinalitan ang password o email sa ibang device.</p>
+<p>Mag-sign in gaya ng dati. Nandiyan pa rin ang mga gawain at recipe ninyo. Kung hindi kayo ang nagpalit ng password o email, <a href="#forgot">gumawa agad ng bagong password</a> at <a href="#contact">sumulat sa amin</a>.</p>
+<h3 id="update"><a href="#update">Nakalagay na luma na ang bersyon ng app ko</a></h3>
+<p>I-update ang app. Sa iPhone, i-tap ang <strong>I-update</strong> o buksan ang App Store. Sa browser, i-tap ang <strong>I-update</strong> o i-reload ang page. Mananatili ang data ninyo.</p>
+<p>Hindi pa rin ayos? Isara ang app at buksan ulit. Kung wala pang update sa App Store, <a href="#contact">sumulat sa amin</a>.</p>
+<h3 id="all-gone"><a href="#all-gone">Nawala ang lahat: walang laman ang bahay, walang gawain</a></h3>
+<p>Malamang ay ibang account o ibang bahay ang nakabukas. Huwag magbura ng kahit ano at huwag gumawa ng bagong bahay.</p>
+<ol>
+<li>I-tap ang card na may pangalan ninyo sa <strong>Settings</strong> at tingnan ang email sa <strong>Profile</strong>. Kung helper kayo: i-tap ang inyong pangalan, tapos ang card na may pangalan ninyo. Ito ba ang tama?</li>
+<li>Kung hindi, mag-log out at mag-sign in gaya ng dati: gamit ang parehong email, Apple o Google.</li>
+<li>Kung tama, tingnan ang <strong>Mga bahay ko</strong> doon, sa ibaba ng card na may pangalan ninyo.</li>
+</ol>
+<p>Hindi pa rin ayos? <a href="#contact">Sumulat agad sa amin</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Bumalik sa lahat ng tanong</a></p></section>
+<section class="contact"><h2 id="contact-us">Sumulat sa amin</h2>
+<h3 id="contact"><a href="#contact">Walang sagot sa tanong ninyo? Paano kami makokontak?</a></h3>
+<p>Sumulat sa <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>, sasagot kami sa loob ng 2 araw ng trabaho. Kung tungkol sa data ninyo, sasagot kami sa loob ng 30 araw. Wala kaming chat.</p>
+<p>Sabihin sa amin:</p>
+<ul>
+<li>kung ano ang gusto ninyong gawin at ano ang nangyari;</li>
+<li>kung ano ang nakasulat sa screen, o magpadala ng screenshot, pero takpan ang pangalan at email ng iba;</li>
+<li>kung kailan ito nangyari at saang lungsod;</li>
+<li>kung anong phone o computer ang gamit ninyo, at anong browser;</li>
+<li>ang papel ninyo at ang pangalan ng bahay;</li>
+<li>kung ano na ang sinubukan ninyo, at kung ganito rin sa iba sa team.</li>
+</ul>
+<p>Sumulat mula sa email ng account ninyo para mas mabilis namin itong mahanap. Huwag magpadala ng password, code mula sa email, link ng imbitasyon, dokumento, numero ng card o impormasyon tungkol sa kalusugan. Hindi namin hinihingi ang mga ito kailanman.</p>
+<p><a class="mail" href="mailto:support@helperday.app">Sumulat sa amin</a></p></section>
+</div>
+</div>
+</main>
+<script>function go(){var h=location.hash,e=h.length>1&&document.getElementById(h.slice(1));if(e&&e.href){if(!e.hasAttribute("aria-current"))location.replace(e.href)}else document.querySelectorAll(".lang a").forEach(function(l){l.href=l.href.split("#")[0]+(e?h:"")})}go();addEventListener("hashchange",go);</script>
+</body>
+</html>

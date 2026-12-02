@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../site-icon.png?v=e6ac0f4e">
+<link rel="apple-touch-icon" href="../site-touch-icon.png?v=8f234536">
+<title>Support · Helper's Day</title>
+<meta name="description" content="Answers to common questions about Helper's Day. Can't find yours? Write to support@helperday.app, we reply within 2 business days.">
+<link rel="canonical" href="https://www.helperday.app/app/support/en">
+<link rel="alternate" hreflang="en" href="https://www.helperday.app/app/support/en">
+<link rel="alternate" hreflang="es" href="https://www.helperday.app/app/support/es">
+<link rel="alternate" hreflang="ar" href="https://www.helperday.app/app/support/ar">
+<link rel="alternate" hreflang="id" href="https://www.helperday.app/app/support/id">
+<link rel="alternate" hreflang="ru" href="https://www.helperday.app/app/support/ru">
+<link rel="alternate" hreflang="fil" href="https://www.helperday.app/app/support/fil">
+<link rel="alternate" hreflang="uk" href="https://www.helperday.app/app/support/uk">
+<link rel="alternate" hreflang="ne" href="https://www.helperday.app/app/support/ne">
+<link rel="alternate" hreflang="si" href="https://www.helperday.app/app/support/si">
+<link rel="alternate" hreflang="el" href="https://www.helperday.app/app/support/el">
+<link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/support">
+<style>
+  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
+  [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
+  html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  main { max-width: 792px; margin: 0 auto; }
+  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
+  header a { color: var(--cream); text-decoration: none; }
+  .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+  .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
+  .lang { max-width: 100%; }
+  .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+  .lang summary::-webkit-details-marker { display: none; }
+  .lang[open] .chev { transform: rotate(180deg); }
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+             display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
+  .lang li { margin: 0; }
+  .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
+  .lang li a[aria-current], .lang li a:hover, .lang li a:target { color: var(--cherry); font-weight: 800; }
+  h1 { margin: 8px 0 6px; font-size: 1.625rem; line-height: 1.25; text-wrap: balance; }
+  .docs { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .docs a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; border-bottom: 3px solid transparent; }
+  .docs a[aria-current] { border-color: var(--gold); }
+  main { padding: 12px 16px 56px; }
+  main a { color: var(--cherry); }
+  .date, .note { color: var(--muted); }
+  h2 { color: var(--cherry); margin: 1.75rem 0 .5rem; font-size: 1.25rem; line-height: 1.35; }
+  ul, ol { padding-inline-start: 1.5rem; }
+  li { margin: .4rem 0; }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+  .faq h2 { margin-top: 1.5rem; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
+  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card li { margin: 0; }
+  .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
+  .most .card a { font-weight: 600; }
+  .toc summary { font-weight: 700; cursor: pointer; list-style: none; }
+  .toc summary::-webkit-details-marker { display: none; }
+  .toc details[open] summary { color: var(--cherry); }
+  .toc details[open] .chev { transform: rotate(180deg); }
+  .toc small { color: var(--muted); font-size: 1em; font-weight: 500; }
+  .toc ul { list-style: none; margin: 0; padding: 0 0 10px; }
+  .toc li a { display: flex; align-items: center; min-height: 44px; padding: 7px 0; line-height: 1.4; text-decoration: none; }
+  .card svg { flex: none; }
+  [dir="rtl"] .next { transform: scaleX(-1); }
+  h3 { margin: 1.5rem 0 .25rem; font-size: 1.125rem; line-height: 1.35; scroll-margin-top: 12px; }
+  main h3 a { color: inherit; text-decoration: none; }
+  h3:target { color: var(--cherry); }
+  .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--cream); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .wide .wrap { max-width: 1060px; }
+  .wide main { max-width: 1092px; }
+  @media (min-width: 900px) {
+    .faq { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 40px; grid-template-areas: "toc intro" "toc most" "toc answers"; grid-template-rows: auto auto 1fr; }
+    .intro { grid-area: intro; } .most { grid-area: most; } .answers { grid-area: answers; } .toc { grid-area: toc; }
+    .toc > div { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding-bottom: 8px; }
+    .toc h2 { margin-top: 1rem; }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11pt; }
+    header { background: none; color: #000; padding: 0; }
+    .lang, .docs, .toc, .most, .up, .mail { display: none; }
+    .faq { display: block; }
+    .contact { background: none; padding: 0; }
+    .contact h2, .contact h3, main .contact a { color: #000; }
+    header a, main a, h2 { color: #000; }
+    h2 { break-after: avoid; }
+    li, p { orphans: 3; widows: 3; }
+  }
+</style>
+</head>
+<body class="wide">
+<header><div class="wrap">
+<div class="top">
+<a class="home" href="/"><bdi>Helper's Day</bdi></a>
+<details class="lang">
+<summary><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sr">Language: </span>English<svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul>
+<li><a id="en" href="../support/en" hreflang="en" aria-current="true"><bdi lang="en" dir="ltr">English</bdi><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></a></li>
+<li><a id="es" href="../support/es" hreflang="es"><bdi lang="es" dir="ltr">Español</bdi></a></li>
+<li><a id="ar" href="../support/ar" hreflang="ar"><bdi lang="ar" dir="rtl">العربية</bdi></a></li>
+<li><a id="id" href="../support/id" hreflang="id"><bdi lang="id" dir="ltr">Bahasa Indonesia</bdi></a></li>
+<li><a id="ru" href="../support/ru" hreflang="ru"><bdi lang="ru" dir="ltr">Русский</bdi></a></li>
+<li><a id="fil" href="../support/fil" hreflang="fil"><bdi lang="fil" dir="ltr">Filipino</bdi></a></li>
+<li><a id="uk" href="../support/uk" hreflang="uk"><bdi lang="uk" dir="ltr">Українська</bdi></a></li>
+<li><a id="ne" href="../support/ne" hreflang="ne"><bdi lang="ne" dir="ltr">नेपाली</bdi></a></li>
+<li><a id="si" href="../support/si" hreflang="si"><bdi lang="si" dir="ltr">සිංහල</bdi></a></li>
+<li><a id="el" href="../support/el" hreflang="el"><bdi lang="el" dir="ltr">Ελληνικά</bdi></a></li>
+</ul>
+</details>
+</div>
+<h1>Support</h1>
+<nav class="docs"><a href="../privacy/en">Privacy</a><a href="../terms/en">Terms</a><a href="../support/en" aria-current="page">Support</a></nav>
+</div></header>
+<main>
+<div class="faq">
+<div class="intro"><p>Answers to common questions about Helper's Day. Can't find yours? Write to <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>, we reply within 2 business days.</p></div>
+<section class="most"><h2>Most asked</h2>
+<ul class="card">
+<li><a href="#invite"><span>How do I invite a helper?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#link-broken"><span>The invitation link doesn't open</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#no-task"><span>Why can't my helper see a task?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#routine-missing"><span>A repeating task didn't appear</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#no-push"><span>I don't get notifications</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#forgot"><span>I forgot my password, or the code doesn't come</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#android"><span>My helper has Android. How can they use it?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#delete-account"><span>How do I delete my account?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+</ul></section>
+<nav class="toc" id="all" aria-label="All questions"><div><h2>All questions</h2>
+<div class="card">
+<details><summary><span>About the app <small>8</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#what">What is Helper's Day and who is it for?</a></li><li><a href="#price">How much does it cost? Will there be a subscription?</a></li><li><a href="#android">My helper has Android. How can they use it?</a></li><li><a href="#devices">Can I use it on a computer or an iPad?</a></li><li><a href="#alone">Can I use it without a helper?</a></li><li><a href="#languages">What languages does the app have?</a></li><li><a href="#age">What age is it for? Can I add a child?</a></li><li><a href="#not-control">Does it track my helper? Does it use location?</a></li></ul></details>
+<details><summary><span>Getting started <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#start">I've set up my home. Where do I start?</a></li><li><a href="#helper-no-home">I'm a helper. Where do I sign up?</a></li><li><a href="#wrong-home">I created a new home by mistake and need another one</a></li><li><a href="#where-things">I can't find the settings</a></li><li><a href="#change-language">How do I change the language?</a></li><li><a href="#two-homes">I work in two homes. Do I need two accounts?</a></li></ul></details>
+<details><summary><span>Team <small>11</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#invite">How do I invite a helper?</a></li><li><a href="#link-broken">The invitation link doesn't open</a></li><li><a href="#email-taken">It says this email is already registered</a></li><li><a href="#roles">What's the difference between the roles?</a></li><li><a href="#change-role">How do I change someone's role?</a></li><li><a href="#main-admin">How do I hand the home over to another admin?</a></li><li><a href="#rename">How do I change a person's name in the team?</a></li><li><a href="#remove-person">My helper doesn't work here anymore. How do I remove them?</a></li><li><a href="#leave">How do I leave the team?</a></li><li><a href="#no-home">It says I'm not part of any home</a></li><li><a href="#member-limits">Why can't a member invite people or change routines?</a></li></ul></details>
+<details><summary><span>Tasks <small>10</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#add-task">How do I give my helper a task?</a></li><li><a href="#no-task">Why can't my helper see a task?</a></li><li><a href="#any-helper">What does a task for any helper mean?</a></li><li><a href="#done">How do I check off a task? What if I tapped it by mistake?</a></li><li><a href="#see-done">How do I see what my helper has done?</a></li><li><a href="#helper-tasks">Can a helper add a task?</a></li><li><a href="#edit-delete">How do I change, move or remove a task?</a></li><li><a href="#important">What does ★ mean, and why can't I add an important task?</a></li><li><a href="#translate-task">The task is in another language. How do I translate it?</a></li><li><a href="#past-days">Where are past days? Why do the days stop?</a></li></ul></details>
+<details><summary><span>Routines <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#routine-add">How do I make a task repeat?</a></li><li><a href="#routine-missing">A repeating task didn't appear</a></li><li><a href="#routine-change">I changed a routine. What happens to the next days?</a></li><li><a href="#checklist">How do I split cleaning into items?</a></li><li><a href="#pause-routine">How do I pause a task?</a></li><li><a href="#categories">How do I add my own category?</a></li></ul></details>
+<details><summary><span>Meals <small>8</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#menu-how">How is the meal plan made?</a></li><li><a href="#menu-empty">Why is there no dish in the meal plan?</a></li><li><a href="#replace-dish">I don't want this dish today. How do I change it?</a></li><li><a href="#servings">Guests are coming, or there are fewer of us. How do I change servings?</a></li><li><a href="#twice">How do I cook once for two meals?</a></li><li><a href="#recipe-add">How do I add many recipes at once?</a></li><li><a href="#recipe-amounts">Why are the amounts in the recipe different?</a></li><li><a href="#recipe-edit-helper">Can a helper edit a recipe?</a></li></ul></details>
+<details><summary><span>Shopping <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#shop-how">How does the shopping list work?</a></li><li><a href="#shop-menu-empty">Nothing is added from the meal plan</a></li><li><a href="#shop-changed">The list changed while I was at the store</a></li><li><a href="#shop-two">There are two of us at the store. Will we buy the same thing twice?</a></li><li><a href="#shop-offline">There's no signal at the store</a></li></ul></details>
+<details><summary><span>Days off <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#dayoff-set">How do I set a day off, vacation or time off for my helper?</a></li><li><a href="#dayoff-tasks">My helper has a day off. What happens to their tasks?</a></li><li><a href="#work-dayoff">My helper will work on a day off or a holiday</a></li><li><a href="#holidays">How do I choose the country for holidays?</a></li><li><a href="#history">Where is the work day history and how do I download it?</a></li><li><a href="#history-wrong">A day in the history is wrong</a></li></ul></details>
+<details><summary><span>Notifications <small>4</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#no-push">I don't get notifications</a></li><li><a href="#push-browser">Will there be notifications in the browser and on Android?</a></li><li><a href="#push-settings">What notifications are there, and how do I turn some off?</a></li><li><a href="#push-why-late">Why did notifications come late or all at once?</a></li></ul></details>
+<details><summary><span>Signing in <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#forgot">I forgot my password, or the code doesn't come</a></li><li><a href="#apple-android">I sign in with Apple or Google on iPhone. How do I sign in on Android or a computer?</a></li><li><a href="#ways">How do I connect or disconnect Apple, Google or a password?</a></li><li><a href="#change-email">How do I change my email?</a></li><li><a href="#not-me">I got an email about changing my address, but I didn't ask for it</a></li></ul></details>
+<details><summary><span>Data and deletion <small>2</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#who-sees">Who can see my data?</a></li><li><a href="#delete-account">How do I delete my account?</a></li></ul></details>
+<details><summary><span>AI apps <small>1</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#ai">How do I connect Claude or ChatGPT, and what will it see?</a></li></ul></details>
+<details><summary><span>Not working <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#try-first">Something isn't working. What should I try first?</a></li><li><a href="#not-saved">It says I'm offline or that it couldn't save</a></li><li><a href="#signed-out">Why do I need to sign in again?</a></li><li><a href="#update">It says my version is too old</a></li><li><a href="#all-gone">Everything is gone: the home is empty, no tasks</a></li></ul></details>
+<details><summary><span>Contact us <small>1</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#contact">Can't find an answer? How do I contact you?</a></li></ul></details>
+</div></div></nav>
+<div class="answers">
+<section><h2 id="about">About the app</h2>
+<h3 id="what"><a href="#what">What is Helper's Day and who is it for?</a></h3>
+<p>Helper's Day makes a plan of the day for your home. It's for people who run a home and for their helpers: a nanny, a driver, a grandmother.</p>
+<p>For example, the plan shows what's for dinner and who cleans the kitchen. An admin adds tasks. A helper sees their own tasks and checks off what's done.</p>
+<h3 id="price"><a href="#price">How much does it cost? Will there be a subscription?</a></h3>
+<p>The app is free now. There are no ads, no subscription and no in-app purchases. If the terms change, we'll tell you in the app or on the <a href="../terms/en">Terms</a> page.</p>
+<h3 id="android"><a href="#android">My helper has Android. How can they use it?</a></h3>
+<p>They can open Helper's Day in a browser. The app isn't on Google Play yet.</p>
+<ol>
+<li>Open the invitation or <bdi><a href="https://www.helperday.app/app">www.helperday.app/app</a></bdi> in Chrome.</li>
+<li>Sign in with a password or a code from an email. There are no Apple and Google buttons in the browser yet.</li>
+<li>To open it from the home screen, tap your name, then the card with your name → <strong>Add to home screen</strong>. If you don't see it, look for the same item in the Chrome menu.</li>
+</ol>
+<p>Open <strong>Notifications</strong> (also after you tap your name). If you see <strong>Turn on notifications</strong>, tap it: notifications will come to the browser. If there's no button, check the plan in the app.</p>
+<h3 id="devices"><a href="#devices">Can I use it on a computer or an iPad?</a></h3>
+<p>Yes. Open <bdi><a href="https://www.helperday.app/app">www.helperday.app/app</a></bdi> in a browser and sign in to the same account. The app opens on an iPad too, but at iPhone size. In a browser, use a password or a code from an email: there are no Apple and Google buttons there yet.</p>
+<h3 id="alone"><a href="#alone">Can I use it without a helper?</a></h3>
+<p>Yes. While there's no helper, repeating tasks in <strong>Routines</strong> are on the person who adds them: <strong>Who does it</strong> says <strong>I do it myself</strong>. Invite your partner or another adult as an admin or a member, and you'll both see the plan. An admin can add their own repeating tasks too.</p>
+<p>There are limits for now. You can't give a one-time task to yourself, an admin or a member. If you have no helper, nobody can check off a one-time task. The daily plan, reminders and the day summary don't come without a helper either.</p>
+<p>If you want to give one-time tasks to someone in your family, invite them with the role <strong>Helper</strong>. After that, new repeating tasks can be given only to helpers too. The ones already on you stay on you.</p>
+<h3 id="languages"><a href="#languages">What languages does the app have?</a></h3>
+<p>10 languages: English, Spanish, Filipino, Indonesian, Greek, Ukrainian, Russian, Nepali, Sinhala and Arabic.</p>
+<p>Everyone on the team has their own: you can read in English, and your helper in Nepali. What people write stays in their language. <a href="#translate-task">How to translate a task</a></p>
+<h3 id="age"><a href="#age">What age is it for? Can I add a child?</a></h3>
+<p>You can have an account from the age of 16. Invite a teenager who is 16 or older with the role <strong>Helper</strong>. A younger child doesn't need an account: in <strong>Routines</strong>, add a task for an adult and give it a clear name, like “Pete takes out the trash”. The adult checks it off.</p>
+<h3 id="not-control"><a href="#not-control">Does it track my helper? Does it use location?</a></h3>
+<p>No. The app doesn't know where anyone is, or when they came and left. It has no camera and can't see contacts.</p>
+<p>Admins and members see the plan, what's checked off, and the agreed working days. A helper sees their own tasks and working days. They don't get a notification about every regular task.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Back to all questions</a></p></section>
+<section><h2 id="getting-started">Getting started</h2>
+<h3 id="start"><a href="#start">I've set up my home. Where do I start?</a></h3>
+<p>Start with two or three tasks. You can add the rest later.</p>
+<ol>
+<li>Open <strong>Settings</strong> → <strong>Home team</strong> and invite your helper. You can choose them in tasks once they accept.</li>
+<li>Open <strong>Settings</strong> → <strong>Recipes</strong> and add a few recipes. Choose a <strong>Dish type</strong> for each one.</li>
+<li>Open <strong>Settings</strong> → <strong>Routines</strong> and add tasks that repeat. For example, lunch every day and cleaning on Tuesdays.</li>
+<li>On the <strong>Home</strong> tab, tap + and give your helper a first task.</li>
+</ol>
+<p>Did you add repeating tasks before your helper joined? They're on you. Open them in <strong>Routines</strong> and change who does them.</p>
+<h3 id="helper-no-home"><a href="#helper-no-home">I'm a helper. Where do I sign up?</a></h3>
+<p>You need a link from an admin. You don't need to create a home.</p>
+<ol>
+<li>Ask the admin for a link or a QR code.</li>
+<li>On iPhone, install Helper's Day from the App Store first, then the link opens in it.</li>
+<li>Open the link. In <strong>I'm new here</strong>, enter your name, email and a password, and tap <strong>Join</strong>.</li>
+<li>If you have an account, choose <strong>I have an account</strong>, enter your email and password, and tap <strong>Sign in and join</strong>.</li>
+</ol>
+<p>Already created a home by mistake? See <a href="#wrong-home">this answer</a>.</p>
+<h3 id="wrong-home"><a href="#wrong-home">I created a new home by mistake and need another one</a></h3>
+<p>That's OK. You can keep this account.</p>
+<ol>
+<li>Stay signed in and open the invitation link.</li>
+<li>Accept the invitation. The home is added to your account.</li>
+<li>To move between homes, open <strong>Settings</strong> → <strong>My homes</strong>. Helpers: tap your name → <strong>My homes</strong>.</li>
+</ol>
+<p>The extra home does no harm. You can't delete only that home yet: it's deleted together with the account.</p>
+<h3 id="where-things"><a href="#where-things">I can't find the settings</a></h3>
+<p>Helpers: you have three tabs, <strong>Today</strong>, <strong>Recipes</strong> and <strong>Shopping</strong>. To find language, notifications and your account, tap your name on the <strong>Today</strong> screen.</p>
+<p>Members: you have the <strong>Settings</strong> tab, but only an admin sees <strong>Home team</strong> and <strong>Connections</strong>, and only an admin changes routines, categories and the number of important tasks. If you need more, ask an admin to <a href="#change-role">change your role</a>.</p>
+<h3 id="change-language"><a href="#change-language">How do I change the language?</a></h3>
+<p>On the sign-in screen and in the invitation, use the language button in the corner. If you're signed in:</p>
+<ul>
+<li>Admins and members: <strong>Settings</strong> → <strong>Language</strong>.</li>
+<li>Helpers: tap your name on the <strong>Today</strong> screen → <strong>Language</strong>.</li>
+</ul>
+<p>It changes only for you. Emails and notifications come in the same language. After you choose Arabic on a phone, close the app and open it again.</p>
+<h3 id="two-homes"><a href="#two-homes">I work in two homes. Do I need two accounts?</a></h3>
+<p>No, one is enough. Ask the admin of the second home for a link and open it while you're signed in. Then move between homes: tap your name → <strong>My homes</strong>.</p>
+<p>Tasks from different homes don't mix. You set notifications for each home separately.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Back to all questions</a></p></section>
+<section><h2 id="team">Team</h2>
+<h3 id="invite"><a href="#invite">How do I invite a helper?</a></h3>
+<p>Send them a link or show a QR code. An admin does this.</p>
+<ol>
+<li>Open <strong>Settings</strong> → <strong>Home team</strong> and tap + (<strong>Add to team</strong>).</li>
+<li>Type a name, choose a role and tap <strong>Create link</strong>.</li>
+<li>Choose the <strong>Invitation language</strong> your helper reads.</li>
+<li>Tap <strong>Send the link</strong> or <strong>Show QR code</strong>.</li>
+</ol>
+<p>The link works for 7 days and for one person only. A helper must be at least 16.</p>
+<h3 id="link-broken"><a href="#link-broken">The invitation link doesn't open</a></h3>
+<p>Look at what the screen says.</p>
+<ul>
+<li>The invitation has been used: someone has joined with this link. If it was you, open the app and sign in. If not, ask for a new link.</li>
+<li>It has expired: a link works for 7 days. You need a new one.</li>
+<li>It's no longer valid: it was deleted, or the person who created it has left the team. You need a new link.</li>
+<li>There's no such invitation: part of the link is missing. Ask for it again.</li>
+<li>It's for another email: sign in with the email on the screen, or ask for a new link.</li>
+</ul>
+<p>Didn't help? Copy the link and open it in Safari or Chrome.</p>
+<p>Admins: while the link works, it's in <strong>Settings</strong> → <strong>Home team</strong> → <strong>Waiting</strong>. Tap the name and send it again. If the name isn't there, create a new link.</p>
+<h3 id="email-taken"><a href="#email-taken">It says this email is already registered</a></h3>
+<p>There's already an account with this email. You don't need a second one.</p>
+<ol>
+<li>In the invitation, choose <strong>I have an account</strong>.</li>
+<li>Enter the password of that account.</li>
+<li>Don't remember it? Tap <strong>Forgot password?</strong> or <strong>Get a code by email</strong>.</li>
+</ol>
+<p>You'll see this when you create a new home too. Tap <strong>Sign in with this email →</strong>. You can't create a second home with the same email yet.</p>
+<p>Didn't help? Check the email for a typing mistake.</p>
+<h3 id="roles"><a href="#roles">What's the difference between the roles?</a></h3>
+<p>A home has four roles.</p>
+<ul>
+<li><strong>Main admin</strong>: one per home. Can do everything an admin does, and can also hand the home over to another admin or delete it together with their account.</li>
+<li><strong>Admin</strong>: runs the home. Adds tasks, changes routines and recipes, invites and removes people, sets days off.</li>
+<li><strong>Member</strong>: sees the plan of all helpers, adds and changes tasks, replaces dishes, edits recipes. Can't change the team, routines or days off.</li>
+<li><strong>Helper</strong>: sees their own tasks and shared ones. Checks off what's done, edits recipes, uses the shopping list.</li>
+</ul>
+<h3 id="change-role"><a href="#change-role">How do I change someone's role?</a></h3>
+<p>An admin does this.</p>
+<ol>
+<li>Open <strong>Settings</strong> → <strong>Home team</strong> and tap the person.</li>
+<li>Tap <strong>Change role</strong>, choose a role and tap <strong>Save</strong>.</li>
+</ol>
+<p>You can't change your own role this way. The main admin's role can only be <a href="#main-admin">handed over</a>.</p>
+<h3 id="main-admin"><a href="#main-admin">How do I hand the home over to another admin?</a></h3>
+<p>Only the main admin can do this.</p>
+<ol>
+<li>If the person isn't an admin yet, <a href="#change-role">change their role</a> first.</li>
+<li>Open <strong>Settings</strong> → <strong>Home team</strong> and tap this person.</li>
+<li>Tap <strong>Make main admin</strong> and confirm it's you.</li>
+</ol>
+<p>You'll stay an admin. Only the new main admin can give the role back.</p>
+<h3 id="rename"><a href="#rename">How do I change a person's name in the team?</a></h3>
+<p>Everyone changes their own name: tap the card with your name in <strong>Settings</strong> to open <strong>Profile</strong>. Helpers: on the <strong>Today</strong> screen, tap your name, then the card with your name.</p>
+<p>Until the person accepts the invitation, an admin can change the name in it: <strong>Settings</strong> → <strong>Home team</strong> → <strong>Waiting</strong> → <strong>Change name or role</strong>.</p>
+<h3 id="remove-person"><a href="#remove-person">My helper doesn't work here anymore. How do I remove them?</a></h3>
+<p>An admin does this.</p>
+<ol>
+<li>Open <strong>Settings</strong> → <strong>Home team</strong> and tap the person.</li>
+<li>Tap <strong>Remove from the team</strong>.</li>
+</ol>
+<p>They stop seeing your home right away and keep their account. Completed tasks and the day history stay with you.</p>
+<p>Repeating tasks go to the person who added them. If that person has left the team, they go to the main admin. One-time tasks are left without a name, and the other helpers will see them. If there are no helpers left, delete these tasks: nobody can check them off.</p>
+<h3 id="leave"><a href="#leave">How do I leave the team?</a></h3>
+<p>Open <strong>Settings</strong> → <strong>Leave the team</strong>. Helpers: tap your name → <strong>Leave the team</strong>.</p>
+<p>Your account and your other homes stay. To come back, ask an admin for a new link.</p>
+<p>The main admin has to <a href="#main-admin">hand the home over</a> first.</p>
+<h3 id="no-home"><a href="#no-home">It says I'm not part of any home</a></h3>
+<p>You left the team, an admin removed you, or the home was deleted. Your account is still there.</p>
+<ol>
+<li>Ask an admin for a new link. The old one won't work.</li>
+<li>Open it and sign in with the same email.</li>
+</ol>
+<p>You don't need a new account.</p>
+<p>Didn't help? You may have signed in with a different email. Try another one or <a href="#contact">write to us</a>.</p>
+<h3 id="member-limits"><a href="#member-limits">Why can't a member invite people or change routines?</a></h3>
+<p>Only an admin can do that. A member adds and changes tasks for all helpers, replaces dishes and decides who does the tasks on a day off. To invite people and change routines, ask an admin to <a href="#change-role">change your role</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Back to all questions</a></p></section>
+<section><h2 id="tasks">Tasks</h2>
+<h3 id="add-task"><a href="#add-task">How do I give my helper a task?</a></h3>
+<p>An admin or a member does this.</p>
+<ol>
+<li>On the <strong>Home</strong> tab, tap +.</li>
+<li>In <strong>Who will do it</strong>, choose a helper or <strong>Any helper</strong>.</li>
+<li>Type what to do.</li>
+<li>Choose the time: <strong>Exact time</strong>, <strong>Time range</strong> or <strong>Any time</strong>.</li>
+<li>Choose the day and tap <strong>Done</strong>.</li>
+</ol>
+<p>Is the day more than a week away? Open it in the row of days first, then tap +.</p>
+<h3 id="no-task"><a href="#no-task">Why can't my helper see a task?</a></h3>
+<p>Check in this order.</p>
+<ol>
+<li>Is the right day open?</li>
+<li>Who is the task for? A helper sees only their own tasks and those for <strong>Any helper</strong>.</li>
+<li>Is the right home open? If there are several, the helper taps their name → <strong>My homes</strong>.</li>
+<li>Is it the helper's day off or a holiday? On that day their tasks are <a href="#dayoff-tasks">with the person who added them</a>, and they don't see shared ones. Check the <a href="#holidays">country for holidays</a>: for a new helper it's often Cyprus.</li>
+<li>Is there internet? In the app, pull the screen down. In a browser, reload the page.</li>
+</ol>
+<p>Didn't help? <a href="#contact">Write to us</a> with the name of the task and the day.</p>
+<h3 id="any-helper"><a href="#any-helper">What does a task for any helper mean?</a></h3>
+<p>All helpers who work that day see it. Anyone can do it. When one person checks it off, it's done for everyone.</p>
+<p>Helpers on a day off may still get a notification about it. If it matters who does it, choose a name instead of <strong>Any helper</strong>.</p>
+<h3 id="done"><a href="#done">How do I check off a task? What if I tapped it by mistake?</a></h3>
+<p>Tap the circle next to the task. Or open it and tap <strong>Done</strong>.</p>
+<p>Tapped by mistake? Tap <strong>Undo</strong> right after. Later, open the task and tap <strong>Mark as not done</strong>.</p>
+<p>Helpers check off their own tasks and shared ones. Admins and members check off only tasks that are on them, for today and past days.</p>
+<h3 id="see-done"><a href="#see-done">How do I see what my helper has done?</a></h3>
+<p>On the <strong>Home</strong> tab, tap the name at the top and choose the helper. You'll see which tasks are done. If a task has items, open it to see how many are ready, for example 2 of 4.</p>
+<p>If notifications are on, you get the <strong>Day summary</strong> in the evening, and we'll tell you about an important task ★ as soon as it's checked off.</p>
+<h3 id="helper-tasks"><a href="#helper-tasks">Can a helper add a task?</a></h3>
+<p>Not yet. Admins and members add tasks. A helper can add to <strong>Shopping</strong> and edit recipes.</p>
+<h3 id="edit-delete"><a href="#edit-delete">How do I change, move or remove a task?</a></h3>
+<p>Open the task. Admins and members can do this.</p>
+<ul>
+<li>To change it or move it to another day, tap <strong>Edit</strong>. You can do this until the task is done.</li>
+<li>To remove a one-time task, tap <strong>Delete</strong>. You can't get it back.</li>
+<li>To remove a repeating task from one day, tap <strong>Remove from this day</strong>.</li>
+<li>To remove a repeating task for good, delete it in <strong>Settings</strong> → <strong>Routines</strong>. Only an admin can do this.</li>
+</ul>
+<p>You can't move meals and repeating tasks to another day. If the helper has a day off, see <a href="#dayoff-tasks">this answer</a>.</p>
+<h3 id="important"><a href="#important">What does ★ mean, and why can't I add an important task?</a></h3>
+<p>A star ★ marks an important task, the one to do first. Usually you can add 3 important tasks a day for a helper. If they are already there, you can't choose <strong>Important</strong>.</p>
+<p>Change one of them to a regular task. Or ask an admin to change the number, from 1 to 10: <strong>Settings</strong> → <strong>Categories &amp; important tasks</strong>.</p>
+<h3 id="translate-task"><a href="#translate-task">The task is in another language. How do I translate it?</a></h3>
+<p>Open the task and tap <strong>Translate</strong>. Usually Google Translate opens with the text. That's how it should work. If there's no button, the app didn't recognize the language, which happens with short tasks. Copy the text into any translator.</p>
+<p>We don't translate the names of tasks and recipes. Recipes, shopping and notes don't have a translate button yet: copy the text and open it in any translator.</p>
+<h3 id="past-days"><a href="#past-days">Where are past days? Why do the days stop?</a></h3>
+<p>You can go 3 months back and 3 months ahead. You can't open older tasks in the app.</p>
+<p>Helpers' working days are kept longer, in the <a href="#history">day history</a>. You can't add new tasks to a day that has passed.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Back to all questions</a></p></section>
+<section><h2 id="routines">Routines</h2>
+<h3 id="routine-add"><a href="#routine-add">How do I make a task repeat?</a></h3>
+<p>Add it to your routines. An admin does this.</p>
+<ol>
+<li>Open <strong>Settings</strong> → <strong>Routines</strong> and tap +.</li>
+<li>Choose a kind, for example <strong>Cleaning</strong>, and type what to do.</li>
+<li>Choose <strong>Days of the week</strong> or <strong>Every N days</strong>. For example, 3 means today and then every third day.</li>
+<li>Choose the time.</li>
+<li>In <strong>Who does it</strong>, choose a helper and tap <strong>Done</strong>. For a meal, choose a dish type too.</li>
+</ol>
+<p>Another way: tap <strong>Make it a repeating task</strong> in a new task. A repeating task is always for one person, not for any helper. Tasks can't repeat once a month yet.</p>
+<h3 id="routine-missing"><a href="#routine-missing">A repeating task didn't appear</a></h3>
+<p>An admin checks this. Open the task in <strong>Settings</strong> → <strong>Routines</strong> and look in this order.</p>
+<ol>
+<li>Is the right day of the week chosen?</li>
+<li>Has the <strong>Start date</strong> come?</li>
+<li>Is <strong>Active</strong> on?</li>
+<li>Does the helper have a day off or a holiday? Then the task is <a href="#dayoff-tasks">with the person who added it</a>. Check the <a href="#holidays">country for holidays</a> too.</li>
+<li>Was it removed from this day?</li>
+<li>Is the right person chosen on the <strong>Home</strong> tab? Tap the name at the top.</li>
+</ol>
+<p>The task isn't added to days that have passed.</p>
+<p>Didn't help? <a href="#contact">Write to us</a> with the name of the task and the day.</p>
+<h3 id="routine-change"><a href="#routine-change">I changed a routine. What happens to the next days?</a></h3>
+<p>Tasks for today and the next days change. Completed tasks stay the same. Days where you replaced a dish or cook for two meals stay the same too.</p>
+<p>Meals on the next days may get other dishes, and servings, times and comments you changed for one day go back to the usual ones. Check those days.</p>
+<p>Need to change only one day? Open the task on that day and leave the routine alone.</p>
+<h3 id="checklist"><a href="#checklist">How do I split cleaning into items?</a></h3>
+<p>An admin does this. In <strong>Routines</strong>, open a task of the kind <strong>Cleaning</strong> or <strong>Other</strong> and add items in <strong>What's included (optional)</strong>: for example, stove, sink, floor. You can add up to 15.</p>
+<p>The helper opens the task and checks off each item. You see how many are done, for example 2 of 4. Other kinds and one-time tasks don't have items yet.</p>
+<h3 id="pause-routine"><a href="#pause-routine">How do I pause a task?</a></h3>
+<p>Open it in <strong>Settings</strong> → <strong>Routines</strong> and turn off <strong>Active</strong>. The task is gone from today on, and completed ones stay. Turn it on again when you need it. An admin does this.</p>
+<h3 id="categories"><a href="#categories">How do I add my own category?</a></h3>
+<p>Open <strong>Settings</strong> → <strong>Categories &amp; important tasks</strong> → <strong>Add category</strong>. Choose an icon, a color and a priority. An admin does this.</p>
+<p>You can't rename or delete a category yet, so check the name.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Back to all questions</a></p></section>
+<section><h2 id="food">Meals</h2>
+<h3 id="menu-how"><a href="#menu-how">How is the meal plan made?</a></h3>
+<p>From your recipes. For each day we choose one you haven't had for a while.</p>
+<ol>
+<li>In a recipe, choose a <strong>Dish type</strong>, like soup, and turn on <strong>Include in meal plan</strong>.</li>
+<li>In <strong>Routines</strong>, add a meal, like lunch, and choose the same type for it.</li>
+</ol>
+<p>Now each lunch has one of your soups. You make up the types. If there's only one recipe of a type, you'll get it every time.</p>
+<h3 id="menu-empty"><a href="#menu-empty">Why is there no dish in the meal plan?</a></h3>
+<p>Check in this order.</p>
+<ol>
+<li>Is there a meal for this day in <strong>Routines</strong>?</li>
+<li>Does the recipe have a <strong>Dish type</strong>, and is it the same as in the routine?</li>
+<li>Is <strong>Include in meal plan</strong> on in the recipe?</li>
+<li>Is the recipe new? It won't get into the next 7 days by itself. Admins: open the meal in <strong>Routines</strong> and tap <strong>Done</strong>. The dishes of this meal on those days are chosen again and may change.</li>
+</ol>
+<p>Didn't help? <a href="#contact">Write to us</a> with the day and the dish.</p>
+<h3 id="replace-dish"><a href="#replace-dish">I don't want this dish today. How do I change it?</a></h3>
+<p>Open the meal and tap <strong>Replace</strong> next to the dish. Admins and members can do this.</p>
+<p>Only this day changes. We'll update the shopping list from the meal plan. Changed your mind? Tap <strong>Bring back</strong>. You can't add or remove a dish for one day yet, only in <strong>Routines</strong>.</p>
+<h3 id="servings"><a href="#servings">Guests are coming, or there are fewer of us. How do I change servings?</a></h3>
+<p>Open the meal, tap the number of servings and change it. We'll adjust the amounts in the recipe and the shopping list. Only this day changes, and <strong>As usual</strong> brings back the usual number. Admins and members can do this.</p>
+<p>An admin changes the usual number in <strong>Routines</strong>.</p>
+<h3 id="twice"><a href="#twice">How do I cook once for two meals?</a></h3>
+<p>Open the meal and tap <strong>Cook for another day too</strong>. Choose the dish and the meal to keep it for, within the next 7 days. Admins and members can do this.</p>
+<p>If the second meal is the day after you cook, the food stays in the fridge. If it's later, in the freezer. The day before at 20:00 you'll see the task <strong>Take out of the freezer</strong>. Products for both meals are on the shopping list for the first day.</p>
+<h3 id="recipe-add"><a href="#recipe-add">How do I add many recipes at once?</a></h3>
+<p>Upload them as a file. An admin does this.</p>
+<ol>
+<li>Open <strong>Settings</strong> → <strong>Recipes</strong>, tap + → <strong>Upload a spreadsheet</strong>.</li>
+<li>Tap <strong>Download the template</strong> and fill it in.</li>
+<li>Save the file as CSV. An Excel file (.xlsx) won't work.</li>
+<li>Tap <strong>Choose a file</strong>. You can upload up to 50 recipes at a time.</li>
+</ol>
+<p>Every recipe needs a name, a dish type and ingredients. If a row doesn't fit, we'll show its number. We skip a recipe with a name you already have. You can undo it for one day: tap <strong>Undo the import</strong> right away or <strong>Undo</strong> in <strong>Recipes</strong>.</p>
+<h3 id="recipe-amounts"><a href="#recipe-amounts">Why are the amounts in the recipe different?</a></h3>
+<p>A recipe is written for 1 serving. If you open it from a task, we multiply it by that day's servings. If you open it from <strong>Recipes</strong>, it's for 1 serving.</p>
+<p>Is an amount wrong? Open the recipe → <strong>Edit recipe</strong>. Times, ratios like 1:2 and numbers written as words stay as they are in the recipe.</p>
+<h3 id="recipe-edit-helper"><a href="#recipe-edit-helper">Can a helper edit a recipe?</a></h3>
+<p>Yes. A helper can change the name, the ingredients and how to cook it. You can see who changed a recipe and when. You can't bring back the old version.</p>
+<p>Only an admin can add and delete recipes, choose the dish type and include a recipe in the meal plan. You can't add photos yet, but you can add a link to a video or a page.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Back to all questions</a></p></section>
+<section><h2 id="shopping">Shopping</h2>
+<h3 id="shop-how"><a href="#shop-how">How does the shopping list work?</a></h3>
+<p>Your home has one shared list. Everyone sees it and can change it.</p>
+<ol>
+<li>Tap + to add a product.</li>
+<li>Tap <strong>Add from the menu</strong> to add products for 1 to 7 days.</li>
+<li>At the store, check off what's in the cart.</li>
+<li>At the end, tap <strong>Finish shopping</strong>.</li>
+</ol>
+<p>What you didn't buy stays on the list. To delete a line, swipe it. On a computer, point at it and click the trash icon. If nothing is checked off for 2 hours, shopping ends without the button. We don't add what you usually have at home, like salt: look in <strong>Usually at home, check</strong>.</p>
+<h3 id="shop-menu-empty"><a href="#shop-menu-empty">Nothing is added from the meal plan</a></h3>
+<p>Most likely there's nothing to add. Check:</p>
+<ol>
+<li>Are there dishes for these days? If not, see <a href="#menu-empty">this answer</a>.</li>
+<li>Do these dishes have ingredients?</li>
+<li>Maybe the products are already on the list or bought today.</li>
+<li>Maybe they're in <strong>Usually at home, check</strong>. Tap + next to what you need.</li>
+</ol>
+<p>Is the <strong>Add from the menu</strong> button missing? You're already checking things off: it comes back after <strong>Finish shopping</strong>.</p>
+<p>Didn't help? <a href="#contact">Write to us</a> with the days and dishes.</p>
+<h3 id="shop-changed"><a href="#shop-changed">The list changed while I was at the store</a></h3>
+<p>The list is shared, so someone on the team may have changed it. It also changes when a dish or servings change in the meal plan. See what's new at the top of the list, under <strong>Changes</strong>. It appears once you start checking things off. We don't touch what you added or changed by hand.</p>
+<h3 id="shop-two"><a href="#shop-two">There are two of us at the store. Will we buy the same thing twice?</a></h3>
+<p>No, if you check things off right away. You can see who put each product in the cart. At the store, the list updates every few seconds. You can remove another person's mark, but the app asks you first.</p>
+<h3 id="shop-offline"><a href="#shop-offline">There's no signal at the store</a></h3>
+<p>Keep checking things off. The phone saves your marks and sends them when the signal is back, even if you close the app. Until then, don't log out.</p>
+<p>You can't add or change a product without a signal.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Back to all questions</a></p></section>
+<section><h2 id="days-off">Days off</h2>
+<h3 id="dayoff-set"><a href="#dayoff-set">How do I set a day off, vacation or time off for my helper?</a></h3>
+<p>An admin does this. Open <strong>Settings</strong> → <strong>Home team</strong>, tap the helper → <strong>Days off, holidays, vacation</strong>.</p>
+<ul>
+<li>Usual days off: tap the days of the week.</li>
+<li>Vacation or time off: <strong>Vacations &amp; special days</strong> → <strong>Add</strong>. For time off, you can choose paid or unpaid.</li>
+</ul>
+<p>Need one day off? On the <strong>Home</strong> tab, choose the helper and the day: the button is below their tasks.</p>
+<p>The helper sees their days off in the row of days. A helper can't ask for a day off in the app yet, so please talk to an admin.</p>
+<h3 id="dayoff-tasks"><a href="#dayoff-tasks">My helper has a day off. What happens to their tasks?</a></h3>
+<p>The person who added a task gets it. We'll remind you the evening before, together with the <strong>Day summary</strong> if you have it on. Open the helper's day on the <strong>Home</strong> tab and decide who does the tasks:</p>
+<ul>
+<li>do it yourself;</li>
+<li>give it to another person;</li>
+<li>move it to the helper's next working day (not meals);</li>
+<li>tap <strong>Don't do</strong>.</li>
+</ul>
+<p>It's only for this day. If you chose a day off for a task on purpose, the task stays with the helper. Admins and members can decide.</p>
+<h3 id="work-dayoff"><a href="#work-dayoff">My helper will work on a day off or a holiday</a></h3>
+<p>Make it a working day. On the <strong>Home</strong> tab, choose the helper, open the day and tap <strong>Make working</strong>. Their tasks go back to them. Plans changed? Tap <strong>Undo</strong> there. An admin does this.</p>
+<h3 id="holidays"><a href="#holidays">How do I choose the country for holidays?</a></h3>
+<p>Open <strong>Settings</strong> → <strong>Home team</strong>, tap the helper → <strong>Days off, holidays, vacation</strong> → <strong>Public holidays</strong>. Choose a country. If the helper works on holidays or their country isn't on the list, choose <strong>No public holidays</strong>. If they work on one holiday, <a href="#work-dayoff">make it a working day</a>.</p>
+<p>Check the country for a new helper: it's often Cyprus at first. If you don't see holidays, wait a bit: the list loads later.</p>
+<h3 id="history"><a href="#history">Where is the work day history and how do I download it?</a></h3>
+<ul>
+<li>Admins: <strong>Settings</strong> → <strong>Home team</strong>, tap the helper → <strong>Day history</strong> → <strong>Download the history</strong>. People who aren't on the team anymore are at the bottom, under <strong>Left</strong>.</li>
+<li>Helpers: tap your name on the <strong>Today</strong> screen → <strong>My day history</strong> → <strong>Download the history</strong>.</li>
+</ul>
+<p>It's a CSV file that opens in Excel and Google Sheets. The history shows agreed days from the schedule. The app doesn't know when a person came and left.</p>
+<p>Admins see everyone's history. A helper sees their own, without an admin's notes. More in the <a href="../privacy/en">Privacy Policy</a>.</p>
+<h3 id="history-wrong"><a href="#history-wrong">A day in the history is wrong</a></h3>
+<p>An admin taps the day and corrects it. <strong>Who changed what</strong> keeps who did it and when. Helpers: ask an admin.</p>
+<p>The note <strong>by schedule</strong> means there was no record, so the day was filled in from the schedule. Check it together.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Back to all questions</a></p></section>
+<section><h2 id="notifications">Notifications</h2>
+<h3 id="no-push"><a href="#no-push">I don't get notifications</a></h3>
+<p>They come in the iPhone app. In a browser, <a href="#push-browser">it depends on the button</a>. Check in this order.</p>
+<ol>
+<li>Open <strong>Settings</strong> → <strong>Notifications</strong>. Helpers: tap your name → <strong>Notifications</strong>.</li>
+<li>If you see <strong>Turn on notifications</strong> or <strong>Open phone settings</strong>, tap it and allow them. If they're blocked in the browser, allow them in the site settings.</li>
+<li>Is this kind of notification on?</li>
+<li>Is it <strong>Quiet hours</strong> now? Usually that's 21:00–07:00.</li>
+<li>Are you signed in to your account on this device? After a password change, sign in again.</li>
+<li>Does the task have a time? Without a time there's no reminder. The daily plan doesn't come on a day off.</li>
+<li>What day is the task for? We tell you about a new task only if it's for today or tomorrow.</li>
+<li>Is there a helper in the home? Without one, the plan, reminders and summary don't come.</li>
+</ol>
+<p>Notification times follow the home's time zone. You can't change it in the app yet.</p>
+<p>Didn't help? <a href="#contact">Write to us</a> with the notification you expected and when.</p>
+<h3 id="push-browser"><a href="#push-browser">Will there be notifications in the browser and on Android?</a></h3>
+<p>It depends on whether you see the button. Open <strong>Settings</strong> → <strong>Notifications</strong>. Helpers: tap your name → <strong>Notifications</strong>.</p>
+<p>If you see <strong>Turn on notifications</strong>, tap it and allow them: notifications will come to this browser. On Android, open Helper's Day in Chrome. On iPhone, notifications come only in the app, not in a browser.</p>
+<p>If there's no button and it says notifications arrive in the iPhone app, open Helper's Day in the morning to see the plan. While it's open, new tasks appear within a minute.</p>
+<h3 id="push-settings"><a href="#push-settings">What notifications are there, and how do I turn some off?</a></h3>
+<p>Open <strong>Settings</strong> → <strong>Notifications</strong>. Helpers: tap your name → <strong>Notifications</strong>.</p>
+<ul>
+<li>For helpers: <strong>Daily plan</strong>, <strong>Task reminders</strong>, <strong>New and changed tasks</strong>, <strong>Groceries are in</strong>.</li>
+<li>For admins and members: <strong>Day summary</strong> and <strong>Important tasks done</strong>. With the <strong>Day summary</strong> you also get a reminder about a helper's day off tomorrow.</li>
+</ul>
+<p>You change the time and <strong>Do not disturb</strong> there too. There's no notification for a regular task that's done. We always tell admins and members about a new person on the team, you can't turn that off.</p>
+<h3 id="push-why-late"><a href="#push-why-late">Why did notifications come late or all at once?</a></h3>
+<p>It was <strong>Quiet hours</strong>. Usually that's 21:00–07:00, and you can change it in <strong>Notifications</strong>. What collected comes as one notification. Task reminders don't come at all in those hours, not even later.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Back to all questions</a></p></section>
+<section><h2 id="sign-in">Signing in</h2>
+<h3 id="forgot"><a href="#forgot">I forgot my password, or the code doesn't come</a></h3>
+<p>Tap <strong>Forgot password?</strong> or <strong>Get a code by email</strong>. The link for a new password works for 1 hour and one time. The code works for 10 minutes.</p>
+<p>If there's no email:</p>
+<ol>
+<li>Check the address for mistakes, and check that you signed in with it before.</li>
+<li>Look in spam.</li>
+<li>Open the newest email: an old code won't work.</li>
+<li>Wait a minute and ask again.</li>
+</ol>
+<p>After the code, does it ask for a home name? There's no account with this email. Don't create a home, try another email.</p>
+<p>Does it say there were too many tries? Wait as long as it says. Didn't help? <a href="#contact">Write to us</a> from your account email.</p>
+<h3 id="apple-android"><a href="#apple-android">I sign in with Apple or Google on iPhone. How do I sign in on Android or a computer?</a></h3>
+<p>Use a code from an email. There are no Apple and Google buttons in the browser yet.</p>
+<ol>
+<li>On iPhone, tap the card with your name in <strong>Settings</strong> and find the email in <strong>Profile</strong>. Helpers: tap your name, then the card with your name.</li>
+<li>On the other device, tap <strong>Get a code by email</strong> and enter this email.</li>
+<li>Enter the code from the email.</li>
+</ol>
+<p>If Apple hides your email, type it exactly as it is in the profile. Apple sends the email to your usual address. Don't create a new home.</p>
+<p>Didn't help? Look in spam or <a href="#contact">write to us</a>.</p>
+<h3 id="ways"><a href="#ways">How do I connect or disconnect Apple, Google or a password?</a></h3>
+<p>Tap the card with your name in <strong>Settings</strong> to open <strong>Profile</strong> → <strong>Ways to sign in</strong>. Helpers: tap your name, then the card with your name. You can connect Apple and Google in the iPhone app. We'll ask you to confirm it's you.</p>
+<p>You can't disconnect your only way to sign in. Set a password first. You can set or change a password there, but you can't remove it.</p>
+<h3 id="change-email"><a href="#change-email">How do I change my email?</a></h3>
+<ol>
+<li>Tap the card with your name in <strong>Settings</strong>: <strong>Profile</strong> → <strong>Sign-in email</strong>. Helpers: tap your name, then the card with your name.</li>
+<li>Enter the new email and confirm it's you.</li>
+<li>Open the email we send to the new address and tap the link. It works for 24 hours.</li>
+</ol>
+<p>Until then, sign in with the old email. After that, sign in again on all your devices. We'll also write to the old address.</p>
+<h3 id="not-me"><a href="#not-me">I got an email about changing my address, but I didn't ask for it</a></h3>
+<p>Open the link in that email and tap <strong>Not me, cancel it</strong>. If the address has already changed, you'll get a second email: open its link and tap <strong>Not me, restore my email</strong>. That link works for 14 days.</p>
+<p>The old password stops working, and you'll need to sign in again on all devices. Tap <strong>Set a new password</strong>. Then <a href="#contact">write to us</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Back to all questions</a></p></section>
+<section><h2 id="data">Data and deletion</h2>
+<h3 id="who-sees"><a href="#who-sees">Who can see my data?</a></h3>
+<p>Only your home's team, and each person according to their role. A helper can't see other helpers' personal tasks, their days off or an admin's notes. Other helpers and members can't see your email. Other homes can't see you.</p>
+<p>There are no ads, and we don't sell data. Some services help the app work, for example to send emails. The list and how long we keep data are in the <a href="../privacy/en">Privacy Policy</a>.</p>
+<h3 id="delete-account"><a href="#delete-account">How do I delete my account?</a></h3>
+<ol>
+<li>Open <strong>Settings</strong> → <strong>Delete account</strong>. Helpers: tap your name on the <strong>Today</strong> screen → <strong>Delete account</strong>. In a browser, you can open <bdi><a href="https://www.helperday.app/app/delete-account">www.helperday.app/app/delete-account</a></bdi> and sign in.</li>
+<li>If you're the main admin, choose what happens to the home. You can hand it over to another admin or delete it. Are there no other admins? Make someone an admin first. If nobody else is in the home, it's deleted with your account.</li>
+<li>Download the day history if you need it.</li>
+<li>Confirm it's you: password, Apple, Google or a code from an email.</li>
+</ol>
+<p>Your account is deleted right away, and you can't get it back. If you delete the home too, its tasks, recipes and lists disappear for everyone. Other people keep their accounts.</p>
+<p>What you added in someone else's home stays there without your name. The home sees a helper's working days for 30 more days, also without a name. Backups keep the data for no longer than 30 days.</p>
+<p>Can't do it? Write to <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> from your account email, and we'll reply within 30 days. More in the <a href="../privacy/en">Privacy Policy</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Back to all questions</a></p></section>
+<section><h2 id="ai-apps">AI apps</h2>
+<h3 id="ai"><a href="#ai">How do I connect Claude or ChatGPT, and what will it see?</a></h3>
+<p>It will see your home's recipes and dish types, and can add and change them. It won't get names, emails or your password. Tasks, the meal plan and shopping aren't available to it yet.</p>
+<p>An admin connects it.</p>
+<ol>
+<li>Open <strong>Settings</strong> → <strong>Connections</strong> and tap <strong>Copy the address</strong>.</li>
+<li>Paste the address in your AI app: Claude, ChatGPT, Grok or Perplexity. It's usually in the app's settings, under connectors, plugins or MCP.</li>
+<li>A Helper's Day page opens. Sign in, choose the home and tap <strong>Allow</strong>. Do this only if you started it yourself.</li>
+</ol>
+<p>To disconnect, open <strong>Connections</strong> → <strong>Disconnect</strong>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Back to all questions</a></p></section>
+<section><h2 id="troubleshooting">Not working</h2>
+<h3 id="try-first"><a href="#try-first">Something isn't working. What should I try first?</a></h3>
+<ol>
+<li>Check your internet.</li>
+<li>In the app, pull the screen down to update it.</li>
+<li>Close the app and open it again.</li>
+<li>Update it in the App Store. In a browser, reload the page.</li>
+<li>Check that the right account and home are open.</li>
+</ol>
+<p>You don't need to delete the app or your account. Didn't help? <a href="#contact">Write to us</a>.</p>
+<h3 id="not-saved"><a href="#not-saved">It says I'm offline or that it couldn't save</a></h3>
+<p>Your last change wasn't saved. Check your internet and try again. If you have internet, wait a minute and try once more.</p>
+<p>Without a connection you see what loaded earlier. If the screen shows a time, the information is from that time. Marks in shopping <a href="#shop-offline">are saved offline too</a>.</p>
+<p>Didn't help? <a href="#contact">Write to us</a> with what you were changing.</p>
+<h3 id="signed-out"><a href="#signed-out">Why do I need to sign in again?</a></h3>
+<p>Your sign-in has ended. This happens if you didn't open the app for 30 days, or if the password or email was changed on another device.</p>
+<p>Sign in as usual. Your tasks and recipes are still there. If you didn't change the password or email, <a href="#forgot">set a new password</a> now and <a href="#contact">write to us</a>.</p>
+<h3 id="update"><a href="#update">It says my version is too old</a></h3>
+<p>Update the app. On iPhone, tap <strong>Update</strong> or open the App Store. In a browser, tap <strong>Update</strong> or reload the page. Your data stays.</p>
+<p>Didn't help? Close the app and open it again. If there's no update in the App Store yet, <a href="#contact">write to us</a>.</p>
+<h3 id="all-gone"><a href="#all-gone">Everything is gone: the home is empty, no tasks</a></h3>
+<p>Most likely another account or another home is open. Don't delete anything, and don't create a new home.</p>
+<ol>
+<li>Tap the card with your name in <strong>Settings</strong> and check the email in <strong>Profile</strong>. Helpers: tap your name, then the card with your name. Is it the right one?</li>
+<li>If not, log out and sign in the way you did before: with the same email, with Apple or with Google.</li>
+<li>If it is, check <strong>My homes</strong> there, below the card with your name.</li>
+</ol>
+<p>Didn't help? <a href="#contact">Write to us</a> right away.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Back to all questions</a></p></section>
+<section class="contact"><h2 id="contact-us">Contact us</h2>
+<h3 id="contact"><a href="#contact">Can't find an answer? How do I contact you?</a></h3>
+<p>Write to <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>, we reply within 2 business days. For requests about your data, we reply within 30 days. We don't have a chat.</p>
+<p>Tell us:</p>
+<ul>
+<li>what you wanted to do and what happened;</li>
+<li>what the screen says, or send a screenshot, but hide other people's names and emails;</li>
+<li>when it happened and in which city;</li>
+<li>your phone or computer, and your browser;</li>
+<li>your role and the name of the home;</li>
+<li>what you tried, and if others on the team have it too.</li>
+</ul>
+<p>Write from your account email, so we can find it faster. Don't send your password, a code from an email, an invitation link, documents, card numbers or health information. We never ask for them.</p>
+<p><a class="mail" href="mailto:support@helperday.app">Write to us</a></p></section>
+</div>
+</div>
+</main>
+<script>function go(){var h=location.hash,e=h.length>1&&document.getElementById(h.slice(1));if(e&&e.href){if(!e.hasAttribute("aria-current"))location.replace(e.href)}else document.querySelectorAll(".lang a").forEach(function(l){l.href=l.href.split("#")[0]+(e?h:"")})}go();addEventListener("hashchange",go);</script>
+</body>
+</html>

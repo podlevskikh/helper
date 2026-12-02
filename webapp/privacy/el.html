@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="el" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../site-icon.png?v=e6ac0f4e">
+<link rel="apple-touch-icon" href="../site-touch-icon.png?v=8f234536">
+<title>Πολιτική απορρήτου · Helper's Day</title>
+<meta name="description" content="Το Helper's Day βοηθά όσους οργανώνουν το σπίτι και τους βοηθούς τους να τηρούν το πρόγραμμα του σπιτιού: εργασίες, τακτικές εργασίες (Ρουτίνες), μαγείρεμα…">
+<link rel="canonical" href="https://www.helperday.app/app/privacy/el">
+<link rel="alternate" hreflang="en" href="https://www.helperday.app/app/privacy/en">
+<link rel="alternate" hreflang="es" href="https://www.helperday.app/app/privacy/es">
+<link rel="alternate" hreflang="ar" href="https://www.helperday.app/app/privacy/ar">
+<link rel="alternate" hreflang="id" href="https://www.helperday.app/app/privacy/id">
+<link rel="alternate" hreflang="ru" href="https://www.helperday.app/app/privacy/ru">
+<link rel="alternate" hreflang="fil" href="https://www.helperday.app/app/privacy/fil">
+<link rel="alternate" hreflang="uk" href="https://www.helperday.app/app/privacy/uk">
+<link rel="alternate" hreflang="ne" href="https://www.helperday.app/app/privacy/ne">
+<link rel="alternate" hreflang="si" href="https://www.helperday.app/app/privacy/si">
+<link rel="alternate" hreflang="el" href="https://www.helperday.app/app/privacy/el">
+<link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/privacy">
+<style>
+  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
+  [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
+  html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  main { max-width: 792px; margin: 0 auto; }
+  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
+  header a { color: var(--cream); text-decoration: none; }
+  .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+  .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
+  .lang { max-width: 100%; }
+  .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+  .lang summary::-webkit-details-marker { display: none; }
+  .lang[open] .chev { transform: rotate(180deg); }
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+             display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
+  .lang li { margin: 0; }
+  .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
+  .lang li a[aria-current], .lang li a:hover, .lang li a:target { color: var(--cherry); font-weight: 800; }
+  h1 { margin: 8px 0 6px; font-size: 1.625rem; line-height: 1.25; text-wrap: balance; }
+  .docs { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .docs a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; border-bottom: 3px solid transparent; }
+  .docs a[aria-current] { border-color: var(--gold); }
+  main { padding: 12px 16px 56px; }
+  main a { color: var(--cherry); }
+  .date, .note { color: var(--muted); }
+  h2 { color: var(--cherry); margin: 1.75rem 0 .5rem; font-size: 1.25rem; line-height: 1.35; }
+  ul, ol { padding-inline-start: 1.5rem; }
+  li { margin: .4rem 0; }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+  .faq h2 { margin-top: 1.5rem; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
+  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card li { margin: 0; }
+  .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
+  .most .card a { font-weight: 600; }
+  .toc summary { font-weight: 700; cursor: pointer; list-style: none; }
+  .toc summary::-webkit-details-marker { display: none; }
+  .toc details[open] summary { color: var(--cherry); }
+  .toc details[open] .chev { transform: rotate(180deg); }
+  .toc small { color: var(--muted); font-size: 1em; font-weight: 500; }
+  .toc ul { list-style: none; margin: 0; padding: 0 0 10px; }
+  .toc li a { display: flex; align-items: center; min-height: 44px; padding: 7px 0; line-height: 1.4; text-decoration: none; }
+  .card svg { flex: none; }
+  [dir="rtl"] .next { transform: scaleX(-1); }
+  h3 { margin: 1.5rem 0 .25rem; font-size: 1.125rem; line-height: 1.35; scroll-margin-top: 12px; }
+  main h3 a { color: inherit; text-decoration: none; }
+  h3:target { color: var(--cherry); }
+  .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--cream); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .wide .wrap { max-width: 1060px; }
+  .wide main { max-width: 1092px; }
+  @media (min-width: 900px) {
+    .faq { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 40px; grid-template-areas: "toc intro" "toc most" "toc answers"; grid-template-rows: auto auto 1fr; }
+    .intro { grid-area: intro; } .most { grid-area: most; } .answers { grid-area: answers; } .toc { grid-area: toc; }
+    .toc > div { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding-bottom: 8px; }
+    .toc h2 { margin-top: 1rem; }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11pt; }
+    header { background: none; color: #000; padding: 0; }
+    .lang, .docs, .toc, .most, .up, .mail { display: none; }
+    .faq { display: block; }
+    .contact { background: none; padding: 0; }
+    .contact h2, .contact h3, main .contact a { color: #000; }
+    header a, main a, h2 { color: #000; }
+    h2 { break-after: avoid; }
+    li, p { orphans: 3; widows: 3; }
+  }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="top">
+<a class="home" href="/"><bdi>Helper's Day</bdi></a>
+<details class="lang">
+<summary><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sr">Γλώσσα: </span>Ελληνικά<svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul>
+<li><a id="en" href="../privacy/en" hreflang="en"><bdi lang="en" dir="ltr">English</bdi></a></li>
+<li><a id="es" href="../privacy/es" hreflang="es"><bdi lang="es" dir="ltr">Español</bdi></a></li>
+<li><a id="ar" href="../privacy/ar" hreflang="ar"><bdi lang="ar" dir="rtl">العربية</bdi></a></li>
+<li><a id="id" href="../privacy/id" hreflang="id"><bdi lang="id" dir="ltr">Bahasa Indonesia</bdi></a></li>
+<li><a id="ru" href="../privacy/ru" hreflang="ru"><bdi lang="ru" dir="ltr">Русский</bdi></a></li>
+<li><a id="fil" href="../privacy/fil" hreflang="fil"><bdi lang="fil" dir="ltr">Filipino</bdi></a></li>
+<li><a id="uk" href="../privacy/uk" hreflang="uk"><bdi lang="uk" dir="ltr">Українська</bdi></a></li>
+<li><a id="ne" href="../privacy/ne" hreflang="ne"><bdi lang="ne" dir="ltr">नेपाली</bdi></a></li>
+<li><a id="si" href="../privacy/si" hreflang="si"><bdi lang="si" dir="ltr">සිංහල</bdi></a></li>
+<li><a id="el" href="../privacy/el" hreflang="el" aria-current="true"><bdi lang="el" dir="ltr">Ελληνικά</bdi><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></a></li>
+</ul>
+</details>
+</div>
+<h1>Πολιτική απορρήτου</h1>
+<nav class="docs"><a href="../privacy/el" aria-current="page">Απόρρητο</a><a href="../terms/el">Όροι</a><a href="../support/el">Υποστήριξη</a></nav>
+</div></header>
+<main>
+<p class="date">Ημερομηνία ισχύος: 1 Δεκεμβρίου 2026</p>
+<p>Το Helper's Day βοηθά όσους οργανώνουν το σπίτι και τους βοηθούς τους να τηρούν το πρόγραμμα του σπιτιού: εργασίες, τακτικές εργασίες (Ρουτίνες), μαγείρεμα με συνταγές, καθαριότητα, φροντίδα παιδιού και λίστες αγορών. Αυτή η πολιτική εξηγεί ποια δεδομένα λαμβάνουμε, για ποιον λόγο και πώς τα ελέγχετε εσείς.</p>
+<p><strong>Ποιος είναι υπεύθυνος.</strong> Υπεύθυνος επεξεργασίας δεδομένων είναι ο προγραμματιστής του Helper's Day, το όνομα του οποίου αναφέρεται στη σελίδα της εφαρμογής στο App Store. Επικοινωνία για οτιδήποτε αφορά τα δεδομένα σας: <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>.</p>
+<h2>Δεδομένα που λαμβάνουμε</h2>
+<ol>
+<li><strong>Λογαριασμός:</strong> email, όνομα, γλώσσα περιβάλλοντος και, αν ορίσετε, κωδικός πρόσβασης (αποθηκεύεται μόνο ως hash bcrypt). Αν αλλάξατε το email σύνδεσης, η παλιά και η νέα διεύθυνση: χρειάζονται για να μπορείτε να ακυρώσετε μια αλλαγή που δεν κάνατε εσείς.
+</li>
+<li><strong>Σύνδεση με Apple ή Google</strong> (αν την επιλέξετε): δείτε την ενότητα «Σύνδεση με Apple, Google και κωδικό».
+</li>
+<li><strong>Σπίτι και ομάδα:</strong> όνομα του σπιτιού, ζώνη ώρας και πρώτη μέρα της εβδομάδας, ποιοι ανήκουν σε αυτό και με ποιον ρόλο (βασικός διαχειριστής, διαχειριστής, μέλος ή βοηθός), το όνομα που σας έδωσε ένας διαχειριστής, προσκλήσεις (όνομα και email, αν συμπληρώθηκαν).
+</li>
+<li><strong>Όσα καταχωρίζετε:</strong> εργασίες, οι ώρες τους, σχόλια και σημάνσεις ολοκλήρωσης, τακτικές εργασίες και τα στοιχεία τους, συνταγές και είδη πιάτων (με συνδέσμους για φωτογραφία, βίντεο και πηγή, αν τους προσθέσετε), σχόλια σε συνταγές, πρόγραμμα και σημειώσεις φροντίδας παιδιού, λίστες αγορών, κατηγορίες εργασιών, εργάσιμες μέρες, ρεπό, άδειες και χώρα αργιών των βοηθών, η ημερομηνία που ξεκίνησαν, αν το έκτακτο ρεπό πληρώνεται, σημειώσεις ημερών, το ιστορικό ημερών και το αρχείο αλλαγών του. Παρακαλούμε μη γράφετε στις σημειώσεις ημερών για θέματα υγείας: η εφαρμογή δεν τα χρειάζεται.
+</li>
+<li><strong>Ειδοποιήσεις</strong> (αν τις επιτρέψετε): στο τηλέφωνο — το token push της συσκευής, ο τύπος και το όνομα της συσκευής· στο πρόγραμμα περιήγησης — η διεύθυνση συνδρομής που εκδίδει η υπηρεσία του προγράμματος περιήγησης και τα κλειδιά της συνδρομής (δεν αποθηκεύουμε το όνομα του προγράμματος περιήγησης). Επίσης η ζώνη ώρας, η γλώσσα, η έκδοση της εφαρμογής, πότε ανοίχτηκε τελευταία φορά η εφαρμογή και οι ρυθμίσεις ειδοποιήσεών σας. Στο πρόγραμμα περιήγησης οι ειδοποιήσεις αρχίζουν μόνο αφού πατήσετε «Ενεργοποίηση» και το πρόγραμμα περιήγησης ζητήσει τη συγκατάθεσή σας· για να σταματήσουν, χρησιμοποιήστε τις ρυθμίσεις ιστότοπου στο πρόγραμμα περιήγησης ή αποσυνδεθείτε. Το κείμενο μιας ειδοποίησης μπορεί να περιέχει ονόματα ανθρώπων της ομάδας, τίτλους και ώρες εργασιών και προϊόντα της λίστας αγορών.
+</li>
+<li><strong>Τεχνικά δεδομένα:</strong> αρχεία καταγραφής του διακομιστή (ώρα αιτήματος, διαδρομή, διεύθυνση IP) για τη λειτουργία και την προστασία της υπηρεσίας.
+</li>
+<li><strong>Αναφορές σφαλμάτων:</strong> αν μια οθόνη παρουσιάσει σφάλμα, η εφαρμογή στέλνει στον διακομιστή μας το κείμενο του σφάλματος, τη θέση του στον κώδικα, το όνομα της οθόνης, την πλατφόρμα και την έκδοση της εφαρμογής. Δεν προσθέτουμε στην αναφορά όνομα, email ή περιεχόμενο των εργασιών σας.
+</li>
+<li><strong>Email υποστήριξης:</strong> η διεύθυνσή σας και το κείμενο του μηνύματός σας.
+</li></ol>
+<p>Στη συσκευή σας η εφαρμογή αποθηκεύει κλειδιά σύνδεσης (στο τηλέφωνο — στον ασφαλή χώρο αποθήκευσης του συστήματος, στην έκδοση για web — στον χώρο αποθήκευσης του προγράμματος περιήγησης), ένα αντίγραφο των δεδομένων σας και τεχνικές σημάνσεις (για παράδειγμα, ποιες συμβουλές κλείσατε και ότι οι ειδοποιήσεις είναι ενεργές). Δεν υπάρχουν διαφημιστικά cookie.</p>
+<p><strong>Δεν</strong> συλλέγουμε τοποθεσία, επαφές, φωτογραφίες από τη συσκευή σας, δεδομένα πληρωμών ή υγείας. Δεν υπάρχουν διαφημίσεις, αναλύσεις χρήσης ή παρακολούθηση. Δεν πουλάμε τα δεδομένα σας, δεν τα μοιραζόμαστε για διαφήμιση και δεν εκπαιδεύουμε με αυτά μοντέλα τεχνητής νοημοσύνης.</p>
+<h2>Σύνδεση με Apple, Google και κωδικό</h2>
+<p>Αν συνδέεστε με Apple ή Google, λαμβάνουμε από αυτές το αναγνωριστικό του λογαριασμού σας στην υπηρεσία, το email σας (η Apple μπορεί να δώσει μια ιδιωτική ενδιάμεση διεύθυνση) και το όνομά σας, αν το μοιραστείτε. Δεν αποθηκεύουμε τίποτα άλλο (για παράδειγμα, ούτε φωτογραφία προφίλ): δεν έχουμε πρόσβαση στην αλληλογραφία, στις επαφές, στα αρχεία ή σε άλλα δεδομένα σας στην Apple ή στην Google και δεν βλέπουμε ποτέ τον κωδικό πρόσβασής σας εκεί.</p>
+<p>Τα χρησιμοποιούμε για να σας αναγνωρίζουμε όταν συνδέεστε, να δημιουργούμε τον λογαριασμό σας, να δείχνουμε το όνομά σας στην ομάδα του σπιτιού, να στέλνουμε email της υπηρεσίας και να προστατεύουμε τη σύνδεση. Δεν τα χρησιμοποιούμε για διαφημίσεις, δεν τα πουλάμε και δεν τα μοιραζόμαστε με κανέναν εκτός από τους παρόχους που αναφέρονται παρακάτω.</p>
+<ul>
+<li><strong>Απόκρυψη email.</strong> Αν την επιλέξετε, γνωρίζουμε μόνο την ενδιάμεση διεύθυνση· η Apple προωθεί σε εσάς τα email μας. Δεν μαθαίνουμε την πραγματική σας διεύθυνση και δεν τη ζητάμε.
+</li>
+<li><strong>Tokens.</strong> Τα token της Google δεν αποθηκεύονται στον διακομιστή μας. Το token της Apple αποθηκεύεται κρυπτογραφημένο και χρησιμοποιείται μόνο για την ανάκληση της πρόσβασης.
+</li>
+<li><strong>Αποσυνδέστε</strong> την Apple ή την Google στην εφαρμογή: Προφίλ → Τρόποι σύνδεσης. Για να αφαιρέσετε την εφαρμογή από την πλευρά της υπηρεσίας, χρησιμοποιήστε τις ρυθμίσεις Apple (Σύνδεση με Apple) ή τις ρυθμίσεις Google (myaccount.google.com/connections).
+</li>
+<li><strong>Όταν διαγράφετε τον λογαριασμό σας,</strong> τα αναγνωριστικά και το token διαγράφονται και η πρόσβαση της Apple ανακαλείται: το αίτημα στέλνεται στην Apple αμέσως· αν αποτύχει, ξαναπροσπαθούμε για περίπου μιάμιση μέρα και μετά το token διαγράφεται (αν το αίτημα δεν κατέστη καθόλου δυνατό να σταλεί, μέσα σε έναν μήνα). Στο τηλέφωνο η εφαρμογή ανακαλεί την πρόσβαση της Google αν συνδεθήκατε με Google από την τελευταία εκκίνησή της· στις άλλες περιπτώσεις αφαιρέστε τη από τις ρυθμίσεις Google.
+</li>
+<li><strong>Κωδικός με email.</strong> Ο κωδικός στέλνεται στο email σας και ισχύει για 10 λεπτά. Τον αποθηκεύουμε μόνο ως hash.
+</li></ul>
+<p>Η χρήση από εμάς δεδομένων που λαμβάνονται από την Google συμμορφώνεται με την Google API Services User Data Policy.</p>
+<h2>Γιατί</h2>
+<p>Μόνο για την παροχή της εφαρμογής: σύνδεση, κοινό σπίτι για όλη την ομάδα, προγράμματα και εργασίες, υπενθυμίσεις, αντιπαραβολή των ημερών εργασίας, απαντήσεις στα email σας. Νομική βάση: η εκτέλεση της σύμβασής μας με εσάς (οι Όροι χρήσης) και έννομα συμφέροντα: τα δικά μας για την ασφάλεια της υπηρεσίας, τα συμφέροντα του σπιτιού και του/της βοηθού για να μπορούν και οι δύο πλευρές να αντιπαραβάλλουν τις ημέρες εργασίας. Η εφαρμογή δεν κρατά ποσά, τιμές αμοιβής ή δηλώσεις άφιξης: το ιστορικό δείχνει τις συμφωνημένες ημέρες από το πρόγραμμα.</p>
+<p>Όποιος οργανώνει το σπίτι αποφασίζει τι θα καταχωρίσει για τους βοηθούς και τα μέλη της οικογένειας και φέρει την ευθύνη να έχει δικαίωμα να το κάνει, καθώς και την ευθύνη για όσα αρχεία κατεβάζει. Αποθηκεύουμε αυτές τις πληροφορίες ώστε η εφαρμογή να λειτουργεί για το σπίτι.</p>
+<h2>Ποιος μπορεί να δει τα δεδομένα σας</h2>
+<ul>
+<li><strong>Οι άνθρωποι στο σπίτι σας.</strong> Ο βασικός διαχειριστής, οι διαχειριστές και όσοι έχουν τον ρόλο Μέλος βλέπουν εργασίες, σημάνσεις ολοκλήρωσης και τα ονόματα των βοηθών τους. Μόνο ο βασικός διαχειριστής και οι διαχειριστές βλέπουν το email και τις ρυθμίσεις ρεπό των βοηθών. Οι βοηθοί βλέπουν τις εργασίες τους, τις συνταγές, τις λίστες αγορών και το δικό τους ιστορικό ημερών (χωρίς τις σημειώσεις που ένας διαχειριστής έκανε για τον εαυτό του). Μόνο οι διαχειριστές του σπιτιού βλέπουν το ιστορικό ημερών των άλλων και το αρχείο αλλαγών· όσοι έχουν τον ρόλο Μέλος βλέπουν στη σειρά ημερών ποιοι από τους τωρινούς βοηθούς δουλεύουν και γιατί έχουν ρεπό.
+</li>
+<li><strong>Πάροχοι υπηρεσιών που χρειαζόμαστε για να λειτουργεί η εφαρμογή:</strong> φιλοξενία διακομιστή και βάσης δεδομένων (Railway)· παράδοση push σε τηλέφωνα (Expo, Apple, Google — token συσκευής και κείμενο ειδοποίησης)· παράδοση ειδοποιήσεων σε προγράμματα περιήγησης (η υπηρεσία του προγράμματος περιήγησής σας: Google, Mozilla, Apple ή Microsoft — διεύθυνση συνδρομής, ώρα και μέγεθος μηνύματος· το κείμενο είναι κρυπτογραφημένο και δεν μπορούν να το διαβάσουν)· αποστολή email (Resend — διεύθυνση και κείμενο των email της υπηρεσίας)· email υποστήριξης (η Cloudflare τα προωθεί, η Google τα κρατά σε γραμματοκιβώτιο Gmail)· κρυπτογραφημένα αντίγραφα ασφαλείας της βάσης δεδομένων (GitHub). Οι αναφορές σφαλμάτων μπορεί να διαβιβαστούν σε υπηρεσία παρακολούθησης σφαλμάτων (Sentry). Η σύνδεση με Apple και Google επαληθεύεται από τις ίδιες την Apple και την Google. Οι πάροχοι επεξεργάζονται δεδομένα μόνο για τη λειτουργία της υπηρεσίας. Ορισμένοι από αυτούς το κάνουν εκτός της Ευρωπαϊκής Ένωσης, μεταξύ άλλων στις Ηνωμένες Πολιτείες.
+</li>
+<li><strong>Υπηρεσίες που συνδέετε ή ανοίγετε εσείς.</strong> Αν ένας διαχειριστής του σπιτιού συνδέσει μια εφαρμογή AI (για παράδειγμα, το Claude της Anthropic), η εταιρεία αυτή λαμβάνει τις συνταγές και τα είδη πιάτων του σπιτιού και η εφαρμογή τα αλλάζει όταν το ζητήσετε. Δεν στέλνουμε ονόματα ή email της ομάδας· η εφαρμογή δεν μπορεί να δει εργασίες ή λίστες. Αν η εφαρμογή σάς επιτρέπει να συνδέσετε άλλες υπηρεσίες AI, το ίδιο ισχύει και για αυτές· η οθόνη παραχώρησης πρόσβασης αναφέρει τι θα λάβει μια υπηρεσία. Αποσυνδέστε όποτε θέλετε: Ρυθμίσεις → Συνδέσεις. Αν πατήσετε «Μετάφραση», μπορεί να ανοίξει το Google Μετάφραση με το κείμενο μιας εργασίας ή συνταγής. Από εκεί και πέρα ισχύουν οι όροι αυτών των υπηρεσιών.
+</li>
+<li>Δημόσιες αρχές, μόνο όπου το απαιτεί ο νόμος.
+</li></ul>
+<h2>Διατήρηση</h2>
+<ul>
+<li><strong>Ο λογαριασμός σας και όλα όσα υπάρχουν στο σπίτι</strong> — όσο υπάρχουν ο λογαριασμός και το σπίτι. Οι περασμένες ημέρες, οι ολοκληρωμένες εργασίες και οι κλειστές λίστες μένουν στο σπίτι όσο αυτό υπάρχει· στην εφαρμογή μπορείτε να δείτε πίσω έως τρεις μήνες· οι ημέρες εργασίας των βοηθών βρίσκονται στο «Ιστορικό ημερών» για όλο το διάστημα.
+</li>
+<li><strong>Αν φύγετε από την ομάδα ή σας αφαιρέσουν,</strong> μένει μια καταχώριση ότι ήσασταν στο σπίτι, ώστε ένας νέος σύνδεσμος να σας επαναφέρει στις ρυθμίσεις σας. Διαγράφεται μαζί με τον λογαριασμό σας ή το σπίτι.
+</li>
+<li><strong>Ιστορικό ημερών των βοηθών.</strong> Οι εργάσιμες μέρες, τα ρεπό, οι άδειες και οι αλλαγές τους, μαζί με το ποιος και πότε έκανε κάθε αλλαγή, διατηρούνται όσο υπάρχει το σπίτι, ακόμη και αφού κάποιος βοηθός φύγει από την ομάδα: χρειάζονται για την αντιπαραβολή των ημερών εργασίας. Αν κάποιος βοηθός διαγράψει τον λογαριασμό του, οι καταχωρίσεις ημερών μένουν στο σπίτι για <strong>30 ακόμη ημέρες χωρίς όνομα</strong>, χωρίς σημειώσεις ή αρχείο αλλαγών, ώστε το σπίτι να τακτοποιήσει ό,τι εκκρεμεί, και μετά διαγράφονται. Αν διαγραφεί ένα σπίτι, το ιστορικό του διαγράφεται αμέσως μαζί του. Ένα αρχείο που κατέβασε κάποιος μένει σε αυτόν που το κατέβασε.
+</li>
+<li><strong>Προσκλήσεις:</strong> το όνομα και το email διαγράφονται μόλις γίνει αποδεκτή η πρόσκληση· όσες δεν χρησιμοποιηθούν διαγράφονται το αργότερο 31 ημέρες μετά τη λήξη τους (οι σύνδεσμοι ισχύουν για 7 ημέρες).
+</li>
+<li><strong>Ειδοποιήσεις:</strong> το κείμενο διαγράφεται μόλις η ειδοποίηση σταλεί ή ακυρωθεί· η καταχώρισή της διαγράφεται μετά από 30 ημέρες.
+</li>
+<li><strong>Ημιτελής σύνδεση με Apple, Google ή κωδικό</strong> (email, όνομα) — περίπου μία ημέρα. Διεύθυνση email για την οποία ζητήθηκε κωδικός — περίπου δύο ημέρες, για να περιορίζεται ο αριθμός των email.
+</li>
+<li><strong>Συνδρομή ειδοποιήσεων του προγράμματος περιήγησης</strong> — μέχρι να αποσυνδεθείτε, να αλλάξετε ή να επαναφέρετε τον κωδικό πρόσβασης, να αλλάξετε email, να διαγράψετε τον λογαριασμό σας ή να αναφέρει η υπηρεσία του προγράμματος περιήγησης ότι η συνδρομή έληξε. <strong>Token τηλεφώνου</strong> — μέχρι να αποσυνδεθείτε ή να διαγράψετε τον λογαριασμό σας.
+</li>
+<li><strong>Αντίγραφα ασφαλείας της βάσης δεδομένων</strong> — το πολύ 30 ημέρες. Υπάρχουν μόνο για την περίπτωση βλάβης.
+</li>
+<li><strong>Αρχεία καταγραφής του διακομιστή</strong> — το πολύ 30 ημέρες.
+</li>
+<li><strong>Email υποστήριξης</strong> — όσο χρειάζεται για την απάντηση· τα διαγράφουμε αν το ζητήσετε.
+</li></ul>
+<h2>Διαγραφή του λογαριασμού σας</h2>
+<p>Διαγράψτε τον λογαριασμό σας στην εφαρμογή: <strong>Ρυθμίσεις → Διαγραφή λογαριασμού</strong> (βοηθοί: πατήστε το όνομά σας στην οθόνη Σήμερα → Διαγραφή λογαριασμού). Η εφαρμογή ζητά να επιβεβαιώσετε ότι είστε εσείς — με κωδικό πρόσβασης, Apple, Google ή κωδικό από email — και ρωτά ακόμη μία φορά.</p>
+<ul>
+<li>Ο λογαριασμός, το όνομα, το email, οι τρόποι σύνδεσης, οι συνδέσεις, τα token συσκευών, οι συνδρομές ειδοποιήσεων προγραμμάτων περιήγησης και οι ρυθμίσεις σας διαγράφονται <strong>αμέσως και οριστικά</strong>. Μπορείτε πρώτα να κατεβάσετε το ιστορικό ημερών σας.
+</li>
+<li>Αν έχετε τον ρόλο του βασικού διαχειριστή, παραδίδετε το σπίτι σε άλλον διαχειριστή ή το διαγράφετε εντελώς — με όλες τις εργασίες, τις συνταγές, τις λίστες, τις προσκλήσεις και την ομάδα του. Οι άλλοι κρατούν τους λογαριασμούς τους, αλλά χάνουν την πρόσβαση στο διαγραμμένο σπίτι.
+</li>
+<li>Οι καταχωρίσεις που κάνατε στο σπίτι κάποιου άλλου (εργασίες, συνταγές, λίστες) μένουν σε εκείνο το σπίτι <strong>χωρίς το όνομά σας</strong>. Αν γράψατε εσείς ένα όνομα ή άλλα στοιχεία μέσα σε μια εργασία ή σημείωση, ζητήστε από το σπίτι να τα αφαιρέσει ή γράψτε μας.
+</li>
+<li>Αν κάποιο άλλο σπίτι σας προσκάλεσε σε αυτό το email και δεν έχετε ενταχθεί ακόμη, η πρόσκληση ακυρώνεται αμέσως εφόσον το email είναι επαληθευμένο, αλλιώς όταν λήξει.
+</li>
+<li>Μια ειδοποίηση που βρίσκεται ήδη στην ουρά μπορεί ακόμη να φτάσει σε άλλους ανθρώπους του σπιτιού· το κείμενό της διαγράφεται μετά την αποστολή.
+</li>
+<li>Ένα μη αναστρέψιμο αποτύπωμα του email σας διατηρείται για περίπου δύο ημέρες, μόνο για να μην μπορεί η διαγραφή λογαριασμού να χρησιμοποιηθεί για παράκαμψη του ορίου των email.
+</li>
+<li>Τα αντίγραφα ασφαλείας κρατούν τα δεδομένα μέχρι να διαγραφούν, το πολύ 30 ημέρες. Δεν κρατάμε αρχείο διαγραμμένων λογαριασμών, εκτός από τις καταχωρίσεις ημερών εργασίας των βοηθών, που μένουν στο σπίτι για 30 ημέρες χωρίς όνομα (δείτε την ενότητα για τη διατήρηση).
+</li></ul>
+<p>Αν δεν μπορείτε να τον διαγράψετε στην εφαρμογή, γράψτε στο <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> από τη διεύθυνση του λογαριασμού σας — απαντάμε μέσα σε 30 ημέρες.</p>
+<h2>Τα δικαιώματά σας</h2>
+<p>Μπορείτε να δείτε και να αλλάξετε τα δεδομένα σας στην εφαρμογή και να κατεβάσετε το ιστορικό ημερών σας ως αρχείο CSV.</p>
+<p><strong>Αν μια ημέρα στο ιστορικό είναι λάθος,</strong> ζητήστε από έναν διαχειριστή του σπιτιού να τη διορθώσει ή γράψτε μας. <strong>Αν αντιτίθεστε στη διατήρηση του ιστορικού</strong> — φύγατε από την ομάδα ή διαγράψατε τον λογαριασμό σας και δεν θέλετε να το βλέπει το σπίτι — γράψτε στο <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>: θα το διαγράψουμε νωρίτερα, εκτός αν το σπίτι το χρειάζεται για να προστατεύσει τα δικαιώματά του (για παράδειγμα, σε διαφορά για αμοιβή). Για να βρούμε τις καταχωρίσεις ενός διαγραμμένου λογαριασμού, θα χρειαστούμε το όνομα του σπιτιού και τις ημερομηνίες εργασίας: δεν έχουν πλέον όνομα.</p>
+<p>Αν βρίσκεστε στην Ευρωπαϊκή Ένωση, έχετε δικαιώματα βάσει του GDPR: πρόσβασης, διόρθωσης, διαγραφής, περιορισμού της επεξεργασίας, φορητότητας και εναντίωσης — γράψτε στο <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>. Μπορείτε να υποβάλετε καταγγελία στην αρχή προστασίας δεδομένων της χώρας σας (στην Κύπρο — Commissioner for Personal Data Protection (Επίτροπος Προστασίας Δεδομένων Προσωπικού Χαρακτήρα)).</p>
+<h2>Παιδιά</h2>
+<p>Πρέπει να είστε τουλάχιστον 16 ετών για να χρησιμοποιείτε την εφαρμογή, ακόμη και με τον ρόλο Βοηθός. Αν οι σημειώσεις φροντίδας αναφέρουν ένα παιδί, τις καταχωρίζει ένα ενήλικο μέλος της οικογένειας — παρακαλούμε γράφετε μόνο όσα χρειάζονται για τη φροντίδα.</p>
+<h2>Ασφάλεια</h2>
+<p>Η επικοινωνία με τον διακομιστή γίνεται με HTTPS. Οι κωδικοί πρόσβασης και οι κωδικοί email αποθηκεύονται ως hash, το token της Apple είναι κρυπτογραφημένο, τα κλειδιά σύνδεσης στο τηλέφωνο φυλάσσονται σε ασφαλή χώρο αποθήκευσης και τα αντίγραφα ασφαλείας είναι κρυπτογραφημένα.</p>
+<h2>Αλλαγές</h2>
+<p>Θα ανακοινώνουμε τις ουσιώδεις αλλαγές στην εφαρμογή ή σε αυτή τη σελίδα και θα ενημερώνουμε την ημερομηνία στην κορυφή. Θα σας ενημερώνουμε και θα ζητάμε τη συγκατάθεσή σας πριν χρησιμοποιήσουμε με νέο τρόπο δεδομένα που λάβαμε από την Apple ή την Google.</p>
+</main>
+<script>function go(){var h=location.hash,e=h.length>1&&document.getElementById(h.slice(1));if(e&&e.href){if(!e.hasAttribute("aria-current"))location.replace(e.href)}else document.querySelectorAll(".lang a").forEach(function(l){l.href=l.href.split("#")[0]+(e?h:"")})}go();addEventListener("hashchange",go);</script>
+</body>
+</html>

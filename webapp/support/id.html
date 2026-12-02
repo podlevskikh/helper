@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="id" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../site-icon.png?v=e6ac0f4e">
+<link rel="apple-touch-icon" href="../site-touch-icon.png?v=8f234536">
+<title>Bantuan · Helper's Day</title>
+<meta name="description" content="Di sini ada jawaban untuk pertanyaan yang sering muncul tentang Helper's Day. Belum menemukan jawabannya? Tulis ke support@helperday.app, kami balas dalam 2…">
+<link rel="canonical" href="https://www.helperday.app/app/support/id">
+<link rel="alternate" hreflang="en" href="https://www.helperday.app/app/support/en">
+<link rel="alternate" hreflang="es" href="https://www.helperday.app/app/support/es">
+<link rel="alternate" hreflang="ar" href="https://www.helperday.app/app/support/ar">
+<link rel="alternate" hreflang="id" href="https://www.helperday.app/app/support/id">
+<link rel="alternate" hreflang="ru" href="https://www.helperday.app/app/support/ru">
+<link rel="alternate" hreflang="fil" href="https://www.helperday.app/app/support/fil">
+<link rel="alternate" hreflang="uk" href="https://www.helperday.app/app/support/uk">
+<link rel="alternate" hreflang="ne" href="https://www.helperday.app/app/support/ne">
+<link rel="alternate" hreflang="si" href="https://www.helperday.app/app/support/si">
+<link rel="alternate" hreflang="el" href="https://www.helperday.app/app/support/el">
+<link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/support">
+<style>
+  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
+  [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
+  html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  main { max-width: 792px; margin: 0 auto; }
+  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
+  header a { color: var(--cream); text-decoration: none; }
+  .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+  .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
+  .lang { max-width: 100%; }
+  .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+  .lang summary::-webkit-details-marker { display: none; }
+  .lang[open] .chev { transform: rotate(180deg); }
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+             display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
+  .lang li { margin: 0; }
+  .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
+  .lang li a[aria-current], .lang li a:hover, .lang li a:target { color: var(--cherry); font-weight: 800; }
+  h1 { margin: 8px 0 6px; font-size: 1.625rem; line-height: 1.25; text-wrap: balance; }
+  .docs { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .docs a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; border-bottom: 3px solid transparent; }
+  .docs a[aria-current] { border-color: var(--gold); }
+  main { padding: 12px 16px 56px; }
+  main a { color: var(--cherry); }
+  .date, .note { color: var(--muted); }
+  h2 { color: var(--cherry); margin: 1.75rem 0 .5rem; font-size: 1.25rem; line-height: 1.35; }
+  ul, ol { padding-inline-start: 1.5rem; }
+  li { margin: .4rem 0; }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+  .faq h2 { margin-top: 1.5rem; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
+  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card li { margin: 0; }
+  .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
+  .most .card a { font-weight: 600; }
+  .toc summary { font-weight: 700; cursor: pointer; list-style: none; }
+  .toc summary::-webkit-details-marker { display: none; }
+  .toc details[open] summary { color: var(--cherry); }
+  .toc details[open] .chev { transform: rotate(180deg); }
+  .toc small { color: var(--muted); font-size: 1em; font-weight: 500; }
+  .toc ul { list-style: none; margin: 0; padding: 0 0 10px; }
+  .toc li a { display: flex; align-items: center; min-height: 44px; padding: 7px 0; line-height: 1.4; text-decoration: none; }
+  .card svg { flex: none; }
+  [dir="rtl"] .next { transform: scaleX(-1); }
+  h3 { margin: 1.5rem 0 .25rem; font-size: 1.125rem; line-height: 1.35; scroll-margin-top: 12px; }
+  main h3 a { color: inherit; text-decoration: none; }
+  h3:target { color: var(--cherry); }
+  .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--cream); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .wide .wrap { max-width: 1060px; }
+  .wide main { max-width: 1092px; }
+  @media (min-width: 900px) {
+    .faq { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 40px; grid-template-areas: "toc intro" "toc most" "toc answers"; grid-template-rows: auto auto 1fr; }
+    .intro { grid-area: intro; } .most { grid-area: most; } .answers { grid-area: answers; } .toc { grid-area: toc; }
+    .toc > div { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding-bottom: 8px; }
+    .toc h2 { margin-top: 1rem; }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11pt; }
+    header { background: none; color: #000; padding: 0; }
+    .lang, .docs, .toc, .most, .up, .mail { display: none; }
+    .faq { display: block; }
+    .contact { background: none; padding: 0; }
+    .contact h2, .contact h3, main .contact a { color: #000; }
+    header a, main a, h2 { color: #000; }
+    h2 { break-after: avoid; }
+    li, p { orphans: 3; widows: 3; }
+  }
+</style>
+</head>
+<body class="wide">
+<header><div class="wrap">
+<div class="top">
+<a class="home" href="/"><bdi>Helper's Day</bdi></a>
+<details class="lang">
+<summary><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sr">Bahasa: </span>Bahasa Indonesia<svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul>
+<li><a id="en" href="../support/en" hreflang="en"><bdi lang="en" dir="ltr">English</bdi></a></li>
+<li><a id="es" href="../support/es" hreflang="es"><bdi lang="es" dir="ltr">Español</bdi></a></li>
+<li><a id="ar" href="../support/ar" hreflang="ar"><bdi lang="ar" dir="rtl">العربية</bdi></a></li>
+<li><a id="id" href="../support/id" hreflang="id" aria-current="true"><bdi lang="id" dir="ltr">Bahasa Indonesia</bdi><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></a></li>
+<li><a id="ru" href="../support/ru" hreflang="ru"><bdi lang="ru" dir="ltr">Русский</bdi></a></li>
+<li><a id="fil" href="../support/fil" hreflang="fil"><bdi lang="fil" dir="ltr">Filipino</bdi></a></li>
+<li><a id="uk" href="../support/uk" hreflang="uk"><bdi lang="uk" dir="ltr">Українська</bdi></a></li>
+<li><a id="ne" href="../support/ne" hreflang="ne"><bdi lang="ne" dir="ltr">नेपाली</bdi></a></li>
+<li><a id="si" href="../support/si" hreflang="si"><bdi lang="si" dir="ltr">සිංහල</bdi></a></li>
+<li><a id="el" href="../support/el" hreflang="el"><bdi lang="el" dir="ltr">Ελληνικά</bdi></a></li>
+</ul>
+</details>
+</div>
+<h1>Bantuan</h1>
+<nav class="docs"><a href="../privacy/id">Privasi</a><a href="../terms/id">Ketentuan</a><a href="../support/id" aria-current="page">Bantuan</a></nav>
+</div></header>
+<main>
+<div class="faq">
+<div class="intro"><p>Di sini ada jawaban untuk pertanyaan yang sering muncul tentang Helper's Day. Belum menemukan jawabannya? Tulis ke <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>, kami balas dalam 2 hari kerja.</p></div>
+<section class="most"><h2>Sering ditanyakan</h2>
+<ul class="card">
+<li><a href="#invite"><span>Bagaimana cara mengundang asisten?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#link-broken"><span>Tautan undangan tidak bisa dibuka</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#no-task"><span>Kenapa asisten saya tidak melihat tugasnya?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#routine-missing"><span>Tugas rutin tidak muncul</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#no-push"><span>Notifikasi tidak masuk</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#forgot"><span>Saya lupa kata sandi, atau kodenya tidak datang</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#android"><span>Asisten saya memakai Android. Bagaimana caranya?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#delete-account"><span>Bagaimana cara menghapus akun saya?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+</ul></section>
+<nav class="toc" id="all" aria-label="Semua pertanyaan"><div><h2>Semua pertanyaan</h2>
+<div class="card">
+<details><summary><span>Tentang aplikasi <small>8</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#what">Apa itu Helper's Day dan untuk siapa?</a></li><li><a href="#price">Berapa harganya? Apakah nanti ada langganan?</a></li><li><a href="#android">Asisten saya memakai Android. Bagaimana caranya?</a></li><li><a href="#devices">Apakah bisa dipakai di komputer atau iPad?</a></li><li><a href="#alone">Apakah bisa dipakai tanpa asisten?</a></li><li><a href="#languages">Ada bahasa apa saja di aplikasi?</a></li><li><a href="#age">Mulai umur berapa? Apakah anak bisa ditambahkan?</a></li><li><a href="#not-control">Apakah aplikasi ini mengawasi asisten? Apakah memakai lokasi?</a></li></ul></details>
+<details><summary><span>Mulai <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#start">Rumah sudah dibuat. Mulai dari mana?</a></li><li><a href="#helper-no-home">Saya asisten. Daftarnya di mana?</a></li><li><a href="#wrong-home">Saya tidak sengaja membuat rumah baru, padahal perlu masuk ke rumah lain</a></li><li><a href="#where-things">Saya tidak menemukan pengaturan</a></li><li><a href="#change-language">Bagaimana cara mengganti bahasa?</a></li><li><a href="#two-homes">Saya bekerja di dua rumah. Apakah perlu dua akun?</a></li></ul></details>
+<details><summary><span>Tim <small>11</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#invite">Bagaimana cara mengundang asisten?</a></li><li><a href="#link-broken">Tautan undangan tidak bisa dibuka</a></li><li><a href="#email-taken">Tertulis bahwa email ini sudah terdaftar</a></li><li><a href="#roles">Apa bedanya peran-peran itu?</a></li><li><a href="#change-role">Bagaimana cara mengubah peran seseorang?</a></li><li><a href="#main-admin">Bagaimana cara menyerahkan rumah kepada admin lain?</a></li><li><a href="#rename">Bagaimana cara mengganti nama orang di tim?</a></li><li><a href="#remove-person">Asisten saya sudah tidak bekerja di sini. Bagaimana cara mengeluarkannya dari tim?</a></li><li><a href="#leave">Bagaimana cara keluar dari tim?</a></li><li><a href="#no-home">Tertulis bahwa saya tidak tergabung di rumah mana pun</a></li><li><a href="#member-limits">Kenapa anggota tidak bisa mengundang orang atau mengubah rutinitas?</a></li></ul></details>
+<details><summary><span>Tugas <small>10</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#add-task">Bagaimana cara memberi tugas kepada asisten?</a></li><li><a href="#no-task">Kenapa asisten saya tidak melihat tugasnya?</a></li><li><a href="#any-helper">Apa artinya tugas untuk asisten mana saja?</a></li><li><a href="#done">Bagaimana cara menandai tugas selesai? Bagaimana kalau salah ketuk?</a></li><li><a href="#see-done">Bagaimana cara melihat apa yang sudah dikerjakan asisten?</a></li><li><a href="#helper-tasks">Apakah asisten bisa menambah tugas?</a></li><li><a href="#edit-delete">Bagaimana cara mengubah, memindahkan, atau menghapus tugas?</a></li><li><a href="#important">Apa arti ★, dan kenapa saya tidak bisa menambah tugas penting?</a></li><li><a href="#translate-task">Tugasnya dalam bahasa lain. Bagaimana cara menerjemahkannya?</a></li><li><a href="#past-days">Di mana hari-hari yang sudah lewat? Kenapa harinya berhenti?</a></li></ul></details>
+<details><summary><span>Rutinitas <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#routine-add">Bagaimana cara membuat tugas berulang?</a></li><li><a href="#routine-missing">Tugas rutin tidak muncul</a></li><li><a href="#routine-change">Saya mengubah rutinitas. Bagaimana dengan hari-hari berikutnya?</a></li><li><a href="#checklist">Bagaimana cara membagi bersih-bersih menjadi beberapa poin?</a></li><li><a href="#pause-routine">Bagaimana cara menghentikan tugas untuk sementara?</a></li><li><a href="#categories">Bagaimana cara menambah kategori sendiri?</a></li></ul></details>
+<details><summary><span>Makanan <small>8</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#menu-how">Bagaimana menu disusun?</a></li><li><a href="#menu-empty">Kenapa tidak ada masakan di menu?</a></li><li><a href="#replace-dish">Hari ini saya tidak mau masakan ini. Bagaimana cara menggantinya?</a></li><li><a href="#servings">Ada tamu, atau yang makan lebih sedikit. Bagaimana cara mengubah porsi?</a></li><li><a href="#twice">Bagaimana cara masak sekali untuk dua kali makan?</a></li><li><a href="#recipe-add">Bagaimana cara menambah banyak resep sekaligus?</a></li><li><a href="#recipe-amounts">Kenapa jumlah bahan di resep berbeda?</a></li><li><a href="#recipe-edit-helper">Apakah asisten bisa mengubah resep?</a></li></ul></details>
+<details><summary><span>Belanja <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#shop-how">Bagaimana cara kerja daftar belanja?</a></li><li><a href="#shop-menu-empty">Tidak ada yang ditambahkan dari menu</a></li><li><a href="#shop-changed">Daftarnya berubah saat saya di toko</a></li><li><a href="#shop-two">Kami berdua di toko. Apakah barang yang sama bisa terbeli dua kali?</a></li><li><a href="#shop-offline">Tidak ada sinyal di toko</a></li></ul></details>
+<details><summary><span>Hari libur <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#dayoff-set">Bagaimana cara mengatur libur, cuti, atau izin untuk asisten?</a></li><li><a href="#dayoff-tasks">Asisten saya libur. Bagaimana dengan tugasnya?</a></li><li><a href="#work-dayoff">Asisten saya akan bekerja di hari liburnya atau saat libur nasional</a></li><li><a href="#holidays">Bagaimana cara memilih negara untuk hari libur nasional?</a></li><li><a href="#history">Di mana riwayat hari kerja dan bagaimana cara mengunduhnya?</a></li><li><a href="#history-wrong">Ada hari yang salah di riwayat</a></li></ul></details>
+<details><summary><span>Notifikasi <small>4</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#no-push">Notifikasi tidak masuk</a></li><li><a href="#push-browser">Apakah notifikasi masuk di browser dan di Android?</a></li><li><a href="#push-settings">Ada notifikasi apa saja, dan bagaimana cara mematikan sebagian?</a></li><li><a href="#push-why-late">Kenapa notifikasi terlambat atau masuk sekaligus?</a></li></ul></details>
+<details><summary><span>Masuk <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#forgot">Saya lupa kata sandi, atau kodenya tidak datang</a></li><li><a href="#apple-android">Di iPhone saya masuk dengan Apple atau Google. Bagaimana cara masuk di Android atau komputer?</a></li><li><a href="#ways">Bagaimana cara menghubungkan atau memutuskan Apple, Google, atau kata sandi?</a></li><li><a href="#change-email">Bagaimana cara mengganti email?</a></li><li><a href="#not-me">Saya menerima email tentang penggantian alamat, padahal saya tidak memintanya</a></li></ul></details>
+<details><summary><span>Data dan penghapusan <small>2</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#who-sees">Siapa yang bisa melihat data saya?</a></li><li><a href="#delete-account">Bagaimana cara menghapus akun saya?</a></li></ul></details>
+<details><summary><span>Aplikasi AI <small>1</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#ai">Bagaimana cara menghubungkan Claude atau ChatGPT, dan apa yang akan dilihatnya?</a></li></ul></details>
+<details><summary><span>Ada masalah <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#try-first">Ada yang tidak berfungsi. Apa yang perlu dicoba dulu?</a></li><li><a href="#not-saved">Tertulis bahwa saya offline atau gagal menyimpan</a></li><li><a href="#signed-out">Kenapa saya harus masuk lagi?</a></li><li><a href="#update">Tertulis bahwa versi aplikasi saya sudah lama</a></li><li><a href="#all-gone">Semuanya hilang: rumah kosong, tidak ada tugas</a></li></ul></details>
+<details><summary><span>Hubungi kami <small>1</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#contact">Belum menemukan jawaban? Bagaimana cara menghubungi kami?</a></li></ul></details>
+</div></div></nav>
+<div class="answers">
+<section><h2 id="about">Tentang aplikasi</h2>
+<h3 id="what"><a href="#what">Apa itu Helper's Day dan untuk siapa?</a></h3>
+<p>Helper's Day membuat rencana harian untuk rumah Anda. Aplikasi ini untuk orang yang mengurus rumah dan asisten mereka: pengasuh, sopir, nenek.</p>
+<p>Misalnya, di rencana terlihat makan malam hari ini apa dan siapa yang membersihkan dapur. Admin memberi tugas. Asisten melihat tugasnya sendiri dan menandai yang sudah selesai.</p>
+<h3 id="price"><a href="#price">Berapa harganya? Apakah nanti ada langganan?</a></h3>
+<p>Sekarang aplikasi ini gratis. Tidak ada iklan, langganan, atau pembelian di dalam aplikasi. Jika ketentuannya berubah, kami beri tahu di aplikasi atau di halaman <a href="../terms/id">Ketentuan</a>.</p>
+<h3 id="android"><a href="#android">Asisten saya memakai Android. Bagaimana caranya?</a></h3>
+<p>Helper's Day bisa dibuka di browser. Di Google Play aplikasinya belum ada.</p>
+<ol>
+<li>Buka undangan atau alamat <bdi><a href="https://www.helperday.app/app">www.helperday.app/app</a></bdi> di Chrome.</li>
+<li>Masuk dengan kata sandi atau kode dari email. Di browser belum ada tombol Apple dan Google.</li>
+<li>Supaya bisa dibuka dari layar utama ponsel, ketuk nama Anda, lalu kartu dengan nama Anda → <strong>Tambahkan ke layar utama</strong>. Jika pilihan itu tidak ada, cari yang sama di menu Chrome.</li>
+</ol>
+<p>Buka <strong>Notifikasi</strong> (juga setelah mengetuk nama Anda). Jika ada tombol <strong>Aktifkan notifikasi</strong>, ketuk: notifikasi akan masuk ke browser. Jika tombolnya tidak ada, lihat rencana di aplikasi.</p>
+<h3 id="devices"><a href="#devices">Apakah bisa dipakai di komputer atau iPad?</a></h3>
+<p>Bisa. Buka <bdi><a href="https://www.helperday.app/app">www.helperday.app/app</a></bdi> di browser dan masuk ke akun yang sama. Di iPad aplikasinya juga bisa dibuka, tetapi dengan ukuran iPhone. Di browser, pakai kata sandi atau kode dari email: tombol Apple dan Google belum ada di sana.</p>
+<h3 id="alone"><a href="#alone">Apakah bisa dipakai tanpa asisten?</a></h3>
+<p>Bisa. Selama belum ada asisten, tugas rutin di <strong>Rutinitas</strong> dikerjakan oleh orang yang menambahkannya: di <strong>Siapa yang mengerjakan</strong> tertulis <strong>Saya kerjakan sendiri</strong>. Undang pasangan Anda atau orang dewasa lain sebagai admin atau anggota, lalu Anda berdua bisa melihat rencananya. Admin juga bisa menambah tugas rutin untuk dirinya sendiri.</p>
+<p>Untuk sekarang masih ada batasan. Tugas sekali belum bisa diberikan kepada diri sendiri, admin, atau anggota. Kalau tidak ada asisten, tidak ada yang bisa menandai tugas sekali. Rencana harian, pengingat, dan ringkasan harian juga tidak dikirim kalau tidak ada asisten.</p>
+<p>Jika Anda ingin memberi tugas sekali kepada anggota keluarga, undang dia dengan peran <strong>Asisten</strong>. Setelah itu, tugas rutin yang baru juga hanya bisa diberikan kepada asisten. Tugas rutin yang sudah ada pada Anda tetap pada Anda.</p>
+<h3 id="languages"><a href="#languages">Ada bahasa apa saja di aplikasi?</a></h3>
+<p>Ada 10 bahasa: Indonesia, Inggris, Spanyol, Filipino, Yunani, Ukraina, Rusia, Nepal, Sinhala, dan Arab.</p>
+<p>Setiap orang di tim punya bahasanya sendiri: Anda bisa membaca dalam bahasa Indonesia, asisten Anda dalam bahasa Nepal. Tulisan yang dibuat orang tetap dalam bahasa aslinya. <a href="#translate-task">Cara menerjemahkan tugas</a></p>
+<h3 id="age"><a href="#age">Mulai umur berapa? Apakah anak bisa ditambahkan?</a></h3>
+<p>Akun bisa dibuat mulai umur 16 tahun. Undang remaja berumur 16 tahun ke atas dengan peran <strong>Asisten</strong>. Anak yang lebih muda tidak perlu akun: di <strong>Rutinitas</strong>, tambahkan tugas untuk orang dewasa dengan nama yang jelas, misalnya “Budi membuang sampah”. Orang dewasa itu yang menandainya.</p>
+<h3 id="not-control"><a href="#not-control">Apakah aplikasi ini mengawasi asisten? Apakah memakai lokasi?</a></h3>
+<p>Tidak. Aplikasi tidak tahu seseorang ada di mana, juga tidak tahu kapan ia datang dan pulang. Aplikasi tidak memakai kamera dan tidak bisa melihat kontak.</p>
+<p>Admin dan anggota melihat rencana, tugas yang sudah ditandai selesai, dan hari kerja yang sudah disepakati. Asisten melihat tugas dan hari kerjanya sendiri. Admin dan anggota tidak mendapat notifikasi untuk setiap tugas biasa.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Kembali ke semua pertanyaan</a></p></section>
+<section><h2 id="getting-started">Mulai</h2>
+<h3 id="start"><a href="#start">Rumah sudah dibuat. Mulai dari mana?</a></h3>
+<p>Mulai dengan dua atau tiga tugas dulu. Sisanya bisa ditambah nanti.</p>
+<ol>
+<li>Buka <strong>Pengaturan</strong> → <strong>Tim rumah</strong> dan undang asisten Anda. Ia bisa dipilih di tugas setelah menerima undangan.</li>
+<li>Buka <strong>Pengaturan</strong> → <strong>Resep</strong> dan tambahkan beberapa resep. Pilih <strong>Jenis masakan</strong> untuk setiap resep.</li>
+<li>Buka <strong>Pengaturan</strong> → <strong>Rutinitas</strong> dan tambahkan tugas yang berulang. Misalnya, makan siang setiap hari dan bersih-bersih setiap Selasa.</li>
+<li>Di tab <strong>Rumah</strong>, ketuk + dan beri asisten Anda tugas pertama.</li>
+</ol>
+<p>Tugas rutin sudah ditambahkan sebelum asisten bergabung? Tugas itu masih pada Anda. Buka di <strong>Rutinitas</strong> dan ganti siapa yang mengerjakan.</p>
+<h3 id="helper-no-home"><a href="#helper-no-home">Saya asisten. Daftarnya di mana?</a></h3>
+<p>Anda perlu tautan dari admin. Anda tidak perlu membuat rumah.</p>
+<ol>
+<li>Minta tautan atau kode QR kepada admin.</li>
+<li>Di iPhone, pasang dulu Helper's Day dari App Store, supaya tautan terbuka di aplikasi.</li>
+<li>Buka tautannya. Di <strong>Saya baru di sini</strong>, isi nama, email, dan kata sandi, lalu ketuk <strong>Bergabung</strong>.</li>
+<li>Jika sudah punya akun, pilih <strong>Saya punya akun</strong>, isi email dan kata sandi, lalu ketuk <strong>Masuk dan bergabung</strong>.</li>
+</ol>
+<p>Sudah telanjur membuat rumah? Lihat <a href="#wrong-home">jawaban ini</a>.</p>
+<h3 id="wrong-home"><a href="#wrong-home">Saya tidak sengaja membuat rumah baru, padahal perlu masuk ke rumah lain</a></h3>
+<p>Tidak apa-apa. Akun ini tetap bisa dipakai.</p>
+<ol>
+<li>Jangan keluar dari akun, lalu buka tautan undangan.</li>
+<li>Terima undangannya. Rumah itu ditambahkan ke akun Anda.</li>
+<li>Untuk pindah rumah, buka <strong>Pengaturan</strong> → <strong>Rumah saya</strong>. Asisten: ketuk nama Anda → <strong>Rumah saya</strong>.</li>
+</ol>
+<p>Rumah tambahan itu tidak mengganggu. Menghapus rumah itu saja belum bisa: rumah itu terhapus bersama akun Anda.</p>
+<h3 id="where-things"><a href="#where-things">Saya tidak menemukan pengaturan</a></h3>
+<p>Asisten: ada tiga tab, yaitu <strong>Hari ini</strong>, <strong>Resep</strong>, dan <strong>Belanja</strong>. Untuk bahasa, notifikasi, dan akun, ketuk nama Anda di layar <strong>Hari ini</strong>.</p>
+<p>Anggota: Anda punya tab <strong>Pengaturan</strong>, tetapi <strong>Tim rumah</strong> dan <strong>Koneksi</strong> hanya terlihat oleh admin, dan hanya admin yang mengubah rutinitas, kategori, dan jumlah tugas penting. Jika Anda perlu lebih, minta admin <a href="#change-role">mengubah peran Anda</a>.</p>
+<h3 id="change-language"><a href="#change-language">Bagaimana cara mengganti bahasa?</a></h3>
+<p>Di layar masuk dan di undangan ada tombol bahasa di sudut. Jika sudah masuk:</p>
+<ul>
+<li>Admin dan anggota: <strong>Pengaturan</strong> → <strong>Bahasa</strong>.</li>
+<li>Asisten: ketuk nama Anda di layar <strong>Hari ini</strong> → <strong>Bahasa</strong>.</li>
+</ul>
+<p>Bahasa hanya berubah untuk Anda. Email dan notifikasi juga memakai bahasa itu. Setelah memilih bahasa Arab di ponsel, tutup aplikasi lalu buka lagi.</p>
+<h3 id="two-homes"><a href="#two-homes">Saya bekerja di dua rumah. Apakah perlu dua akun?</a></h3>
+<p>Tidak, satu cukup. Minta tautan kepada admin rumah kedua dan buka tanpa keluar dari akun. Setelah itu, untuk pindah rumah, ketuk nama Anda → <strong>Rumah saya</strong>.</p>
+<p>Tugas dari rumah yang berbeda tidak tercampur. Notifikasi diatur sendiri-sendiri untuk setiap rumah.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Kembali ke semua pertanyaan</a></p></section>
+<section><h2 id="team">Tim</h2>
+<h3 id="invite"><a href="#invite">Bagaimana cara mengundang asisten?</a></h3>
+<p>Kirim tautan atau tunjukkan kode QR. Ini dilakukan oleh admin.</p>
+<ol>
+<li>Buka <strong>Pengaturan</strong> → <strong>Tim rumah</strong> dan ketuk + (<strong>Tambahkan ke tim</strong>).</li>
+<li>Tulis nama, pilih peran, lalu ketuk <strong>Buat tautan</strong>.</li>
+<li>Pilih <strong>Bahasa undangan</strong> yang dipahami asisten Anda.</li>
+<li>Ketuk <strong>Kirim tautan</strong> atau <strong>Tampilkan kode QR</strong>.</li>
+</ol>
+<p>Tautan berlaku 7 hari dan hanya untuk satu orang. Asisten harus berumur minimal 16 tahun.</p>
+<h3 id="link-broken"><a href="#link-broken">Tautan undangan tidak bisa dibuka</a></h3>
+<p>Lihat apa yang tertulis di layar.</p>
+<ul>
+<li>Undangan sudah dipakai: ada yang sudah bergabung dengan tautan ini. Jika itu Anda, buka aplikasi dan masuk. Jika bukan, minta tautan baru.</li>
+<li>Undangan sudah kedaluwarsa: tautan berlaku 7 hari. Anda perlu yang baru.</li>
+<li>Undangan tidak berlaku lagi: sudah dihapus, atau orang yang membuatnya sudah keluar dari tim. Anda perlu tautan baru.</li>
+<li>Undangan tidak ada: sebagian tautan terpotong. Minta dikirim lagi.</li>
+<li>Undangan untuk email lain: masuk dengan email yang tertulis di layar, atau minta tautan baru.</li>
+</ul>
+<p>Masih belum bisa? Salin tautannya dan buka di Safari atau Chrome.</p>
+<p>Admin: selama masih berlaku, tautan ada di <strong>Pengaturan</strong> → <strong>Tim rumah</strong> → <strong>Menunggu</strong>. Ketuk namanya dan kirim lagi tautannya. Jika namanya tidak ada di sana, buat tautan baru.</p>
+<h3 id="email-taken"><a href="#email-taken">Tertulis bahwa email ini sudah terdaftar</a></h3>
+<p>Berarti sudah ada akun dengan email ini. Anda tidak perlu akun kedua.</p>
+<ol>
+<li>Di undangan, pilih <strong>Saya punya akun</strong>.</li>
+<li>Masukkan kata sandi akun itu.</li>
+<li>Tidak ingat? Ketuk <strong>Lupa kata sandi?</strong> atau <strong>Dapatkan kode lewat email</strong>.</li>
+</ol>
+<p>Tulisan ini juga muncul saat membuat rumah baru. Ketuk <strong>Masuk dengan email ini →</strong>. Rumah kedua dengan email yang sama belum bisa dibuat.</p>
+<p>Masih belum bisa? Cek apakah ada salah ketik di email.</p>
+<h3 id="roles"><a href="#roles">Apa bedanya peran-peran itu?</a></h3>
+<p>Di rumah ada empat peran.</p>
+<ul>
+<li><strong>Admin utama</strong>: satu untuk setiap rumah. Bisa melakukan semua yang bisa dilakukan admin, juga menyerahkan rumah kepada admin lain atau menghapusnya bersama akunnya.</li>
+<li><strong>Admin</strong>: mengurus rumah. Memberi tugas, mengubah rutinitas dan resep, mengundang dan mengeluarkan orang, mengatur hari libur.</li>
+<li><strong>Anggota</strong>: melihat rencana semua asisten, memberi dan mengubah tugas, mengganti masakan, mengubah resep. Tidak bisa mengubah tim, rutinitas, atau hari libur.</li>
+<li><strong>Asisten</strong>: melihat tugasnya sendiri dan tugas bersama. Menandai yang sudah selesai, mengubah resep, memakai daftar belanja.</li>
+</ul>
+<h3 id="change-role"><a href="#change-role">Bagaimana cara mengubah peran seseorang?</a></h3>
+<p>Ini dilakukan oleh admin.</p>
+<ol>
+<li>Buka <strong>Pengaturan</strong> → <strong>Tim rumah</strong> dan ketuk orangnya.</li>
+<li>Ketuk <strong>Ubah peran</strong>, pilih peran, lalu ketuk <strong>Simpan</strong>.</li>
+</ol>
+<p>Peran Anda sendiri tidak bisa diubah dengan cara ini. Peran admin utama hanya bisa <a href="#main-admin">diserahkan</a>.</p>
+<h3 id="main-admin"><a href="#main-admin">Bagaimana cara menyerahkan rumah kepada admin lain?</a></h3>
+<p>Hanya admin utama yang bisa melakukannya.</p>
+<ol>
+<li>Jika orang itu belum menjadi admin, <a href="#change-role">ubah perannya</a> dulu.</li>
+<li>Buka <strong>Pengaturan</strong> → <strong>Tim rumah</strong> dan ketuk orang itu.</li>
+<li>Ketuk <strong>Jadikan admin utama</strong> dan konfirmasikan bahwa ini memang Anda.</li>
+</ol>
+<p>Anda tetap menjadi admin. Peran admin utama hanya bisa dikembalikan kepada Anda oleh admin utama yang baru.</p>
+<h3 id="rename"><a href="#rename">Bagaimana cara mengganti nama orang di tim?</a></h3>
+<p>Setiap orang mengganti namanya sendiri: ketuk kartu dengan nama Anda di <strong>Pengaturan</strong> untuk membuka <strong>Profil</strong>. Asisten: di layar <strong>Hari ini</strong>, ketuk nama Anda, lalu kartu dengan nama Anda.</p>
+<p>Selama undangan belum diterima, admin bisa mengganti nama di undangan itu: <strong>Pengaturan</strong> → <strong>Tim rumah</strong> → <strong>Menunggu</strong> → <strong>Ubah nama atau peran</strong>.</p>
+<h3 id="remove-person"><a href="#remove-person">Asisten saya sudah tidak bekerja di sini. Bagaimana cara mengeluarkannya dari tim?</a></h3>
+<p>Ini dilakukan oleh admin.</p>
+<ol>
+<li>Buka <strong>Pengaturan</strong> → <strong>Tim rumah</strong> dan ketuk orangnya.</li>
+<li>Ketuk <strong>Keluarkan dari tim</strong>.</li>
+</ol>
+<p>Ia langsung tidak bisa melihat rumah Anda lagi, tetapi akunnya tetap ada. Tugas yang sudah selesai dan riwayat hari tetap ada pada Anda.</p>
+<p>Tugas rutin pindah ke orang yang menambahkannya. Jika orang itu sudah keluar dari tim, tugasnya pindah ke admin utama. Tugas sekali menjadi tanpa nama dan akan terlihat oleh asisten lain. Jika tidak ada asisten lagi, hapus tugas-tugas ini: tidak ada yang bisa menandainya.</p>
+<h3 id="leave"><a href="#leave">Bagaimana cara keluar dari tim?</a></h3>
+<p>Buka <strong>Pengaturan</strong> → <strong>Keluar dari tim</strong>. Asisten: ketuk nama Anda → <strong>Keluar dari tim</strong>.</p>
+<p>Akun dan rumah Anda yang lain tetap ada. Untuk kembali, minta tautan baru kepada admin.</p>
+<p>Admin utama harus <a href="#main-admin">menyerahkan rumah</a> dulu.</p>
+<h3 id="no-home"><a href="#no-home">Tertulis bahwa saya tidak tergabung di rumah mana pun</a></h3>
+<p>Anda keluar dari tim, dikeluarkan oleh admin, atau rumahnya dihapus. Akun Anda masih ada.</p>
+<ol>
+<li>Minta tautan baru kepada admin. Tautan lama tidak bisa dipakai.</li>
+<li>Buka tautannya dan masuk dengan email yang sama.</li>
+</ol>
+<p>Anda tidak perlu akun baru.</p>
+<p>Masih belum bisa? Mungkin Anda masuk dengan email yang berbeda. Coba email lain atau <a href="#contact">tulis kepada kami</a>.</p>
+<h3 id="member-limits"><a href="#member-limits">Kenapa anggota tidak bisa mengundang orang atau mengubah rutinitas?</a></h3>
+<p>Hanya admin yang bisa. Anggota memberi dan mengubah tugas untuk semua asisten, mengganti masakan, dan menentukan siapa yang mengerjakan tugas saat asisten libur. Untuk mengundang orang dan mengubah rutinitas, minta admin <a href="#change-role">mengubah peran Anda</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Kembali ke semua pertanyaan</a></p></section>
+<section><h2 id="tasks">Tugas</h2>
+<h3 id="add-task"><a href="#add-task">Bagaimana cara memberi tugas kepada asisten?</a></h3>
+<p>Ini dilakukan oleh admin atau anggota.</p>
+<ol>
+<li>Di tab <strong>Rumah</strong>, ketuk +.</li>
+<li>Di <strong>Untuk siapa</strong>, pilih asisten atau <strong>Asisten mana saja</strong>.</li>
+<li>Tulis apa yang perlu dikerjakan.</li>
+<li>Pilih waktunya: <strong>Jam pasti</strong>, <strong>Rentang waktu</strong>, atau <strong>Kapan saja</strong>.</li>
+<li>Pilih hari dan ketuk <strong>Selesai</strong>.</li>
+</ol>
+<p>Harinya lebih dari seminggu lagi? Buka dulu hari itu di deretan hari, lalu ketuk +.</p>
+<h3 id="no-task"><a href="#no-task">Kenapa asisten saya tidak melihat tugasnya?</a></h3>
+<p>Cek satu per satu.</p>
+<ol>
+<li>Apakah hari yang dibuka sudah benar?</li>
+<li>Tugas itu untuk siapa? Asisten hanya melihat tugasnya sendiri dan tugas untuk <strong>Asisten mana saja</strong>.</li>
+<li>Apakah rumah yang dibuka sudah benar? Jika ada beberapa rumah, asisten mengetuk namanya → <strong>Rumah saya</strong>.</li>
+<li>Apakah asisten libur atau hari itu hari libur nasional? Pada hari itu tugasnya <a href="#dayoff-tasks">ada pada orang yang menambahkannya</a>, dan ia tidak melihat tugas bersama. Cek <a href="#holidays">negara untuk hari libur</a>: untuk asisten baru sering tertulis Siprus.</li>
+<li>Apakah ada internet? Di aplikasi, tarik layar ke bawah. Di browser, muat ulang halaman.</li>
+</ol>
+<p>Masih belum bisa? <a href="#contact">Tulis kepada kami</a> nama tugas dan harinya.</p>
+<h3 id="any-helper"><a href="#any-helper">Apa artinya tugas untuk asisten mana saja?</a></h3>
+<p>Semua asisten yang bekerja hari itu melihatnya. Siapa saja boleh mengerjakannya. Jika satu orang menandainya selesai, tugas itu selesai untuk semua.</p>
+<p>Asisten yang sedang libur mungkin tetap mendapat notifikasinya. Jika penting siapa yang mengerjakan, pilih nama, jangan <strong>Asisten mana saja</strong>.</p>
+<h3 id="done"><a href="#done">Bagaimana cara menandai tugas selesai? Bagaimana kalau salah ketuk?</a></h3>
+<p>Ketuk lingkaran di samping tugas. Atau buka tugasnya dan ketuk <strong>Selesai</strong>.</p>
+<p>Salah ketuk? Langsung ketuk <strong>Batalkan</strong>. Kalau sudah lewat, buka tugasnya dan ketuk <strong>Tandai belum selesai</strong>.</p>
+<p>Asisten menandai tugasnya sendiri dan tugas bersama. Admin dan anggota hanya menandai tugas yang ada pada mereka, untuk hari ini dan hari yang sudah lewat.</p>
+<h3 id="see-done"><a href="#see-done">Bagaimana cara melihat apa yang sudah dikerjakan asisten?</a></h3>
+<p>Di tab <strong>Rumah</strong>, ketuk nama di bagian atas dan pilih asisten. Anda akan melihat tugas mana yang sudah selesai. Jika tugas punya poin-poin, buka untuk melihat berapa yang sudah selesai, misalnya 2 dari 4.</p>
+<p>Jika notifikasi aktif, malam hari Anda mendapat <strong>Ringkasan harian</strong>, dan untuk tugas penting ★ kami beri tahu begitu ditandai selesai.</p>
+<h3 id="helper-tasks"><a href="#helper-tasks">Apakah asisten bisa menambah tugas?</a></h3>
+<p>Belum bisa. Yang menambah tugas adalah admin dan anggota. Asisten bisa menambah barang di <strong>Belanja</strong> dan mengubah resep.</p>
+<h3 id="edit-delete"><a href="#edit-delete">Bagaimana cara mengubah, memindahkan, atau menghapus tugas?</a></h3>
+<p>Buka tugasnya. Ini bisa dilakukan admin dan anggota.</p>
+<ul>
+<li>Untuk mengubah atau memindahkan ke hari lain, ketuk <strong>Ubah</strong>. Ini bisa selama tugas belum selesai.</li>
+<li>Untuk menghapus tugas sekali, ketuk <strong>Hapus</strong>. Tugas itu tidak bisa dikembalikan.</li>
+<li>Untuk menghapus tugas rutin dari satu hari, ketuk <strong>Hapus untuk hari itu saja</strong>.</li>
+<li>Untuk menghapus tugas rutin selamanya, hapus di <strong>Pengaturan</strong> → <strong>Rutinitas</strong>. Hanya admin yang bisa.</li>
+</ul>
+<p>Tugas makan dan tugas rutin tidak bisa dipindahkan ke hari lain. Jika asisten libur, lihat <a href="#dayoff-tasks">jawaban ini</a>.</p>
+<h3 id="important"><a href="#important">Apa arti ★, dan kenapa saya tidak bisa menambah tugas penting?</a></h3>
+<p>Bintang ★ menandai tugas penting, yang dikerjakan lebih dulu. Biasanya Anda bisa memberi asisten 3 tugas penting sehari. Jika jumlahnya sudah penuh, <strong>Penting</strong> tidak bisa dipilih.</p>
+<p>Ubah salah satunya menjadi tugas biasa. Atau minta admin mengubah jumlahnya, dari 1 sampai 10: <strong>Pengaturan</strong> → <strong>Kategori &amp; tugas penting</strong>.</p>
+<h3 id="translate-task"><a href="#translate-task">Tugasnya dalam bahasa lain. Bagaimana cara menerjemahkannya?</a></h3>
+<p>Buka tugasnya dan ketuk <strong>Terjemahkan</strong>. Biasanya Google Terjemahan terbuka dengan teksnya. Memang begitu seharusnya. Jika tombolnya tidak ada, aplikasi tidak mengenali bahasanya. Ini bisa terjadi pada tugas yang pendek. Salin teksnya ke penerjemah mana saja.</p>
+<p>Nama tugas dan nama resep tidak kami terjemahkan. Di resep, belanja, dan catatan belum ada tombol terjemahan: salin teksnya dan buka di penerjemah mana saja.</p>
+<h3 id="past-days"><a href="#past-days">Di mana hari-hari yang sudah lewat? Kenapa harinya berhenti?</a></h3>
+<p>Anda bisa melihat 3 bulan ke belakang dan 3 bulan ke depan. Tugas yang lebih lama tidak bisa dibuka di aplikasi.</p>
+<p>Hari kerja asisten disimpan lebih lama, di <a href="#history">riwayat hari</a>. Tugas baru tidak bisa ditambahkan ke hari yang sudah lewat.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Kembali ke semua pertanyaan</a></p></section>
+<section><h2 id="routines">Rutinitas</h2>
+<h3 id="routine-add"><a href="#routine-add">Bagaimana cara membuat tugas berulang?</a></h3>
+<p>Tambahkan ke rutinitas. Ini dilakukan oleh admin.</p>
+<ol>
+<li>Buka <strong>Pengaturan</strong> → <strong>Rutinitas</strong> dan ketuk +.</li>
+<li>Pilih jenisnya, misalnya <strong>Bersih-bersih</strong>, lalu tulis apa yang perlu dikerjakan.</li>
+<li>Pilih <strong>Hari tertentu</strong> atau <strong>Setiap N hari</strong>. Misalnya, 3 berarti hari ini lalu setiap tiga hari.</li>
+<li>Pilih waktunya.</li>
+<li>Di <strong>Siapa yang mengerjakan</strong>, pilih asisten dan ketuk <strong>Selesai</strong>. Untuk makan, pilih juga jenis masakannya.</li>
+</ol>
+<p>Cara lain: di tugas baru, ketuk <strong>Jadikan tugas rutin</strong>. Tugas rutin selalu untuk satu orang, tidak bisa untuk asisten mana saja. Tugas yang berulang sebulan sekali belum bisa dibuat.</p>
+<h3 id="routine-missing"><a href="#routine-missing">Tugas rutin tidak muncul</a></h3>
+<p>Yang mengecek adalah admin. Buka tugasnya di <strong>Pengaturan</strong> → <strong>Rutinitas</strong> dan lihat satu per satu.</p>
+<ol>
+<li>Apakah hari yang dipilih sudah benar?</li>
+<li>Apakah tanggal <strong>Mulai dari</strong> sudah tiba?</li>
+<li>Apakah <strong>Masukkan ke rencana</strong> sudah aktif?</li>
+<li>Apakah asisten libur atau hari itu hari libur nasional? Kalau ya, tugasnya <a href="#dayoff-tasks">ada pada orang yang menambahkannya</a>. Cek juga <a href="#holidays">negara untuk hari libur</a>.</li>
+<li>Apakah tugas itu sudah dihapus untuk hari itu?</li>
+<li>Apakah orang yang dipilih di tab <strong>Rumah</strong> sudah benar? Ketuk nama di bagian atas.</li>
+</ol>
+<p>Tugas tidak ditambahkan ke hari yang sudah lewat.</p>
+<p>Masih belum bisa? <a href="#contact">Tulis kepada kami</a> nama tugas dan harinya.</p>
+<h3 id="routine-change"><a href="#routine-change">Saya mengubah rutinitas. Bagaimana dengan hari-hari berikutnya?</a></h3>
+<p>Tugas untuk hari ini dan hari-hari berikutnya ikut berubah. Tugas yang sudah selesai tidak berubah. Hari yang masakannya sudah Anda ganti atau yang dimasak untuk dua kali makan juga tidak berubah.</p>
+<p>Di hari-hari berikutnya masakannya bisa berganti, sedangkan porsi, waktu, dan komentar yang Anda ubah untuk satu hari kembali seperti biasa. Cek hari-hari itu.</p>
+<p>Hanya perlu mengubah satu hari? Buka tugas di hari itu, rutinitasnya tidak perlu diubah.</p>
+<h3 id="checklist"><a href="#checklist">Bagaimana cara membagi bersih-bersih menjadi beberapa poin?</a></h3>
+<p>Ini dilakukan oleh admin. Di <strong>Rutinitas</strong>, buka tugas berjenis <strong>Bersih-bersih</strong> atau <strong>Lainnya</strong> dan tambahkan poin di <strong>Isinya (opsional)</strong>: misalnya kompor, wastafel, lantai. Anda bisa menambah sampai 15 poin.</p>
+<p>Asisten membuka tugasnya dan menandai setiap poin. Anda melihat berapa yang sudah selesai, misalnya 2 dari 4. Jenis lain dan tugas sekali belum punya poin.</p>
+<h3 id="pause-routine"><a href="#pause-routine">Bagaimana cara menghentikan tugas untuk sementara?</a></h3>
+<p>Buka tugasnya di <strong>Pengaturan</strong> → <strong>Rutinitas</strong> dan matikan <strong>Masukkan ke rencana</strong>. Mulai hari ini tugas itu tidak muncul, dan yang sudah selesai tetap ada. Aktifkan lagi kalau sudah diperlukan. Ini dilakukan oleh admin.</p>
+<h3 id="categories"><a href="#categories">Bagaimana cara menambah kategori sendiri?</a></h3>
+<p>Buka <strong>Pengaturan</strong> → <strong>Kategori &amp; tugas penting</strong> → <strong>Tambah kategori</strong>. Pilih ikon, warna, dan prioritas. Ini dilakukan oleh admin.</p>
+<p>Kategori belum bisa diganti namanya atau dihapus, jadi cek dulu namanya.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Kembali ke semua pertanyaan</a></p></section>
+<section><h2 id="food">Makanan</h2>
+<h3 id="menu-how"><a href="#menu-how">Bagaimana menu disusun?</a></h3>
+<p>Dari resep Anda. Untuk setiap hari kami pilih resep yang sudah lama tidak dimasak.</p>
+<ol>
+<li>Di resep, pilih <strong>Jenis masakan</strong>, misalnya sup, dan aktifkan <strong>Masukkan ke menu</strong>.</li>
+<li>Di <strong>Rutinitas</strong>, tambahkan waktu makan, misalnya makan siang, dan pilih jenis yang sama untuknya.</li>
+</ol>
+<p>Sekarang setiap makan siang mendapat salah satu sup Anda. Jenis masakan Anda buat sendiri. Jika resep dari satu jenis hanya ada satu, resep itu muncul setiap kali.</p>
+<h3 id="menu-empty"><a href="#menu-empty">Kenapa tidak ada masakan di menu?</a></h3>
+<p>Cek satu per satu.</p>
+<ol>
+<li>Apakah ada waktu makan untuk hari itu di <strong>Rutinitas</strong>?</li>
+<li>Apakah resepnya punya <strong>Jenis masakan</strong>, dan apakah jenisnya sama dengan di rutinitas?</li>
+<li>Apakah <strong>Masukkan ke menu</strong> aktif di resep?</li>
+<li>Apakah resepnya baru? Resep baru tidak masuk sendiri ke 7 hari berikutnya. Admin: buka waktu makannya di <strong>Rutinitas</strong> dan ketuk <strong>Selesai</strong>. Masakan untuk waktu makan ini di hari-hari itu dipilih ulang dan bisa berganti.</li>
+</ol>
+<p>Masih belum bisa? <a href="#contact">Tulis kepada kami</a> hari dan masakannya.</p>
+<h3 id="replace-dish"><a href="#replace-dish">Hari ini saya tidak mau masakan ini. Bagaimana cara menggantinya?</a></h3>
+<p>Buka tugas makannya dan ketuk <strong>Ganti</strong> di samping masakan. Ini bisa dilakukan admin dan anggota.</p>
+<p>Hanya hari itu yang berubah. Daftar belanja dari menu kami sesuaikan. Berubah pikiran? Ketuk <strong>Kembalikan</strong>. Menambah atau menghapus masakan untuk satu hari belum bisa, hanya bisa di <strong>Rutinitas</strong>.</p>
+<h3 id="servings"><a href="#servings">Ada tamu, atau yang makan lebih sedikit. Bagaimana cara mengubah porsi?</a></h3>
+<p>Buka tugas makannya, ketuk jumlah porsi, lalu ubah. Jumlah bahan di resep dan daftar belanja kami sesuaikan. Hanya hari itu yang berubah, dan <strong>Seperti biasa</strong> mengembalikan ke jumlah yang biasa. Ini bisa dilakukan admin dan anggota.</p>
+<p>Jumlah porsi yang biasa diubah oleh admin di <strong>Rutinitas</strong>.</p>
+<h3 id="twice"><a href="#twice">Bagaimana cara masak sekali untuk dua kali makan?</a></h3>
+<p>Buka tugas makannya dan ketuk <strong>Masak juga untuk hari lain</strong>. Pilih masakannya lalu pilih untuk waktu makan mana sebagian disimpan, dalam 7 hari ke depan. Ini bisa dilakukan admin dan anggota.</p>
+<p>Jika waktu makan kedua sehari setelah memasak, makanan disimpan di kulkas. Jika lebih lama, di freezer. Sehari sebelumnya pukul 20:00 muncul tugas <strong>Keluarkan dari freezer</strong>. Bahan untuk kedua kali makan ada di daftar belanja untuk hari pertama.</p>
+<h3 id="recipe-add"><a href="#recipe-add">Bagaimana cara menambah banyak resep sekaligus?</a></h3>
+<p>Unggah sebagai file. Ini dilakukan oleh admin.</p>
+<ol>
+<li>Buka <strong>Pengaturan</strong> → <strong>Resep</strong>, ketuk + → <strong>Unggah spreadsheet</strong>.</li>
+<li>Ketuk <strong>Unduh template</strong> lalu isi.</li>
+<li>Simpan file sebagai CSV. File Excel (.xlsx) tidak bisa dipakai.</li>
+<li>Ketuk <strong>Pilih file</strong>. Anda bisa mengunggah sampai 50 resep sekaligus.</li>
+</ol>
+<p>Setiap resep perlu nama, jenis masakan, dan bahan. Jika ada baris yang tidak cocok, kami tunjukkan nomornya. Resep dengan nama yang sudah ada kami lewati. Anda bisa membatalkannya dalam sehari: langsung ketuk <strong>Batalkan pemuatan</strong>, atau ketuk <strong>Batalkan</strong> di <strong>Resep</strong>.</p>
+<h3 id="recipe-amounts"><a href="#recipe-amounts">Kenapa jumlah bahan di resep berbeda?</a></h3>
+<p>Resep ditulis untuk 1 porsi. Jika resep dibuka dari tugas, jumlahnya dikalikan dengan porsi hari itu. Jika dibuka dari <strong>Resep</strong>, jumlahnya untuk 1 porsi.</p>
+<p>Jumlahnya salah? Buka resep → <strong>Ubah resep</strong>. Waktu, perbandingan seperti 1:2, dan angka yang ditulis dengan huruf tetap seperti di resep.</p>
+<h3 id="recipe-edit-helper"><a href="#recipe-edit-helper">Apakah asisten bisa mengubah resep?</a></h3>
+<p>Bisa. Asisten bisa mengubah nama, bahan, dan cara memasaknya. Terlihat siapa yang mengubah resep dan kapan. Versi lama tidak bisa dikembalikan.</p>
+<p>Hanya admin yang bisa menambah dan menghapus resep, memilih jenis masakan, dan memasukkan resep ke menu. Foto belum bisa ditambahkan, tetapi Anda bisa menambah tautan ke video atau halaman web.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Kembali ke semua pertanyaan</a></p></section>
+<section><h2 id="shopping">Belanja</h2>
+<h3 id="shop-how"><a href="#shop-how">Bagaimana cara kerja daftar belanja?</a></h3>
+<p>Rumah Anda punya satu daftar bersama. Semua orang bisa melihat dan mengubahnya.</p>
+<ol>
+<li>Ketuk + untuk menambah barang.</li>
+<li>Ketuk <strong>Ambil dari menu</strong> untuk menambah bahan untuk 1 sampai 7 hari.</li>
+<li>Di toko, tandai yang sudah masuk keranjang.</li>
+<li>Kalau sudah, ketuk <strong>Selesai belanja</strong>.</li>
+</ol>
+<p>Barang yang tidak terbeli tetap ada di daftar. Untuk menghapus satu baris, geser baris itu. Di komputer, arahkan kursor ke baris itu dan klik ikon tempat sampah. Jika selama 2 jam tidak ada yang ditandai, belanja selesai sendiri tanpa mengetuk tombol. Yang biasanya sudah ada di rumah, misalnya garam, tidak kami tambahkan: lihat di <strong>Biasanya ada di rumah — cek dulu</strong>.</p>
+<h3 id="shop-menu-empty"><a href="#shop-menu-empty">Tidak ada yang ditambahkan dari menu</a></h3>
+<p>Kemungkinan besar memang tidak ada yang perlu ditambahkan. Cek:</p>
+<ol>
+<li>Apakah ada masakan untuk hari-hari itu? Jika tidak, lihat <a href="#menu-empty">jawaban ini</a>.</li>
+<li>Apakah masakan itu punya bahan?</li>
+<li>Mungkin barangnya sudah ada di daftar atau sudah dibeli hari ini.</li>
+<li>Mungkin ada di <strong>Biasanya ada di rumah — cek dulu</strong>. Ketuk + di samping yang diperlukan.</li>
+</ol>
+<p>Tombol <strong>Ambil dari menu</strong> tidak ada? Anda sudah mulai menandai barang: tombolnya muncul lagi setelah <strong>Selesai belanja</strong>.</p>
+<p>Masih belum bisa? <a href="#contact">Tulis kepada kami</a> hari dan masakannya.</p>
+<h3 id="shop-changed"><a href="#shop-changed">Daftarnya berubah saat saya di toko</a></h3>
+<p>Daftar ini dipakai bersama, jadi mungkin ada orang di tim yang mengubahnya. Daftar juga berubah jika masakan atau porsi di menu berubah. Lihat yang baru di bagian atas daftar, di <strong>Perubahan</strong>. Bagian ini muncul setelah Anda mulai menandai barang. Barang yang Anda tambah atau ubah sendiri tidak kami sentuh.</p>
+<h3 id="shop-two"><a href="#shop-two">Kami berdua di toko. Apakah barang yang sama bisa terbeli dua kali?</a></h3>
+<p>Tidak, kalau langsung ditandai. Terlihat siapa yang memasukkan setiap barang ke keranjang. Di toko, daftar diperbarui setiap beberapa detik. Tanda dari orang lain bisa dihapus, tetapi aplikasi bertanya dulu.</p>
+<h3 id="shop-offline"><a href="#shop-offline">Tidak ada sinyal di toko</a></h3>
+<p>Terus saja menandai. Ponsel menyimpan tanda Anda dan mengirimnya saat sinyal kembali, walaupun aplikasinya ditutup. Sebelum itu, jangan keluar dari akun.</p>
+<p>Tanpa sinyal, barang tidak bisa ditambah atau diubah.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Kembali ke semua pertanyaan</a></p></section>
+<section><h2 id="days-off">Hari libur</h2>
+<h3 id="dayoff-set"><a href="#dayoff-set">Bagaimana cara mengatur libur, cuti, atau izin untuk asisten?</a></h3>
+<p>Ini dilakukan oleh admin. Buka <strong>Pengaturan</strong> → <strong>Tim rumah</strong>, ketuk asisten → <strong>Hari libur, libur nasional, cuti</strong>.</p>
+<ul>
+<li>Libur mingguan: ketuk hari-harinya.</li>
+<li>Cuti atau izin: <strong>Cuti &amp; hari khusus</strong> → <strong>Tambah</strong>. Untuk izin, Anda bisa memilih dengan atau tanpa bayaran.</li>
+</ul>
+<p>Hanya perlu satu hari libur? Di tab <strong>Rumah</strong>, pilih asisten dan harinya: tombolnya ada di bawah tugas-tugasnya.</p>
+<p>Asisten melihat hari liburnya di deretan hari. Asisten belum bisa meminta libur di aplikasi, jadi silakan bicara dengan admin.</p>
+<h3 id="dayoff-tasks"><a href="#dayoff-tasks">Asisten saya libur. Bagaimana dengan tugasnya?</a></h3>
+<p>Tugas itu pindah ke orang yang menambahkannya. Malam sebelumnya kami ingatkan, bersama <strong>Ringkasan harian</strong> jika Anda mengaktifkannya. Buka hari asisten itu di tab <strong>Rumah</strong> dan tentukan siapa yang mengerjakan tugasnya:</p>
+<ul>
+<li>kerjakan sendiri;</li>
+<li>berikan kepada orang lain;</li>
+<li>pindahkan ke hari kerja asisten berikutnya (kecuali makan);</li>
+<li>ketuk <strong>Lewati</strong>.</li>
+</ul>
+<p>Ini hanya berlaku untuk hari itu. Jika Anda sengaja memberi tugas di hari libur, tugas itu tetap untuk asisten. Yang bisa menentukan adalah admin dan anggota.</p>
+<h3 id="work-dayoff"><a href="#work-dayoff">Asisten saya akan bekerja di hari liburnya atau saat libur nasional</a></h3>
+<p>Jadikan hari itu hari kerja. Di tab <strong>Rumah</strong>, pilih asisten, buka harinya, dan ketuk <strong>Jadikan hari kerja</strong>. Tugas-tugasnya kembali kepadanya. Rencana berubah? Ketuk <strong>Batalkan</strong> di tempat yang sama. Ini dilakukan oleh admin.</p>
+<h3 id="holidays"><a href="#holidays">Bagaimana cara memilih negara untuk hari libur nasional?</a></h3>
+<p>Buka <strong>Pengaturan</strong> → <strong>Tim rumah</strong>, ketuk asisten → <strong>Hari libur, libur nasional, cuti</strong> → <strong>Hari libur nasional</strong>. Pilih negaranya. Jika asisten bekerja saat libur nasional atau negaranya tidak ada di daftar, pilih <strong>Tanpa hari libur nasional</strong>. Jika ia bekerja di satu hari libur saja, <a href="#work-dayoff">jadikan hari itu hari kerja</a>.</p>
+<p>Cek negara untuk asisten baru: awalnya sering tertulis Siprus. Jika hari libur belum terlihat, tunggu sebentar: daftarnya dimuat belakangan.</p>
+<h3 id="history"><a href="#history">Di mana riwayat hari kerja dan bagaimana cara mengunduhnya?</a></h3>
+<ul>
+<li>Admin: <strong>Pengaturan</strong> → <strong>Tim rumah</strong>, ketuk asisten → <strong>Riwayat hari</strong> → <strong>Unduh riwayat</strong>. Orang yang sudah tidak ada di tim ada di bagian bawah, di <strong>Sudah keluar</strong>.</li>
+<li>Asisten: ketuk nama Anda di layar <strong>Hari ini</strong> → <strong>Riwayat hari saya</strong> → <strong>Unduh riwayat</strong>.</li>
+</ul>
+<p>Ini file CSV yang bisa dibuka di Excel dan Google Sheets. Riwayat menampilkan hari yang disepakati menurut jadwal. Aplikasi tidak tahu kapan seseorang datang dan pulang.</p>
+<p>Admin melihat riwayat semua orang. Asisten melihat riwayatnya sendiri, tanpa catatan admin. Selengkapnya di <a href="../privacy/id">Kebijakan Privasi</a>.</p>
+<h3 id="history-wrong"><a href="#history-wrong">Ada hari yang salah di riwayat</a></h3>
+<p>Admin mengetuk hari itu dan memperbaikinya. Di <strong>Siapa mengubah apa</strong> tersimpan siapa yang mengubah dan kapan. Asisten: minta bantuan admin.</p>
+<p>Keterangan <strong>menurut jadwal</strong> berarti tidak ada catatan, jadi hari itu diisi sesuai jadwal. Periksa bersama.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Kembali ke semua pertanyaan</a></p></section>
+<section><h2 id="notifications">Notifikasi</h2>
+<h3 id="no-push"><a href="#no-push">Notifikasi tidak masuk</a></h3>
+<p>Notifikasi masuk ke aplikasi iPhone. Di browser, <a href="#push-browser">tergantung tombolnya</a>. Cek satu per satu.</p>
+<ol>
+<li>Buka <strong>Pengaturan</strong> → <strong>Notifikasi</strong>. Asisten: ketuk nama Anda → <strong>Notifikasi</strong>.</li>
+<li>Jika ada <strong>Aktifkan notifikasi</strong> atau <strong>Buka pengaturan ponsel</strong>, ketuk dan izinkan. Jika diblokir di browser, izinkan di pengaturan situs.</li>
+<li>Apakah jenis notifikasi ini aktif?</li>
+<li>Apakah sekarang sedang <strong>Jam tenang</strong>? Biasanya 21:00–07:00.</li>
+<li>Apakah Anda sudah masuk ke akun di perangkat ini? Setelah kata sandi diganti, masuk lagi.</li>
+<li>Apakah tugasnya punya jam? Tanpa jam tidak ada pengingat. Rencana harian tidak dikirim saat libur.</li>
+<li>Tugasnya untuk hari apa? Kami hanya memberi tahu tugas baru jika untuk hari ini atau besok.</li>
+<li>Apakah ada asisten di rumah? Tanpa asisten, rencana, pengingat, dan ringkasan tidak dikirim.</li>
+</ol>
+<p>Jam notifikasi mengikuti zona waktu rumah. Zona waktu belum bisa diubah di aplikasi.</p>
+<p>Masih belum bisa? <a href="#contact">Tulis kepada kami</a> notifikasi apa yang Anda tunggu dan kapan.</p>
+<h3 id="push-browser"><a href="#push-browser">Apakah notifikasi masuk di browser dan di Android?</a></h3>
+<p>Tergantung apakah tombolnya terlihat. Buka <strong>Pengaturan</strong> → <strong>Notifikasi</strong>. Asisten: ketuk nama Anda → <strong>Notifikasi</strong>.</p>
+<p>Jika ada <strong>Aktifkan notifikasi</strong>, ketuk dan izinkan: notifikasi akan masuk ke browser ini. Di Android, buka Helper's Day di Chrome. Di iPhone, notifikasi hanya masuk di aplikasi, tidak di browser.</p>
+<p>Jika tombolnya tidak ada dan tertulis bahwa notifikasi masuk ke aplikasi di iPhone, buka Helper's Day di pagi hari untuk melihat rencana. Selama aplikasi terbuka, tugas baru muncul dalam satu menit.</p>
+<h3 id="push-settings"><a href="#push-settings">Ada notifikasi apa saja, dan bagaimana cara mematikan sebagian?</a></h3>
+<p>Buka <strong>Pengaturan</strong> → <strong>Notifikasi</strong>. Asisten: ketuk nama Anda → <strong>Notifikasi</strong>.</p>
+<ul>
+<li>Untuk asisten: <strong>Rencana harian</strong>, <strong>Pengingat tugas</strong>, <strong>Tugas baru dan yang berubah</strong>, <strong>Belanjaan sudah datang</strong>.</li>
+<li>Untuk admin dan anggota: <strong>Ringkasan harian</strong> dan <strong>Tugas penting selesai</strong>. Bersama <strong>Ringkasan harian</strong>, Anda juga mendapat pengingat bahwa besok asisten libur.</li>
+</ul>
+<p>Di sana juga Anda mengubah jam dan <strong>Jangan ganggu</strong>. Tidak ada notifikasi untuk tugas biasa yang selesai. Admin dan anggota selalu kami beri tahu jika ada orang baru di tim, ini tidak bisa dimatikan.</p>
+<h3 id="push-why-late"><a href="#push-why-late">Kenapa notifikasi terlambat atau masuk sekaligus?</a></h3>
+<p>Saat itu sedang <strong>Jam tenang</strong>. Biasanya 21:00–07:00, dan bisa Anda ubah di <strong>Notifikasi</strong>. Semua yang terkumpul dikirim sebagai satu notifikasi. Pengingat tugas tidak dikirim sama sekali pada jam itu, setelahnya pun tidak.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Kembali ke semua pertanyaan</a></p></section>
+<section><h2 id="sign-in">Masuk</h2>
+<h3 id="forgot"><a href="#forgot">Saya lupa kata sandi, atau kodenya tidak datang</a></h3>
+<p>Ketuk <strong>Lupa kata sandi?</strong> atau <strong>Dapatkan kode lewat email</strong>. Tautan untuk kata sandi baru berlaku 1 jam dan hanya bisa dipakai sekali. Kode berlaku 10 menit.</p>
+<p>Jika emailnya tidak datang:</p>
+<ol>
+<li>Cek apakah alamatnya salah ketik, dan apakah dulu Anda masuk dengan alamat itu.</li>
+<li>Lihat di folder spam.</li>
+<li>Buka email yang paling baru: kode lama tidak bisa dipakai.</li>
+<li>Tunggu satu menit dan minta lagi.</li>
+</ol>
+<p>Setelah kode dimasukkan, Anda diminta memberi nama rumah? Berarti tidak ada akun dengan email ini. Jangan buat rumah, coba email lain.</p>
+<p>Tertulis terlalu banyak percobaan? Tunggu selama yang tertulis. Masih belum bisa? <a href="#contact">Tulis kepada kami</a> dari email akun Anda.</p>
+<h3 id="apple-android"><a href="#apple-android">Di iPhone saya masuk dengan Apple atau Google. Bagaimana cara masuk di Android atau komputer?</a></h3>
+<p>Pakai kode dari email. Di browser belum ada tombol Apple dan Google.</p>
+<ol>
+<li>Di iPhone, ketuk kartu dengan nama Anda di <strong>Pengaturan</strong> dan lihat emailnya di <strong>Profil</strong>. Asisten: ketuk nama Anda, lalu kartu dengan nama Anda.</li>
+<li>Di perangkat lain, ketuk <strong>Dapatkan kode lewat email</strong> dan masukkan email itu.</li>
+<li>Masukkan kode dari email.</li>
+</ol>
+<p>Jika Apple menyembunyikan email Anda, ketik persis seperti di profil. Apple meneruskan email kami ke alamat Anda yang biasa. Jangan buat rumah baru.</p>
+<p>Masih belum bisa? Cek folder spam atau <a href="#contact">tulis kepada kami</a>.</p>
+<h3 id="ways"><a href="#ways">Bagaimana cara menghubungkan atau memutuskan Apple, Google, atau kata sandi?</a></h3>
+<p>Ketuk kartu dengan nama Anda di <strong>Pengaturan</strong> untuk membuka <strong>Profil</strong> → <strong>Cara masuk</strong>. Asisten: ketuk nama Anda, lalu kartu dengan nama Anda. Apple dan Google bisa dihubungkan di aplikasi iPhone. Kami akan meminta Anda mengonfirmasi bahwa ini memang Anda.</p>
+<p>Cara masuk satu-satunya tidak bisa diputuskan. Buat kata sandi dulu. Di sana kata sandi bisa dibuat atau diganti, tetapi tidak bisa dihapus.</p>
+<h3 id="change-email"><a href="#change-email">Bagaimana cara mengganti email?</a></h3>
+<ol>
+<li>Ketuk kartu dengan nama Anda di <strong>Pengaturan</strong>: <strong>Profil</strong> → <strong>Email untuk masuk</strong>. Asisten: ketuk nama Anda, lalu kartu dengan nama Anda.</li>
+<li>Masukkan email baru dan konfirmasikan bahwa ini memang Anda.</li>
+<li>Buka email yang kami kirim ke alamat baru dan ketuk tautannya. Tautan berlaku 24 jam.</li>
+</ol>
+<p>Sebelum itu, masuk dengan email lama. Setelah itu, masuk lagi di semua perangkat Anda. Kami juga menulis ke alamat lama.</p>
+<h3 id="not-me"><a href="#not-me">Saya menerima email tentang penggantian alamat, padahal saya tidak memintanya</a></h3>
+<p>Buka tautan di email itu dan ketuk <strong>Bukan saya — batalkan</strong>. Jika alamatnya sudah terganti, Anda akan menerima email kedua: buka tautannya dan ketuk <strong>Bukan saya — kembalikan email</strong>. Tautan itu berlaku 14 hari.</p>
+<p>Kata sandi lama tidak berlaku lagi, dan Anda perlu masuk lagi di semua perangkat. Ketuk <strong>Buat kata sandi baru</strong>. Lalu <a href="#contact">tulis kepada kami</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Kembali ke semua pertanyaan</a></p></section>
+<section><h2 id="data">Data dan penghapusan</h2>
+<h3 id="who-sees"><a href="#who-sees">Siapa yang bisa melihat data saya?</a></h3>
+<p>Hanya tim rumah Anda, dan setiap orang sesuai perannya. Asisten tidak bisa melihat tugas pribadi asisten lain, hari libur mereka, atau catatan admin. Asisten lain dan anggota tidak bisa melihat email Anda. Rumah lain tidak bisa melihat Anda.</p>
+<p>Tidak ada iklan, dan kami tidak menjual data. Ada beberapa layanan yang membantu aplikasi berjalan, misalnya untuk mengirim email. Daftarnya dan berapa lama data disimpan ada di <a href="../privacy/id">Kebijakan Privasi</a>.</p>
+<h3 id="delete-account"><a href="#delete-account">Bagaimana cara menghapus akun saya?</a></h3>
+<ol>
+<li>Buka <strong>Pengaturan</strong> → <strong>Hapus akun</strong>. Asisten: ketuk nama Anda di layar <strong>Hari ini</strong> → <strong>Hapus akun</strong>. Di browser, Anda bisa membuka <bdi><a href="https://www.helperday.app/app/delete-account">www.helperday.app/app/delete-account</a></bdi> dan masuk.</li>
+<li>Jika Anda admin utama, tentukan apa yang terjadi dengan rumah. Anda bisa menyerahkannya kepada admin lain atau menghapusnya. Tidak ada admin lain? Jadikan seseorang admin dulu. Jika tidak ada orang lain di rumah, rumah terhapus bersama akun Anda.</li>
+<li>Unduh riwayat hari jika Anda memerlukannya.</li>
+<li>Konfirmasikan bahwa ini memang Anda: kata sandi, Apple, Google, atau kode dari email.</li>
+</ol>
+<p>Akun Anda langsung terhapus dan tidak bisa dikembalikan. Jika rumah juga dihapus, semua tugas, resep, dan daftarnya hilang untuk semua orang. Akun orang lain tetap ada.</p>
+<p>Yang Anda tambahkan di rumah orang lain tetap ada di sana tanpa nama Anda. Jika Anda asisten, hari kerja Anda masih terlihat oleh rumah selama 30 hari lagi, juga tanpa nama. Di salinan cadangan, data tersimpan paling lama 30 hari.</p>
+<p>Tidak berhasil? Tulis ke <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> dari email akun Anda, kami balas dalam 30 hari. Selengkapnya di <a href="../privacy/id">Kebijakan Privasi</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Kembali ke semua pertanyaan</a></p></section>
+<section><h2 id="ai-apps">Aplikasi AI</h2>
+<h3 id="ai"><a href="#ai">Bagaimana cara menghubungkan Claude atau ChatGPT, dan apa yang akan dilihatnya?</a></h3>
+<p>Aplikasi itu bisa melihat resep dan jenis masakan di rumah Anda, juga menambah dan mengubahnya. Aplikasi itu tidak mendapat nama, email, atau kata sandi Anda. Tugas, menu, dan belanja belum bisa diaksesnya.</p>
+<p>Yang menghubungkan adalah admin.</p>
+<ol>
+<li>Buka <strong>Pengaturan</strong> → <strong>Koneksi</strong> dan ketuk <strong>Salin alamat</strong>.</li>
+<li>Tempelkan alamatnya di aplikasi AI Anda: Claude, ChatGPT, Grok, atau Perplexity. Biasanya di pengaturan aplikasi itu, di bagian konektor, plugin, atau MCP.</li>
+<li>Halaman Helper's Day terbuka. Masuk, pilih rumah, dan ketuk <strong>Izinkan</strong>. Lakukan ini hanya jika Anda sendiri yang memulainya.</li>
+</ol>
+<p>Untuk memutuskan, buka <strong>Koneksi</strong> → <strong>Putuskan</strong>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Kembali ke semua pertanyaan</a></p></section>
+<section><h2 id="troubleshooting">Ada masalah</h2>
+<h3 id="try-first"><a href="#try-first">Ada yang tidak berfungsi. Apa yang perlu dicoba dulu?</a></h3>
+<ol>
+<li>Cek internet Anda.</li>
+<li>Di aplikasi, tarik layar ke bawah untuk memuat ulang.</li>
+<li>Tutup aplikasi dan buka lagi.</li>
+<li>Perbarui di App Store. Di browser, muat ulang halaman.</li>
+<li>Cek apakah akun dan rumah yang dibuka sudah benar.</li>
+</ol>
+<p>Anda tidak perlu menghapus aplikasi atau akun. Masih belum bisa? <a href="#contact">Tulis kepada kami</a>.</p>
+<h3 id="not-saved"><a href="#not-saved">Tertulis bahwa saya offline atau gagal menyimpan</a></h3>
+<p>Perubahan terakhir Anda tidak tersimpan. Cek internet dan coba lagi. Jika internet ada, tunggu satu menit dan coba sekali lagi.</p>
+<p>Tanpa koneksi, yang terlihat adalah data yang sudah dimuat sebelumnya. Jika di layar tertulis jam, datanya dari jam itu. Tanda di belanja <a href="#shop-offline">tetap tersimpan tanpa sinyal</a>.</p>
+<p>Masih belum bisa? <a href="#contact">Tulis kepada kami</a> apa yang sedang Anda ubah.</p>
+<h3 id="signed-out"><a href="#signed-out">Kenapa saya harus masuk lagi?</a></h3>
+<p>Anda otomatis keluar dari akun. Ini terjadi jika Anda tidak membuka aplikasi selama 30 hari, atau jika kata sandi atau email diganti di perangkat lain.</p>
+<p>Masuk seperti biasa. Tugas dan resep Anda masih ada. Jika bukan Anda yang mengganti kata sandi atau email, segera <a href="#forgot">buat kata sandi baru</a> dan <a href="#contact">tulis kepada kami</a>.</p>
+<h3 id="update"><a href="#update">Tertulis bahwa versi aplikasi saya sudah lama</a></h3>
+<p>Perbarui aplikasinya. Di iPhone, ketuk <strong>Perbarui</strong> atau buka App Store. Di browser, ketuk <strong>Perbarui</strong> atau muat ulang halaman. Data Anda tetap ada.</p>
+<p>Masih belum bisa? Tutup aplikasi dan buka lagi. Jika pembaruan belum ada di App Store, <a href="#contact">tulis kepada kami</a>.</p>
+<h3 id="all-gone"><a href="#all-gone">Semuanya hilang: rumah kosong, tidak ada tugas</a></h3>
+<p>Kemungkinan besar yang terbuka adalah akun lain atau rumah lain. Jangan hapus apa pun, dan jangan buat rumah baru.</p>
+<ol>
+<li>Ketuk kartu dengan nama Anda di <strong>Pengaturan</strong> dan cek email di <strong>Profil</strong>. Asisten: ketuk nama Anda, lalu kartu dengan nama Anda. Apakah emailnya benar?</li>
+<li>Jika salah, keluar dari akun lalu masuk dengan cara yang dulu: dengan email yang sama, dengan Apple, atau dengan Google.</li>
+<li>Jika benar, cek <strong>Rumah saya</strong> di sana, di bawah kartu dengan nama Anda.</li>
+</ol>
+<p>Masih belum bisa? Segera <a href="#contact">tulis kepada kami</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Kembali ke semua pertanyaan</a></p></section>
+<section class="contact"><h2 id="contact-us">Hubungi kami</h2>
+<h3 id="contact"><a href="#contact">Belum menemukan jawaban? Bagaimana cara menghubungi kami?</a></h3>
+<p>Tulis ke <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>, kami balas dalam 2 hari kerja. Permintaan tentang data Anda kami balas dalam 30 hari. Kami tidak punya chat.</p>
+<p>Ceritakan kepada kami:</p>
+<ul>
+<li>apa yang ingin Anda lakukan dan apa yang terjadi;</li>
+<li>apa yang tertulis di layar, atau kirim tangkapan layar, tetapi tutupi nama dan email orang lain;</li>
+<li>kapan itu terjadi dan di kota mana;</li>
+<li>ponsel atau komputer Anda, dan browsernya;</li>
+<li>peran Anda dan nama rumahnya;</li>
+<li>apa yang sudah Anda coba, dan apakah orang lain di tim mengalami hal yang sama.</li>
+</ul>
+<p>Tulis dari email akun Anda, supaya kami lebih cepat menemukannya. Jangan kirim kata sandi, kode dari email, tautan undangan, dokumen, nomor kartu, atau informasi kesehatan. Kami tidak pernah memintanya.</p>
+<p><a class="mail" href="mailto:support@helperday.app">Tulis kepada kami</a></p></section>
+</div>
+</div>
+</main>
+<script>function go(){var h=location.hash,e=h.length>1&&document.getElementById(h.slice(1));if(e&&e.href){if(!e.hasAttribute("aria-current"))location.replace(e.href)}else document.querySelectorAll(".lang a").forEach(function(l){l.href=l.href.split("#")[0]+(e?h:"")})}go();addEventListener("hashchange",go);</script>
+</body>
+</html>

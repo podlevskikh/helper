@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="es" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../site-icon.png?v=e6ac0f4e">
+<link rel="apple-touch-icon" href="../site-touch-icon.png?v=8f234536">
+<title>Soporte · Helper's Day</title>
+<meta name="description" content="Aquí están las respuestas a las preguntas más comunes sobre Helper's Day. ¿No encuentra la suya? Escriba a support@helperday.app y le responderemos en un…">
+<link rel="canonical" href="https://www.helperday.app/app/support/es">
+<link rel="alternate" hreflang="en" href="https://www.helperday.app/app/support/en">
+<link rel="alternate" hreflang="es" href="https://www.helperday.app/app/support/es">
+<link rel="alternate" hreflang="ar" href="https://www.helperday.app/app/support/ar">
+<link rel="alternate" hreflang="id" href="https://www.helperday.app/app/support/id">
+<link rel="alternate" hreflang="ru" href="https://www.helperday.app/app/support/ru">
+<link rel="alternate" hreflang="fil" href="https://www.helperday.app/app/support/fil">
+<link rel="alternate" hreflang="uk" href="https://www.helperday.app/app/support/uk">
+<link rel="alternate" hreflang="ne" href="https://www.helperday.app/app/support/ne">
+<link rel="alternate" hreflang="si" href="https://www.helperday.app/app/support/si">
+<link rel="alternate" hreflang="el" href="https://www.helperday.app/app/support/el">
+<link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/support">
+<style>
+  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
+  [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
+  html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  main { max-width: 792px; margin: 0 auto; }
+  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
+  header a { color: var(--cream); text-decoration: none; }
+  .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+  .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
+  .lang { max-width: 100%; }
+  .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+  .lang summary::-webkit-details-marker { display: none; }
+  .lang[open] .chev { transform: rotate(180deg); }
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+             display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
+  .lang li { margin: 0; }
+  .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
+  .lang li a[aria-current], .lang li a:hover, .lang li a:target { color: var(--cherry); font-weight: 800; }
+  h1 { margin: 8px 0 6px; font-size: 1.625rem; line-height: 1.25; text-wrap: balance; }
+  .docs { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .docs a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; border-bottom: 3px solid transparent; }
+  .docs a[aria-current] { border-color: var(--gold); }
+  main { padding: 12px 16px 56px; }
+  main a { color: var(--cherry); }
+  .date, .note { color: var(--muted); }
+  h2 { color: var(--cherry); margin: 1.75rem 0 .5rem; font-size: 1.25rem; line-height: 1.35; }
+  ul, ol { padding-inline-start: 1.5rem; }
+  li { margin: .4rem 0; }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+  .faq h2 { margin-top: 1.5rem; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
+  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card li { margin: 0; }
+  .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
+  .most .card a { font-weight: 600; }
+  .toc summary { font-weight: 700; cursor: pointer; list-style: none; }
+  .toc summary::-webkit-details-marker { display: none; }
+  .toc details[open] summary { color: var(--cherry); }
+  .toc details[open] .chev { transform: rotate(180deg); }
+  .toc small { color: var(--muted); font-size: 1em; font-weight: 500; }
+  .toc ul { list-style: none; margin: 0; padding: 0 0 10px; }
+  .toc li a { display: flex; align-items: center; min-height: 44px; padding: 7px 0; line-height: 1.4; text-decoration: none; }
+  .card svg { flex: none; }
+  [dir="rtl"] .next { transform: scaleX(-1); }
+  h3 { margin: 1.5rem 0 .25rem; font-size: 1.125rem; line-height: 1.35; scroll-margin-top: 12px; }
+  main h3 a { color: inherit; text-decoration: none; }
+  h3:target { color: var(--cherry); }
+  .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--cream); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .wide .wrap { max-width: 1060px; }
+  .wide main { max-width: 1092px; }
+  @media (min-width: 900px) {
+    .faq { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 40px; grid-template-areas: "toc intro" "toc most" "toc answers"; grid-template-rows: auto auto 1fr; }
+    .intro { grid-area: intro; } .most { grid-area: most; } .answers { grid-area: answers; } .toc { grid-area: toc; }
+    .toc > div { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding-bottom: 8px; }
+    .toc h2 { margin-top: 1rem; }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11pt; }
+    header { background: none; color: #000; padding: 0; }
+    .lang, .docs, .toc, .most, .up, .mail { display: none; }
+    .faq { display: block; }
+    .contact { background: none; padding: 0; }
+    .contact h2, .contact h3, main .contact a { color: #000; }
+    header a, main a, h2 { color: #000; }
+    h2 { break-after: avoid; }
+    li, p { orphans: 3; widows: 3; }
+  }
+</style>
+</head>
+<body class="wide">
+<header><div class="wrap">
+<div class="top">
+<a class="home" href="/"><bdi>Helper's Day</bdi></a>
+<details class="lang">
+<summary><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sr">Idioma: </span>Español<svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul>
+<li><a id="en" href="../support/en" hreflang="en"><bdi lang="en" dir="ltr">English</bdi></a></li>
+<li><a id="es" href="../support/es" hreflang="es" aria-current="true"><bdi lang="es" dir="ltr">Español</bdi><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></a></li>
+<li><a id="ar" href="../support/ar" hreflang="ar"><bdi lang="ar" dir="rtl">العربية</bdi></a></li>
+<li><a id="id" href="../support/id" hreflang="id"><bdi lang="id" dir="ltr">Bahasa Indonesia</bdi></a></li>
+<li><a id="ru" href="../support/ru" hreflang="ru"><bdi lang="ru" dir="ltr">Русский</bdi></a></li>
+<li><a id="fil" href="../support/fil" hreflang="fil"><bdi lang="fil" dir="ltr">Filipino</bdi></a></li>
+<li><a id="uk" href="../support/uk" hreflang="uk"><bdi lang="uk" dir="ltr">Українська</bdi></a></li>
+<li><a id="ne" href="../support/ne" hreflang="ne"><bdi lang="ne" dir="ltr">नेपाली</bdi></a></li>
+<li><a id="si" href="../support/si" hreflang="si"><bdi lang="si" dir="ltr">සිංහල</bdi></a></li>
+<li><a id="el" href="../support/el" hreflang="el"><bdi lang="el" dir="ltr">Ελληνικά</bdi></a></li>
+</ul>
+</details>
+</div>
+<h1>Soporte</h1>
+<nav class="docs"><a href="../privacy/es">Privacidad</a><a href="../terms/es">Condiciones</a><a href="../support/es" aria-current="page">Soporte</a></nav>
+</div></header>
+<main>
+<div class="faq">
+<div class="intro"><p>Aquí están las respuestas a las preguntas más comunes sobre Helper's Day. ¿No encuentra la suya? Escriba a <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> y le responderemos en un plazo de 2 días hábiles.</p></div>
+<section class="most"><h2>Preguntas frecuentes</h2>
+<ul class="card">
+<li><a href="#invite"><span>¿Cómo invito a alguien como ayudante?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#link-broken"><span>El enlace de la invitación no se abre</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#no-task"><span>¿Por qué mi ayudante no ve una tarea?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#routine-missing"><span>No apareció una tarea que se repite</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#no-push"><span>No me llegan notificaciones</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#forgot"><span>Olvidé mi contraseña o no me llega el código</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#android"><span>Mi ayudante tiene Android. ¿Cómo puede usar la app?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#delete-account"><span>¿Cómo elimino mi cuenta?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+</ul></section>
+<nav class="toc" id="all" aria-label="Todas las preguntas"><div><h2>Todas las preguntas</h2>
+<div class="card">
+<details><summary><span>Sobre la app <small>8</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#what">¿Qué es Helper's Day y para quién es?</a></li><li><a href="#price">¿Cuánto cuesta? ¿Habrá una suscripción?</a></li><li><a href="#android">Mi ayudante tiene Android. ¿Cómo puede usar la app?</a></li><li><a href="#devices">¿Puedo usar la app en un ordenador o en un iPad?</a></li><li><a href="#alone">¿Puedo usar la app sin ayudantes?</a></li><li><a href="#languages">¿En qué idiomas está la app?</a></li><li><a href="#age">¿Desde qué edad se puede usar? ¿Puedo añadir a niños?</a></li><li><a href="#not-control">¿La app vigila a mi ayudante? ¿Usa la ubicación?</a></li></ul></details>
+<details><summary><span>Primeros pasos <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#start">Ya creé mi casa. ¿Por dónde empiezo?</a></li><li><a href="#helper-no-home">Soy ayudante. ¿Dónde creo mi cuenta?</a></li><li><a href="#wrong-home">Creé una casa nueva por error y necesito otra</a></li><li><a href="#where-things">No encuentro los ajustes</a></li><li><a href="#change-language">¿Cómo cambio el idioma?</a></li><li><a href="#two-homes">Trabajo en dos casas. ¿Necesito dos cuentas?</a></li></ul></details>
+<details><summary><span>Equipo <small>11</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#invite">¿Cómo invito a alguien como ayudante?</a></li><li><a href="#link-broken">El enlace de la invitación no se abre</a></li><li><a href="#email-taken">Dice que este correo ya está registrado</a></li><li><a href="#roles">¿En qué se diferencian los roles?</a></li><li><a href="#change-role">¿Cómo cambio el rol de alguien?</a></li><li><a href="#main-admin">¿Cómo cedo la casa a otro admin?</a></li><li><a href="#rename">¿Cómo cambio el nombre de una persona del equipo?</a></li><li><a href="#remove-person">Mi ayudante ya no trabaja aquí. ¿Cómo quito a esa persona del equipo?</a></li><li><a href="#leave">¿Cómo salgo del equipo?</a></li><li><a href="#no-home">Dice que no formo parte de ninguna casa</a></li><li><a href="#member-limits">¿Por qué un miembro no puede invitar a nadie ni cambiar las rutinas?</a></li></ul></details>
+<details><summary><span>Tareas <small>10</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#add-task">¿Cómo asigno una tarea a mi ayudante?</a></li><li><a href="#no-task">¿Por qué mi ayudante no ve una tarea?</a></li><li><a href="#any-helper">¿Qué significa una tarea para cualquier ayudante?</a></li><li><a href="#done">¿Cómo marco una tarea como hecha? ¿Y si la toqué por error?</a></li><li><a href="#see-done">¿Cómo veo lo que ha hecho mi ayudante?</a></li><li><a href="#helper-tasks">¿Mi ayudante puede añadir una tarea?</a></li><li><a href="#edit-delete">¿Cómo cambio, traslado o quito una tarea?</a></li><li><a href="#important">¿Qué significa ★ y por qué no puedo añadir una tarea importante?</a></li><li><a href="#translate-task">La tarea está en otro idioma. ¿Cómo la traduzco?</a></li><li><a href="#past-days">¿Dónde están los días pasados? ¿Por qué se acaban los días?</a></li></ul></details>
+<details><summary><span>Rutinas <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#routine-add">¿Cómo hago que una tarea se repita?</a></li><li><a href="#routine-missing">No apareció una tarea que se repite</a></li><li><a href="#routine-change">Cambié una rutina. ¿Qué pasa con los próximos días?</a></li><li><a href="#checklist">¿Cómo divido la limpieza en puntos?</a></li><li><a href="#pause-routine">¿Cómo detengo una tarea por un tiempo?</a></li><li><a href="#categories">¿Cómo añado mi propia categoría?</a></li></ul></details>
+<details><summary><span>Comidas <small>8</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#menu-how">¿Cómo se prepara el menú?</a></li><li><a href="#menu-empty">¿Por qué no hay ningún plato en el menú?</a></li><li><a href="#replace-dish">Hoy no quiero este plato. ¿Cómo lo cambio?</a></li><li><a href="#servings">Vienen invitados o somos menos. ¿Cómo cambio las porciones?</a></li><li><a href="#twice">¿Cómo cocino una vez para dos comidas?</a></li><li><a href="#recipe-add">¿Cómo añado muchas recetas a la vez?</a></li><li><a href="#recipe-amounts">¿Por qué son distintas las cantidades de la receta?</a></li><li><a href="#recipe-edit-helper">¿Mi ayudante puede editar una receta?</a></li></ul></details>
+<details><summary><span>Compras <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#shop-how">¿Cómo funciona la lista de compras?</a></li><li><a href="#shop-menu-empty">No se añade nada del menú</a></li><li><a href="#shop-changed">La lista cambió mientras yo estaba en la tienda</a></li><li><a href="#shop-two">Somos dos en la tienda. ¿Compraremos lo mismo dos veces?</a></li><li><a href="#shop-offline">En la tienda no hay señal</a></li></ul></details>
+<details><summary><span>Días libres <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#dayoff-set">¿Cómo pongo un día libre, vacaciones o un permiso a mi ayudante?</a></li><li><a href="#dayoff-tasks">Mi ayudante tiene el día libre. ¿Qué pasa con sus tareas?</a></li><li><a href="#work-dayoff">Mi ayudante va a trabajar en un día libre o un festivo</a></li><li><a href="#holidays">¿Cómo elijo el país de los festivos?</a></li><li><a href="#history">¿Dónde está el historial de días de trabajo y cómo lo descargo?</a></li><li><a href="#history-wrong">Un día del historial está mal</a></li></ul></details>
+<details><summary><span>Notificaciones <small>4</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#no-push">No me llegan notificaciones</a></li><li><a href="#push-browser">¿Habrá notificaciones en el navegador y en Android?</a></li><li><a href="#push-settings">¿Qué notificaciones hay y cómo desactivo algunas?</a></li><li><a href="#push-why-late">¿Por qué las notificaciones llegaron tarde o todas juntas?</a></li></ul></details>
+<details><summary><span>Entrar en la cuenta <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#forgot">Olvidé mi contraseña o no me llega el código</a></li><li><a href="#apple-android">Entro con Apple o Google en el iPhone. ¿Cómo entro en Android o en un ordenador?</a></li><li><a href="#ways">¿Cómo conecto o desconecto Apple, Google o una contraseña?</a></li><li><a href="#change-email">¿Cómo cambio mi correo?</a></li><li><a href="#not-me">Me llegó un mensaje sobre un cambio de correo, pero yo no lo pedí</a></li></ul></details>
+<details><summary><span>Datos y eliminación <small>2</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#who-sees">¿Quién puede ver mis datos?</a></li><li><a href="#delete-account">¿Cómo elimino mi cuenta?</a></li></ul></details>
+<details><summary><span>Apps de IA <small>1</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#ai">¿Cómo conecto Claude o ChatGPT y qué podrá ver?</a></li></ul></details>
+<details><summary><span>Algo no funciona <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#try-first">Algo no funciona. ¿Qué pruebo primero?</a></li><li><a href="#not-saved">Dice que no tengo conexión o que no se pudo guardar</a></li><li><a href="#signed-out">¿Por qué tengo que entrar de nuevo?</a></li><li><a href="#update">Dice que mi versión está desactualizada</a></li><li><a href="#all-gone">Desapareció todo: la casa está vacía y no hay tareas</a></li></ul></details>
+<details><summary><span>Escríbanos <small>1</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#contact">¿No encuentra la respuesta? ¿Cómo nos puede contactar?</a></li></ul></details>
+</div></div></nav>
+<div class="answers">
+<section><h2 id="about">Sobre la app</h2>
+<h3 id="what"><a href="#what">¿Qué es Helper's Day y para quién es?</a></h3>
+<p>Helper's Day prepara el plan del día de su casa. Es para quien lleva la casa y para quienes ayudan: una niñera, un chofer, la abuela.</p>
+<p>Por ejemplo, en el plan se ve qué hay de cena y quién limpia la cocina. Un admin añade tareas. Cada ayudante ve las suyas y marca lo que ya está hecho.</p>
+<h3 id="price"><a href="#price">¿Cuánto cuesta? ¿Habrá una suscripción?</a></h3>
+<p>Ahora la app es gratuita. No tiene anuncios, ni suscripción, ni compras dentro de la app. Si las condiciones cambian, se lo diremos en la app o en la página de <a href="../terms/es">Condiciones</a>.</p>
+<h3 id="android"><a href="#android">Mi ayudante tiene Android. ¿Cómo puede usar la app?</a></h3>
+<p>Puede abrir Helper's Day en un navegador. La app todavía no está en Google Play.</p>
+<ol>
+<li>Abra la invitación o la dirección <bdi><a href="https://www.helperday.app/app">www.helperday.app/app</a></bdi> en Chrome.</li>
+<li>Entre con contraseña o con un código que le llega por correo. En el navegador todavía no hay botones de Apple y Google.</li>
+<li>Para abrir la app desde la pantalla de inicio, toque su nombre y luego la tarjeta con su nombre → <strong>Añadir a la pantalla de inicio</strong>. Si no lo ve, busque esa misma opción en el menú de Chrome.</li>
+</ol>
+<p>Abra <strong>Notificaciones</strong> (también está ahí, al tocar su nombre). Si ve <strong>Activar notificaciones</strong>, toque ese botón: las notificaciones llegarán al navegador. Si no hay botón, mire el plan en la app.</p>
+<h3 id="devices"><a href="#devices">¿Puedo usar la app en un ordenador o en un iPad?</a></h3>
+<p>Sí. Abra <bdi><a href="https://www.helperday.app/app">www.helperday.app/app</a></bdi> en un navegador y entre en la misma cuenta. La app también se abre en el iPad, pero con el tamaño del iPhone. En el navegador, use una contraseña o un código por correo: ahí todavía no hay botones de Apple y Google.</p>
+<h3 id="alone"><a href="#alone">¿Puedo usar la app sin ayudantes?</a></h3>
+<p>Sí. Mientras no haya ayudantes, las tareas que se repiten de <strong>Rutinas</strong> quedan a cargo de quien las añade: en <strong>Quién lo hace</strong> pone <strong>Lo hago yo</strong>. Invite a su pareja o a otra persona adulta como admin o miembro y verán el plan entre los dos. Un admin también puede añadir sus propias tareas que se repiten.</p>
+<p>Por ahora hay límites. Una tarea puntual (de una sola vez) no se puede asignar a usted, ni a un admin, ni a un miembro. Si no hay ayudantes, nadie puede marcarla como hecha. Sin ayudantes tampoco llegan el plan del día, los recordatorios ni el resumen del día.</p>
+<p>Si quiere asignar tareas puntuales a alguien de su familia, invite a esa persona con el rol <strong>Ayudante</strong>. Desde ese momento, las nuevas tareas que se repiten también se asignan solo a ayudantes. Las que ya estaban a su cargo se quedan con usted.</p>
+<h3 id="languages"><a href="#languages">¿En qué idiomas está la app?</a></h3>
+<p>En 10 idiomas: español, inglés, filipino, indonesio, griego, ucraniano, ruso, nepalí, cingalés y árabe.</p>
+<p>Cada persona del equipo elige el suyo: usted puede leer en español y su ayudante en nepalí. Lo que escriben las personas se queda en su idioma. <a href="#translate-task">Cómo traducir una tarea</a></p>
+<h3 id="age"><a href="#age">¿Desde qué edad se puede usar? ¿Puedo añadir a niños?</a></h3>
+<p>Se puede tener cuenta desde los 16 años. Invite a adolescentes de 16 años o más con el rol <strong>Ayudante</strong>. Los niños más pequeños no necesitan cuenta: en <strong>Rutinas</strong>, añada una tarea para una persona adulta, con un nombre claro, como «Pedro saca la basura». Esa persona la marca como hecha.</p>
+<h3 id="not-control"><a href="#not-control">¿La app vigila a mi ayudante? ¿Usa la ubicación?</a></h3>
+<p>No. La app no sabe dónde está cada persona, ni cuándo llega o se va. No tiene cámara y no puede ver los contactos.</p>
+<p>Los admins y los miembros ven el plan, lo que está marcado como hecho y los días de trabajo acordados. Cada ayudante ve sus tareas y sus días de trabajo. Los admins y los miembros no reciben una notificación por cada tarea normal.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Volver a todas las preguntas</a></p></section>
+<section><h2 id="getting-started">Primeros pasos</h2>
+<h3 id="start"><a href="#start">Ya creé mi casa. ¿Por dónde empiezo?</a></h3>
+<p>Empiece con dos o tres tareas. El resto lo puede añadir después.</p>
+<ol>
+<li>Abra <strong>Ajustes</strong> → <strong>Equipo de la casa</strong> e invite a su ayudante. Podrá elegir su nombre en las tareas cuando acepte la invitación.</li>
+<li>Abra <strong>Ajustes</strong> → <strong>Recetas</strong> y añada algunas recetas. Elija <strong>Tipo de plato</strong> en cada una.</li>
+<li>Abra <strong>Ajustes</strong> → <strong>Rutinas</strong> y añada las tareas que se repiten. Por ejemplo, el almuerzo todos los días y la limpieza los martes.</li>
+<li>En la pestaña <strong>Casa</strong>, toque + y asigne la primera tarea a su ayudante.</li>
+</ol>
+<p>¿Añadió tareas que se repiten antes de que llegara su ayudante? Están a su cargo. Ábralas en <strong>Rutinas</strong> y cambie quién las hace.</p>
+<h3 id="helper-no-home"><a href="#helper-no-home">Soy ayudante. ¿Dónde creo mi cuenta?</a></h3>
+<p>Necesita un enlace de un admin. No hace falta crear una casa.</p>
+<ol>
+<li>Pida al admin un enlace o un código QR.</li>
+<li>En el iPhone, instale primero Helper's Day desde el App Store. Así el enlace se abrirá en la app.</li>
+<li>Abra el enlace. En <strong>No tengo cuenta</strong>, escriba su nombre, su correo y una contraseña, y toque <strong>Unirse</strong>.</li>
+<li>Si ya tiene cuenta, elija <strong>Tengo una cuenta</strong>, escriba su correo y su contraseña, y toque <strong>Iniciar sesión y unirme</strong>.</li>
+</ol>
+<p>¿Ya creó una casa por error? Vea <a href="#wrong-home">esta respuesta</a>.</p>
+<h3 id="wrong-home"><a href="#wrong-home">Creé una casa nueva por error y necesito otra</a></h3>
+<p>No pasa nada. Puede seguir con esta misma cuenta.</p>
+<ol>
+<li>Sin cerrar sesión, abra el enlace de la invitación.</li>
+<li>Acepte la invitación. La casa se añadirá a su cuenta.</li>
+<li>Para cambiar de casa, abra <strong>Ajustes</strong> → <strong>Mis casas</strong>. Si es ayudante: toque su nombre → <strong>Mis casas</strong>.</li>
+</ol>
+<p>La casa que sobra no molesta. Todavía no se puede eliminar solo esa casa: se elimina junto con la cuenta.</p>
+<h3 id="where-things"><a href="#where-things">No encuentro los ajustes</a></h3>
+<p>Si es ayudante, tiene tres pestañas: <strong>Hoy</strong>, <strong>Recetas</strong> y <strong>Compras</strong>. Para ver el idioma, las notificaciones y su cuenta, toque su nombre en la pantalla <strong>Hoy</strong>.</p>
+<p>Si es miembro, tiene la pestaña <strong>Ajustes</strong>, pero solo un admin ve <strong>Equipo de la casa</strong> y <strong>Conexiones</strong>, y solo un admin cambia las rutinas, las categorías y el número de tareas importantes. Si necesita más, pida a un admin que <a href="#change-role">le cambie el rol</a>.</p>
+<h3 id="change-language"><a href="#change-language">¿Cómo cambio el idioma?</a></h3>
+<p>En la pantalla de entrada y en la invitación, use el botón de idioma de la esquina. Si ya entró:</p>
+<ul>
+<li>Admins y miembros: <strong>Ajustes</strong> → <strong>Idioma</strong>.</li>
+<li>Ayudantes: toque su nombre en la pantalla <strong>Hoy</strong> → <strong>Idioma</strong>.</li>
+</ul>
+<p>Solo cambia para usted. Los correos y las notificaciones llegan en el mismo idioma. Si elige árabe en el teléfono, cierre la app y ábrala de nuevo.</p>
+<h3 id="two-homes"><a href="#two-homes">Trabajo en dos casas. ¿Necesito dos cuentas?</a></h3>
+<p>No, con una basta. Pida un enlace al admin de la segunda casa y ábralo sin cerrar sesión. Después, para cambiar de casa, toque su nombre → <strong>Mis casas</strong>.</p>
+<p>Las tareas de cada casa no se mezclan. Las notificaciones se ajustan por separado en cada casa.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Volver a todas las preguntas</a></p></section>
+<section><h2 id="team">Equipo</h2>
+<h3 id="invite"><a href="#invite">¿Cómo invito a alguien como ayudante?</a></h3>
+<p>Envíe un enlace o muestre un código QR. Lo hace un admin.</p>
+<ol>
+<li>Abra <strong>Ajustes</strong> → <strong>Equipo de la casa</strong> y toque + (<strong>Añadir al equipo</strong>).</li>
+<li>Escriba un nombre, elija un rol y toque <strong>Crear enlace</strong>.</li>
+<li>En <strong>Idioma de la invitación</strong>, elija el idioma que entiende su ayudante.</li>
+<li>Toque <strong>Enviar el enlace</strong> o <strong>Mostrar código QR</strong>.</li>
+</ol>
+<p>El enlace funciona 7 días y solo para una persona. Cada ayudante debe tener al menos 16 años.</p>
+<h3 id="link-broken"><a href="#link-broken">El enlace de la invitación no se abre</a></h3>
+<p>Mire qué dice la pantalla.</p>
+<ul>
+<li>La invitación ya se usó: alguien entró con este enlace. Si fue usted, abra la app y entre. Si no, pida un enlace nuevo.</li>
+<li>La invitación caducó: el enlace funciona 7 días. Necesita uno nuevo.</li>
+<li>La invitación ya no es válida: se eliminó, o quien la creó ya no está en el equipo. Necesita un enlace nuevo.</li>
+<li>La invitación no existe: falta una parte del enlace. Pida que se lo envíen otra vez.</li>
+<li>La invitación es para otro correo: entre con el correo que ve en la pantalla o pida un enlace nuevo.</li>
+</ul>
+<p>¿Sigue sin funcionar? Copie el enlace y ábralo en Safari o Chrome.</p>
+<p>Si es admin: mientras el enlace funciona, está en <strong>Ajustes</strong> → <strong>Equipo de la casa</strong> → <strong>Pendientes</strong>. Toque el nombre y envíe el enlace otra vez. Si el nombre no está ahí, cree un enlace nuevo.</p>
+<h3 id="email-taken"><a href="#email-taken">Dice que este correo ya está registrado</a></h3>
+<p>Ya hay una cuenta con este correo. No necesita otra.</p>
+<ol>
+<li>En la invitación, elija <strong>Tengo una cuenta</strong>.</li>
+<li>Escriba la contraseña de esa cuenta.</li>
+<li>¿No la recuerda? Toque <strong>¿Olvidó su contraseña?</strong> o <strong>Recibir un código por correo</strong>.</li>
+</ol>
+<p>También verá este mensaje al crear una casa nueva. Toque <strong>Entrar con este correo →</strong>. Todavía no se puede crear una segunda casa con el mismo correo.</p>
+<p>¿Sigue sin funcionar? Revise si hay algún error al escribir el correo.</p>
+<h3 id="roles"><a href="#roles">¿En qué se diferencian los roles?</a></h3>
+<p>En una casa hay cuatro roles.</p>
+<ul>
+<li><strong>Admin principal</strong>: solo hay uno por casa. Puede hacer todo lo que hace un admin y, además, ceder la casa a otro admin o eliminarla junto con su cuenta.</li>
+<li><strong>Admin</strong>: lleva la casa. Añade tareas, cambia las rutinas y las recetas, invita y quita a personas, pone los días libres.</li>
+<li><strong>Miembro</strong>: ve el plan de todos los ayudantes, añade y cambia tareas, cambia platos y edita recetas. No puede cambiar el equipo, las rutinas ni los días libres.</li>
+<li><strong>Ayudante</strong>: ve sus tareas y las compartidas. Marca lo que ya está hecho, edita recetas y usa la lista de compras.</li>
+</ul>
+<h3 id="change-role"><a href="#change-role">¿Cómo cambio el rol de alguien?</a></h3>
+<p>Lo hace un admin.</p>
+<ol>
+<li>Abra <strong>Ajustes</strong> → <strong>Equipo de la casa</strong> y toque a la persona.</li>
+<li>Toque <strong>Cambiar rol</strong>, elija un rol y toque <strong>Guardar</strong>.</li>
+</ol>
+<p>No puede cambiar su propio rol de esta manera. El rol de admin principal solo se puede <a href="#main-admin">ceder</a>.</p>
+<h3 id="main-admin"><a href="#main-admin">¿Cómo cedo la casa a otro admin?</a></h3>
+<p>Solo puede hacerlo quien es admin principal.</p>
+<ol>
+<li>Si la persona todavía no es admin, primero <a href="#change-role">cambie su rol</a>.</li>
+<li>Abra <strong>Ajustes</strong> → <strong>Equipo de la casa</strong> y toque a esa persona.</li>
+<li>Toque <strong>Hacer admin principal</strong> y confirme que es usted.</li>
+</ol>
+<p>Usted seguirá siendo admin. Solo quien reciba la casa podrá devolverle el rol.</p>
+<h3 id="rename"><a href="#rename">¿Cómo cambio el nombre de una persona del equipo?</a></h3>
+<p>Cada persona cambia su propio nombre: toque la tarjeta con su nombre en <strong>Ajustes</strong> y se abrirá <strong>Perfil</strong>. Si es ayudante: en la pantalla <strong>Hoy</strong>, toque su nombre y luego la tarjeta con su nombre.</p>
+<p>Hasta que la persona acepte la invitación, un admin puede cambiar el nombre que aparece en ella: <strong>Ajustes</strong> → <strong>Equipo de la casa</strong> → <strong>Pendientes</strong> → <strong>Cambiar nombre o rol</strong>.</p>
+<h3 id="remove-person"><a href="#remove-person">Mi ayudante ya no trabaja aquí. ¿Cómo quito a esa persona del equipo?</a></h3>
+<p>Lo hace un admin.</p>
+<ol>
+<li>Abra <strong>Ajustes</strong> → <strong>Equipo de la casa</strong> y toque a la persona.</li>
+<li>Toque <strong>Quitar del equipo</strong>.</li>
+</ol>
+<p>Esa persona dejará de ver la casa enseguida y conservará su cuenta. Las tareas hechas y el historial de días se quedan con usted.</p>
+<p>Las tareas que se repiten pasan a quien las añadió. Si esa persona ya no está en el equipo, pasan al admin principal. Las tareas puntuales se quedan sin nombre y las verá cada ayudante que siga en el equipo. Si no quedan ayudantes, elimine estas tareas: nadie puede marcarlas como hechas.</p>
+<h3 id="leave"><a href="#leave">¿Cómo salgo del equipo?</a></h3>
+<p>Abra <strong>Ajustes</strong> → <strong>Salir del equipo</strong>. Si es ayudante: toque su nombre → <strong>Salir del equipo</strong>.</p>
+<p>Su cuenta y sus otras casas se quedan. Para volver, pida un enlace nuevo a un admin.</p>
+<p>Si es admin principal, primero tiene que <a href="#main-admin">ceder la casa</a>.</p>
+<h3 id="no-home"><a href="#no-home">Dice que no formo parte de ninguna casa</a></h3>
+<p>Usted salió del equipo, un admin le sacó o se eliminó la casa. Su cuenta sigue ahí.</p>
+<ol>
+<li>Pida un enlace nuevo a un admin. El anterior no funcionará.</li>
+<li>Ábralo y entre con el mismo correo.</li>
+</ol>
+<p>No necesita una cuenta nueva.</p>
+<p>¿Sigue sin funcionar? Quizás entró con otro correo. Pruebe con otro o <a href="#contact">escríbanos</a>.</p>
+<h3 id="member-limits"><a href="#member-limits">¿Por qué un miembro no puede invitar a nadie ni cambiar las rutinas?</a></h3>
+<p>Solo un admin puede hacerlo. Un miembro añade y cambia tareas para todos los ayudantes, cambia platos y decide quién hace las tareas en un día libre. Para invitar a personas y cambiar las rutinas, pida a un admin que <a href="#change-role">le cambie el rol</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Volver a todas las preguntas</a></p></section>
+<section><h2 id="tasks">Tareas</h2>
+<h3 id="add-task"><a href="#add-task">¿Cómo asigno una tarea a mi ayudante?</a></h3>
+<p>Lo hace un admin o un miembro.</p>
+<ol>
+<li>En la pestaña <strong>Casa</strong>, toque +.</li>
+<li>En <strong>Para quién</strong>, elija el nombre de su ayudante o <strong>Cualquier ayudante</strong>.</li>
+<li>Escriba qué hay que hacer.</li>
+<li>Elija la hora: <strong>Hora exacta</strong>, <strong>Franja horaria</strong> o <strong>Durante el día</strong>.</li>
+<li>Elija el día y toque <strong>Listo</strong>.</li>
+</ol>
+<p>¿Es para un día dentro de más de una semana? Ábralo primero en la fila de días y luego toque +.</p>
+<h3 id="no-task"><a href="#no-task">¿Por qué mi ayudante no ve una tarea?</a></h3>
+<p>Revise esto por orden.</p>
+<ol>
+<li>¿Está abierto el día correcto?</li>
+<li>¿Para quién es la tarea? Cada ayudante ve solo sus tareas y las que son para <strong>Cualquier ayudante</strong>.</li>
+<li>¿Está abierta la casa correcta? Si hay varias, su ayudante toca su nombre → <strong>Mis casas</strong>.</li>
+<li>¿Es el día libre de su ayudante o un festivo? Ese día sus tareas están <a href="#dayoff-tasks">a cargo de quien las añadió</a> y las compartidas no las ve. Revise el <a href="#holidays">país de los festivos</a>: si la persona es nueva, suele ser Chipre.</li>
+<li>¿Hay internet? En la app, deslice la pantalla hacia abajo. En el navegador, vuelva a cargar la página.</li>
+</ol>
+<p>¿Sigue sin funcionar? <a href="#contact">Escríbanos</a> con el nombre de la tarea y el día.</p>
+<h3 id="any-helper"><a href="#any-helper">¿Qué significa una tarea para cualquier ayudante?</a></h3>
+<p>La ve cada ayudante que trabaja ese día. Puede hacerla cualquiera. Cuando una persona la marca, queda hecha para todos.</p>
+<p>Quien tenga el día libre puede recibir igualmente una notificación. Si importa quién la hace, elija un nombre en lugar de <strong>Cualquier ayudante</strong>.</p>
+<h3 id="done"><a href="#done">¿Cómo marco una tarea como hecha? ¿Y si la toqué por error?</a></h3>
+<p>Toque el círculo que está junto a la tarea. También puede abrirla y tocar <strong>Listo</strong>.</p>
+<p>¿La tocó por error? Toque <strong>Deshacer</strong> enseguida. Más tarde, abra la tarea y toque <strong>Marcar como no hecha</strong>.</p>
+<p>Cada ayudante marca sus tareas y las compartidas. Los admins y los miembros marcan solo las que están a su cargo, de hoy y de días pasados.</p>
+<h3 id="see-done"><a href="#see-done">¿Cómo veo lo que ha hecho mi ayudante?</a></h3>
+<p>En la pestaña <strong>Casa</strong>, toque el nombre de arriba y elija a su ayudante. Verá qué tareas están hechas. Si una tarea tiene puntos, ábrala para ver cuántos están listos, por ejemplo, 2 de 4.</p>
+<p>Si las notificaciones están activadas, por la noche le llega el <strong>Resumen del día</strong>. Cuando alguien marca una tarea importante ★, se lo decimos enseguida.</p>
+<h3 id="helper-tasks"><a href="#helper-tasks">¿Mi ayudante puede añadir una tarea?</a></h3>
+<p>Todavía no. Las tareas las añaden los admins y los miembros. Su ayudante puede añadir productos en <strong>Compras</strong> y editar recetas.</p>
+<h3 id="edit-delete"><a href="#edit-delete">¿Cómo cambio, traslado o quito una tarea?</a></h3>
+<p>Abra la tarea. Pueden hacerlo los admins y los miembros.</p>
+<ul>
+<li>Para cambiarla o trasladarla a otro día, toque <strong>Editar</strong>. Se puede mientras la tarea no esté hecha.</li>
+<li>Para quitar una tarea puntual, toque <strong>Eliminar</strong>. No se puede recuperar.</li>
+<li>Para quitar de un solo día una tarea que se repite, toque <strong>Quitar de este día</strong>.</li>
+<li>Para quitar del todo una tarea que se repite, elimínela en <strong>Ajustes</strong> → <strong>Rutinas</strong>. Solo puede hacerlo un admin.</li>
+</ul>
+<p>Las comidas y las tareas que se repiten no se pueden trasladar a otro día. Si su ayudante tiene el día libre, vea <a href="#dayoff-tasks">esta respuesta</a>.</p>
+<h3 id="important"><a href="#important">¿Qué significa ★ y por qué no puedo añadir una tarea importante?</a></h3>
+<p>La estrella ★ marca una tarea importante, la que se hace primero. Normalmente se pueden poner 3 tareas importantes al día para cada ayudante. Si ya están puestas, no podrá elegir <strong>Importante</strong>.</p>
+<p>Cambie una de ellas a tarea normal. O pida a un admin que cambie el número, de 1 a 10: <strong>Ajustes</strong> → <strong>Categorías y tareas importantes</strong>.</p>
+<h3 id="translate-task"><a href="#translate-task">La tarea está en otro idioma. ¿Cómo la traduzco?</a></h3>
+<p>Abra la tarea y toque <strong>Traducir</strong>. Normalmente se abre el Traductor de Google con el texto. Es normal, así funciona. Si no hay botón, la app no reconoció el idioma, algo que pasa con las tareas cortas. Copie el texto en cualquier traductor.</p>
+<p>No traducimos los nombres de las tareas ni de las recetas. En recetas, compras y notas todavía no hay botón para traducir: copie el texto y ábralo en cualquier traductor.</p>
+<h3 id="past-days"><a href="#past-days">¿Dónde están los días pasados? ¿Por qué se acaban los días?</a></h3>
+<p>Puede ver 3 meses hacia atrás y 3 meses hacia delante. Las tareas más antiguas no se pueden abrir en la app.</p>
+<p>Los días de trabajo de los ayudantes se guardan más tiempo, en el <a href="#history">historial de días</a>. No se pueden añadir tareas nuevas a un día que ya pasó.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Volver a todas las preguntas</a></p></section>
+<section><h2 id="routines">Rutinas</h2>
+<h3 id="routine-add"><a href="#routine-add">¿Cómo hago que una tarea se repita?</a></h3>
+<p>Añádala a las rutinas. Lo hace un admin.</p>
+<ol>
+<li>Abra <strong>Ajustes</strong> → <strong>Rutinas</strong> y toque +.</li>
+<li>Elija el tipo, por ejemplo <strong>Limpieza</strong>, y escriba qué hay que hacer.</li>
+<li>Elija <strong>Por días de la semana</strong> o <strong>Cada N días</strong>. Por ejemplo, 3 quiere decir hoy y después cada tres días.</li>
+<li>Elija la hora.</li>
+<li>En <strong>Quién lo hace</strong>, elija a su ayudante y toque <strong>Listo</strong>. Si es una comida, elija también el tipo de plato.</li>
+</ol>
+<p>También puede tocar <strong>Hacer que la tarea se repita</strong> en una tarea nueva. Una tarea que se repite siempre es para una persona concreta, no para cualquier ayudante. Todavía no se puede repetir una vez al mes.</p>
+<h3 id="routine-missing"><a href="#routine-missing">No apareció una tarea que se repite</a></h3>
+<p>Lo revisa un admin. Abra la tarea en <strong>Ajustes</strong> → <strong>Rutinas</strong> y mire esto por orden.</p>
+<ol>
+<li>¿Está elegido el día de la semana correcto?</li>
+<li>¿Ya llegó la <strong>Fecha de inicio</strong>?</li>
+<li>¿Está activado <strong>Incluir en el plan</strong>?</li>
+<li>¿Su ayudante tiene el día libre o es festivo? Entonces la tarea está <a href="#dayoff-tasks">a cargo de quien la añadió</a>. Revise también el <a href="#holidays">país de los festivos</a>.</li>
+<li>¿La quitaron de ese día?</li>
+<li>¿Está elegida la persona correcta en la pestaña <strong>Casa</strong>? Toque el nombre de arriba.</li>
+</ol>
+<p>La tarea no se añade a días que ya pasaron.</p>
+<p>¿Sigue sin funcionar? <a href="#contact">Escríbanos</a> con el nombre de la tarea y el día.</p>
+<h3 id="routine-change"><a href="#routine-change">Cambié una rutina. ¿Qué pasa con los próximos días?</a></h3>
+<p>Cambian las tareas de hoy y de los próximos días. Las tareas hechas se quedan igual. También se quedan igual los días en los que cambió un plato o cocina para dos comidas.</p>
+<p>Puede que en las comidas de los próximos días haya otros platos. Las porciones, las horas y los comentarios que cambió para un solo día vuelven a ser los habituales. Revise esos días.</p>
+<p>¿Quiere cambiar solo un día? Abra la tarea de ese día y no toque la rutina.</p>
+<h3 id="checklist"><a href="#checklist">¿Cómo divido la limpieza en puntos?</a></h3>
+<p>Lo hace un admin. En <strong>Rutinas</strong>, abra una tarea del tipo <strong>Limpieza</strong> u <strong>Otro</strong> y añada los puntos en <strong>Qué incluye (opcional)</strong>: por ejemplo, fogones, fregadero, suelo. Puede añadir hasta 15.</p>
+<p>Su ayudante abre la tarea y marca cada punto. Usted ve cuántos están hechos, por ejemplo, 2 de 4. Los demás tipos y las tareas puntuales todavía no tienen puntos.</p>
+<h3 id="pause-routine"><a href="#pause-routine">¿Cómo detengo una tarea por un tiempo?</a></h3>
+<p>Ábrala en <strong>Ajustes</strong> → <strong>Rutinas</strong> y desactive <strong>Incluir en el plan</strong>. La tarea desaparece desde hoy y lo que ya está hecho se queda. Vuelva a activarla cuando la necesite. Lo hace un admin.</p>
+<h3 id="categories"><a href="#categories">¿Cómo añado mi propia categoría?</a></h3>
+<p>Abra <strong>Ajustes</strong> → <strong>Categorías y tareas importantes</strong> → <strong>Añadir categoría</strong>. Elija un icono, un color y la importancia. Lo hace un admin.</p>
+<p>Todavía no se puede cambiar el nombre de una categoría ni eliminarla, así que revise bien el nombre.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Volver a todas las preguntas</a></p></section>
+<section><h2 id="food">Comidas</h2>
+<h3 id="menu-how"><a href="#menu-how">¿Cómo se prepara el menú?</a></h3>
+<p>Con sus recetas. Para cada día elegimos una que hace tiempo que no comen.</p>
+<ol>
+<li>En una receta, elija <strong>Tipo de plato</strong>, por ejemplo sopa, y active <strong>Incluir en el menú</strong>.</li>
+<li>En <strong>Rutinas</strong>, añada una comida, por ejemplo el almuerzo, y elija para ella el mismo tipo.</li>
+</ol>
+<p>Ahora cada almuerzo tiene una de sus sopas. Los tipos los crea usted. Si solo hay una receta de un tipo, saldrá siempre esa.</p>
+<h3 id="menu-empty"><a href="#menu-empty">¿Por qué no hay ningún plato en el menú?</a></h3>
+<p>Revise esto por orden.</p>
+<ol>
+<li>¿Hay una comida para ese día en <strong>Rutinas</strong>?</li>
+<li>¿La receta tiene <strong>Tipo de plato</strong> y es el mismo que en la rutina?</li>
+<li>¿Está activado <strong>Incluir en el menú</strong> en la receta?</li>
+<li>¿La receta es nueva? No entra sola en los próximos 7 días. Si es admin: abra la comida en <strong>Rutinas</strong> y toque <strong>Listo</strong>. Los platos de esa comida se eligen de nuevo para esos días y pueden cambiar.</li>
+</ol>
+<p>¿Sigue sin funcionar? <a href="#contact">Escríbanos</a> con el día y el plato.</p>
+<h3 id="replace-dish"><a href="#replace-dish">Hoy no quiero este plato. ¿Cómo lo cambio?</a></h3>
+<p>Abra la comida y toque <strong>Cambiar</strong> junto al plato. Pueden hacerlo los admins y los miembros.</p>
+<p>Solo cambia ese día. En la lista de compras actualizaremos lo que viene del menú. ¿Cambió de idea? Toque <strong>Recuperar</strong>. Todavía no se puede añadir ni quitar un plato para un solo día, solo en <strong>Rutinas</strong>.</p>
+<h3 id="servings"><a href="#servings">Vienen invitados o somos menos. ¿Cómo cambio las porciones?</a></h3>
+<p>Abra la comida, toque el número de porciones y cámbielo. Ajustaremos las cantidades en la receta y en la lista de compras. Solo cambia ese día, y con <strong>Como siempre</strong> vuelve el número habitual. Pueden hacerlo los admins y los miembros.</p>
+<p>El número habitual lo cambia un admin en <strong>Rutinas</strong>.</p>
+<h3 id="twice"><a href="#twice">¿Cómo cocino una vez para dos comidas?</a></h3>
+<p>Abra la comida y toque <strong>Cocinar también para otro día</strong>. Elija el plato y la comida para la que lo guardará, dentro de los próximos 7 días. Pueden hacerlo los admins y los miembros.</p>
+<p>Si la segunda comida es al día siguiente de cocinar, el plato se guarda en la nevera. Si es más tarde, en el congelador. El día anterior a las 20:00 verá la tarea <strong>Sacar del congelador</strong>. Los productos para las dos comidas están en la lista de compras del primer día.</p>
+<h3 id="recipe-add"><a href="#recipe-add">¿Cómo añado muchas recetas a la vez?</a></h3>
+<p>Cárguelas en un archivo. Lo hace un admin.</p>
+<ol>
+<li>Abra <strong>Ajustes</strong> → <strong>Recetas</strong> y toque + → <strong>Cargar una hoja de cálculo</strong>.</li>
+<li>Toque <strong>Descargar la plantilla</strong> y rellénela.</li>
+<li>Guarde el archivo como CSV. Un archivo de Excel (.xlsx) no sirve.</li>
+<li>Toque <strong>Elegir un archivo</strong>. Puede cargar hasta 50 recetas a la vez.</li>
+</ol>
+<p>Cada receta necesita un nombre, un tipo de plato e ingredientes. Si una fila no sirve, le diremos su número. Si ya tiene una receta con ese nombre, la omitimos. Puede deshacer la carga durante un día: toque <strong>Deshacer la carga</strong> enseguida o <strong>Deshacer</strong> en <strong>Recetas</strong>.</p>
+<h3 id="recipe-amounts"><a href="#recipe-amounts">¿Por qué son distintas las cantidades de la receta?</a></h3>
+<p>Una receta se escribe para 1 porción. Si la abre desde una tarea, la multiplicamos por las porciones de ese día. Si la abre desde <strong>Recetas</strong>, es para 1 porción.</p>
+<p>¿Hay una cantidad equivocada? Abra la receta → <strong>Editar receta</strong>. Los tiempos, las proporciones como 1:2 y los números escritos con palabras se quedan como están en la receta.</p>
+<h3 id="recipe-edit-helper"><a href="#recipe-edit-helper">¿Mi ayudante puede editar una receta?</a></h3>
+<p>Sí. Cada ayudante puede cambiar el nombre, los ingredientes y la preparación. Se ve quién cambió una receta y cuándo. No se puede volver a la versión anterior.</p>
+<p>Solo un admin puede añadir y eliminar recetas, elegir el tipo de plato e incluir una receta en el menú. Todavía no se pueden añadir fotos, pero sí un enlace a un video o a una página.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Volver a todas las preguntas</a></p></section>
+<section><h2 id="shopping">Compras</h2>
+<h3 id="shop-how"><a href="#shop-how">¿Cómo funciona la lista de compras?</a></h3>
+<p>Su casa tiene una sola lista para todos. Todos la ven y pueden cambiarla.</p>
+<ol>
+<li>Toque + para añadir un producto.</li>
+<li>Toque <strong>Añadir del menú</strong> para añadir los productos de 1 a 7 días.</li>
+<li>En la tienda, marque lo que ya está en el carrito.</li>
+<li>Al final, toque <strong>Terminar la compra</strong>.</li>
+</ol>
+<p>Lo que no compró se queda en la lista. Para eliminar una línea, deslícela. En un ordenador, ponga el cursor sobre ella y haga clic en el icono de la papelera. Si no se marca nada en 2 horas, la compra termina sin tocar el botón. No añadimos lo que suele haber en casa, como la sal: mire en <strong>Suele haber en casa — revíselo</strong>.</p>
+<h3 id="shop-menu-empty"><a href="#shop-menu-empty">No se añade nada del menú</a></h3>
+<p>Lo más probable es que no haya nada que añadir. Revise esto:</p>
+<ol>
+<li>¿Hay platos para esos días? Si no, vea <a href="#menu-empty">esta respuesta</a>.</li>
+<li>¿Esos platos tienen ingredientes?</li>
+<li>Quizás los productos ya están en la lista o se compraron hoy.</li>
+<li>Quizás están en <strong>Suele haber en casa — revíselo</strong>. Toque + junto a lo que necesite.</li>
+</ol>
+<p>¿No ve el botón <strong>Añadir del menú</strong>? Ya empezaron a marcar productos: el botón vuelve después de <strong>Terminar la compra</strong>.</p>
+<p>¿Sigue sin funcionar? <a href="#contact">Escríbanos</a> con los días y los platos.</p>
+<h3 id="shop-changed"><a href="#shop-changed">La lista cambió mientras yo estaba en la tienda</a></h3>
+<p>La lista es de todos, así que alguien del equipo pudo cambiarla. También cambia cuando en el menú cambia un plato o las porciones. Lo nuevo está en la parte de arriba de la lista, en <strong>Cambios</strong>. Aparece cuando empieza a marcar productos. Lo que usted añadió o cambió a mano no lo tocamos.</p>
+<h3 id="shop-two"><a href="#shop-two">Somos dos en la tienda. ¿Compraremos lo mismo dos veces?</a></h3>
+<p>No, si marcan cada producto enseguida. Se ve quién puso cada cosa en el carrito. En la tienda, la lista se actualiza cada pocos segundos. Puede quitar la marca de otra persona, pero la app le preguntará primero.</p>
+<h3 id="shop-offline"><a href="#shop-offline">En la tienda no hay señal</a></h3>
+<p>Siga marcando. El teléfono guarda sus marcas y las envía cuando vuelve la señal, aunque cierre la app. Hasta entonces, no cierre sesión.</p>
+<p>Sin señal no se puede añadir ni cambiar un producto.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Volver a todas las preguntas</a></p></section>
+<section><h2 id="days-off">Días libres</h2>
+<h3 id="dayoff-set"><a href="#dayoff-set">¿Cómo pongo un día libre, vacaciones o un permiso a mi ayudante?</a></h3>
+<p>Lo hace un admin. Abra <strong>Ajustes</strong> → <strong>Equipo de la casa</strong>, toque a su ayudante → <strong>Días libres, festivos, vacaciones</strong>.</p>
+<ul>
+<li>Días libres habituales: toque los días de la semana.</li>
+<li>Vacaciones o permiso: <strong>Vacaciones y días especiales</strong> → <strong>Añadir</strong>. En un permiso puede elegir con sueldo o sin sueldo.</li>
+</ul>
+<p>¿Necesita solo un día libre? En la pestaña <strong>Casa</strong>, elija a su ayudante y el día: el botón está debajo de sus tareas.</p>
+<p>Cada ayudante ve sus días libres en la fila de días. Todavía no se puede pedir un día libre en la app, así que hable con un admin.</p>
+<h3 id="dayoff-tasks"><a href="#dayoff-tasks">Mi ayudante tiene el día libre. ¿Qué pasa con sus tareas?</a></h3>
+<p>Quedan a cargo de quien las añadió. Se lo recordaremos la noche anterior, junto con el <strong>Resumen del día</strong> si lo tiene activado. Abra el día de su ayudante en la pestaña <strong>Casa</strong> y decida quién hace las tareas:</p>
+<ul>
+<li>hacerlas usted;</li>
+<li>dárselas a otra persona;</li>
+<li>trasladarlas al próximo día laborable de su ayudante (las comidas no);</li>
+<li>tocar <strong>No hacer</strong>.</li>
+</ul>
+<p>Es solo para ese día. Si usted eligió a propósito un día libre para una tarea, la tarea se queda con su ayudante. Pueden decidir los admins y los miembros.</p>
+<h3 id="work-dayoff"><a href="#work-dayoff">Mi ayudante va a trabajar en un día libre o un festivo</a></h3>
+<p>Haga que ese día sea laborable. En la pestaña <strong>Casa</strong>, elija a su ayudante, abra el día y toque <strong>Hacer laborable</strong>. Las tareas volverán a su ayudante. ¿Cambiaron los planes? Toque <strong>Deshacer</strong> ahí mismo. Lo hace un admin.</p>
+<h3 id="holidays"><a href="#holidays">¿Cómo elijo el país de los festivos?</a></h3>
+<p>Abra <strong>Ajustes</strong> → <strong>Equipo de la casa</strong>, toque a su ayudante → <strong>Días libres, festivos, vacaciones</strong> → <strong>Festivos</strong>. Elija un país. Si su ayudante trabaja en festivos o su país no está en la lista, elija <strong>Sin festivos</strong>. Si trabaja solo en un festivo, <a href="#work-dayoff">haga laborable ese día</a>.</p>
+<p>Revise el país cuando llegue alguien nuevo: al principio suele ser Chipre. Si no ve los festivos, espere un poco: la lista se carga más tarde.</p>
+<h3 id="history"><a href="#history">¿Dónde está el historial de días de trabajo y cómo lo descargo?</a></h3>
+<ul>
+<li>Admins: <strong>Ajustes</strong> → <strong>Equipo de la casa</strong>, toque a su ayudante → <strong>Historial de días</strong> → <strong>Descargar el historial</strong>. Quienes ya salieron del equipo están abajo, en <strong>Ya no están</strong>.</li>
+<li>Ayudantes: toque su nombre en la pantalla <strong>Hoy</strong> → <strong>Mi historial de días</strong> → <strong>Descargar el historial</strong>.</li>
+</ul>
+<p>Es un archivo CSV que se abre en Excel y en Hojas de cálculo de Google. El historial muestra los días acordados según el horario. La app no sabe cuándo llegó o se fue una persona.</p>
+<p>Los admins ven el historial de todos. Cada ayudante ve el suyo, sin las notas de los admins. Más información en la <a href="../privacy/es">Política de privacidad</a>.</p>
+<h3 id="history-wrong"><a href="#history-wrong">Un día del historial está mal</a></h3>
+<p>Un admin toca el día y lo corrige. En <strong>Quién cambió qué</strong> queda quién lo hizo y cuándo. Si es ayudante, hable con un admin.</p>
+<p>La nota <strong>según el horario</strong> significa que no había nada anotado y el día se completó según el horario. Revísenlo juntos.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Volver a todas las preguntas</a></p></section>
+<section><h2 id="notifications">Notificaciones</h2>
+<h3 id="no-push"><a href="#no-push">No me llegan notificaciones</a></h3>
+<p>Llegan a la app de iPhone. En el navegador, <a href="#push-browser">depende del botón</a>. Revise esto por orden.</p>
+<ol>
+<li>Abra <strong>Ajustes</strong> → <strong>Notificaciones</strong>. Si es ayudante: toque su nombre → <strong>Notificaciones</strong>.</li>
+<li>Si ve <strong>Activar notificaciones</strong> o <strong>Abrir ajustes del teléfono</strong>, toque ese botón y permítalas. Si están bloqueadas en el navegador, permítalas en los ajustes del sitio.</li>
+<li>¿Está activado ese tipo de notificación?</li>
+<li>¿Está ahora en las <strong>Horas de silencio</strong>? Normalmente son 21:00–07:00.</li>
+<li>¿Entró en su cuenta en este dispositivo? Después de cambiar la contraseña, entre de nuevo.</li>
+<li>¿La tarea tiene hora? Sin hora no hay recordatorio. El plan del día no llega en un día libre.</li>
+<li>¿Para qué día es la tarea? Avisamos de una tarea nueva solo si es para hoy o para mañana.</li>
+<li>¿Hay ayudantes en la casa? Sin ayudantes no llegan el plan, los recordatorios ni el resumen.</li>
+</ol>
+<p>Las horas de las notificaciones siguen la zona horaria de la casa. Todavía no se puede cambiar en la app.</p>
+<p>¿Sigue sin funcionar? <a href="#contact">Escríbanos</a> y díganos qué notificación esperaba y cuándo.</p>
+<h3 id="push-browser"><a href="#push-browser">¿Habrá notificaciones en el navegador y en Android?</a></h3>
+<p>Depende de si ve el botón. Abra <strong>Ajustes</strong> → <strong>Notificaciones</strong>. Si es ayudante: toque su nombre → <strong>Notificaciones</strong>.</p>
+<p>Si ve <strong>Activar notificaciones</strong>, toque ese botón y permítalas: las notificaciones llegarán a este navegador. En Android, abra Helper's Day en Chrome. En el iPhone, las notificaciones llegan solo a la app, no al navegador.</p>
+<p>Si no hay botón y dice que las notificaciones llegan a la app de iPhone, abra Helper's Day por la mañana para ver el plan. Mientras esté abierta, las tareas nuevas aparecen en un minuto como máximo.</p>
+<h3 id="push-settings"><a href="#push-settings">¿Qué notificaciones hay y cómo desactivo algunas?</a></h3>
+<p>Abra <strong>Ajustes</strong> → <strong>Notificaciones</strong>. Si es ayudante: toque su nombre → <strong>Notificaciones</strong>.</p>
+<ul>
+<li>Para ayudantes: <strong>Plan del día</strong>, <strong>Recordatorios de tareas</strong>, <strong>Tareas nuevas y cambiadas</strong>, <strong>Compra hecha</strong>.</li>
+<li>Para admins y miembros: <strong>Resumen del día</strong> y <strong>Tareas importantes hechas</strong>. Con el <strong>Resumen del día</strong> también llega el recordatorio de que mañana su ayudante tiene el día libre.</li>
+</ul>
+<p>Ahí mismo se cambian la hora y <strong>No molestar</strong>. No hay notificación cuando se hace una tarea normal. A los admins y los miembros siempre les avisamos cuando llega alguien nuevo al equipo, y eso no se puede desactivar.</p>
+<h3 id="push-why-late"><a href="#push-why-late">¿Por qué las notificaciones llegaron tarde o todas juntas?</a></h3>
+<p>Por las <strong>Horas de silencio</strong>. Normalmente son 21:00–07:00 y puede cambiarlas en <strong>Notificaciones</strong>. Lo que se juntó en ese tiempo llega en una sola notificación. Los recordatorios de tareas no llegan en esas horas, ni tampoco después.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Volver a todas las preguntas</a></p></section>
+<section><h2 id="sign-in">Entrar en la cuenta</h2>
+<h3 id="forgot"><a href="#forgot">Olvidé mi contraseña o no me llega el código</a></h3>
+<p>Toque <strong>¿Olvidó su contraseña?</strong> o <strong>Recibir un código por correo</strong>. El enlace para crear una contraseña nueva funciona 1 hora y una sola vez. El código funciona 10 minutos.</p>
+<p>Si no llega el correo:</p>
+<ol>
+<li>Revise que la dirección no tenga errores y que sea la que usó antes para entrar.</li>
+<li>Mire en spam.</li>
+<li>Abra el correo más reciente: un código anterior no funcionará.</li>
+<li>Espere un minuto y pídalo otra vez.</li>
+</ol>
+<p>Después del código, ¿le pide el nombre de una casa? No hay ninguna cuenta con este correo. No cree una casa, pruebe con otro correo.</p>
+<p>¿Dice que hubo demasiados intentos? Espere el tiempo que se indica. ¿Sigue sin funcionar? <a href="#contact">Escríbanos</a> desde el correo de su cuenta.</p>
+<h3 id="apple-android"><a href="#apple-android">Entro con Apple o Google en el iPhone. ¿Cómo entro en Android o en un ordenador?</a></h3>
+<p>Use un código por correo. En el navegador todavía no hay botones de Apple y Google.</p>
+<ol>
+<li>En el iPhone, toque la tarjeta con su nombre en <strong>Ajustes</strong> y busque el correo en <strong>Perfil</strong>. Si es ayudante: toque su nombre y luego la tarjeta con su nombre.</li>
+<li>En el otro dispositivo, toque <strong>Recibir un código por correo</strong> y escriba ese correo.</li>
+<li>Escriba el código que le llegó.</li>
+</ol>
+<p>Si Apple oculta su correo, escríbalo exactamente como está en el perfil. Apple envía el mensaje a su dirección habitual. No cree una casa nueva.</p>
+<p>¿Sigue sin funcionar? Mire en spam o <a href="#contact">escríbanos</a>.</p>
+<h3 id="ways"><a href="#ways">¿Cómo conecto o desconecto Apple, Google o una contraseña?</a></h3>
+<p>Toque la tarjeta con su nombre en <strong>Ajustes</strong> para abrir <strong>Perfil</strong> → <strong>Formas de entrar</strong>. Si es ayudante: toque su nombre y luego la tarjeta con su nombre. Apple y Google se pueden conectar en la app de iPhone. Le pediremos que confirme que es usted.</p>
+<p>No se puede desconectar la única forma de entrar. Primero cree una contraseña. Ahí mismo puede crearla o cambiarla, pero no quitarla.</p>
+<h3 id="change-email"><a href="#change-email">¿Cómo cambio mi correo?</a></h3>
+<ol>
+<li>Toque la tarjeta con su nombre en <strong>Ajustes</strong>: <strong>Perfil</strong> → <strong>Correo de acceso</strong>. Si es ayudante: toque su nombre y luego la tarjeta con su nombre.</li>
+<li>Escriba el correo nuevo y confirme que es usted.</li>
+<li>Abra el mensaje que le enviamos a la dirección nueva y toque el enlace. Funciona 24 horas.</li>
+</ol>
+<p>Hasta entonces, entre con el correo anterior. Después, entre de nuevo en todos sus dispositivos. También escribiremos a la dirección anterior.</p>
+<h3 id="not-me"><a href="#not-me">Me llegó un mensaje sobre un cambio de correo, pero yo no lo pedí</a></h3>
+<p>Abra el enlace de ese mensaje y toque <strong>No fui yo — cancelar</strong>. Si el correo ya se cambió, le llegará un segundo mensaje: abra su enlace y toque <strong>No fui yo — recuperar mi correo</strong>. Ese enlace funciona 14 días.</p>
+<p>La contraseña anterior deja de funcionar y tendrá que entrar de nuevo en todos los dispositivos. Toque <strong>Crear una contraseña nueva</strong>. Después, <a href="#contact">escríbanos</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Volver a todas las preguntas</a></p></section>
+<section><h2 id="data">Datos y eliminación</h2>
+<h3 id="who-sees"><a href="#who-sees">¿Quién puede ver mis datos?</a></h3>
+<p>Solo el equipo de su casa, y cada persona según su rol. Su ayudante no ve las tareas personales de otros ayudantes, sus días libres ni las notas de un admin. Otros ayudantes y los miembros no ven su correo. Otras casas no le ven.</p>
+<p>No hay anuncios y no vendemos datos. Algunos servicios ayudan a que la app funcione, por ejemplo para enviar correos. La lista y el tiempo que guardamos los datos están en la <a href="../privacy/es">Política de privacidad</a>.</p>
+<h3 id="delete-account"><a href="#delete-account">¿Cómo elimino mi cuenta?</a></h3>
+<ol>
+<li>Abra <strong>Ajustes</strong> → <strong>Eliminar cuenta</strong>. Si es ayudante: toque su nombre en la pantalla <strong>Hoy</strong> → <strong>Eliminar cuenta</strong>. En un navegador, puede abrir <bdi><a href="https://www.helperday.app/app/delete-account">www.helperday.app/app/delete-account</a></bdi> y entrar.</li>
+<li>Si es admin principal, elija qué pasa con la casa. Puede cederla a otro admin o eliminarla. ¿No hay otros admins? Primero haga admin a alguien. Si no hay nadie más en la casa, se elimina junto con su cuenta.</li>
+<li>Descargue el historial de días si lo necesita.</li>
+<li>Confirme que es usted: contraseña, Apple, Google o un código por correo.</li>
+</ol>
+<p>Su cuenta se elimina enseguida y no se puede recuperar. Si también elimina la casa, sus tareas, recetas y listas desaparecen para todos. Las demás personas conservan sus cuentas.</p>
+<p>Lo que usted añadió en la casa de otra persona se queda allí sin su nombre. Si es ayudante, la casa verá sus días de trabajo durante 30 días más, también sin su nombre. Las copias de seguridad guardan los datos 30 días como máximo.</p>
+<p>¿No lo consigue? Escriba a <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> desde el correo de su cuenta y le responderemos en un plazo de 30 días. Más información en la <a href="../privacy/es">Política de privacidad</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Volver a todas las preguntas</a></p></section>
+<section><h2 id="ai-apps">Apps de IA</h2>
+<h3 id="ai"><a href="#ai">¿Cómo conecto Claude o ChatGPT y qué podrá ver?</a></h3>
+<p>Verá las recetas y los tipos de plato de su casa, y podrá añadirlos y cambiarlos. No recibirá nombres, correos ni su contraseña. Todavía no tiene acceso a las tareas, el menú ni las compras.</p>
+<p>Lo conecta un admin.</p>
+<ol>
+<li>Abra <strong>Ajustes</strong> → <strong>Conexiones</strong> y toque <strong>Copiar la dirección</strong>.</li>
+<li>Pegue la dirección en su app de IA: Claude, ChatGPT, Grok o Perplexity. Suele estar en los ajustes de la app, en conectores, plugins o MCP.</li>
+<li>Se abrirá una página de Helper's Day. Entre, elija la casa y toque <strong>Permitir</strong>. Hágalo solo si fue usted quien empezó la conexión.</li>
+</ol>
+<p>Para desconectarla, abra <strong>Conexiones</strong> → <strong>Desconectar</strong>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Volver a todas las preguntas</a></p></section>
+<section><h2 id="troubleshooting">Algo no funciona</h2>
+<h3 id="try-first"><a href="#try-first">Algo no funciona. ¿Qué pruebo primero?</a></h3>
+<ol>
+<li>Revise su conexión a internet.</li>
+<li>En la app, deslice la pantalla hacia abajo para actualizarla.</li>
+<li>Cierre la app y ábrala de nuevo.</li>
+<li>Actualícela en el App Store. En el navegador, vuelva a cargar la página.</li>
+<li>Revise que estén abiertas la cuenta y la casa correctas.</li>
+</ol>
+<p>No hace falta eliminar la app ni su cuenta. ¿Sigue sin funcionar? <a href="#contact">Escríbanos</a>.</p>
+<h3 id="not-saved"><a href="#not-saved">Dice que no tengo conexión o que no se pudo guardar</a></h3>
+<p>Su último cambio no se guardó. Revise internet e inténtelo de nuevo. Si tiene internet, espere un minuto y pruebe otra vez.</p>
+<p>Sin conexión verá lo que se cargó antes. Si la pantalla muestra una hora, los datos son de esa hora. Las marcas en las compras <a href="#shop-offline">se guardan también sin conexión</a>.</p>
+<p>¿Sigue sin funcionar? <a href="#contact">Escríbanos</a> y díganos qué estaba cambiando.</p>
+<h3 id="signed-out"><a href="#signed-out">¿Por qué tengo que entrar de nuevo?</a></h3>
+<p>Su sesión terminó. Pasa si no abrió la app durante 30 días, o si se cambió la contraseña o el correo en otro dispositivo.</p>
+<p>Entre como siempre. Sus tareas y recetas siguen ahí. Si usted no cambió la contraseña ni el correo, <a href="#forgot">cree una contraseña nueva</a> ahora mismo y <a href="#contact">escríbanos</a>.</p>
+<h3 id="update"><a href="#update">Dice que mi versión está desactualizada</a></h3>
+<p>Actualice la app. En el iPhone, toque <strong>Actualizar</strong> o abra el App Store. En el navegador, toque <strong>Actualizar</strong> o vuelva a cargar la página. Sus datos se quedan.</p>
+<p>¿Sigue sin funcionar? Cierre la app y ábrala de nuevo. Si todavía no hay una actualización en el App Store, <a href="#contact">escríbanos</a>.</p>
+<h3 id="all-gone"><a href="#all-gone">Desapareció todo: la casa está vacía y no hay tareas</a></h3>
+<p>Lo más probable es que esté abierta otra cuenta u otra casa. No elimine nada ni cree una casa nueva.</p>
+<ol>
+<li>Toque la tarjeta con su nombre en <strong>Ajustes</strong> y mire el correo en <strong>Perfil</strong>. Si es ayudante: toque su nombre y luego la tarjeta con su nombre. ¿Es el correcto?</li>
+<li>Si no, cierre sesión y entre como antes: con el mismo correo, con Apple o con Google.</li>
+<li>Si es el correcto, mire <strong>Mis casas</strong> ahí mismo, debajo de la tarjeta con su nombre.</li>
+</ol>
+<p>¿Sigue sin funcionar? <a href="#contact">Escríbanos</a> enseguida.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Volver a todas las preguntas</a></p></section>
+<section class="contact"><h2 id="contact-us">Escríbanos</h2>
+<h3 id="contact"><a href="#contact">¿No encuentra la respuesta? ¿Cómo nos puede contactar?</a></h3>
+<p>Escriba a <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> y le responderemos en un plazo de 2 días hábiles. Si pregunta por sus datos, le responderemos en un plazo de 30 días. No tenemos chat.</p>
+<p>Cuéntenos:</p>
+<ul>
+<li>qué quería hacer y qué pasó;</li>
+<li>qué dice la pantalla, o envíe una captura, pero tape los nombres y correos de otras personas;</li>
+<li>cuándo pasó y en qué ciudad;</li>
+<li>qué teléfono u ordenador usa, y qué navegador;</li>
+<li>su rol y el nombre de la casa;</li>
+<li>qué probó ya, y si a otras personas del equipo les pasa lo mismo.</li>
+</ul>
+<p>Escriba desde el correo de su cuenta, así la encontraremos antes. No envíe su contraseña, códigos que le lleguen por correo, enlaces de invitación, documentos, números de tarjeta ni datos de salud. Nunca los pedimos.</p>
+<p><a class="mail" href="mailto:support@helperday.app">Escríbanos</a></p></section>
+</div>
+</div>
+</main>
+<script>function go(){var h=location.hash,e=h.length>1&&document.getElementById(h.slice(1));if(e&&e.href){if(!e.hasAttribute("aria-current"))location.replace(e.href)}else document.querySelectorAll(".lang a").forEach(function(l){l.href=l.href.split("#")[0]+(e?h:"")})}go();addEventListener("hashchange",go);</script>
+</body>
+</html>

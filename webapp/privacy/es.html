@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="es" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../site-icon.png?v=e6ac0f4e">
+<link rel="apple-touch-icon" href="../site-touch-icon.png?v=8f234536">
+<title>Política de privacidad · Helper's Day</title>
+<meta name="description" content="Helper's Day ayuda a quien lleva la casa y a sus ayudantes a organizar las tareas del hogar: tareas, tareas habituales (Rutinas), cocina con recetas,…">
+<link rel="canonical" href="https://www.helperday.app/app/privacy/es">
+<link rel="alternate" hreflang="en" href="https://www.helperday.app/app/privacy/en">
+<link rel="alternate" hreflang="es" href="https://www.helperday.app/app/privacy/es">
+<link rel="alternate" hreflang="ar" href="https://www.helperday.app/app/privacy/ar">
+<link rel="alternate" hreflang="id" href="https://www.helperday.app/app/privacy/id">
+<link rel="alternate" hreflang="ru" href="https://www.helperday.app/app/privacy/ru">
+<link rel="alternate" hreflang="fil" href="https://www.helperday.app/app/privacy/fil">
+<link rel="alternate" hreflang="uk" href="https://www.helperday.app/app/privacy/uk">
+<link rel="alternate" hreflang="ne" href="https://www.helperday.app/app/privacy/ne">
+<link rel="alternate" hreflang="si" href="https://www.helperday.app/app/privacy/si">
+<link rel="alternate" hreflang="el" href="https://www.helperday.app/app/privacy/el">
+<link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/privacy">
+<style>
+  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
+  [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
+  html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  main { max-width: 792px; margin: 0 auto; }
+  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
+  header a { color: var(--cream); text-decoration: none; }
+  .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+  .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
+  .lang { max-width: 100%; }
+  .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+  .lang summary::-webkit-details-marker { display: none; }
+  .lang[open] .chev { transform: rotate(180deg); }
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+             display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
+  .lang li { margin: 0; }
+  .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
+  .lang li a[aria-current], .lang li a:hover, .lang li a:target { color: var(--cherry); font-weight: 800; }
+  h1 { margin: 8px 0 6px; font-size: 1.625rem; line-height: 1.25; text-wrap: balance; }
+  .docs { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .docs a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; border-bottom: 3px solid transparent; }
+  .docs a[aria-current] { border-color: var(--gold); }
+  main { padding: 12px 16px 56px; }
+  main a { color: var(--cherry); }
+  .date, .note { color: var(--muted); }
+  h2 { color: var(--cherry); margin: 1.75rem 0 .5rem; font-size: 1.25rem; line-height: 1.35; }
+  ul, ol { padding-inline-start: 1.5rem; }
+  li { margin: .4rem 0; }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+  .faq h2 { margin-top: 1.5rem; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
+  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card li { margin: 0; }
+  .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
+  .most .card a { font-weight: 600; }
+  .toc summary { font-weight: 700; cursor: pointer; list-style: none; }
+  .toc summary::-webkit-details-marker { display: none; }
+  .toc details[open] summary { color: var(--cherry); }
+  .toc details[open] .chev { transform: rotate(180deg); }
+  .toc small { color: var(--muted); font-size: 1em; font-weight: 500; }
+  .toc ul { list-style: none; margin: 0; padding: 0 0 10px; }
+  .toc li a { display: flex; align-items: center; min-height: 44px; padding: 7px 0; line-height: 1.4; text-decoration: none; }
+  .card svg { flex: none; }
+  [dir="rtl"] .next { transform: scaleX(-1); }
+  h3 { margin: 1.5rem 0 .25rem; font-size: 1.125rem; line-height: 1.35; scroll-margin-top: 12px; }
+  main h3 a { color: inherit; text-decoration: none; }
+  h3:target { color: var(--cherry); }
+  .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--cream); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .wide .wrap { max-width: 1060px; }
+  .wide main { max-width: 1092px; }
+  @media (min-width: 900px) {
+    .faq { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 40px; grid-template-areas: "toc intro" "toc most" "toc answers"; grid-template-rows: auto auto 1fr; }
+    .intro { grid-area: intro; } .most { grid-area: most; } .answers { grid-area: answers; } .toc { grid-area: toc; }
+    .toc > div { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding-bottom: 8px; }
+    .toc h2 { margin-top: 1rem; }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11pt; }
+    header { background: none; color: #000; padding: 0; }
+    .lang, .docs, .toc, .most, .up, .mail { display: none; }
+    .faq { display: block; }
+    .contact { background: none; padding: 0; }
+    .contact h2, .contact h3, main .contact a { color: #000; }
+    header a, main a, h2 { color: #000; }
+    h2 { break-after: avoid; }
+    li, p { orphans: 3; widows: 3; }
+  }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="top">
+<a class="home" href="/"><bdi>Helper's Day</bdi></a>
+<details class="lang">
+<summary><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sr">Idioma: </span>Español<svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul>
+<li><a id="en" href="../privacy/en" hreflang="en"><bdi lang="en" dir="ltr">English</bdi></a></li>
+<li><a id="es" href="../privacy/es" hreflang="es" aria-current="true"><bdi lang="es" dir="ltr">Español</bdi><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></a></li>
+<li><a id="ar" href="../privacy/ar" hreflang="ar"><bdi lang="ar" dir="rtl">العربية</bdi></a></li>
+<li><a id="id" href="../privacy/id" hreflang="id"><bdi lang="id" dir="ltr">Bahasa Indonesia</bdi></a></li>
+<li><a id="ru" href="../privacy/ru" hreflang="ru"><bdi lang="ru" dir="ltr">Русский</bdi></a></li>
+<li><a id="fil" href="../privacy/fil" hreflang="fil"><bdi lang="fil" dir="ltr">Filipino</bdi></a></li>
+<li><a id="uk" href="../privacy/uk" hreflang="uk"><bdi lang="uk" dir="ltr">Українська</bdi></a></li>
+<li><a id="ne" href="../privacy/ne" hreflang="ne"><bdi lang="ne" dir="ltr">नेपाली</bdi></a></li>
+<li><a id="si" href="../privacy/si" hreflang="si"><bdi lang="si" dir="ltr">සිංහල</bdi></a></li>
+<li><a id="el" href="../privacy/el" hreflang="el"><bdi lang="el" dir="ltr">Ελληνικά</bdi></a></li>
+</ul>
+</details>
+</div>
+<h1>Política de privacidad</h1>
+<nav class="docs"><a href="../privacy/es" aria-current="page">Privacidad</a><a href="../terms/es">Condiciones</a><a href="../support/es">Soporte</a></nav>
+</div></header>
+<main>
+<p class="date">En vigor desde el 1 de diciembre de 2026</p>
+<p>Helper's Day ayuda a quien lleva la casa y a sus ayudantes a organizar las tareas del hogar: tareas, tareas habituales (Rutinas), cocina con recetas, limpieza, cuidado de niños y listas de compras. Esta política explica qué datos recibimos, para qué y cómo puede usted controlarlos.</p>
+<p><strong>Quién es responsable.</strong> El responsable del tratamiento de los datos es el desarrollador de Helper's Day, cuyo nombre figura en la página de la app en el App Store. Contacto para cualquier asunto sobre sus datos: <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>.</p>
+<h2>Qué datos recibimos</h2>
+<ol>
+<li><strong>Cuenta:</strong> correo, nombre, idioma de la interfaz y, si la creó, una contraseña (la guardamos solo como hash bcrypt; no vemos la contraseña). Si cambió su correo de acceso, la dirección anterior y la nueva: permiten deshacer un cambio que usted no hizo.
+</li>
+<li><strong>Acceso con Apple o Google</strong> (si lo elige): vea «Acceso con Apple, Google y código».
+</li>
+<li><strong>Casa y equipo:</strong> nombre de la casa, zona horaria y primer día de la semana, quién forma parte de ella y con qué rol (admin principal, admin, miembro o ayudante), el nombre que le puso un admin, invitaciones (nombre y correo, si se indicaron).
+</li>
+<li><strong>Lo que usted introduce:</strong> tareas, sus horas, comentarios y marcas de completado, tareas habituales y sus listas de puntos, recetas y tipos de plato (con enlaces de fotos, videos y fuentes, si los añade), comentarios a las recetas, horario y notas del cuidado de niños, listas de compras, categorías de tareas, días de trabajo, días libres y vacaciones de cada ayudante y país de los festivos, la fecha en que empezó, si los permisos son pagados, notas a los días, el historial de días y su registro de cambios. Por favor, no escriba sobre la salud en las notas a los días: la app no lo necesita.
+</li>
+<li><strong>Notificaciones</strong> (si las permite): en un teléfono, el token push del dispositivo y el tipo y nombre del dispositivo; en un navegador, la dirección de suscripción que emite el servicio del navegador y las claves de esa suscripción (no guardamos el nombre del navegador). También su zona horaria, el idioma, la versión de la app, cuándo se abrió la app por última vez y sus ajustes de notificaciones. En un navegador, las notificaciones empiezan solo después de que usted toque Activar y el navegador le pida su consentimiento; para detenerlas, use los ajustes del sitio en su navegador o cierre sesión. El texto de una notificación puede incluir nombres de personas del equipo, títulos y horas de tareas y productos de la lista de compras.
+</li>
+<li><strong>Datos técnicos:</strong> registros del servidor (hora de la solicitud, ruta, dirección IP) para el funcionamiento y la protección del servicio.
+</li>
+<li><strong>Informes de fallos:</strong> si una pantalla falla, la app envía a nuestro servidor el texto del error, su lugar en el código, el nombre de la pantalla, la plataforma y la versión de la app. No añadimos al informe su nombre, su correo ni el contenido de sus tareas.
+</li>
+<li><strong>Correos al soporte:</strong> su dirección y el texto de su mensaje.
+</li></ol>
+<p>En su dispositivo la app guarda las claves de acceso (en un teléfono, en el almacenamiento seguro del sistema; en la versión web, en el almacenamiento del navegador), una copia en caché de sus datos y marcas de funcionamiento (por ejemplo, qué consejos cerró y que las notificaciones están activadas). No hay cookies publicitarias.</p>
+<p><strong>No</strong> recopilamos ubicación, contactos, fotos de su dispositivo, datos de pago ni datos de salud. No hay anuncios, analítica ni rastreo. No vendemos sus datos, no los compartimos con fines publicitarios ni entrenamos con ellos modelos de inteligencia artificial.</p>
+<h2>Acceso con Apple, Google y código</h2>
+<p>Si entra con Apple o Google, recibimos de ellos su identificador de cuenta en ese servicio, su correo (Apple puede dar una dirección de reenvío privada) y su nombre, si lo comparte. No guardamos nada más (por ejemplo, ninguna foto de perfil): no tenemos acceso a su correo, contactos, archivos ni a otros datos de Apple o Google, y nunca vemos su contraseña allí.</p>
+<p>Usamos estos datos para reconocerle cuando entra, crear su cuenta, mostrar su nombre al equipo de su casa, enviarle correos de servicio y proteger el acceso. No los usamos para publicidad, no los vendemos ni los compartimos con nadie, excepto los proveedores indicados más abajo.</p>
+<ul>
+<li><strong>Ocultar mi correo.</strong> Si elige esta opción, solo conocemos la dirección de reenvío; Apple le reenvía nuestros correos. No conocemos su dirección real ni la pedimos.
+</li>
+<li><strong>Tokens.</strong> Los tokens de Google no se guardan en nuestro servidor. El token de Apple se guarda cifrado y se usa solo para revocar el acceso.
+</li>
+<li><strong>Desconecte</strong> Apple o Google en la app: Perfil → Formas de entrar. Para quitar la app del lado del servicio, use los ajustes de Apple (Iniciar sesión con Apple) o de Google (myaccount.google.com/connections).
+</li>
+<li><strong>Cuando elimina su cuenta</strong>, se borran los identificadores y el token, y se revoca el acceso de Apple: la solicitud se envía a Apple de inmediato; si falla, la repetimos durante aproximadamente un día y medio y después se borra el token (si no fue posible enviarla en absoluto, en el plazo de un mes). En un teléfono, la app revoca el acceso de Google si usted entró con Google desde que se abrió por última vez; en los demás casos, quítelo en los ajustes de Google.
+</li>
+<li><strong>Código por correo.</strong> El código se envía a su correo y es válido durante 10 minutos. Lo guardamos solo como hash.
+</li></ul>
+<p>El uso de los datos recibidos de Google sigue la Google API Services User Data Policy.</p>
+<h2>Para qué</h2>
+<p>Solo para ofrecer la app: acceso, una casa compartida por todo el equipo, horarios y tareas, recordatorios, verificación de los días trabajados, respuestas a sus correos. Base jurídica: la ejecución de nuestro contrato con usted (las Condiciones de uso) y los intereses legítimos: el nuestro en mantener seguro el servicio y los de la casa y de cada ayudante en que ambas partes puedan verificar los días trabajados. La app no guarda importes, tarifas ni registros de llegada: el historial muestra los días acordados según el horario.</p>
+<p>Quien lleva la casa decide qué datos introducir sobre sus ayudantes y familiares, y responde de tener derecho a hacerlo y de los archivos que descargue. Guardamos estos datos para que la app funcione para la casa.</p>
+<h2>Quién puede ver sus datos</h2>
+<ul>
+<li><strong>Personas de su casa.</strong> Quien es admin principal, los admins y las personas con el rol Miembro ven las tareas, las marcas de completado y los nombres de sus ayudantes. Solo quien es admin principal y los admins ven el correo y los ajustes de días libres de cada ayudante. Cada ayudante ve sus tareas, recetas, listas de compras y su propio historial de días (sin las notas que un admin haya hecho para sí). Solo los admins de la casa ven el historial de días de otras personas y el registro de cambios; quienes tienen el rol Miembro ven en la tira de días qué ayudantes actuales trabajan y por qué descansan.
+</li>
+<li><strong>Proveedores que necesitamos para que funcione la app:</strong> alojamiento del servidor y de la base de datos (Railway); entrega de notificaciones push a teléfonos (Expo, Apple, Google: token del dispositivo y texto de la notificación); entrega de notificaciones a navegadores (el servicio de su navegador: Google, Mozilla, Apple o Microsoft: dirección de suscripción, hora y tamaño del mensaje; el texto está cifrado y no pueden leerlo); envío de correos (Resend: dirección y texto de los correos de servicio); correo de soporte (Cloudflare lo reenvía, Google lo guarda en un buzón de Gmail); copias de seguridad cifradas de la base de datos (GitHub). Los informes de fallos pueden enviarse a un servicio de seguimiento de errores (Sentry). El acceso con Apple y Google lo verifican los propios Apple y Google. Los proveedores tratan los datos solo para que el servicio funcione. Algunos lo hacen fuera de la Unión Europea, incluidos los Estados Unidos.
+</li>
+<li><strong>Servicios que usted conecta o abre.</strong> Si un admin de la casa conecta una app de IA (por ejemplo, Claude de Anthropic), esa empresa recibe las recetas y los tipos de plato de la casa, y la app los modifica a petición de usted. No enviamos nombres ni correos del equipo; la app no puede ver tareas ni listas. Si la app permite conectar otros servicios de IA, se aplica lo mismo a ellos; la pantalla de permiso indica qué recibirá el servicio. Puede desconectar en cualquier momento en Ajustes → Conexiones. Al tocar Traducir puede abrirse el Traductor de Google con el texto de una tarea o receta. A partir de ahí se aplican las condiciones de esos servicios.
+</li>
+<li>Autoridades públicas, solo cuando la ley lo exija.
+</li></ul>
+<h2>Conservación</h2>
+<ul>
+<li><strong>Su cuenta y todo lo que hay en la casa</strong> — mientras existan la cuenta y la casa. Los días pasados, las tareas completadas y las listas cerradas permanecen en la casa mientras exista; en la app se puede retroceder tres meses; los días de trabajo de cada ayudante están en el historial de días durante todo el tiempo.
+</li>
+<li><strong>Si deja un equipo o se le retira de él,</strong> se conserva el registro de que estuvo en la casa, para que un nuevo enlace le devuelva a sus ajustes. Se elimina junto con su cuenta o con la casa.
+</li>
+<li><strong>Historial de días de los ayudantes.</strong> Los días de trabajo, los días libres, las vacaciones y los cambios en ellos, con indicación de quién hizo cada cambio y cuándo, se conservan mientras exista la casa, también después de que la persona deje el equipo: son necesarios para verificar los días trabajados. Si una persona con el rol Ayudante elimina su cuenta, los registros de días quedan en la casa <strong>30 días más sin nombre</strong>, sin notas ni registro de cambios, para que la casa pueda saldar lo pendiente, y después se borran. Si se elimina una casa, su historial se borra inmediatamente con ella. Un archivo descargado queda en poder de quien lo descargó.
+</li>
+<li><strong>Invitaciones:</strong> el nombre y el correo se borran en cuanto se acepta la invitación; la que no se usa se elimina a más tardar 31 días después de que caduque (los enlaces son válidos 7 días).
+</li>
+<li><strong>Notificaciones:</strong> el texto se borra cuando la notificación se envía o se cancela; su registro se elimina al cabo de 30 días.
+</li>
+<li><strong>Un acceso con Apple, Google o código sin terminar</strong> (correo, nombre) — aproximadamente un día. La dirección de correo para la que se pidió un código — aproximadamente dos días, para limitar los envíos de correos.
+</li>
+<li><strong>La suscripción del navegador a las notificaciones</strong> — hasta que cierre sesión, cambie o restablezca su contraseña, cambie su correo, elimine su cuenta o el servicio del navegador indique que la suscripción terminó. <strong>El token del teléfono</strong> — hasta que cierre sesión o elimine su cuenta.
+</li>
+<li><strong>Copias de seguridad de la base de datos</strong> — no más de 30 días. Existen solo para casos de fallo.
+</li>
+<li><strong>Registros del servidor</strong> — no más de 30 días.
+</li>
+<li><strong>Correos al soporte</strong> — mientras sean necesarios para responder; los eliminamos a petición suya.
+</li></ul>
+<h2>Eliminar su cuenta</h2>
+<p>Elimine su cuenta en la app: <strong>Ajustes → Eliminar cuenta</strong> (ayudantes: toque su nombre en la pantalla Hoy → Eliminar cuenta). La app le pide confirmar que es usted (contraseña, Apple, Google o un código enviado por correo) y vuelve a preguntar una vez más.</p>
+<ul>
+<li>Su cuenta, nombre, correo, formas de entrar, conexiones, tokens de dispositivos, suscripciones a notificaciones del navegador y ajustes se borran <strong>de inmediato y de forma permanente</strong>. Puede descargar antes su historial de días.
+</li>
+<li>Si usted es admin principal, cede la casa a otro admin o la elimina por completo, con todas sus tareas, recetas, listas, invitaciones y equipo. Las demás personas conservan sus cuentas, pero pierden el acceso a una casa eliminada.
+</li>
+<li>Los datos que usted introdujo en la casa de otra persona (tareas, recetas, listas) permanecen en esa casa <strong>sin su nombre</strong>. Si usted escribió personalmente un nombre u otros datos en una tarea o una nota, pida a la casa que los quite o escríbanos.
+</li>
+<li>Si otra casa le invitó a este correo y todavía no se unió, la invitación se cancela de inmediato si el correo está verificado; en caso contrario, al caducar.
+</li>
+<li>Una notificación que ya esté en la cola aún puede llegar a otras personas; su texto se borra después del envío.
+</li>
+<li>Una huella irreversible de su correo se conserva aproximadamente dos días, solo para que eliminar la cuenta no sirva para eludir el límite de correos.
+</li>
+<li>Las copias de seguridad conservan los datos hasta que se eliminan, no más de 30 días. No mantenemos un archivo de cuentas eliminadas, excepto los registros de días de trabajo de cada ayudante, que quedan en la casa 30 días sin nombre (vea la sección de conservación).
+</li></ul>
+<p>Si no puede eliminarla en la app, escriba a <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> desde la dirección de su cuenta — respondemos en un plazo de 30 días.</p>
+<h2>Sus derechos</h2>
+<p>Puede ver y modificar sus datos en la app y descargar su historial de días en un archivo CSV.</p>
+<p><strong>Si un día del historial está mal,</strong> pida a un admin de la casa que lo corrija o escríbanos. <strong>Si se opone a que se conserve el historial</strong> (dejó el equipo o eliminó su cuenta y no quiere que la casa lo vea), escriba a <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>: lo borraremos de forma anticipada, salvo que la casa lo necesite para proteger sus derechos (por ejemplo, en una disputa sobre el pago). Para encontrar los registros de una cuenta eliminada necesitaremos el nombre de la casa y las fechas trabajadas: ya no llevan nombre.</p>
+<p>Si está en la Unión Europea, tiene derechos según el GDPR: acceso, rectificación, supresión, limitación del tratamiento, portabilidad y oposición — escriba a <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>. Puede presentar una reclamación ante la autoridad de protección de datos de su país (en Chipre, Commissioner for Personal Data Protection).</p>
+<h2>Menores</h2>
+<p>Debe tener al menos 16 años para usar la app, también como ayudante. Si las notas de cuidado de niños mencionan a un menor, las introduce un familiar adulto: incluya, por favor, solo lo necesario para el cuidado.</p>
+<h2>Seguridad</h2>
+<p>La comunicación con el servidor usa HTTPS. Las contraseñas y los códigos se guardan como hash, el token de Apple está cifrado, las claves de acceso en un teléfono se guardan en almacenamiento seguro y las copias de seguridad están cifradas.</p>
+<h2>Cambios</h2>
+<p>Anunciaremos los cambios importantes en la app o en esta página y actualizaremos la fecha de arriba. Le informaremos y le pediremos su consentimiento antes de usar de una forma nueva los datos recibidos de Apple o Google.</p>
+</main>
+<script>function go(){var h=location.hash,e=h.length>1&&document.getElementById(h.slice(1));if(e&&e.href){if(!e.hasAttribute("aria-current"))location.replace(e.href)}else document.querySelectorAll(".lang a").forEach(function(l){l.href=l.href.split("#")[0]+(e?h:"")})}go();addEventListener("hashchange",go);</script>
+</body>
+</html>

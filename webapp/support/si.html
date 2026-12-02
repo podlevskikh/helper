@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="si" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../site-icon.png?v=e6ac0f4e">
+<link rel="apple-touch-icon" href="../site-touch-icon.png?v=8f234536">
+<title>සහාය · Helper's Day</title>
+<meta name="description" content="Helper's Day ගැන නිතර අහන ප්‍රශ්නවලට උත්තර මෙතන තියෙනවා. ඔබේ ප්‍රශ්නය නැද්ද? support@helperday.app වෙත ලියන්න, අපි වැඩ කරන දවස් 2ක් ඇතුළත උත්තර දෙනවා.">
+<link rel="canonical" href="https://www.helperday.app/app/support/si">
+<link rel="alternate" hreflang="en" href="https://www.helperday.app/app/support/en">
+<link rel="alternate" hreflang="es" href="https://www.helperday.app/app/support/es">
+<link rel="alternate" hreflang="ar" href="https://www.helperday.app/app/support/ar">
+<link rel="alternate" hreflang="id" href="https://www.helperday.app/app/support/id">
+<link rel="alternate" hreflang="ru" href="https://www.helperday.app/app/support/ru">
+<link rel="alternate" hreflang="fil" href="https://www.helperday.app/app/support/fil">
+<link rel="alternate" hreflang="uk" href="https://www.helperday.app/app/support/uk">
+<link rel="alternate" hreflang="ne" href="https://www.helperday.app/app/support/ne">
+<link rel="alternate" hreflang="si" href="https://www.helperday.app/app/support/si">
+<link rel="alternate" hreflang="el" href="https://www.helperday.app/app/support/el">
+<link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/support">
+<style>
+  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
+  [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
+  html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  main { max-width: 792px; margin: 0 auto; }
+  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
+  header a { color: var(--cream); text-decoration: none; }
+  .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+  .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
+  .lang { max-width: 100%; }
+  .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+  .lang summary::-webkit-details-marker { display: none; }
+  .lang[open] .chev { transform: rotate(180deg); }
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+             display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
+  .lang li { margin: 0; }
+  .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
+  .lang li a[aria-current], .lang li a:hover, .lang li a:target { color: var(--cherry); font-weight: 800; }
+  h1 { margin: 8px 0 6px; font-size: 1.625rem; line-height: 1.25; text-wrap: balance; }
+  .docs { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .docs a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; border-bottom: 3px solid transparent; }
+  .docs a[aria-current] { border-color: var(--gold); }
+  main { padding: 12px 16px 56px; }
+  main a { color: var(--cherry); }
+  .date, .note { color: var(--muted); }
+  h2 { color: var(--cherry); margin: 1.75rem 0 .5rem; font-size: 1.25rem; line-height: 1.35; }
+  ul, ol { padding-inline-start: 1.5rem; }
+  li { margin: .4rem 0; }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+  .faq h2 { margin-top: 1.5rem; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
+  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card li { margin: 0; }
+  .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
+  .most .card a { font-weight: 600; }
+  .toc summary { font-weight: 700; cursor: pointer; list-style: none; }
+  .toc summary::-webkit-details-marker { display: none; }
+  .toc details[open] summary { color: var(--cherry); }
+  .toc details[open] .chev { transform: rotate(180deg); }
+  .toc small { color: var(--muted); font-size: 1em; font-weight: 500; }
+  .toc ul { list-style: none; margin: 0; padding: 0 0 10px; }
+  .toc li a { display: flex; align-items: center; min-height: 44px; padding: 7px 0; line-height: 1.4; text-decoration: none; }
+  .card svg { flex: none; }
+  [dir="rtl"] .next { transform: scaleX(-1); }
+  h3 { margin: 1.5rem 0 .25rem; font-size: 1.125rem; line-height: 1.35; scroll-margin-top: 12px; }
+  main h3 a { color: inherit; text-decoration: none; }
+  h3:target { color: var(--cherry); }
+  .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--cream); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .wide .wrap { max-width: 1060px; }
+  .wide main { max-width: 1092px; }
+  @media (min-width: 900px) {
+    .faq { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 40px; grid-template-areas: "toc intro" "toc most" "toc answers"; grid-template-rows: auto auto 1fr; }
+    .intro { grid-area: intro; } .most { grid-area: most; } .answers { grid-area: answers; } .toc { grid-area: toc; }
+    .toc > div { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding-bottom: 8px; }
+    .toc h2 { margin-top: 1rem; }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11pt; }
+    header { background: none; color: #000; padding: 0; }
+    .lang, .docs, .toc, .most, .up, .mail { display: none; }
+    .faq { display: block; }
+    .contact { background: none; padding: 0; }
+    .contact h2, .contact h3, main .contact a { color: #000; }
+    header a, main a, h2 { color: #000; }
+    h2 { break-after: avoid; }
+    li, p { orphans: 3; widows: 3; }
+  }
+</style>
+</head>
+<body class="wide">
+<header><div class="wrap">
+<div class="top">
+<a class="home" href="/"><bdi>Helper's Day</bdi></a>
+<details class="lang">
+<summary><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sr">භාෂාව: </span>සිංහල<svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul>
+<li><a id="en" href="../support/en" hreflang="en"><bdi lang="en" dir="ltr">English</bdi></a></li>
+<li><a id="es" href="../support/es" hreflang="es"><bdi lang="es" dir="ltr">Español</bdi></a></li>
+<li><a id="ar" href="../support/ar" hreflang="ar"><bdi lang="ar" dir="rtl">العربية</bdi></a></li>
+<li><a id="id" href="../support/id" hreflang="id"><bdi lang="id" dir="ltr">Bahasa Indonesia</bdi></a></li>
+<li><a id="ru" href="../support/ru" hreflang="ru"><bdi lang="ru" dir="ltr">Русский</bdi></a></li>
+<li><a id="fil" href="../support/fil" hreflang="fil"><bdi lang="fil" dir="ltr">Filipino</bdi></a></li>
+<li><a id="uk" href="../support/uk" hreflang="uk"><bdi lang="uk" dir="ltr">Українська</bdi></a></li>
+<li><a id="ne" href="../support/ne" hreflang="ne"><bdi lang="ne" dir="ltr">नेपाली</bdi></a></li>
+<li><a id="si" href="../support/si" hreflang="si" aria-current="true"><bdi lang="si" dir="ltr">සිංහල</bdi><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></a></li>
+<li><a id="el" href="../support/el" hreflang="el"><bdi lang="el" dir="ltr">Ελληνικά</bdi></a></li>
+</ul>
+</details>
+</div>
+<h1>සහාය</h1>
+<nav class="docs"><a href="../privacy/si">පෞද්ගලිකත්වය</a><a href="../terms/si">කොන්දේසි</a><a href="../support/si" aria-current="page">සහාය</a></nav>
+</div></header>
+<main>
+<div class="faq">
+<div class="intro"><p>Helper's Day ගැන නිතර අහන ප්‍රශ්නවලට උත්තර මෙතන තියෙනවා. ඔබේ ප්‍රශ්නය නැද්ද? <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> වෙත ලියන්න, අපි වැඩ කරන දවස් 2ක් ඇතුළත උත්තර දෙනවා.</p></div>
+<section class="most"><h2>නිතර අහන ප්‍රශ්න</h2>
+<ul class="card">
+<li><a href="#invite"><span>සහායකයෙකුට ආරාධනා කරන්නේ කොහොමද?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#link-broken"><span>ආරාධනා ලින්ක් එක විවෘත වෙන්නේ නැහැ</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#no-task"><span>සහායකයාට වැඩේ පේන්නේ නැත්තේ ඇයි?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#routine-missing"><span>නිතිපතා වැඩක් ආවේ නැහැ</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#no-push"><span>දැනුම්දීම් එන්නේ නැහැ</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#forgot"><span>මුරපදය අමතකයි, නැත්නම් කේතය එන්නේ නැහැ</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#android"><span>මගේ සහායකයාට තියෙන්නේ Android ෆෝන් එකක්. පාවිච්චි කරන්නේ කොහොමද?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#delete-account"><span>ගිණුම මකන්නේ කොහොමද?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+</ul></section>
+<nav class="toc" id="all" aria-label="සියලු ප්‍රශ්න"><div><h2>සියලු ප්‍රශ්න</h2>
+<div class="card">
+<details><summary><span>ඇප් එක ගැන <small>8</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#what">Helper's Day කියන්නේ මොකක්ද, ඒක කාටද?</a></li><li><a href="#price">මිල කීයද? පස්සේ දායකත්ව ගාස්තුවක් එනවද?</a></li><li><a href="#android">මගේ සහායකයාට තියෙන්නේ Android ෆෝන් එකක්. පාවිච්චි කරන්නේ කොහොමද?</a></li><li><a href="#devices">පරිගණකයකින් හෝ iPad එකකින් පාවිච්චි කරන්න පුළුවන්ද?</a></li><li><a href="#alone">සහායකයෙක් නැතුව පාවිච්චි කරන්න පුළුවන්ද?</a></li><li><a href="#languages">ඇප් එක තියෙන්නේ මොන භාෂාවලින්ද?</a></li><li><a href="#age">වයස කීයේ ඉඳන්ද? ළමයෙක්ව එක් කරන්න පුළුවන්ද?</a></li><li><a href="#not-control">මේකෙන් සහායකයාව නිරීක්ෂණය කරනවද? ඉන්න තැන බලනවද?</a></li></ul></details>
+<details><summary><span>පටන් ගන්න <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#start">ඇප් එකේ ගෙදරක් හැදුවා. දැන් කොහෙන්ද පටන් ගන්නේ?</a></li><li><a href="#helper-no-home">මම සහායකයෙක්. ලියාපදිංචි වෙන්නේ කොහෙද?</a></li><li><a href="#wrong-home">වැරදිලා අලුත් ගෙදරක් හැදුවා, මට ඕනෑ වෙන ගෙදරක්</a></li><li><a href="#where-things">සැකසුම් හොයාගන්න බැහැ</a></li><li><a href="#change-language">භාෂාව වෙනස් කරන්නේ කොහොමද?</a></li><li><a href="#two-homes">මම ගෙවල් දෙකක වැඩ කරනවා. ගිණුම් දෙකක් ඕනෑද?</a></li></ul></details>
+<details><summary><span>කණ්ඩායම <small>11</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#invite">සහායකයෙකුට ආරාධනා කරන්නේ කොහොමද?</a></li><li><a href="#link-broken">ආරාධනා ලින්ක් එක විවෘත වෙන්නේ නැහැ</a></li><li><a href="#email-taken">මේ ඊමේල් එක දැනටමත් ලියාපදිංචියි කියනවා</a></li><li><a href="#roles">භූමිකා අතර වෙනස මොකක්ද?</a></li><li><a href="#change-role">කෙනෙකුගේ භූමිකාව වෙනස් කරන්නේ කොහොමද?</a></li><li><a href="#main-admin">ගෙදර වෙන ඇඩ්මින් කෙනෙකුට භාර දෙන්නේ කොහොමද?</a></li><li><a href="#rename">කණ්ඩායමේ කෙනෙකුගේ නම වෙනස් කරන්නේ කොහොමද?</a></li><li><a href="#remove-person">සහායකයා දැන් මෙහෙ වැඩ කරන්නේ නැහැ. එයාව ඉවත් කරන්නේ කොහොමද?</a></li><li><a href="#leave">කණ්ඩායමෙන් ඉවත් වෙන්නේ කොහොමද?</a></li><li><a href="#no-home">ඔබ කිසිම ගෙදරක නැහැ කියනවා</a></li><li><a href="#member-limits">සාමාජිකයෙකුට ආරාධනා කරන්න හෝ දිනචරියාව වෙනස් කරන්න බැරි ඇයි?</a></li></ul></details>
+<details><summary><span>වැඩ <small>10</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#add-task">සහායකයාට වැඩක් දෙන්නේ කොහොමද?</a></li><li><a href="#no-task">සහායකයාට වැඩේ පේන්නේ නැත්තේ ඇයි?</a></li><li><a href="#any-helper">ඕනෑම සහායකයෙකුට දාපු වැඩක් කියන්නේ මොකක්ද?</a></li><li><a href="#done">වැඩක් ඉවරයි කියලා සලකුණු කරන්නේ කොහොමද? වැරදිලා එබුවොත්?</a></li><li><a href="#see-done">සහායකයා කළ දේවල් බලන්නේ කොහොමද?</a></li><li><a href="#helper-tasks">සහායකයෙකුට වැඩක් එක් කරන්න පුළුවන්ද?</a></li><li><a href="#edit-delete">වැඩක් වෙනස් කරන්නේ, මාරු කරන්නේ, අයින් කරන්නේ කොහොමද?</a></li><li><a href="#important">★ කියන්නේ මොකක්ද, වැදගත් වැඩක් එක් කරන්න බැරි ඇයි?</a></li><li><a href="#translate-task">වැඩේ තියෙන්නේ වෙන භාෂාවකින්. පරිවර්තනය කරන්නේ කොහොමද?</a></li><li><a href="#past-days">ගිය දවස් කොහෙද? දවස් එක තැනකින් නවතින්නේ ඇයි?</a></li></ul></details>
+<details><summary><span>දිනචරියාව <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#routine-add">වැඩක් නිතිපතා එන විදිහට හදන්නේ කොහොමද?</a></li><li><a href="#routine-missing">නිතිපතා වැඩක් ආවේ නැහැ</a></li><li><a href="#routine-change">දිනචරියාව වෙනස් කළා. ඉස්සරහ දවස්වලට මොකද වෙන්නේ?</a></li><li><a href="#checklist">පිරිසිදු කිරීම අයිතමවලට බෙදන්නේ කොහොමද?</a></li><li><a href="#pause-routine">වැඩක් ටික කාලයකට නවත්වන්නේ කොහොමද?</a></li><li><a href="#categories">මගේම කාණ්ඩයක් එක් කරන්නේ කොහොමද?</a></li></ul></details>
+<details><summary><span>කෑම <small>8</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#menu-how">මෙනුව හැදෙන්නේ කොහොමද?</a></li><li><a href="#menu-empty">මෙනුවේ කෑමක් නැත්තේ ඇයි?</a></li><li><a href="#replace-dish">අද මේ කෑම ඕනෑ නැහැ. මාරු කරන්නේ කොහොමද?</a></li><li><a href="#servings">අමුත්තෝ එනවා, නැත්නම් අද අපි අඩුයි. කොටස් වෙනස් කරන්නේ කොහොමද?</a></li><li><a href="#twice">එක පාර උයලා වේල් දෙකකට තියාගන්නේ කොහොමද?</a></li><li><a href="#recipe-add">වට්ටෝරු ගොඩක් එක පාර එක් කරන්නේ කොහොමද?</a></li><li><a href="#recipe-amounts">වට්ටෝරුවේ ප්‍රමාණ වෙනස් ඇයි?</a></li><li><a href="#recipe-edit-helper">සහායකයෙකුට වට්ටෝරුවක් වෙනස් කරන්න පුළුවන්ද?</a></li></ul></details>
+<details><summary><span>බඩු ගැනීම <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#shop-how">බඩු ලැයිස්තුව වැඩ කරන්නේ කොහොමද?</a></li><li><a href="#shop-menu-empty">මෙනුවෙන් කිසිම දෙයක් එක් වෙන්නේ නැහැ</a></li><li><a href="#shop-changed">මම කඩේ ඉද්දී ලැයිස්තුව වෙනස් වුණා</a></li><li><a href="#shop-two">අපි දෙන්නෙක් කඩේ ඉන්නවා. එකම දේ දෙපාරක් ගැනෙයිද?</a></li><li><a href="#shop-offline">කඩේ සිග්නල් නැහැ</a></li></ul></details>
+<details><summary><span>නිවාඩු දවස් <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#dayoff-set">සහායකයාට නිවාඩු දවසක්, වාර්ෂික නිවාඩුවක් හෝ අමතර නිවාඩුවක් දාන්නේ කොහොමද?</a></li><li><a href="#dayoff-tasks">සහායකයාට නිවාඩු. එයාගේ වැඩවලට මොකද වෙන්නේ?</a></li><li><a href="#work-dayoff">සහායකයා නිවාඩු දවසක හෝ පොදු නිවාඩුවක වැඩ කරනවා</a></li><li><a href="#holidays">පොදු නිවාඩු රට තෝරන්නේ කොහොමද?</a></li><li><a href="#history">වැඩ කරන දවස්වල ඉතිහාසය කොහෙද, බාගන්නේ කොහොමද?</a></li><li><a href="#history-wrong">ඉතිහාසයේ දවසක් වැරදියි</a></li></ul></details>
+<details><summary><span>දැනුම්දීම් <small>4</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#no-push">දැනුම්දීම් එන්නේ නැහැ</a></li><li><a href="#push-browser">බ්‍රව්සරයටයි Android එකටයි දැනුම්දීම් එනවද?</a></li><li><a href="#push-settings">තියෙන දැනුම්දීම් මොනවද, සමහර ඒවා නවත්වන්නේ කොහොමද?</a></li><li><a href="#push-why-late">දැනුම්දීම් පරක්කු වෙලා හෝ ඔක්කොම එකට ආවේ ඇයි?</a></li></ul></details>
+<details><summary><span>ඇතුල් වීම <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#forgot">මුරපදය අමතකයි, නැත්නම් කේතය එන්නේ නැහැ</a></li><li><a href="#apple-android">මම iPhone එකේ ඇතුල් වෙන්නේ Apple හෝ Google එකෙන්. Android එකකින් හෝ පරිගණකයකින් කොහොමද?</a></li><li><a href="#ways">Apple, Google හෝ මුරපදය සම්බන්ධ කරන්නේ, අයින් කරන්නේ කොහොමද?</a></li><li><a href="#change-email">ඊමේල් එක වෙනස් කරන්නේ කොහොමද?</a></li><li><a href="#not-me">ලිපිනය වෙනස් කරනවා කියලා ඊමේල් එකක් ආවා, මම එහෙම ඉල්ලුවේ නැහැ</a></li></ul></details>
+<details><summary><span>දත්ත සහ මැකීම <small>2</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#who-sees">මගේ දත්ත පේන්නේ කාටද?</a></li><li><a href="#delete-account">ගිණුම මකන්නේ කොහොමද?</a></li></ul></details>
+<details><summary><span>AI ඇප් <small>1</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#ai">Claude හෝ ChatGPT සම්බන්ධ කරන්නේ කොහොමද, ඒකට මොනවද පේන්නේ?</a></li></ul></details>
+<details><summary><span>වැඩ කරන්නේ නැහැ <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#try-first">මොකක්හරි වැඩ කරන්නේ නැහැ. මුලින් මොකද කරන්නේ?</a></li><li><a href="#not-saved">ඉන්ටර්නෙට් නැහැ, නැත්නම් සුරැකුණේ නැහැ කියනවා</a></li><li><a href="#signed-out">ආයෙත් ඇතුල් වෙන්න ඕනෑ ඇයි?</a></li><li><a href="#update">ඇප් එකේ සංස්කරණය පරණයි කියනවා</a></li><li><a href="#all-gone">ඔක්කොම නැති වෙලා: ගෙදර හිස්, වැඩ නැහැ</a></li></ul></details>
+<details><summary><span>අපට ලියන්න <small>1</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#contact">උත්තරයක් හම්බුණේ නැද්ද? අපට ලියන්නේ කොහොමද?</a></li></ul></details>
+</div></div></nav>
+<div class="answers">
+<section><h2 id="about">ඇප් එක ගැන</h2>
+<h3 id="what"><a href="#what">Helper's Day කියන්නේ මොකක්ද, ඒක කාටද?</a></h3>
+<p>Helper's Day ඔබේ ගෙදරට දවසේ සැලැස්මක් හදනවා. ඒක ගෙදර භාරව ඉන්න අයට සහ ඒ අයගේ සහායකයින්ට: ළමයි බලාගන්න කෙනාට, ඩ්‍රයිවර්ට, ආච්චිට.</p>
+<p>උදාහරණයකට, රෑට මොනවද කන්නේ, කුස්සිය අස් කරන්නේ කවුද කියලා සැලැස්මේ පේනවා. ඇඩ්මින් වැඩ එක් කරනවා. සහායකයාට තමන්ගේ වැඩ පේනවා, ඉවර වුණු ඒවා සලකුණු කරනවා.</p>
+<h3 id="price"><a href="#price">මිල කීයද? පස්සේ දායකත්ව ගාස්තුවක් එනවද?</a></h3>
+<p>දැනට ඇප් එක නොමිලේ. දැන්වීම් නැහැ, දායකත්ව ගාස්තු නැහැ, ඇප් එක ඇතුළේ සල්ලි ගෙවන්න දෙයක් නැහැ. කොන්දේසි වෙනස් වුණොත්, ඇප් එකෙන් හෝ <a href="../terms/si">භාවිත කොන්දේසි</a> පිටුවෙන් කියනවා.</p>
+<h3 id="android"><a href="#android">මගේ සහායකයාට තියෙන්නේ Android ෆෝන් එකක්. පාවිච්චි කරන්නේ කොහොමද?</a></h3>
+<p>Helper's Day බ්‍රව්සරයෙන් විවෘත කරන්න පුළුවන්. ඇප් එක තාම Google Play එකේ නැහැ.</p>
+<ol>
+<li>ආරාධනා ලින්ක් එක හෝ <bdi><a href="https://www.helperday.app/app">www.helperday.app/app</a></bdi> ලිපිනය Chrome එකෙන් විවෘත කරන්න.</li>
+<li>මුරපදයකින් හෝ ඊමේල් එකට එන කේතයකින් ඇතුල් වෙන්න. බ්‍රව්සරයේ Apple සහ Google බොත්තම් තාම නැහැ.</li>
+<li>මුල් තිරයෙන්ම විවෘත කරන්න නම්, ඔබේ නම ඔබන්න, ඊට පස්සේ ඔබේ නම තියෙන කාඩ් එක → <strong>මුල් තිරයට එක් කරන්න</strong>. ඒක පේන්නේ නැත්නම්, Chrome මෙනුවේ ඒ වගේ එකක් බලන්න.</li>
+</ol>
+<p><strong>දැනුම්දීම්</strong> විවෘත කරන්න (ඒකත් තියෙන්නේ ඔබේ නම එබුවම). <strong>දැනුම්දීම් ඔන් කරන්න</strong> පේනවා නම් ඒක ඔබන්න: දැනුම්දීම් බ්‍රව්සරයට එනවා. බොත්තම නැත්නම්, සැලැස්ම ඇප් එකෙන් බලන්න.</p>
+<h3 id="devices"><a href="#devices">පරිගණකයකින් හෝ iPad එකකින් පාවිච්චි කරන්න පුළුවන්ද?</a></h3>
+<p>පුළුවන්. බ්‍රව්සරයේ <bdi><a href="https://www.helperday.app/app">www.helperday.app/app</a></bdi> විවෘත කරලා ඒ ගිණුමෙන්ම ඇතුල් වෙන්න. ඇප් එක iPad එකෙත් විවෘත වෙනවා, හැබැයි iPhone ප්‍රමාණයට. බ්‍රව්සරයේදී මුරපදයක් හෝ ඊමේල් එකට එන කේතයක් පාවිච්චි කරන්න: එතන Apple සහ Google බොත්තම් තාම නැහැ.</p>
+<h3 id="alone"><a href="#alone">සහායකයෙක් නැතුව පාවිච්චි කරන්න පුළුවන්ද?</a></h3>
+<p>පුළුවන්. සහායකයෙක් නැති අතරේ <strong>දිනචරියාව</strong> තුළ තියෙන නිතිපතා වැඩ කරන්නේ ඒවා එක් කළ කෙනා: <strong>කරන්නේ කවුද</strong> යටතේ <strong>මමම කරනවා</strong> කියලා තියෙනවා. ඔබේ ජීවිත සහකරුට, සහකාරියට හෝ වෙන වැඩිහිටියෙකුට ඇඩ්මින් හෝ සාමාජික විදිහට ආරාධනා කරන්න, එතකොට දෙන්නටම සැලැස්ම පේනවා. ඇඩ්මින්ට තමන්ගේ නිතිපතා වැඩත් එක් කරන්න පුළුවන්.</p>
+<p>දැනට සීමා කිහිපයක් තියෙනවා. එක් වරක් කරන වැඩක් ඔබටම, ඇඩ්මින්ට හෝ සාමාජිකයෙකුට දෙන්න බැහැ. සහායකයෙක් නැත්නම්, එහෙම වැඩක් ඉවරයි කියලා සලකුණු කරන්න කෙනෙක් නැහැ. සහායකයෙක් නැතුව දවසේ සැලැස්ම, මතක් කිරීම් සහ දවසේ සාරාංශය එන්නෙත් නැහැ.</p>
+<p>පවුලේ කෙනෙකුට එක් වරක් කරන වැඩ දෙන්න ඕනෑ නම්, එයාට <strong>සහායක</strong> භූමිකාවෙන් ආරාධනා කරන්න. ඊට පස්සේ අලුත් නිතිපතා වැඩත් දෙන්න පුළුවන් සහායකයින්ට විතරයි. දැනටමත් ඔබට තියෙන ඒවා ඔබටම තියෙනවා.</p>
+<h3 id="languages"><a href="#languages">ඇප් එක තියෙන්නේ මොන භාෂාවලින්ද?</a></h3>
+<p>භාෂා 10කින්: ඉංග්‍රීසි, ස්පාඤ්ඤ, ෆිලිපීනෝ, ඉන්දුනීසියානු, ග්‍රීක, යුක්‍රේන, රුසියානු, නේපාලි, සිංහල සහ අරාබි.</p>
+<p>කණ්ඩායමේ හැමෝටම තමන්ගේ භාෂාව තියෙනවා: ඔබ සිංහලෙන් කියවනවා, අනිත් කෙනා ඉංග්‍රීසියෙන්. කෙනෙක් ලියන දේ තියෙන්නේ එයාගේ භාෂාවෙන්මයි. <a href="#translate-task">වැඩක් පරිවර්තනය කරන්නේ කොහොමද</a></p>
+<h3 id="age"><a href="#age">වයස කීයේ ඉඳන්ද? ළමයෙක්ව එක් කරන්න පුළුවන්ද?</a></h3>
+<p>ගිණුමක් හදන්න පුළුවන් අවුරුදු 16 ඉඳන්. අවුරුදු 16 පිරුණු හෝ ඊට වැඩි නව යොවුන් කෙනෙකුට <strong>සහායක</strong> භූමිකාවෙන් ආරාධනා කරන්න. ඊට බාල ළමයෙකුට ගිණුමක් ඕනෑ නැහැ: <strong>දිනචරියාව</strong> තුළ වැඩිහිටියෙකුට වැඩක් එක් කරලා තේරෙන නමක් දාන්න, උදා. “නිමල් කුණු එළියට දානවා”. ඒක සලකුණු කරන්නේ වැඩිහිටියා.</p>
+<h3 id="not-control"><a href="#not-control">මේකෙන් සහායකයාව නිරීක්ෂණය කරනවද? ඉන්න තැන බලනවද?</a></h3>
+<p>නැහැ. කවුරු කොහෙද ඉන්නේ, කීයටද ආවේ ගියේ කියලා ඇප් එක දන්නේ නැහැ. ඒකේ කැමරාවක් නැහැ, ෆෝන් එකේ සම්බන්ධතා ලැයිස්තුව පේන්නෙත් නැහැ.</p>
+<p>ඇඩ්මින්ට සහ සාමාජිකයින්ට පේන්නේ සැලැස්ම, සලකුණු කළ වැඩ සහ එකඟ වුණු වැඩ කරන දවස්. සහායකයාට පේන්නේ තමන්ගේ වැඩ සහ වැඩ කරන දවස්. හැම සාමාන්‍ය වැඩක් ගැනම ඇඩ්මින්ට සහ සාමාජිකයින්ට දැනුම්දීම් එන්නේ නැහැ.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>සියලු ප්‍රශ්න වෙත</a></p></section>
+<section><h2 id="getting-started">පටන් ගන්න</h2>
+<h3 id="start"><a href="#start">ඇප් එකේ ගෙදරක් හැදුවා. දැන් කොහෙන්ද පටන් ගන්නේ?</a></h3>
+<p>වැඩ දෙක තුනකින් පටන් ගන්න. ඉතුරු ඒවා පස්සේ එක් කරන්න පුළුවන්.</p>
+<ol>
+<li><strong>සැකසුම්</strong> → <strong>ගෙදර කණ්ඩායම</strong> විවෘත කරලා සහායකයාට ආරාධනා කරන්න. එයා භාර ගත්තම, වැඩවලට එයාව තෝරන්න පුළුවන්.</li>
+<li><strong>සැකසුම්</strong> → <strong>වට්ටෝරු</strong> විවෘත කරලා වට්ටෝරු කිහිපයක් එක් කරන්න. එක එකට <strong>කෑම වර්ගය</strong> තෝරන්න.</li>
+<li><strong>සැකසුම්</strong> → <strong>දිනචරියාව</strong> විවෘත කරලා නිතිපතා වැඩ එක් කරන්න. උදාහරණයකට, හැමදාම දවල් කෑම සහ අඟහරුවාදාට පිරිසිදු කිරීම.</li>
+<li><strong>ගෙදර</strong> ටැබ් එකේ + ඔබලා සහායකයාට පළමු වැඩේ දෙන්න.</li>
+</ol>
+<p>සහායකයා එන්න කලින් නිතිපතා වැඩ එක් කළාද? ඒවා දැන් තියෙන්නේ ඔබට. <strong>දිනචරියාව</strong> තුළ ඒවා විවෘත කරලා කරන කෙනා වෙනස් කරන්න.</p>
+<h3 id="helper-no-home"><a href="#helper-no-home">මම සහායකයෙක්. ලියාපදිංචි වෙන්නේ කොහෙද?</a></h3>
+<p>ඔබට ඇඩ්මින්ගෙන් ලින්ක් එකක් ඕනෑ. ගෙදරක් හදන්න ඕනෑ නැහැ.</p>
+<ol>
+<li>ඇඩ්මින්ගෙන් ලින්ක් එකක් හෝ QR කේතයක් ඉල්ලන්න.</li>
+<li>iPhone එකක් නම්, මුලින් App Store එකෙන් Helper's Day දාගන්න, එතකොට ලින්ක් එක ඇප් එකෙන්ම විවෘත වෙනවා.</li>
+<li>ලින්ක් එක විවෘත කරන්න. <strong>මට ගිණුමක් නැහැ</strong> තුළ ඔබේ නම, ඊමේල් එක සහ මුරපදයක් දාලා <strong>එකතු වෙන්න</strong> ඔබන්න.</li>
+<li>ගිණුමක් තියෙනවා නම්, <strong>මට ගිණුමක් ඇත</strong> තෝරලා ඊමේල් එකයි මුරපදයයි දාලා <strong>පිවිස එක් වන්න</strong> ඔබන්න.</li>
+</ol>
+<p>වැරදිලා ගෙදරක් හදලද? <a href="#wrong-home">මේ උත්තරය</a> බලන්න.</p>
+<h3 id="wrong-home"><a href="#wrong-home">වැරදිලා අලුත් ගෙදරක් හැදුවා, මට ඕනෑ වෙන ගෙදරක්</a></h3>
+<p>කමක් නැහැ. මේ ගිණුමම තියාගන්න පුළුවන්.</p>
+<ol>
+<li>ගිණුමෙන් ඉවත් වෙන්නේ නැතුව ආරාධනා ලින්ක් එක විවෘත කරන්න.</li>
+<li>ආරාධනාව භාර ගන්න. ඒ ගෙදර ඔබේ ගිණුමට එක් වෙනවා.</li>
+<li>ගෙදරකින් ගෙදරකට මාරු වෙන්න <strong>සැකසුම්</strong> → <strong>මගේ නිවෙස්</strong> විවෘත කරන්න. ඔබ සහායකයෙක් නම්, ඔබේ නම ඔබන්න → <strong>මගේ නිවෙස්</strong>.</li>
+</ol>
+<p>වැඩිපුර හදපු ගෙදරින් කරදරයක් නැහැ. ඒ ගෙදර විතරක් මකන්න තාම බැහැ: ඒක මැකෙන්නේ ගිණුමත් එක්කයි.</p>
+<h3 id="where-things"><a href="#where-things">සැකසුම් හොයාගන්න බැහැ</a></h3>
+<p>ඔබ සහායකයෙක් නම්, ඔබට ටැබ් තුනක් තියෙනවා: <strong>අද</strong>, <strong>වට්ටෝරු</strong> සහ <strong>බඩු ගැනීම</strong>. භාෂාව, දැනුම්දීම් සහ ගිණුම බලන්න, <strong>අද</strong> තිරයේ ඔබේ නම ඔබන්න.</p>
+<p>ඔබ සාමාජිකයෙක් නම්, <strong>සැකසුම්</strong> ටැබ් එක තියෙනවා, හැබැයි <strong>ගෙදර කණ්ඩායම</strong> සහ <strong>සම්බන්ධතා</strong> පේන්නේ ඇඩ්මින්ට විතරයි. දිනචරියාව, කාණ්ඩ සහ වැදගත් වැඩ ගණන වෙනස් කරන්නෙත් ඇඩ්මින් විතරයි. ඊට වඩා ඕනෑ නම්, <a href="#change-role">මගේ භූමිකාව වෙනස් කරන්න</a> කියලා ඇඩ්මින්ට කියන්න.</p>
+<h3 id="change-language"><a href="#change-language">භාෂාව වෙනස් කරන්නේ කොහොමද?</a></h3>
+<p>ඇතුල් වෙන තිරයේ සහ ආරාධනාවේ කෙළවරේ තියෙන භාෂා බොත්තම ඔබන්න. ඔබ දැනටමත් ඇතුල් වෙලා නම්:</p>
+<ul>
+<li>ඇඩ්මින් සහ සාමාජිකයින්: <strong>සැකසුම්</strong> → <strong>භාෂාව</strong>.</li>
+<li>සහායකයින්: <strong>අද</strong> තිරයේ ඔබේ නම ඔබන්න → <strong>භාෂාව</strong>.</li>
+</ul>
+<p>වෙනස් වෙන්නේ ඔබට විතරයි. ඊමේල් සහ දැනුම්දීම් එන්නෙත් ඒ භාෂාවෙන්. ෆෝන් එකේ අරාබි තේරුවම, ඇප් එක වහලා ආයෙත් විවෘත කරන්න.</p>
+<h3 id="two-homes"><a href="#two-homes">මම ගෙවල් දෙකක වැඩ කරනවා. ගිණුම් දෙකක් ඕනෑද?</a></h3>
+<p>ඕනෑ නැහැ, එකක් ඇති. දෙවෙනි ගෙදර ඇඩ්මින්ගෙන් ලින්ක් එකක් ඉල්ලලා, ගිණුමෙන් ඉවත් වෙන්නේ නැතුව ඒක විවෘත කරන්න. ඊට පස්සේ ගෙදරකින් ගෙදරකට මාරු වෙන්න ඔබේ නම ඔබන්න → <strong>මගේ නිවෙස්</strong>.</p>
+<p>ගෙවල් දෙකේ වැඩ එකට පැටලෙන්නේ නැහැ. දැනුම්දීම් හැම ගෙදරකටම වෙන වෙනම හදන්න පුළුවන්.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>සියලු ප්‍රශ්න වෙත</a></p></section>
+<section><h2 id="team">කණ්ඩායම</h2>
+<h3 id="invite"><a href="#invite">සහායකයෙකුට ආරාධනා කරන්නේ කොහොමද?</a></h3>
+<p>එයාට ලින්ක් එකක් යවන්න, නැත්නම් QR කේතයක් පෙන්වන්න. මේක කරන්නේ ඇඩ්මින්.</p>
+<ol>
+<li><strong>සැකසුම්</strong> → <strong>ගෙදර කණ්ඩායම</strong> විවෘත කරලා + (<strong>කණ්ඩායමට එක් කරන්න</strong>) ඔබන්න.</li>
+<li>නම ලියලා, භූමිකාවක් තෝරලා <strong>ලින්ක් එක හදන්න</strong> ඔබන්න.</li>
+<li><strong>ආරාධනා භාෂාව</strong> යටතේ සහායකයාට කියවන්න පුළුවන් භාෂාව තෝරන්න.</li>
+<li><strong>ලින්ක් එක යවන්න</strong> හෝ <strong>QR කේතය පෙන්වන්න</strong> ඔබන්න.</li>
+</ol>
+<p>ලින්ක් එක දවස් 7ක් වැඩ කරනවා, එක් කෙනෙකුට විතරයි. සහායකයෙකුට අඩුම තරමින් අවුරුදු 16ක් වෙන්න ඕනෑ.</p>
+<h3 id="link-broken"><a href="#link-broken">ආරාධනා ලින්ක් එක විවෘත වෙන්නේ නැහැ</a></h3>
+<p>තිරයේ ලියලා තියෙන දේ බලන්න.</p>
+<ul>
+<li>ආරාධනාව පාවිච්චි කරලා: කවුරුහරි මේ ලින්ක් එකෙන් එකතු වෙලා. ඒ ඔබ නම්, ඇප් එක විවෘත කරලා ඇතුල් වෙන්න. නැත්නම් අලුත් ලින්ක් එකක් ඉල්ලන්න.</li>
+<li>කාලය ඉවරයි: ලින්ක් එකක් වැඩ කරන්නේ දවස් 7යි. අලුත් එකක් ඕනෑ.</li>
+<li>තවදුරටත් වලංගු නැහැ: ආරාධනාව අවලංගු කරලා, නැත්නම් ඒක හදපු කෙනා කණ්ඩායමේ නැහැ. අලුත් ලින්ක් එකක් ඕනෑ.</li>
+<li>එහෙම ආරාධනාවක් නැහැ: ලින්ක් එකේ කොටසක් අඩුයි. ඒක ආයෙත් එවන්න කියන්න.</li>
+<li>වෙන ඊමේල් එකකට: තිරයේ තියෙන ඊමේල් එකෙන් ඇතුල් වෙන්න, නැත්නම් අලුත් ලින්ක් එකක් ඉල්ලන්න.</li>
+</ul>
+<p>හරි ගියේ නැද්ද? ලින්ක් එක කොපි කරලා Safari හෝ Chrome එකෙන් විවෘත කරන්න.</p>
+<p>ඔබ ඇඩ්මින් නම්: ලින්ක් එක වැඩ කරනකල් ඒක තියෙන්නේ <strong>සැකසුම්</strong> → <strong>ගෙදර කණ්ඩායම</strong> → <strong>බලාපොරොත්තුවෙන්</strong> තුළ. නම ඔබලා ඒක ආයෙත් යවන්න. නම එතන නැත්නම් අලුත් ලින්ක් එකක් හදන්න.</p>
+<h3 id="email-taken"><a href="#email-taken">මේ ඊමේල් එක දැනටමත් ලියාපදිංචියි කියනවා</a></h3>
+<p>මේ ඊමේල් එකෙන් දැනටමත් ගිණුමක් තියෙනවා. තව එකක් ඕනෑ නැහැ.</p>
+<ol>
+<li>ආරාධනාවේ <strong>මට ගිණුමක් ඇත</strong> තෝරන්න.</li>
+<li>ඒ ගිණුමේ මුරපදය දාන්න.</li>
+<li>මුරපදය මතක නැද්ද? <strong>මුරපදය අමතකද?</strong> හෝ <strong>ඊමේල් එකට කේතයක් ගන්න</strong> ඔබන්න.</li>
+</ol>
+<p>අලුත් ගෙදරක් හදද්දීත් මේක පෙනෙන්න පුළුවන්. <strong>මේ ඊමේල් එකෙන් ඇතුල් වෙන්න →</strong> ඔබන්න. එකම ඊමේල් එකෙන් දෙවෙනි ගෙදරක් හදන්න තාම බැහැ.</p>
+<p>හරි ගියේ නැද්ද? ඊමේල් එක ලියද්දී වැරදිලාද කියලා බලන්න.</p>
+<h3 id="roles"><a href="#roles">භූමිකා අතර වෙනස මොකක්ද?</a></h3>
+<p>ගෙදරක භූමිකා හතරක් තියෙනවා.</p>
+<ul>
+<li><strong>ප්‍රධාන ඇඩ්මින්</strong>: ගෙදරකට එක් කෙනයි. ඇඩ්මින් කරන හැම දෙයක්ම කරන්න පුළුවන්. ගෙදර වෙන ඇඩ්මින් කෙනෙකුට භාර දෙන්නත්, තමන්ගේ ගිණුමත් එක්ක මකන්නත් පුළුවන්.</li>
+<li><strong>ඇඩ්මින්</strong>: ගෙදර භාරව ඉන්නවා. වැඩ එක් කරනවා, දිනචරියාව සහ වට්ටෝරු වෙනස් කරනවා, අලුත් අයට ආරාධනා කරනවා, කණ්ඩායමෙන් අයව ඉවත් කරනවා, නිවාඩු දවස් දානවා.</li>
+<li><strong>සාමාජික</strong>: හැම සහායකයෙකුගේම සැලැස්ම පේනවා. වැඩ එක් කරනවා, වෙනස් කරනවා, කෑම මාරු කරනවා, වට්ටෝරු වෙනස් කරනවා. කණ්ඩායම, දිනචරියාව හෝ නිවාඩු දවස් වෙනස් කරන්න බැහැ.</li>
+<li><strong>සහායක</strong>: තමන්ගේ වැඩ සහ පොදු වැඩ පේනවා. ඉවර වුණු වැඩ සලකුණු කරනවා, වට්ටෝරු වෙනස් කරනවා, බඩු ලැයිස්තුව පාවිච්චි කරනවා.</li>
+</ul>
+<h3 id="change-role"><a href="#change-role">කෙනෙකුගේ භූමිකාව වෙනස් කරන්නේ කොහොමද?</a></h3>
+<p>මේක කරන්නේ ඇඩ්මින්.</p>
+<ol>
+<li><strong>සැකසුම්</strong> → <strong>ගෙදර කණ්ඩායම</strong> විවෘත කරලා ඒ කෙනාගේ නම ඔබන්න.</li>
+<li><strong>භූමිකාව වෙනස් කරන්න</strong> ඔබලා, භූමිකාවක් තෝරලා <strong>සුරකින්න</strong> ඔබන්න.</li>
+</ol>
+<p>තමන්ගේ භූමිකාව මෙහෙම වෙනස් කරන්න බැහැ. ප්‍රධාන ඇඩ්මින්ගේ භූමිකාව <a href="#main-admin">භාර දෙන්න</a> විතරයි පුළුවන්.</p>
+<h3 id="main-admin"><a href="#main-admin">ගෙදර වෙන ඇඩ්මින් කෙනෙකුට භාර දෙන්නේ කොහොමද?</a></h3>
+<p>මේක කරන්න පුළුවන් ප්‍රධාන ඇඩ්මින්ට විතරයි.</p>
+<ol>
+<li>ඒ කෙනා තාම ඇඩ්මින් නෙවෙයි නම්, මුලින් <a href="#change-role">එයාගේ භූමිකාව වෙනස් කරන්න</a>.</li>
+<li><strong>සැකසුම්</strong> → <strong>ගෙදර කණ්ඩායම</strong> විවෘත කරලා ඒ කෙනාගේ නම ඔබන්න.</li>
+<li><strong>ප්‍රධාන ඇඩ්මින් කරන්න</strong> ඔබලා, මේ ඔබ කියලා තහවුරු කරන්න.</li>
+</ol>
+<p>ඔබ ඇඩ්මින් විදිහටම ඉන්නවා. භූමිකාව ආපසු දෙන්න පුළුවන් අලුත් ප්‍රධාන ඇඩ්මින්ට විතරයි.</p>
+<h3 id="rename"><a href="#rename">කණ්ඩායමේ කෙනෙකුගේ නම වෙනස් කරන්නේ කොහොමද?</a></h3>
+<p>හැමෝම තමන්ගේ නම තමන්ම වෙනස් කරනවා: <strong>සැකසුම්</strong> තුළ ඔබේ නම තියෙන කාඩ් එක ඔබන්න, <strong>ප්‍රොෆයිල්</strong> විවෘත වෙනවා. ඔබ සහායකයෙක් නම්, <strong>අද</strong> තිරයේ ඔබේ නම ඔබන්න, ඊට පස්සේ ඔබේ නම තියෙන කාඩ් එක.</p>
+<p>ඒ කෙනා ආරාධනාව භාර ගන්නකල්, ඒකේ තියෙන නම ඇඩ්මින්ට වෙනස් කරන්න පුළුවන්: <strong>සැකසුම්</strong> → <strong>ගෙදර කණ්ඩායම</strong> → <strong>බලාපොරොත්තුවෙන්</strong> → <strong>නම හෝ භූමිකාව වෙනස් කරන්න</strong>.</p>
+<h3 id="remove-person"><a href="#remove-person">සහායකයා දැන් මෙහෙ වැඩ කරන්නේ නැහැ. එයාව ඉවත් කරන්නේ කොහොමද?</a></h3>
+<p>මේක කරන්නේ ඇඩ්මින්.</p>
+<ol>
+<li><strong>සැකසුම්</strong> → <strong>ගෙදර කණ්ඩායම</strong> විවෘත කරලා ඒ කෙනාගේ නම ඔබන්න.</li>
+<li><strong>කණ්ඩායමෙන් ඉවත් කරන්න</strong> ඔබන්න.</li>
+</ol>
+<p>ඒ වෙලේ ඉඳන්ම එයාට ඔබේ ගෙදර පේන්නේ නැහැ. එයාගේ ගිණුම එයාට තියෙනවා. ඉවර කළ වැඩ සහ දින ඉතිහාසය ඔබ ළඟ තියෙනවා.</p>
+<p>නිතිපතා වැඩ, ඒවා එක් කළ කෙනාට යනවා. ඒ කෙනා කණ්ඩායමෙන් ගිහින් නම්, ප්‍රධාන ඇඩ්මින්ට යනවා. එක් වරක් කරන වැඩ නමක් නැතුව ඉතුරු වෙනවා, ඒවා අනිත් සහායකයින්ට පේනවා. වෙන සහායකයින් නැත්නම් ඒ වැඩ මකන්න: ඒවා සලකුණු කරන්න කෙනෙක් නැහැ.</p>
+<h3 id="leave"><a href="#leave">කණ්ඩායමෙන් ඉවත් වෙන්නේ කොහොමද?</a></h3>
+<p><strong>සැකසුම්</strong> → <strong>කණ්ඩායමෙන් ඉවත් වෙන්න</strong> විවෘත කරන්න. ඔබ සහායකයෙක් නම්, ඔබේ නම ඔබන්න → <strong>කණ්ඩායමෙන් ඉවත් වෙන්න</strong>.</p>
+<p>ඔබේ ගිණුමයි අනිත් ගෙවලුයි එහෙමම තියෙනවා. ආයෙත් එන්න ඕනෑ නම්, ඇඩ්මින්ගෙන් අලුත් ලින්ක් එකක් ඉල්ලන්න.</p>
+<p>ඔබ ප්‍රධාන ඇඩ්මින් නම්, මුලින් <a href="#main-admin">ගෙදර භාර දෙන්න</a> ඕනෑ.</p>
+<h3 id="no-home"><a href="#no-home">ඔබ කිසිම ගෙදරක නැහැ කියනවා</a></h3>
+<p>ඔබ කණ්ඩායමෙන් ඉවත් වෙලා, ඇඩ්මින් ඔබව ඉවත් කරලා, නැත්නම් ගෙදර මකලා. ඔබේ ගිණුම තාම තියෙනවා.</p>
+<ol>
+<li>ඇඩ්මින්ගෙන් අලුත් ලින්ක් එකක් ඉල්ලන්න. පරණ එක වැඩ කරන්නේ නැහැ.</li>
+<li>ඒක විවෘත කරලා කලින් ඊමේල් එකෙන්ම ඇතුල් වෙන්න.</li>
+</ol>
+<p>අලුත් ගිණුමක් ඕනෑ නැහැ.</p>
+<p>හරි ගියේ නැද්ද? ඔබ වෙන ඊමේල් එකකින් ඇතුල් වෙලා ඇති. වෙන එකකින් උත්සාහ කරන්න, නැත්නම් <a href="#contact">අපට ලියන්න</a>.</p>
+<h3 id="member-limits"><a href="#member-limits">සාමාජිකයෙකුට ආරාධනා කරන්න හෝ දිනචරියාව වෙනස් කරන්න බැරි ඇයි?</a></h3>
+<p>ඒක කරන්න පුළුවන් ඇඩ්මින්ට විතරයි. සාමාජිකයා හැම සහායකයෙකුටම වැඩ එක් කරනවා, වෙනස් කරනවා, කෑම මාරු කරනවා, නිවාඩු දවසක වැඩ කරන්නේ කවුද කියලා තීරණය කරනවා. ආරාධනා කරන්නයි දිනචරියාව වෙනස් කරන්නයි ඕනෑ නම්, <a href="#change-role">මගේ භූමිකාව වෙනස් කරන්න</a> කියලා ඇඩ්මින්ට කියන්න.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>සියලු ප්‍රශ්න වෙත</a></p></section>
+<section><h2 id="tasks">වැඩ</h2>
+<h3 id="add-task"><a href="#add-task">සහායකයාට වැඩක් දෙන්නේ කොහොමද?</a></h3>
+<p>මේක කරන්නේ ඇඩ්මින් හෝ සාමාජිකයෙක්.</p>
+<ol>
+<li><strong>ගෙදර</strong> ටැබ් එකේ + ඔබන්න.</li>
+<li><strong>කරන්නේ කවුද</strong> යටතේ සහායකයෙක් හෝ <strong>ඕනෑම සහායකයෙක්</strong> තෝරන්න.</li>
+<li>කරන්න ඕනෑ දේ ලියන්න.</li>
+<li>වෙලාව තෝරන්න: <strong>නියම වෙලාව</strong>, <strong>සිට – දක්වා</strong> හෝ <strong>ඕනෑම වෙලාවක</strong>.</li>
+<li>දවස තෝරලා <strong>ඉවරයි</strong> ඔබන්න.</li>
+</ol>
+<p>සතියකට වඩා ඈත දවසක්ද? මුලින් දවස් පේළියෙන් ඒ දවස විවෘත කරන්න, ඊට පස්සේ + ඔබන්න.</p>
+<h3 id="no-task"><a href="#no-task">සහායකයාට වැඩේ පේන්නේ නැත්තේ ඇයි?</a></h3>
+<p>මේවා පිළිවෙළට බලන්න.</p>
+<ol>
+<li>විවෘත කරලා තියෙන්නේ හරි දවසද?</li>
+<li>වැඩේ කාටද? සහායකයෙකුට පේන්නේ තමන්ගේ වැඩ සහ <strong>ඕනෑම සහායකයෙක්</strong> කියලා තියෙන වැඩ විතරයි.</li>
+<li>විවෘත කරලා තියෙන්නේ හරි ගෙදරද? ගෙවල් කිහිපයක් තියෙනවා නම්, සහායකයා තමන්ගේ නම ඔබන්න ඕනෑ → <strong>මගේ නිවෙස්</strong>.</li>
+<li>එදා සහායකයාට නිවාඩු දවසක්ද, පොදු නිවාඩුවක්ද? එදාට එයාගේ වැඩ <a href="#dayoff-tasks">ඒවා එක් කළ කෙනාට</a> යනවා, පොදු වැඩ එයාට පේන්නේ නැහැ. <a href="#holidays">පොදු නිවාඩු රට</a> බලන්න: අලුත් සහායකයෙකුට ගොඩක් වෙලාවට තියෙන්නේ සයිප්‍රස්.</li>
+<li>ඉන්ටර්නෙට් තියෙනවද? ඇප් එකේ තිරය පහළට අදින්න. බ්‍රව්සරයේ නම් පිටුව ආයෙත් ලෝඩ් කරන්න.</li>
+</ol>
+<p>හරි ගියේ නැද්ද? වැඩේ නමයි දවසයි එක්ක <a href="#contact">අපට ලියන්න</a>.</p>
+<h3 id="any-helper"><a href="#any-helper">ඕනෑම සහායකයෙකුට දාපු වැඩක් කියන්නේ මොකක්ද?</a></h3>
+<p>එදා වැඩ කරන හැම සහායකයෙකුටම ඒක පේනවා. ඕනෑම කෙනෙකුට කරන්න පුළුවන්. එක් කෙනෙක් සලකුණු කළාම හැමෝටම ඒක ඉවරයි.</p>
+<p>නිවාඩුවේ ඉන්න සහායකයින්ටත් ඒ ගැන දැනුම්දීමක් එන්න පුළුවන්. කරන කෙනා වැදගත් නම්, <strong>ඕනෑම සහායකයෙක්</strong> වෙනුවට නමක් තෝරන්න.</p>
+<h3 id="done"><a href="#done">වැඩක් ඉවරයි කියලා සලකුණු කරන්නේ කොහොමද? වැරදිලා එබුවොත්?</a></h3>
+<p>වැඩේ ළඟ තියෙන රවුම ඔබන්න. නැත්නම් වැඩේ විවෘත කරලා <strong>ඉවරයි</strong> ඔබන්න.</p>
+<p>වැරදිලා එබුවද? ඒ වෙලේම <strong>අහෝසි කරන්න</strong> ඔබන්න. පස්සේ නම්, වැඩේ විවෘත කරලා <strong>තාම ඉවර නැහැ</strong> ඔබන්න.</p>
+<p>සහායකයින් සලකුණු කරන්නේ තමන්ගේ වැඩ සහ පොදු වැඩ. ඇඩ්මින් සහ සාමාජිකයින් සලකුණු කරන්නේ තමන්ට තියෙන වැඩ විතරයි, අදට සහ ගිය දවස්වලට.</p>
+<h3 id="see-done"><a href="#see-done">සහායකයා කළ දේවල් බලන්නේ කොහොමද?</a></h3>
+<p><strong>ගෙදර</strong> ටැබ් එකේ උඩ තියෙන නම ඔබලා සහායකයාව තෝරන්න. ඉවර වුණු වැඩ පේනවා. වැඩේ අයිතම තියෙනවා නම්, විවෘත කරලා කීයක් ඉවරද බලන්න, උදා. 4න් 2.</p>
+<p>දැනුම්දීම් ඔන් නම්, හවසට <strong>දවසේ සාරාංශය</strong> එනවා. වැදගත් වැඩක් ★ සලකුණු කළ ගමන්ම ඒකත් කියනවා.</p>
+<h3 id="helper-tasks"><a href="#helper-tasks">සහායකයෙකුට වැඩක් එක් කරන්න පුළුවන්ද?</a></h3>
+<p>තාම බැහැ. වැඩ එක් කරන්නේ ඇඩ්මින් සහ සාමාජිකයින්. සහායකයාට <strong>බඩු ගැනීම</strong> තුළ බඩු එක් කරන්නත්, වට්ටෝරු වෙනස් කරන්නත් පුළුවන්.</p>
+<h3 id="edit-delete"><a href="#edit-delete">වැඩක් වෙනස් කරන්නේ, මාරු කරන්නේ, අයින් කරන්නේ කොහොමද?</a></h3>
+<p>වැඩේ විවෘත කරන්න. ඇඩ්මින්ට සහ සාමාජිකයින්ට මේක කරන්න පුළුවන්.</p>
+<ul>
+<li>වෙනස් කරන්න හෝ වෙන දවසකට මාරු කරන්න <strong>වෙනස් කරන්න</strong> ඔබන්න. වැඩේ ඉවර වෙනකල් මේක පුළුවන්.</li>
+<li>එක් වරක් කරන වැඩක් අයින් කරන්න <strong>මකන්න</strong> ඔබන්න. ආපසු ගන්න බැහැ.</li>
+<li>නිතිපතා වැඩක් එක දවසකින් අයින් කරන්න <strong>මේ දවසෙන් අයින් කරන්න</strong> ඔබන්න.</li>
+<li>නිතිපතා වැඩක් සදහටම අයින් කරන්න <strong>සැකසුම්</strong> → <strong>දිනචරියාව</strong> තුළින් මකන්න. මේක පුළුවන් ඇඩ්මින්ට විතරයි.</li>
+</ul>
+<p>කෑම වේල් සහ නිතිපතා වැඩ වෙන දවසකට මාරු කරන්න බැහැ. සහායකයාට නිවාඩු නම්, <a href="#dayoff-tasks">මේ උත්තරය</a> බලන්න.</p>
+<h3 id="important"><a href="#important">★ කියන්නේ මොකක්ද, වැදගත් වැඩක් එක් කරන්න බැරි ඇයි?</a></h3>
+<p>තරුව ★ තියෙන්නේ වැදගත් වැඩකට, ඒ කියන්නේ මුලින්ම කරන්න ඕනෑ එකට. සාමාන්‍යයෙන් එක සහායකයෙකුට දවසකට වැදගත් වැඩ 3ක් එක් කරන්න පුළුවන්. ඒ ගණන පිරිලා නම් <strong>වැදගත්</strong> තෝරන්න බැහැ.</p>
+<p>ඒවායින් එකක් සාමාන්‍ය වැඩක් කරන්න. නැත්නම් ගණන වෙනස් කරන්න කියලා ඇඩ්මින්ට කියන්න, 1 ඉඳන් 10 වෙනකල් දාන්න පුළුවන්: <strong>සැකසුම්</strong> → <strong>කාණ්ඩ සහ වැදගත් වැඩ</strong>.</p>
+<h3 id="translate-task"><a href="#translate-task">වැඩේ තියෙන්නේ වෙන භාෂාවකින්. පරිවර්තනය කරන්නේ කොහොමද?</a></h3>
+<p>වැඩේ විවෘත කරලා <strong>පරිවර්තනය කරන්න</strong> ඔබන්න. සාමාන්‍යයෙන් ඒ ටෙක්ස්ට් එකත් එක්ක Google Translate විවෘත වෙනවා. ඒක එහෙම වෙන්න ඕනෑ. බොත්තම නැත්නම්, ඇප් එකට භාෂාව හඳුනාගන්න බැරි වෙලා, කෙටි වැඩවලට එහෙම වෙනවා. ටෙක්ස්ට් එක කොපි කරලා ඕනෑම පරිවර්තන ඇප් එකකට දාන්න.</p>
+<p>වැඩවල සහ වට්ටෝරුවල නම් අපි පරිවර්තනය කරන්නේ නැහැ. වට්ටෝරු, බඩු ගැනීම සහ සටහන්වල පරිවර්තන බොත්තමක් තාම නැහැ: ටෙක්ස්ට් එක කොපි කරලා ඕනෑම පරිවර්තන ඇප් එකකින් විවෘත කරන්න.</p>
+<h3 id="past-days"><a href="#past-days">ගිය දවස් කොහෙද? දවස් එක තැනකින් නවතින්නේ ඇයි?</a></h3>
+<p>මාස 3ක් ආපස්සටයි මාස 3ක් ඉස්සරහටයි බලන්න පුළුවන්. ඊට වඩා පරණ වැඩ ඇප් එකේ විවෘත කරන්න බැහැ.</p>
+<p>සහායකයින්ගේ වැඩ කරන දවස් ඊට වඩා කාලයක් තියෙනවා, ඒවා <a href="#history">දින ඉතිහාසයේ</a>. ගිය දවසකට අලුත් වැඩ එක් කරන්න බැහැ.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>සියලු ප්‍රශ්න වෙත</a></p></section>
+<section><h2 id="routines">දිනචරියාව</h2>
+<h3 id="routine-add"><a href="#routine-add">වැඩක් නිතිපතා එන විදිහට හදන්නේ කොහොමද?</a></h3>
+<p>ඒක දිනචරියාවට එක් කරන්න. මේක කරන්නේ ඇඩ්මින්.</p>
+<ol>
+<li><strong>සැකසුම්</strong> → <strong>දිනචරියාව</strong> විවෘත කරලා + ඔබන්න.</li>
+<li>මොන වගේ වැඩක්ද කියලා තෝරන්න, උදා. <strong>පිරිසිදු කිරීම</strong>, ඊට පස්සේ කරන්න ඕනෑ දේ ලියන්න.</li>
+<li><strong>සතියේ දවස් අනුව</strong> හෝ <strong>දවස් Nකට වරක්</strong> තෝරන්න. උදාහරණයකට, 3 කියන්නේ අද සහ ඊට පස්සේ හැම තුන්වෙනි දවසකම.</li>
+<li>වෙලාව තෝරන්න.</li>
+<li><strong>කරන්නේ කවුද</strong> යටතේ සහායකයෙක් තෝරලා <strong>ඉවරයි</strong> ඔබන්න. කෑම වේලක් නම්, කෑම වර්ගයකුත් තෝරන්න.</li>
+</ol>
+<p>තව ක්‍රමයක් තියෙනවා: අලුත් වැඩක <strong>මේක නිතිපතා වැඩක් කරන්න</strong> ඔබන්න. නිතිපතා වැඩක් හැම වෙලාවෙම එක් කෙනෙකුට, ඕනෑම සහායකයෙකුට කියලා දාන්න බැහැ. මාසෙකට වරක් එන වැඩ තාම දාන්න බැහැ.</p>
+<h3 id="routine-missing"><a href="#routine-missing">නිතිපතා වැඩක් ආවේ නැහැ</a></h3>
+<p>මේක බලන්නේ ඇඩ්මින්. <strong>සැකසුම්</strong> → <strong>දිනචරියාව</strong> තුළ වැඩේ විවෘත කරලා පිළිවෙළට බලන්න.</p>
+<ol>
+<li>සතියේ හරි දවස තෝරලද?</li>
+<li><strong>පටන් ගන්න දවස</strong> ඇවිල්ලද?</li>
+<li><strong>සැලැස්මට දාන්න</strong> ඔන්ද?</li>
+<li>සහායකයාට නිවාඩු දවසක්ද, පොදු නිවාඩුවක්ද? එහෙනම් වැඩේ <a href="#dayoff-tasks">එක් කළ කෙනාට</a> යනවා. <a href="#holidays">පොදු නිවාඩු රටත්</a> බලන්න.</li>
+<li>මේ දවසෙන් වැඩේ අයින් කරලද?</li>
+<li><strong>ගෙදර</strong> ටැබ් එකේ හරි කෙනාද තෝරලා තියෙන්නේ? උඩ තියෙන නම ඔබන්න.</li>
+</ol>
+<p>ගිය දවස්වලට වැඩේ එක් වෙන්නේ නැහැ.</p>
+<p>හරි ගියේ නැද්ද? වැඩේ නමයි දවසයි එක්ක <a href="#contact">අපට ලියන්න</a>.</p>
+<h3 id="routine-change"><a href="#routine-change">දිනචරියාව වෙනස් කළා. ඉස්සරහ දවස්වලට මොකද වෙන්නේ?</a></h3>
+<p>අද සහ ඉස්සරහ දවස්වල වැඩ වෙනස් වෙනවා. ඉවර වුණු වැඩ එහෙමම තියෙනවා. ඔබ කෑමක් මාරු කළ දවස් සහ වේල් දෙකකට උයන දවසුත් එහෙමම තියෙනවා.</p>
+<p>ඉස්සරහ දවස්වල වේල්වලට වෙන කෑම එන්න පුළුවන්. එක දවසකට ඔබ වෙනස් කළ කොටස් ගණන, වෙලාව සහ සටහන ආයෙත් සුපුරුදු විදිහට එනවා. ඒ දවස් බලන්න.</p>
+<p>එක දවසක් විතරක් වෙනස් කරන්නද? ඒ දවසේ වැඩේ විවෘත කරන්න, දිනචරියාව වෙනස් කරන්න එපා.</p>
+<h3 id="checklist"><a href="#checklist">පිරිසිදු කිරීම අයිතමවලට බෙදන්නේ කොහොමද?</a></h3>
+<p>මේක කරන්නේ ඇඩ්මින්. <strong>දිනචරියාව</strong> තුළ <strong>පිරිසිදු කිරීම</strong> හෝ <strong>වෙනත්</strong> වර්ගයේ වැඩක් විවෘත කරලා, <strong>ඇතුළත් දේ (අනිවාර්ය නැහැ)</strong> යටතේ අයිතම එක් කරන්න: උදා. ලිප, සින්ක් එක, බිම. අයිතම 15ක් වෙනකල් දාන්න පුළුවන්.</p>
+<p>සහායකයා වැඩේ විවෘත කරලා හැම අයිතමයක්ම සලකුණු කරනවා. කීයක් ඉවරද කියලා ඔබට පේනවා, උදා. 4න් 2. අනිත් වර්ගවල වැඩවලටයි එක් වරක් කරන වැඩවලටයි තාම අයිතම නැහැ.</p>
+<h3 id="pause-routine"><a href="#pause-routine">වැඩක් ටික කාලයකට නවත්වන්නේ කොහොමද?</a></h3>
+<p><strong>සැකසුම්</strong> → <strong>දිනචරියාව</strong> තුළ ඒක විවෘත කරලා <strong>සැලැස්මට දාන්න</strong> ඕෆ් කරන්න. අද ඉඳන් වැඩේ පේන්නේ නැහැ, ඉවර වුණු ඒවා තියෙනවා. ඕනෑ වුණාම ආයෙත් ඔන් කරන්න. මේක කරන්නේ ඇඩ්මින්.</p>
+<h3 id="categories"><a href="#categories">මගේම කාණ්ඩයක් එක් කරන්නේ කොහොමද?</a></h3>
+<p><strong>සැකසුම්</strong> → <strong>කාණ්ඩ සහ වැදගත් වැඩ</strong> → <strong>කාණ්ඩයක් එක් කරන්න</strong> විවෘත කරන්න. අයිකනයක්, පාටක් සහ වැදගත්කම තෝරන්න. මේක කරන්නේ ඇඩ්මින්.</p>
+<p>කාණ්ඩයක නම වෙනස් කරන්න හෝ කාණ්ඩයක් මකන්න තාම බැහැ, ඒ නිසා නම හොඳට බලන්න.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>සියලු ප්‍රශ්න වෙත</a></p></section>
+<section><h2 id="food">කෑම</h2>
+<h3 id="menu-how"><a href="#menu-how">මෙනුව හැදෙන්නේ කොහොමද?</a></h3>
+<p>ඔබේ වට්ටෝරුවලින්. හැම දවසකටම අපි තෝරන්නේ කාලෙකින් කෑවේ නැති එකක්.</p>
+<ol>
+<li>වට්ටෝරුවේ <strong>කෑම වර්ගය</strong> තෝරන්න, උදා. සුප්, ඊට පස්සේ <strong>මෙනුවට දාන්න</strong> ඔන් කරන්න.</li>
+<li><strong>දිනචරියාව</strong> තුළ වේලක් එක් කරන්න, උදා. දවල් කෑම, ඒකටත් ඒ වර්ගයම තෝරන්න.</li>
+</ol>
+<p>දැන් හැම දවල් කෑමකටම ඔබේ සුප් එකක් තියෙනවා. වර්ග හදන්නේ ඔබමයි. වර්ගයකට තියෙන්නේ එක වට්ටෝරුවක් විතරක් නම්, හැමදාම එන්නේ ඒක.</p>
+<h3 id="menu-empty"><a href="#menu-empty">මෙනුවේ කෑමක් නැත්තේ ඇයි?</a></h3>
+<p>මේවා පිළිවෙළට බලන්න.</p>
+<ol>
+<li><strong>දිනචරියාව</strong> තුළ මේ දවසට වේලක් තියෙනවද?</li>
+<li>වට්ටෝරුවේ <strong>කෑම වර්ගය</strong> තෝරලද, දිනචරියාවේ තියෙන්නෙත් ඒකමද?</li>
+<li>වට්ටෝරුවේ <strong>මෙනුවට දාන්න</strong> ඔන්ද?</li>
+<li>වට්ටෝරුව අලුත් එකක්ද? ඉස්සරහ දවස් 7 මෙනුවට ඒක ඉබේම එන්නේ නැහැ. ඔබ ඇඩ්මින් නම්, <strong>දිනචරියාව</strong> තුළ ඒ වේල විවෘත කරලා <strong>ඉවරයි</strong> ඔබන්න. ඒ දවස්වල මේ වේලේ කෑම ආයෙත් තේරෙනවා, වෙනස් වෙන්නත් පුළුවන්.</li>
+</ol>
+<p>හරි ගියේ නැද්ද? දවසයි කෑමයි එක්ක <a href="#contact">අපට ලියන්න</a>.</p>
+<h3 id="replace-dish"><a href="#replace-dish">අද මේ කෑම ඕනෑ නැහැ. මාරු කරන්නේ කොහොමද?</a></h3>
+<p>වේල විවෘත කරලා කෑම ළඟ තියෙන <strong>මාරු කරන්න</strong> ඔබන්න. ඇඩ්මින්ට සහ සාමාජිකයින්ට මේක කරන්න පුළුවන්.</p>
+<p>වෙනස් වෙන්නේ මේ දවස විතරයි. මෙනුවේ බඩු ලැයිස්තුව අපි ඒ අනුව හදනවා. අදහස වෙනස් වුණාද? <strong>ආපසු දාන්න</strong> ඔබන්න. එක දවසකට කෑමක් එක් කරන්න හෝ අයින් කරන්න තාම බැහැ, ඒක පුළුවන් <strong>දිනචරියාව</strong> තුළ විතරයි.</p>
+<h3 id="servings"><a href="#servings">අමුත්තෝ එනවා, නැත්නම් අද අපි අඩුයි. කොටස් වෙනස් කරන්නේ කොහොමද?</a></h3>
+<p>වේල විවෘත කරලා කොටස් ගණන ඔබලා වෙනස් කරන්න. වට්ටෝරුවේ සහ බඩු ලැයිස්තුවේ ප්‍රමාණ අපි හදනවා. වෙනස් වෙන්නේ මේ දවස විතරයි, <strong>සුපුරුදු විදිහට</strong> එබුවම සුපුරුදු ගණන ආයෙත් එනවා. ඇඩ්මින්ට සහ සාමාජිකයින්ට මේක කරන්න පුළුවන්.</p>
+<p>සුපුරුදු ගණන ඇඩ්මින් වෙනස් කරන්නේ <strong>දිනචරියාව</strong> තුළින්.</p>
+<h3 id="twice"><a href="#twice">එක පාර උයලා වේල් දෙකකට තියාගන්නේ කොහොමද?</a></h3>
+<p>වේල විවෘත කරලා <strong>තව දවසකටත් උයන්න</strong> ඔබන්න. කෑමයි, ඒක තියාගන්න ඕනෑ වේලයි තෝරන්න, ඉස්සරහ දවස් 7 ඇතුළත. ඇඩ්මින්ට සහ සාමාජිකයින්ට මේක කරන්න පුළුවන්.</p>
+<p>දෙවෙනි වේල තියෙන්නේ උයපු දවසට පහුවදා නම්, කෑම ෆ්‍රිජ් එකේ තියනවා. ඊට පස්සේ නම්, ෆ්‍රීසර් එකේ. දෙවෙනි වේලට කලින් දවසේ 20:00ට <strong>ෆ්‍රීසර් එකෙන් එළියට ගන්න</strong> කියන වැඩේ පේනවා. වේල් දෙකටම ඕනෑ බඩු පළමු දවසේ බඩු ලැයිස්තුවේ තියෙනවා.</p>
+<h3 id="recipe-add"><a href="#recipe-add">වට්ටෝරු ගොඩක් එක පාර එක් කරන්නේ කොහොමද?</a></h3>
+<p>ෆයිල් එකකින් එක් කරන්න. මේක කරන්නේ ඇඩ්මින්.</p>
+<ol>
+<li><strong>සැකසුම්</strong> → <strong>වට්ටෝරු</strong> විවෘත කරලා + ඔබන්න → <strong>ස්ප්‍රෙඩ්ෂීට් එකක් අප්ලෝඩ් කරන්න</strong>.</li>
+<li><strong>සැකිල්ල ඩවුන්ලෝඩ් කරන්න</strong> ඔබලා සැකිල්ල පුරවන්න.</li>
+<li>ෆයිල් එක CSV විදිහට සේව් කරන්න. Excel ෆයිල් එකක් (.xlsx) හරියන්නේ නැහැ.</li>
+<li><strong>ෆයිල් එකක් තෝරන්න</strong> ඔබන්න. එක පාරකට වට්ටෝරු 50ක් වෙනකල් දාන්න පුළුවන්.</li>
+</ol>
+<p>හැම වට්ටෝරුවකටම නමක්, කෑම වර්ගයක් සහ අමුද්‍රව්‍ය ඕනෑ. පේළියක් හරි නැත්නම් ඒකේ අංකය පෙන්වනවා. දැනටමත් තියෙන නමක් එක්ක එන වට්ටෝරුව අපි එක් කරන්නේ නැහැ. දවසක් ඇතුළත ආපසු හරවන්න පුළුවන්: ඒ වෙලේම <strong>පූරණය අවලංගු කරන්න</strong> ඔබන්න, නැත්නම් <strong>වට්ටෝරු</strong> තුළ <strong>අහෝසි කරන්න</strong> ඔබන්න.</p>
+<h3 id="recipe-amounts"><a href="#recipe-amounts">වට්ටෝරුවේ ප්‍රමාණ වෙනස් ඇයි?</a></h3>
+<p>වට්ටෝරුවක් ලියන්නේ කොටස් 1කට. වැඩකින් විවෘත කළොත්, ඒ දවසේ කොටස් ගණනින් ගුණ කරලා පෙන්වනවා. <strong>වට්ටෝරු</strong> තුළින් විවෘත කළොත්, තියෙන්නේ කොටස් 1කට.</p>
+<p>ප්‍රමාණයක් වැරදිද? වට්ටෝරුව විවෘත කරන්න → <strong>වට්ටෝරුව වෙනස් කරන්න</strong>. වෙලාවල්, 1:2 වගේ අනුපාත සහ වචනෙන් ලියපු ගණන් වට්ටෝරුවේ තියෙන විදිහටම තියෙනවා.</p>
+<h3 id="recipe-edit-helper"><a href="#recipe-edit-helper">සහායකයෙකුට වට්ටෝරුවක් වෙනස් කරන්න පුළුවන්ද?</a></h3>
+<p>පුළුවන්. සහායකයාට නම, අමුද්‍රව්‍ය සහ හදන හැටි වෙනස් කරන්න පුළුවන්. කවුද, කවදාද වෙනස් කළේ කියලා පේනවා. පරණ වට්ටෝරුව ආපසු ගන්න බැහැ.</p>
+<p>වට්ටෝරු එක් කරන්න, මකන්න, කෑම වර්ගය තෝරන්න සහ වට්ටෝරුවක් මෙනුවට දාන්න පුළුවන් ඇඩ්මින්ට විතරයි. පින්තූර තාම එක් කරන්න බැහැ, හැබැයි වීඩියෝවකට හෝ පිටුවකට ලින්ක් එකක් දාන්න පුළුවන්.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>සියලු ප්‍රශ්න වෙත</a></p></section>
+<section><h2 id="shopping">බඩු ගැනීම</h2>
+<h3 id="shop-how"><a href="#shop-how">බඩු ලැයිස්තුව වැඩ කරන්නේ කොහොමද?</a></h3>
+<p>ගෙදරට තියෙන්නේ එකම පොදු ලැයිස්තුවක්. හැමෝටම ඒක පේනවා, වෙනස් කරන්නත් පුළුවන්.</p>
+<ol>
+<li>බඩුවක් එක් කරන්න + ඔබන්න.</li>
+<li>දවස් 1 ඉඳන් 7 වෙනකල් ඕනෑ බඩු එක් කරන්න <strong>මෙනුවෙන් ගන්න</strong> ඔබන්න.</li>
+<li>කඩේදී කූඩයට දාපු දේවල් සලකුණු කරන්න.</li>
+<li>අන්තිමට <strong>බඩු ගැනීම අවසන් කරන්න</strong> ඔබන්න.</li>
+</ol>
+<p>ගත්තේ නැති දේවල් ලැයිස්තුවේම තියෙනවා. පේළියක් මකන්න, ඇඟිල්ලෙන් පැත්තට අදින්න. පරිගණකයේ නම්, මවුස් එක ඒ උඩට ගෙනිහින් කුණු කූඩයේ අයිකනය ඔබන්න. පැය 2ක් කිසිම දෙයක් සලකුණු කළේ නැත්නම්, බොත්තම එබුවේ නැතත් බඩු ගැනීම ඉවර වෙනවා. ලුණු වගේ සාමාන්‍යයෙන් ගෙදර තියෙන දේවල් අපි එක් කරන්නේ නැහැ: <strong>සාමාන්‍යයෙන් ගෙදර තියෙනවා — බලන්න</strong> තුළ බලන්න.</p>
+<h3 id="shop-menu-empty"><a href="#shop-menu-empty">මෙනුවෙන් කිසිම දෙයක් එක් වෙන්නේ නැහැ</a></h3>
+<p>බොහෝ දුරට, එක් කරන්න දෙයක් නැහැ. මේවා බලන්න:</p>
+<ol>
+<li>මේ දවස්වලට කෑම තියෙනවද? නැත්නම් <a href="#menu-empty">මේ උත්තරය</a> බලන්න.</li>
+<li>ඒ කෑමවල අමුද්‍රව්‍ය ලියලද?</li>
+<li>බඩු දැනටමත් ලැයිස්තුවේ ඇති, නැත්නම් අද ගත්තා ඇති.</li>
+<li>ඒවා <strong>සාමාන්‍යයෙන් ගෙදර තියෙනවා — බලන්න</strong> තුළ ඇති. ඕනෑ දේ ළඟ + ඔබන්න.</li>
+</ol>
+<p><strong>මෙනුවෙන් ගන්න</strong> බොත්තම නැද්ද? ඔබ දැනටමත් සලකුණු කරන ගමන්: <strong>බඩු ගැනීම අවසන් කරන්න</strong> එබුවට පස්සේ ඒක ආයෙත් එනවා.</p>
+<p>හරි ගියේ නැද්ද? දවසුයි කෑමයි එක්ක <a href="#contact">අපට ලියන්න</a>.</p>
+<h3 id="shop-changed"><a href="#shop-changed">මම කඩේ ඉද්දී ලැයිස්තුව වෙනස් වුණා</a></h3>
+<p>ලැයිස්තුව පොදුයි, කණ්ඩායමේ කවුරුහරි වෙනස් කරලා ඇති. මෙනුවේ කෑමක් හෝ කොටස් ගණන වෙනස් වුණාමත් ලැයිස්තුව වෙනස් වෙනවා. අලුත් දේවල් ලැයිස්තුවේ උඩ <strong>වෙනස්කම්</strong> යටතේ බලන්න. ඒක පේන්නේ ඔබ සලකුණු කරන්න පටන් ගත්තම. ඔබ අතින් එක් කළ හෝ වෙනස් කළ දේවල් අපි අල්ලන්නේ නැහැ.</p>
+<h3 id="shop-two"><a href="#shop-two">අපි දෙන්නෙක් කඩේ ඉන්නවා. එකම දේ දෙපාරක් ගැනෙයිද?</a></h3>
+<p>කූඩයට දාපු ගමන්ම සලකුණු කළොත්, නැහැ. කවුද මොනවද කූඩයට දැම්මේ කියලා පේනවා. කඩේදී ලැයිස්තුව තත්පර කිහිපයකට වරක් අලුත් වෙනවා. වෙන කෙනෙක් දාපු ලකුණක් අයින් කරන්න පුළුවන්, හැබැයි ඇප් එක මුලින් ඔබෙන් අහනවා.</p>
+<h3 id="shop-offline"><a href="#shop-offline">කඩේ සිග්නල් නැහැ</a></h3>
+<p>දිගටම සලකුණු කරන්න. ෆෝන් එක ඔබේ ලකුණු සුරකිනවා, සිග්නල් ආවම යවනවා, ඇප් එක වැහුවත්. එතකල් ගිණුමෙන් ඉවත් වෙන්න එපා.</p>
+<p>සිග්නල් නැතුව බඩුවක් එක් කරන්න හෝ වෙනස් කරන්න බැහැ.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>සියලු ප්‍රශ්න වෙත</a></p></section>
+<section><h2 id="days-off">නිවාඩු දවස්</h2>
+<h3 id="dayoff-set"><a href="#dayoff-set">සහායකයාට නිවාඩු දවසක්, වාර්ෂික නිවාඩුවක් හෝ අමතර නිවාඩුවක් දාන්නේ කොහොමද?</a></h3>
+<p>මේක කරන්නේ ඇඩ්මින්. <strong>සැකසුම්</strong> → <strong>ගෙදර කණ්ඩායම</strong> විවෘත කරලා සහායකයාගේ නම ඔබන්න → <strong>නිවාඩු දවස්, පොදු නිවාඩු, වාර්ෂික නිවාඩු</strong>.</p>
+<ul>
+<li>සුපුරුදු නිවාඩු දවස්: සතියේ දවස් ඔබන්න.</li>
+<li>වාර්ෂික නිවාඩුව හෝ අමතර නිවාඩුව: <strong>නිවාඩු සහ විශේෂ දවස්</strong> → <strong>එක් කරන්න</strong>. අමතර නිවාඩුව පඩි සහිතද රහිතද කියලා තෝරන්න පුළුවන්.</li>
+</ul>
+<p>එක නිවාඩු දවසක් විතරද? <strong>ගෙදර</strong> ටැබ් එකේ සහායකයයි දවසයි තෝරන්න: බොත්තම තියෙන්නේ එයාගේ වැඩවලට පහළින්.</p>
+<p>සහායකයාට තමන්ගේ නිවාඩු දවස් දවස් පේළියේ පේනවා. ඇප් එකෙන් නිවාඩු ඉල්ලන්න තාම බැහැ, ඇඩ්මින් එක්ක කතා කරන්න.</p>
+<h3 id="dayoff-tasks"><a href="#dayoff-tasks">සහායකයාට නිවාඩු. එයාගේ වැඩවලට මොකද වෙන්නේ?</a></h3>
+<p>වැඩේ යන්නේ ඒක එක් කළ කෙනාට. කලින් දවසේ හවස අපි මතක් කරනවා, <strong>දවසේ සාරාංශය</strong> ඔන් නම් ඒකත් එක්කම. <strong>ගෙදර</strong> ටැබ් එකේ සහායකයාගේ ඒ දවස විවෘත කරලා, වැඩ කරන්නේ කවුද කියලා තීරණය කරන්න:</p>
+<ul>
+<li>ඔබම කරන්න;</li>
+<li>වෙන කෙනෙකුට දෙන්න;</li>
+<li>සහායකයාගේ ඊළඟ වැඩ කරන දවසට මාරු කරන්න (කෑම වේල් නම් බැහැ);</li>
+<li><strong>කරන්න එපා</strong> ඔබන්න.</li>
+</ul>
+<p>මේක මේ දවසට විතරයි. ඔබ හිතලාම නිවාඩු දවසකට වැඩක් දැම්මා නම්, වැඩේ සහායකයාටම තියෙනවා. ඇඩ්මින්ට සහ සාමාජිකයින්ට තීරණය කරන්න පුළුවන්.</p>
+<h3 id="work-dayoff"><a href="#work-dayoff">සහායකයා නිවාඩු දවසක හෝ පොදු නිවාඩුවක වැඩ කරනවා</a></h3>
+<p>ඒ දවස වැඩ කරන දවසක් කරන්න. <strong>ගෙදර</strong> ටැබ් එකේ සහායකයාව තෝරලා, දවස විවෘත කරලා <strong>වැඩ දවසක් කරන්න</strong> ඔබන්න. එයාගේ වැඩ ආයෙත් එයාට යනවා. සැලැස්ම වෙනස් වුණාද? එතනම <strong>අහෝසි කරන්න</strong> ඔබන්න. මේක කරන්නේ ඇඩ්මින්.</p>
+<h3 id="holidays"><a href="#holidays">පොදු නිවාඩු රට තෝරන්නේ කොහොමද?</a></h3>
+<p><strong>සැකසුම්</strong> → <strong>ගෙදර කණ්ඩායම</strong> විවෘත කරලා සහායකයාගේ නම ඔබන්න → <strong>නිවාඩු දවස්, පොදු නිවාඩු, වාර්ෂික නිවාඩු</strong> → <strong>පොදු නිවාඩු</strong>. රටක් තෝරන්න. සහායකයා පොදු නිවාඩුවල වැඩ කරනවා නම් හෝ එයාගේ රට ලැයිස්තුවේ නැත්නම්, <strong>පොදු නිවාඩු නැහැ</strong> තෝරන්න. වැඩ කරන්නේ එක පොදු නිවාඩුවක විතරක් නම්, <a href="#work-dayoff">ඒ දවස වැඩ කරන දවසක් කරන්න</a>.</p>
+<p>අලුත් සහායකයෙකුගේ රට බලන්න: මුලින් ගොඩක් වෙලාවට තියෙන්නේ සයිප්‍රස්. පොදු නිවාඩු පේන්නේ නැත්නම් ටිකක් ඉන්න: ලැයිස්තුව පස්සේ ලෝඩ් වෙනවා.</p>
+<h3 id="history"><a href="#history">වැඩ කරන දවස්වල ඉතිහාසය කොහෙද, බාගන්නේ කොහොමද?</a></h3>
+<ul>
+<li>ඇඩ්මින්: <strong>සැකසුම්</strong> → <strong>ගෙදර කණ්ඩායම</strong> විවෘත කරලා සහායකයාගේ නම ඔබන්න → <strong>දින ඉතිහාසය</strong> → <strong>ඉතිහාසය බාගන්න</strong>. දැන් කණ්ඩායමේ නැති අය ඉන්නේ පහළම, <strong>ගිය අය</strong> යටතේ.</li>
+<li>සහායකයින්: <strong>අද</strong> තිරයේ ඔබේ නම ඔබන්න → <strong>මගේ දින ඉතිහාසය</strong> → <strong>ඉතිහාසය බාගන්න</strong>.</li>
+</ul>
+<p>ඒක CSV ෆයිල් එකක්, Excel සහ Google Sheets එකෙන් විවෘත වෙනවා. ඉතිහාසයේ පේන්නේ කාලසටහන අනුව එකඟ වුණු දවස්. කෙනෙක් කීයටද ආවේ ගියේ කියලා ඇප් එක දන්නේ නැහැ.</p>
+<p>ඇඩ්මින්ට හැමෝගෙම ඉතිහාසය පේනවා. සහායකයාට පේන්නේ තමන්ගේ එක විතරයි, ඇඩ්මින්ගේ සටහන් නැතුව. තව විස්තර <a href="../privacy/si">පෞද්ගලිකත්ව ප්‍රතිපත්තියේ</a>.</p>
+<h3 id="history-wrong"><a href="#history-wrong">ඉතිහාසයේ දවසක් වැරදියි</a></h3>
+<p>ඇඩ්මින් ඒ දවස ඔබලා නිවැරදි කරනවා. කවුද, කවදාද ඒක කළේ කියලා <strong>කවුද මොනවද වෙනස් කළේ</strong> තුළ තියෙනවා. ඔබ සහායකයෙක් නම්, ඇඩ්මින්ට කියන්න.</p>
+<p><strong>කාලසටහන අනුව</strong> කියලා තියෙනවා නම්, ඒ දවසට සටහනක් තිබුණේ නැහැ, ඒ නිසා කාලසටහන බලලා පුරවලා. දෙන්නම එකතු වෙලා ඒක බලන්න.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>සියලු ප්‍රශ්න වෙත</a></p></section>
+<section><h2 id="notifications">දැනුම්දීම්</h2>
+<h3 id="no-push"><a href="#no-push">දැනුම්දීම් එන්නේ නැහැ</a></h3>
+<p>ඒවා එන්නේ iPhone ඇප් එකට. බ්‍රව්සරයේදී නම් <a href="#push-browser">ඒක බොත්තම අනුව</a>. මේවා පිළිවෙළට බලන්න.</p>
+<ol>
+<li><strong>සැකසුම්</strong> → <strong>දැනුම්දීම්</strong> විවෘත කරන්න. ඔබ සහායකයෙක් නම්, ඔබේ නම ඔබන්න → <strong>දැනුම්දීම්</strong>.</li>
+<li><strong>දැනුම්දීම් ඔන් කරන්න</strong> හෝ <strong>ෆෝන් එකේ සැකසුම් විවෘත කරන්න</strong> පේනවා නම්, ඒක ඔබලා ඉඩ දෙන්න. බ්‍රව්සරයේ දැනුම්දීම් අවහිර කරලා නම්, වෙබ් අඩවියේ සැකසුම්වලින් ඉඩ දෙන්න.</li>
+<li>මේ වර්ගයේ දැනුම්දීම් ඔන්ද?</li>
+<li>දැන් <strong>නිශ්ශබ්ද පැය</strong> තියෙන වෙලාවද? ඒක සාමාන්‍යයෙන් 21:00–07:00.</li>
+<li>මේ උපාංගයේ ඔබේ ගිණුමට ඇතුල් වෙලාද? මුරපදය වෙනස් කළාට පස්සේ ආයෙත් ඇතුල් වෙන්න.</li>
+<li>වැඩේට වෙලාවක් තියෙනවද? වෙලාවක් නැත්නම් මතක් කිරීමක් නැහැ. නිවාඩු දවසක දවසේ සැලැස්ම එන්නේ නැහැ.</li>
+<li>වැඩේ මොන දවසටද? අලුත් වැඩක් ගැන කියන්නේ ඒක අදට හෝ හෙටට නම් විතරයි.</li>
+<li>ගෙදර සහායකයෙක් ඉන්නවද? නැත්නම් සැලැස්ම, මතක් කිරීම් සහ සාරාංශය එන්නේ නැහැ.</li>
+</ol>
+<p>දැනුම්දීම් එන්නේ ගෙදර වේලා කලාපය අනුව. ඒක ඇප් එකෙන් වෙනස් කරන්න තාම බැහැ.</p>
+<p>හරි ගියේ නැද්ද? මොන දැනුම්දීමද, කීයටද එන්න තිබුණේ කියලා <a href="#contact">අපට ලියන්න</a>.</p>
+<h3 id="push-browser"><a href="#push-browser">බ්‍රව්සරයටයි Android එකටයි දැනුම්දීම් එනවද?</a></h3>
+<p>ඒක බොත්තම පේනවද නැද්ද කියන එක අනුව. <strong>සැකසුම්</strong> → <strong>දැනුම්දීම්</strong> විවෘත කරන්න. ඔබ සහායකයෙක් නම්, ඔබේ නම ඔබන්න → <strong>දැනුම්දීම්</strong>.</p>
+<p><strong>දැනුම්දීම් ඔන් කරන්න</strong> පේනවා නම්, ඒක ඔබලා ඉඩ දෙන්න: දැනුම්දීම් මේ බ්‍රව්සරයට එනවා. Android එකේ නම් Helper's Day විවෘත කරන්න Chrome එකෙන්. iPhone එකේ දැනුම්දීම් එන්නේ ඇප් එකට විතරයි, බ්‍රව්සරයට එන්නේ නැහැ.</p>
+<p>බොත්තමක් නැතුව, දැනුම්දීම් එන්නේ iPhone ඇප් එකට කියලා තියෙනවා නම්, උදේට Helper's Day විවෘත කරලා සැලැස්ම බලන්න. ඒක විවෘතව තියෙද්දී අලුත් වැඩ විනාඩියක් ඇතුළත පේනවා.</p>
+<h3 id="push-settings"><a href="#push-settings">තියෙන දැනුම්දීම් මොනවද, සමහර ඒවා නවත්වන්නේ කොහොමද?</a></h3>
+<p><strong>සැකසුම්</strong> → <strong>දැනුම්දීම්</strong> විවෘත කරන්න. ඔබ සහායකයෙක් නම්, ඔබේ නම ඔබන්න → <strong>දැනුම්දීම්</strong>.</p>
+<ul>
+<li>සහායකයින්ට: <strong>දවසේ සැලැස්ම</strong>, <strong>වැඩ මතක් කිරීම්</strong>, <strong>අලුත් සහ වෙනස් කළ වැඩ</strong>, <strong>බඩු ගෙනාවා</strong>.</li>
+<li>ඇඩ්මින්ට සහ සාමාජිකයින්ට: <strong>දවසේ සාරාංශය</strong> සහ <strong>වැදගත් වැඩ ඉවරයි</strong>. <strong>දවසේ සාරාංශය</strong> එක්ක, හෙට සහායකයෙකුට නිවාඩු නම් ඒ මතක් කිරීමත් එනවා.</li>
+</ul>
+<p>වෙලාව සහ <strong>බාධා කරන්න එපා</strong> වෙනස් කරන්නෙත් එතනින්. සාමාන්‍ය වැඩක් ඉවර වුණාම දැනුම්දීමක් එන්නේ නැහැ. කණ්ඩායමට අලුත් කෙනෙක් ආවම ඇඩ්මින්ට සහ සාමාජිකයින්ට හැම වෙලාවෙම කියනවා, ඒක නවත්වන්න බැහැ.</p>
+<h3 id="push-why-late"><a href="#push-why-late">දැනුම්දීම් පරක්කු වෙලා හෝ ඔක්කොම එකට ආවේ ඇයි?</a></h3>
+<p>ඒ වෙලාවේ <strong>නිශ්ශබ්ද පැය</strong> තිබුණා. ඒක සාමාන්‍යයෙන් 21:00–07:00, <strong>දැනුම්දීම්</strong> තුළ වෙනස් කරන්න පුළුවන්. එකතු වුණු දේවල් එක දැනුම්දීමකින් එනවා. ඒ පැයවල වැඩ මතක් කිරීම් එන්නේම නැහැ, පස්සේවත්.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>සියලු ප්‍රශ්න වෙත</a></p></section>
+<section><h2 id="sign-in">ඇතුල් වීම</h2>
+<h3 id="forgot"><a href="#forgot">මුරපදය අමතකයි, නැත්නම් කේතය එන්නේ නැහැ</a></h3>
+<p><strong>මුරපදය අමතකද?</strong> හෝ <strong>ඊමේල් එකට කේතයක් ගන්න</strong> ඔබන්න. අලුත් මුරපදයකට එන ලින්ක් එක වැඩ කරන්නේ පැය 1යි, එක පාරයි. කේතය විනාඩි 10ක් වැඩ කරනවා.</p>
+<p>ඊමේල් එකක් ආවේ නැත්නම්:</p>
+<ol>
+<li>ලිපිනය වැරදිද, කලින් ඇතුල් වුණේ ඒකෙන්ද කියලා බලන්න.</li>
+<li>Spam ෆෝල්ඩරය බලන්න.</li>
+<li>අලුත්ම ඊමේල් එක විවෘත කරන්න: පරණ කේතයක් වැඩ කරන්නේ නැහැ.</li>
+<li>විනාඩියක් ඉඳලා ආයෙත් ඉල්ලන්න.</li>
+</ol>
+<p>කේතය දැම්මට පස්සේ ගෙදරට නමක් ඉල්ලනවද? ඒ ඊමේල් එකෙන් ගිණුමක් නැහැ. ගෙදරක් හදන්න එපා, වෙන ඊමේල් එකකින් උත්සාහ කරන්න.</p>
+<p>ගොඩක් වාර උත්සාහ කළා කියනවද? තිරයේ කියන තරම් වෙලාවක් ඉන්න. හරි ගියේ නැද්ද? ඔබේ ගිණුමේ ඊමේල් එකෙන් <a href="#contact">අපට ලියන්න</a>.</p>
+<h3 id="apple-android"><a href="#apple-android">මම iPhone එකේ ඇතුල් වෙන්නේ Apple හෝ Google එකෙන්. Android එකකින් හෝ පරිගණකයකින් කොහොමද?</a></h3>
+<p>ඊමේල් එකට එන කේතයකින් ඇතුල් වෙන්න. බ්‍රව්සරයේ Apple සහ Google බොත්තම් තාම නැහැ.</p>
+<ol>
+<li>iPhone එකේ <strong>සැකසුම්</strong> තුළ ඔබේ නම තියෙන කාඩ් එක ඔබලා <strong>ප්‍රොෆයිල්</strong> තුළ ඊමේල් එක බලන්න. ඔබ සහායකයෙක් නම්, ඔබේ නම ඔබන්න, ඊට පස්සේ ඔබේ නම තියෙන කාඩ් එක.</li>
+<li>අනිත් උපාංගයේ <strong>ඊමේල් එකට කේතයක් ගන්න</strong> ඔබලා මේ ඊමේල් එක දාන්න.</li>
+<li>ඊමේල් එකට ආපු කේතය දාන්න.</li>
+</ol>
+<p>Apple එකෙන් ඔබේ ඊමේල් එක හංගලා නම්, ප්‍රොෆයිල් එකේ තියෙන විදිහටම ලියන්න. Apple ඒ ඊමේල් එක ඔබේ සුපුරුදු ලිපිනයට යවනවා. අලුත් ගෙදරක් හදන්න එපා.</p>
+<p>හරි ගියේ නැද්ද? Spam ෆෝල්ඩරය බලන්න, නැත්නම් <a href="#contact">අපට ලියන්න</a>.</p>
+<h3 id="ways"><a href="#ways">Apple, Google හෝ මුරපදය සම්බන්ධ කරන්නේ, අයින් කරන්නේ කොහොමද?</a></h3>
+<p><strong>සැකසුම්</strong> තුළ ඔබේ නම තියෙන කාඩ් එක ඔබන්න, <strong>ප්‍රොෆයිල්</strong> විවෘත වෙනවා → <strong>ඇතුල් වෙන ක්‍රම</strong>. ඔබ සහායකයෙක් නම්, ඔබේ නම ඔබන්න, ඊට පස්සේ ඔබේ නම තියෙන කාඩ් එක. Apple සහ Google සම්බන්ධ කරන්න පුළුවන් iPhone ඇප් එකෙන්. මේ ඔබ කියලා තහවුරු කරන්න අපි කියනවා.</p>
+<p>ඇතුල් වෙන්න තියෙන එකම ක්‍රමය අයින් කරන්න බැහැ. මුලින් මුරපදයක් දාන්න. මුරපදයක් දාන්න හෝ වෙනස් කරන්න පුළුවන් එතනින්මයි, හැබැයි අයින් කරන්න බැහැ.</p>
+<h3 id="change-email"><a href="#change-email">ඊමේල් එක වෙනස් කරන්නේ කොහොමද?</a></h3>
+<ol>
+<li><strong>සැකසුම්</strong> තුළ ඔබේ නම තියෙන කාඩ් එක ඔබන්න: <strong>ප්‍රොෆයිල්</strong> → <strong>ඇතුල් වෙන ඊමේල් එක</strong>. ඔබ සහායකයෙක් නම්, ඔබේ නම ඔබන්න, ඊට පස්සේ ඔබේ නම තියෙන කාඩ් එක.</li>
+<li>අලුත් ඊමේල් එක දාලා, මේ ඔබ කියලා තහවුරු කරන්න.</li>
+<li>අලුත් ලිපිනයට අපි එවන ඊමේල් එක විවෘත කරලා ලින්ක් එක ඔබන්න. ඒක පැය 24ක් වැඩ කරනවා.</li>
+</ol>
+<p>එතකල් පරණ ඊමේල් එකෙන් ඇතුල් වෙන්න. ඊට පස්සේ හැම උපාංගයකම ආයෙත් ඇතුල් වෙන්න. පරණ ලිපිනයටත් අපි ලියනවා.</p>
+<h3 id="not-me"><a href="#not-me">ලිපිනය වෙනස් කරනවා කියලා ඊමේල් එකක් ආවා, මම එහෙම ඉල්ලුවේ නැහැ</a></h3>
+<p>ඒ ඊමේල් එකේ ලින්ක් එක විවෘත කරලා <strong>මම නෙවෙයි — අවලංගු කරන්න</strong> ඔබන්න. ලිපිනය දැනටමත් වෙනස් වෙලා නම්, දෙවෙනි ඊමේල් එකක් එනවා: ඒකේ ලින්ක් එක විවෘත කරලා <strong>මම නෙවෙයි — මගේ ඊමේල් එක ආපසු ගන්න</strong> ඔබන්න. ඒ ලින්ක් එක දවස් 14ක් වැඩ කරනවා.</p>
+<p>පරණ මුරපදය වැඩ කරන්නේ නැහැ, හැම උපාංගයකම ආයෙත් ඇතුල් වෙන්න වෙනවා. <strong>අලුත් මුරපදයක් දාන්න</strong> ඔබන්න. ඊට පස්සේ <a href="#contact">අපට ලියන්න</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>සියලු ප්‍රශ්න වෙත</a></p></section>
+<section><h2 id="data">දත්ත සහ මැකීම</h2>
+<h3 id="who-sees"><a href="#who-sees">මගේ දත්ත පේන්නේ කාටද?</a></h3>
+<p>ඔබේ ගෙදර කණ්ඩායමට විතරයි, ඒකත් එක් එක් කෙනාගේ භූමිකාව අනුව. සහායකයෙකුට අනිත් සහායකයින්ගේ පෞද්ගලික වැඩ, නිවාඩු දවස් හෝ ඇඩ්මින්ගේ සටහන් පේන්නේ නැහැ. ඔබේ ඊමේල් එක අනිත් සහායකයින්ටයි සාමාජිකයින්ටයි පේන්නේ නැහැ. වෙන ගෙවල්වලට ඔබව පේන්නේ නැහැ.</p>
+<p>දැන්වීම් නැහැ, අපි දත්ත විකුණන්නේ නැහැ. ඇප් එක වැඩ කරන්න සමහර සේවා උදව් කරනවා, උදා. ඊමේල් යවන්න. ඒ ලැයිස්තුවයි, දත්ත තියාගන්න කාලයයි තියෙන්නේ <a href="../privacy/si">පෞද්ගලිකත්ව ප්‍රතිපත්තියේ</a>.</p>
+<h3 id="delete-account"><a href="#delete-account">ගිණුම මකන්නේ කොහොමද?</a></h3>
+<ol>
+<li><strong>සැකසුම්</strong> → <strong>ගිණුම මකන්න</strong> විවෘත කරන්න. ඔබ සහායකයෙක් නම්, <strong>අද</strong> තිරයේ ඔබේ නම ඔබන්න → <strong>ගිණුම මකන්න</strong>. බ්‍රව්සරයෙන් නම් <bdi><a href="https://www.helperday.app/app/delete-account">www.helperday.app/app/delete-account</a></bdi> විවෘත කරලා ඇතුල් වෙන්නත් පුළුවන්.</li>
+<li>ඔබ ප්‍රධාන ඇඩ්මින් නම්, ගෙදරට මොකද කරන්නේ කියලා තෝරන්න. වෙන ඇඩ්මින් කෙනෙකුට භාර දෙන්න හෝ මකන්න පුළුවන්. වෙන ඇඩ්මින්ලා නැද්ද? මුලින් කාවහරි ඇඩ්මින් කරන්න. ගෙදර වෙන කවුරුත් නැත්නම්, ඒක ඔබේ ගිණුමත් එක්ක මැකෙනවා.</li>
+<li>ඕනෑ නම් දින ඉතිහාසය බාගන්න.</li>
+<li>මේ ඔබ කියලා තහවුරු කරන්න: මුරපදය, Apple, Google හෝ ඊමේල් එකට එන කේතයක්.</li>
+</ol>
+<p>ඔබේ ගිණුම වහාම මැකෙනවා, ආපසු ගන්න බැහැ. ගෙදරත් මැකුවොත්, ඒකේ වැඩ, වට්ටෝරු සහ ලැයිස්තු හැමෝටම නැති වෙනවා. අනිත් අයගේ ගිණුම් තියෙනවා.</p>
+<p>වෙන කෙනෙකුගේ ගෙදරක ඔබ එක් කළ දේවල් ඔබේ නම නැතුව එතනම තියෙනවා. සහායකයෙකුගේ වැඩ කරන දවස් තව දවස් 30ක් ගෙදරට පේනවා, ඒකත් නමක් නැතුව. උපස්ථවල දත්ත තියෙන්නේ උපරිම දවස් 30යි.</p>
+<p>මකන්න බැරිද? ඔබේ ගිණුමේ ඊමේල් එකෙන් <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> වෙත ලියන්න, අපි දවස් 30ක් ඇතුළත උත්තර දෙනවා. තව විස්තර <a href="../privacy/si">පෞද්ගලිකත්ව ප්‍රතිපත්තියේ</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>සියලු ප්‍රශ්න වෙත</a></p></section>
+<section><h2 id="ai-apps">AI ඇප්</h2>
+<h3 id="ai"><a href="#ai">Claude හෝ ChatGPT සම්බන්ධ කරන්නේ කොහොමද, ඒකට මොනවද පේන්නේ?</a></h3>
+<p>ඒකට ඔබේ ගෙදර වට්ටෝරුයි කෑම වර්ගයි පේනවා, ඒවා එක් කරන්නත් වෙනස් කරන්නත් පුළුවන්. නම්, ඊමේල් හෝ ඔබේ මුරපදය ඒකට ලැබෙන්නේ නැහැ. වැඩ, මෙනුව සහ බඩු ගැනීම තාම ඒකට පේන්නේ නැහැ.</p>
+<p>සම්බන්ධ කරන්නේ ඇඩ්මින්.</p>
+<ol>
+<li><strong>සැකසුම්</strong> → <strong>සම්බන්ධතා</strong> විවෘත කරලා <strong>ලිපිනය කොපි කරන්න</strong> ඔබන්න.</li>
+<li>ලිපිනය ඔබේ AI ඇප් එකට පේස්ට් කරන්න: Claude, ChatGPT, Grok හෝ Perplexity. සාමාන්‍යයෙන් ඒක තියෙන්නේ ඒ ඇප් එකේ සැකසුම්වල, “Connectors”, “Plugins” හෝ “MCP” යටතේ.</li>
+<li>Helper's Day පිටුවක් විවෘත වෙනවා. ඇතුල් වෙලා, ගෙදර තෝරලා <strong>ඉඩ දෙන්න</strong> ඔබන්න. මේක කරන්න ඕනෑ ඔබම පටන් ගත්තා නම් විතරයි.</li>
+</ol>
+<p>විසන්ධි කරන්න <strong>සම්බන්ධතා</strong> → <strong>විසන්ධි කරන්න</strong> විවෘත කරන්න.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>සියලු ප්‍රශ්න වෙත</a></p></section>
+<section><h2 id="troubleshooting">වැඩ කරන්නේ නැහැ</h2>
+<h3 id="try-first"><a href="#try-first">මොකක්හරි වැඩ කරන්නේ නැහැ. මුලින් මොකද කරන්නේ?</a></h3>
+<ol>
+<li>ඉන්ටර්නෙට් බලන්න.</li>
+<li>ඇප් එකේ අලුත් කරන්න තිරය පහළට අදින්න.</li>
+<li>ඇප් එක වහලා ආයෙත් විවෘත කරන්න.</li>
+<li>App Store එකෙන් ඒක අප්ඩේට් කරන්න. බ්‍රව්සරයේ නම් පිටුව ආයෙත් ලෝඩ් කරන්න.</li>
+<li>විවෘත කරලා තියෙන්නේ හරි ගිණුමයි හරි ගෙදරයිද කියලා බලන්න.</li>
+</ol>
+<p>ඇප් එක හෝ ගිණුම මකන්න ඕනෑ නැහැ. හරි ගියේ නැද්ද? <a href="#contact">අපට ලියන්න</a>.</p>
+<h3 id="not-saved"><a href="#not-saved">ඉන්ටර්නෙට් නැහැ, නැත්නම් සුරැකුණේ නැහැ කියනවා</a></h3>
+<p>ඔබේ අන්තිම වෙනස සුරැකුණේ නැහැ. ඉන්ටර්නෙට් බලලා ආයෙත් උත්සාහ කරන්න. ඉන්ටර්නෙට් තියෙනවා නම්, විනාඩියක් ඉඳලා තව පාරක් උත්සාහ කරන්න.</p>
+<p>ඉන්ටර්නෙට් නැතුව ඔබට පේන්නේ කලින් ලෝඩ් වුණු දේවල්. තිරයේ වෙලාවක් තියෙනවා නම්, තොරතුරු ඒ වෙලාවේ ඒවා. බඩු ගැනීමේ ලකුණු <a href="#shop-offline">ඉන්ටර්නෙට් නැතුවත් සුරැකෙනවා</a>.</p>
+<p>හරි ගියේ නැද්ද? ඔබ වෙනස් කරමින් හිටියේ මොකක්ද කියලා <a href="#contact">අපට ලියන්න</a>.</p>
+<h3 id="signed-out"><a href="#signed-out">ආයෙත් ඇතුල් වෙන්න ඕනෑ ඇයි?</a></h3>
+<p>ඔබ ඇතුල් වෙලා හිටපු කාලය ඉවරයි. දවස් 30ක් ඇප් එක විවෘත කළේ නැති වුණොත් හෝ වෙන උපාංගයකින් මුරපදය හෝ ඊමේල් එක වෙනස් කළොත් එහෙම වෙනවා.</p>
+<p>පුරුදු විදිහට ඇතුල් වෙන්න. ඔබේ වැඩයි වට්ටෝරුයි එහෙමම තියෙනවා. මුරපදය හෝ ඊමේල් එක වෙනස් කළේ ඔබ නෙවෙයි නම්, දැන්ම <a href="#forgot">අලුත් මුරපදයක් දාලා</a> <a href="#contact">අපට ලියන්න</a>.</p>
+<h3 id="update"><a href="#update">ඇප් එකේ සංස්කරණය පරණයි කියනවා</a></h3>
+<p>ඇප් එක අප්ඩේට් කරන්න. iPhone එකේ <strong>අප්ඩේට් කරන්න</strong> ඔබන්න, නැත්නම් App Store විවෘත කරන්න. බ්‍රව්සරයේ <strong>අප්ඩේට් කරන්න</strong> ඔබන්න, නැත්නම් පිටුව ආයෙත් ලෝඩ් කරන්න. ඔබේ දත්ත එහෙමම තියෙනවා.</p>
+<p>හරි ගියේ නැද්ද? ඇප් එක වහලා ආයෙත් විවෘත කරන්න. App Store එකේ තාම අප්ඩේට් එකක් නැත්නම්, <a href="#contact">අපට ලියන්න</a>.</p>
+<h3 id="all-gone"><a href="#all-gone">ඔක්කොම නැති වෙලා: ගෙදර හිස්, වැඩ නැහැ</a></h3>
+<p>බොහෝ දුරට, වෙන ගිණුමක් හෝ වෙන ගෙදරක් විවෘත වෙලා. කිසිම දෙයක් මකන්න එපා, අලුත් ගෙදරක් හදන්නත් එපා.</p>
+<ol>
+<li><strong>සැකසුම්</strong> තුළ ඔබේ නම තියෙන කාඩ් එක ඔබලා <strong>ප්‍රොෆයිල්</strong> තුළ ඊමේල් එක බලන්න. ඔබ සහායකයෙක් නම්, ඔබේ නම ඔබන්න, ඊට පස්සේ ඔබේ නම තියෙන කාඩ් එක. ඒක හරි එකද?</li>
+<li>නැත්නම්, ගිණුමෙන් ඉවත් වෙලා කලින් ඇතුල් වුණු විදිහටම ඇතුල් වෙන්න: ඒ ඊමේල් එකෙන්ම, Apple එකෙන් හෝ Google එකෙන්.</li>
+<li>හරි නම්, එතනම ඔබේ නම තියෙන කාඩ් එකට පහළින් <strong>මගේ නිවෙස්</strong> බලන්න.</li>
+</ol>
+<p>හරි ගියේ නැද්ද? ඉක්මනටම <a href="#contact">අපට ලියන්න</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>සියලු ප්‍රශ්න වෙත</a></p></section>
+<section class="contact"><h2 id="contact-us">අපට ලියන්න</h2>
+<h3 id="contact"><a href="#contact">උත්තරයක් හම්බුණේ නැද්ද? අපට ලියන්නේ කොහොමද?</a></h3>
+<p><bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> වෙත ලියන්න, අපි වැඩ කරන දවස් 2ක් ඇතුළත උත්තර දෙනවා. ඔබේ දත්ත ගැන ඉල්ලීම්වලට දවස් 30ක් ඇතුළත උත්තර දෙනවා. අපට චැට් එකක් නැහැ.</p>
+<p>මේවා ලියන්න:</p>
+<ul>
+<li>ඔබට කරන්න ඕනෑ වුණේ මොකක්ද, මොකද වුණේ;</li>
+<li>තිරයේ ලියලා තියෙන්නේ මොකක්ද, නැත්නම් ස්ක්‍රීන්ෂොට් එකක් එවන්න, හැබැයි අනිත් අයගේ නම් සහ ඊමේල් වහන්න;</li>
+<li>ඒක වුණේ කවදාද, මොන නගරයේද;</li>
+<li>ඔබේ ෆෝන් එක හෝ පරිගණකය, සහ බ්‍රව්සරය;</li>
+<li>ඔබේ භූමිකාව සහ ගෙදර නම;</li>
+<li>ඔබ කරලා බැලුවේ මොනවද, කණ්ඩායමේ අනිත් අයටත් එහෙමද.</li>
+</ul>
+<p>ඔබේ ගිණුමේ ඊමේල් එකෙන් ලියන්න, එතකොට අපට ඉක්මනට හොයාගන්න පුළුවන්. මුරපදය, ඊමේල් එකට ආපු කේතය, ආරාධනා ලින්ක් එක, ලියකියවිලි, කාඩ් අංක හෝ සෞඛ්‍ය තොරතුරු එවන්න එපා. අපි කවදාවත් ඒවා ඉල්ලන්නේ නැහැ.</p>
+<p><a class="mail" href="mailto:support@helperday.app">අපට ලියන්න</a></p></section>
+</div>
+</div>
+</main>
+<script>function go(){var h=location.hash,e=h.length>1&&document.getElementById(h.slice(1));if(e&&e.href){if(!e.hasAttribute("aria-current"))location.replace(e.href)}else document.querySelectorAll(".lang a").forEach(function(l){l.href=l.href.split("#")[0]+(e?h:"")})}go();addEventListener("hashchange",go);</script>
+</body>
+</html>

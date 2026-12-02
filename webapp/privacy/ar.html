@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../site-icon.png?v=e6ac0f4e">
+<link rel="apple-touch-icon" href="../site-touch-icon.png?v=8f234536">
+<title>سياسة الخصوصية · Helper's Day</title>
+<meta name="description" content="يساعد Helper's Day مَن يدير المنزل والمساعدين لديه على تنظيم جدول أعمال المنزل: المهام، والمهام المتكررة («روتين المنزل»)، والطبخ وفق الوصفات، والتنظيف،…">
+<link rel="canonical" href="https://www.helperday.app/app/privacy/ar">
+<link rel="alternate" hreflang="en" href="https://www.helperday.app/app/privacy/en">
+<link rel="alternate" hreflang="es" href="https://www.helperday.app/app/privacy/es">
+<link rel="alternate" hreflang="ar" href="https://www.helperday.app/app/privacy/ar">
+<link rel="alternate" hreflang="id" href="https://www.helperday.app/app/privacy/id">
+<link rel="alternate" hreflang="ru" href="https://www.helperday.app/app/privacy/ru">
+<link rel="alternate" hreflang="fil" href="https://www.helperday.app/app/privacy/fil">
+<link rel="alternate" hreflang="uk" href="https://www.helperday.app/app/privacy/uk">
+<link rel="alternate" hreflang="ne" href="https://www.helperday.app/app/privacy/ne">
+<link rel="alternate" hreflang="si" href="https://www.helperday.app/app/privacy/si">
+<link rel="alternate" hreflang="el" href="https://www.helperday.app/app/privacy/el">
+<link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/privacy">
+<style>
+  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
+  [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
+  html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  main { max-width: 792px; margin: 0 auto; }
+  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
+  header a { color: var(--cream); text-decoration: none; }
+  .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+  .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
+  .lang { max-width: 100%; }
+  .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+  .lang summary::-webkit-details-marker { display: none; }
+  .lang[open] .chev { transform: rotate(180deg); }
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+             display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
+  .lang li { margin: 0; }
+  .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
+  .lang li a[aria-current], .lang li a:hover, .lang li a:target { color: var(--cherry); font-weight: 800; }
+  h1 { margin: 8px 0 6px; font-size: 1.625rem; line-height: 1.25; text-wrap: balance; }
+  .docs { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .docs a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; border-bottom: 3px solid transparent; }
+  .docs a[aria-current] { border-color: var(--gold); }
+  main { padding: 12px 16px 56px; }
+  main a { color: var(--cherry); }
+  .date, .note { color: var(--muted); }
+  h2 { color: var(--cherry); margin: 1.75rem 0 .5rem; font-size: 1.25rem; line-height: 1.35; }
+  ul, ol { padding-inline-start: 1.5rem; }
+  li { margin: .4rem 0; }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+  .faq h2 { margin-top: 1.5rem; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
+  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card li { margin: 0; }
+  .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
+  .most .card a { font-weight: 600; }
+  .toc summary { font-weight: 700; cursor: pointer; list-style: none; }
+  .toc summary::-webkit-details-marker { display: none; }
+  .toc details[open] summary { color: var(--cherry); }
+  .toc details[open] .chev { transform: rotate(180deg); }
+  .toc small { color: var(--muted); font-size: 1em; font-weight: 500; }
+  .toc ul { list-style: none; margin: 0; padding: 0 0 10px; }
+  .toc li a { display: flex; align-items: center; min-height: 44px; padding: 7px 0; line-height: 1.4; text-decoration: none; }
+  .card svg { flex: none; }
+  [dir="rtl"] .next { transform: scaleX(-1); }
+  h3 { margin: 1.5rem 0 .25rem; font-size: 1.125rem; line-height: 1.35; scroll-margin-top: 12px; }
+  main h3 a { color: inherit; text-decoration: none; }
+  h3:target { color: var(--cherry); }
+  .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--cream); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .wide .wrap { max-width: 1060px; }
+  .wide main { max-width: 1092px; }
+  @media (min-width: 900px) {
+    .faq { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 40px; grid-template-areas: "toc intro" "toc most" "toc answers"; grid-template-rows: auto auto 1fr; }
+    .intro { grid-area: intro; } .most { grid-area: most; } .answers { grid-area: answers; } .toc { grid-area: toc; }
+    .toc > div { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding-bottom: 8px; }
+    .toc h2 { margin-top: 1rem; }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11pt; }
+    header { background: none; color: #000; padding: 0; }
+    .lang, .docs, .toc, .most, .up, .mail { display: none; }
+    .faq { display: block; }
+    .contact { background: none; padding: 0; }
+    .contact h2, .contact h3, main .contact a { color: #000; }
+    header a, main a, h2 { color: #000; }
+    h2 { break-after: avoid; }
+    li, p { orphans: 3; widows: 3; }
+  }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="top">
+<a class="home" href="/"><bdi>Helper's Day</bdi></a>
+<details class="lang">
+<summary><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sr">اللغة: </span>العربية<svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul>
+<li><a id="en" href="../privacy/en" hreflang="en"><bdi lang="en" dir="ltr">English</bdi></a></li>
+<li><a id="es" href="../privacy/es" hreflang="es"><bdi lang="es" dir="ltr">Español</bdi></a></li>
+<li><a id="ar" href="../privacy/ar" hreflang="ar" aria-current="true"><bdi lang="ar" dir="rtl">العربية</bdi><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></a></li>
+<li><a id="id" href="../privacy/id" hreflang="id"><bdi lang="id" dir="ltr">Bahasa Indonesia</bdi></a></li>
+<li><a id="ru" href="../privacy/ru" hreflang="ru"><bdi lang="ru" dir="ltr">Русский</bdi></a></li>
+<li><a id="fil" href="../privacy/fil" hreflang="fil"><bdi lang="fil" dir="ltr">Filipino</bdi></a></li>
+<li><a id="uk" href="../privacy/uk" hreflang="uk"><bdi lang="uk" dir="ltr">Українська</bdi></a></li>
+<li><a id="ne" href="../privacy/ne" hreflang="ne"><bdi lang="ne" dir="ltr">नेपाली</bdi></a></li>
+<li><a id="si" href="../privacy/si" hreflang="si"><bdi lang="si" dir="ltr">සිංහල</bdi></a></li>
+<li><a id="el" href="../privacy/el" hreflang="el"><bdi lang="el" dir="ltr">Ελληνικά</bdi></a></li>
+</ul>
+</details>
+</div>
+<h1>سياسة الخصوصية</h1>
+<nav class="docs"><a href="../privacy/ar" aria-current="page">الخصوصية</a><a href="../terms/ar">الشروط</a><a href="../support/ar">الدعم</a></nav>
+</div></header>
+<main>
+<p class="date">سارية اعتبارًا من 1 ديسمبر 2026</p>
+<p>يساعد Helper's Day مَن يدير المنزل والمساعدين لديه على تنظيم جدول أعمال المنزل: المهام، والمهام المتكررة («روتين المنزل»)، والطبخ وفق الوصفات، والتنظيف، ورعاية الأطفال، وقوائم المشتريات. توضح هذه السياسة ما البيانات التي نتلقاها، ولماذا، وكيف يمكنك التحكم فيها.</p>
+<p><strong>المسؤول عن البيانات.</strong> المتحكّم في البيانات هو مطوّر Helper's Day، واسمه مذكور في صفحة التطبيق على App Store. للتواصل في أي أمر يتعلق ببياناتك: <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>.</p>
+<h2>البيانات التي نتلقاها</h2>
+<ol>
+<li><strong>الحساب:</strong> البريد الإلكتروني والاسم ولغة الواجهة، وكلمة المرور إذا عيّنتها (تُحفظ فقط على شكل تجزئة bcrypt). وإذا غيّرت بريد الدخول: العنوان القديم والعنوان الجديد، وهما يتيحان لك التراجع عن تغيير لم يصدر منك.
+</li>
+<li><strong>تسجيل الدخول عبر Apple أو Google</strong> (إذا اخترته): التفاصيل في قسم «تسجيل الدخول عبر Apple وGoogle وبالرمز».
+</li>
+<li><strong>المنزل والفريق:</strong> اسم المنزل ومنطقته الزمنية وأول أيام الأسبوع، ومَن ينتمي إليه ودور كل شخص (المشرف الرئيسي أو مشرف أو عضو أو مساعد)، والاسم الذي سجّلك به المشرف، والدعوات (الاسم والبريد الإلكتروني إذا أُدخلا).
+</li>
+<li><strong>ما تم إدخاله من جهتك:</strong> المهام وأوقاتها والتعليقات عليها وعلامات إنجازها، والمهام المتكررة وقوائم بنودها، والوصفات وأنواع الأطباق (مع روابط الصور والفيديو والمصدر إذا أضفتها)، والتعليقات على الوصفات، وجدول رعاية الأطفال وملاحظاته، وقوائم المشتريات، وفئات المهام، وأيام عمل المساعدين وأيام الراحة والإجازات وبلد العطل الرسمية، وتاريخ بدء عملهم، وهل الراحة الإضافية مدفوعة الأجر، والملاحظات على الأيام، وسجل الأيام وسجل تغييراته. يُرجى عدم الكتابة عن الصحة في ملاحظات الأيام: التطبيق لا يحتاج إلى ذلك.
+</li>
+<li><strong>الإشعارات</strong> (إذا سمحت بها): على الهاتف: رمز الجهاز المميز للإشعارات ونوع الجهاز واسمه؛ وفي المتصفح: عنوان الاشتراك الصادر عن خدمة المتصفح ومفاتيح ذلك الاشتراك (لا نحفظ اسم المتصفح). وكذلك منطقتك الزمنية ولغتك وإصدار التطبيق وآخر مرة فُتح فيها التطبيق وإعدادات إشعاراتك. في المتصفح لا تبدأ الإشعارات إلا بعد الضغط على «تفعيل» وطلب المتصفح موافقتك؛ ولإيقافها يمكن استخدام إعدادات الموقع في المتصفح أو تسجيل الخروج. قد يتضمن نص الإشعار أسماء أشخاص من الفريق وعناوين المهام وأوقاتها وأصناف قائمة المشتريات.
+</li>
+<li><strong>البيانات التقنية:</strong> سجلات الخادم (وقت الطلب ومساره وعنوان IP) لتشغيل الخدمة وحمايتها.
+</li>
+<li><strong>تقارير الأعطال:</strong> إذا تعطلت إحدى الشاشات، يرسل التطبيق إلى خادمنا نص الخطأ وموضعه في الشيفرة واسم الشاشة والمنصة وإصدار التطبيق. لا نضيف إلى التقرير أي اسم أو بريد إلكتروني أو محتوى من مهامك.
+</li>
+<li><strong>رسائل الدعم:</strong> عنوان بريدك الإلكتروني ونص رسالتك.
+</li></ol>
+<p>على جهازك يحفظ التطبيق مفاتيح تسجيل الدخول (على الهاتف في التخزين الآمن للنظام، وفي نسخة الويب في تخزين المتصفح)، ونسخة مؤقتة من بياناتك، وعلامات خدمية (مثل التلميحات التي أغلقتها وكون الإشعارات مفعّلة). لا توجد ملفات تعريف ارتباط إعلانية.</p>
+<p>نحن <strong>لا</strong> نجمع الموقع الجغرافي ولا جهات الاتصال ولا الصور من جهازك ولا بيانات الدفع ولا البيانات الصحية. لا توجد إعلانات ولا تحليلات ولا تتبّع. لا نبيع بياناتك ولا نشاركها لأغراض الإعلان ولا ندرّب عليها نماذج الذكاء الاصطناعي.</p>
+<h2>تسجيل الدخول عبر Apple وGoogle وبالرمز</h2>
+<p>عند تسجيل الدخول عبر Apple أو Google نتلقى منهما معرّف حسابك لدى تلك الخدمة، وبريدك الإلكتروني (قد تقدّم Apple عنوانًا خاصًا لإعادة التوجيه)، واسمك إذا شاركته. لا نحفظ أي شيء آخر (مثل صورة الملف الشخصي): ليس لدينا وصول إلى بريدك أو جهات اتصالك أو ملفاتك أو بياناتك الأخرى لدى Apple أو Google، ولا نرى كلمة مرورك هناك أبدًا.</p>
+<p>نستخدم ذلك للتعرّف عليك عند تسجيل الدخول، وإنشاء حسابك، وعرض اسمك لفريق منزلك، وإرسال رسائل الخدمة، وحماية تسجيل الدخول. لا نستخدمه للإعلانات ولا نبيعه ولا نشاركه مع أي جهة سوى مزوّدي الخدمات المذكورين أدناه.</p>
+<ul>
+<li><strong>إخفاء البريد الإلكتروني (Hide My Email).</strong> إذا اخترت ذلك، فلا نعرف إلا عنوان إعادة التوجيه؛ وتعيد Apple توجيه رسائلنا إليك. لا نعرف عنوانك الحقيقي ولا نطلبه.
+</li>
+<li><strong>الرموز المميزة.</strong> لا تُحفظ رموز Google المميزة على خادمنا. ويُحفظ رمز Apple المميز مشفّرًا ولا يُستخدم إلا لإلغاء الوصول.
+</li>
+<li><strong>إلغاء ربط</strong> Apple أو Google متاح في التطبيق: «الملف الشخصي ← طرق الدخول». ولإزالة التطبيق من جهة الخدمة يمكن استخدام إعدادات Apple (تسجيل الدخول باستخدام Apple) أو إعدادات Google (myaccount.google.com/connections).
+</li>
+<li><strong>عند حذف حسابك</strong> تُمحى المعرّفات والرمز المميز ويُلغى وصول Apple: يُرسل الطلب إلى Apple فورًا، وعند الفشل نعيد المحاولة لمدة يوم ونصف تقريبًا، ثم يُحذف الرمز المميز (وإذا تعذّر إرسال الطلب تمامًا، ففي غضون شهر). على الهاتف يلغي التطبيق وصول Google إذا سجّلت الدخول عبر Google منذ آخر تشغيل له؛ وفي الحالات الأخرى تلزم إزالته من إعدادات Google لديك.
+</li>
+<li><strong>الرمز المرسل بالبريد.</strong> يُرسل الرمز إلى بريدك الإلكتروني ويكون صالحًا لمدة 10 دقائق. لا نحفظه إلا على شكل تجزئة.
+</li></ul>
+<p>يتوافق استخدامنا للبيانات المستلمة من Google مع Google API Services User Data Policy (سياسة بيانات المستخدم لخدمات واجهات البرمجة).</p>
+<h2>الغرض</h2>
+<p>لتقديم التطبيق فقط: تسجيل الدخول، ومنزل مشترك للفريق كله، والجداول والمهام، والتذكيرات، ومطابقة أيام العمل المنجزة، والرد على رسائلك. الأساس القانوني: تنفيذ عقدنا معك (شروط الاستخدام) والمصالح المشروعة: مصلحتنا في الحفاظ على أمن الخدمة، ومصلحة المنزل والمساعد في أن يتمكن كلاهما من مطابقة أيام العمل المنجزة. لا يحفظ التطبيق أي مبالغ أو أجور أو تسجيلات حضور: يعرض السجل الأيام المتفق عليها وفق الجدول.</p>
+<p>مَن يدير المنزل هو مَن يقرر ما يُدخَل عن المساعدين وأفراد العائلة، وهو المسؤول عن كونه مخوّلًا بذلك وعن أي ملفات ينزّلها. نحفظ هذه المعلومات ليعمل التطبيق للمنزل.</p>
+<h2>مَن يمكنه رؤية بياناتك</h2>
+<ul>
+<li><strong>الأشخاص في منزلك.</strong> يرى المشرف الرئيسي والمشرفون ومَن لديهم دور «عضو» المهام وعلامات الإنجاز وأسماء المساعدين في منزلهم. ولا يرى البريد الإلكتروني وإعدادات أيام العطلة للمساعدين سوى المشرف الرئيسي والمشرفين. ويرى المساعدون مهامهم والوصفات وقوائم المشتريات وسجل أيامهم (دون الملاحظات التي كتبها المشرف لنفسه). لا يرى سجل أيام الآخرين وسجل التغييرات إلا مشرفو المنزل؛ أما مَن لديهم دور «عضو» فيرون في شريط الأيام مَن يعمل من المساعدين الحاليين وسبب راحة مَن لا يعمل منهم.
+</li>
+<li><strong>مزوّدو الخدمات اللازمون لتشغيل التطبيق:</strong> استضافة الخادم وقاعدة البيانات (Railway)؛ وإيصال الإشعارات إلى الهواتف (Expo وApple وGoogle: رمز الجهاز المميز ونص الإشعار)؛ وإيصال الإشعارات إلى المتصفحات (خدمة متصفحك: Google أو Mozilla أو Apple أو Microsoft: عنوان الاشتراك ووقت الرسالة وحجمها؛ النص مشفّر ولا يمكنهم قراءته)؛ وإرسال البريد الإلكتروني (Resend: عنوان البريد الإلكتروني ونص رسائل الخدمة)؛ وبريد الدعم (تعيد Cloudflare توجيهه، وتحفظه Google في صندوق بريد Gmail)؛ والنسخ الاحتياطية المشفّرة لقاعدة البيانات (GitHub). قد تُنقل تقارير الأعطال إلى خدمة لتتبّع الأخطاء (Sentry). ويتم التحقق من تسجيل الدخول عبر Apple وGoogle من قِبل Apple وGoogle نفسيهما. لا يعالج المزوّدون البيانات إلا لتشغيل الخدمة. وبعضهم يفعل ذلك خارج الاتحاد الأوروبي، بما في ذلك في الولايات المتحدة.
+</li>
+<li><strong>الخدمات التي ربطتها أو فتحتها بنفسك.</strong> إذا ربط مشرف المنزل تطبيق ذكاء اصطناعي (مثل Claude من Anthropic)، تتلقى تلك الشركة وصفات المنزل وأنواع أطباقه، ويغيّرها التطبيق بناءً على طلبك. لا نرسل أسماء أفراد الفريق ولا بريدهم الإلكتروني؛ ولا يمكن للتطبيق رؤية المهام أو القوائم. وإذا أتاح تطبيقنا ربط خدمات ذكاء اصطناعي أخرى، ينطبق عليها الأمر نفسه؛ وتوضح شاشة الإذن ما ستتلقاه الخدمة. يمكن إلغاء الربط في أي وقت من «الإعدادات ← التطبيقات المرتبطة». وقد يؤدي الضغط على «ترجمة» إلى فتح Google Translate مع نص المهمة أو الوصفة. وعندئذ تسري شروط تلك الخدمات نفسها.
+</li>
+<li>السلطات، فقط حيث يقتضي القانون ذلك.
+</li></ul>
+<h2>مدة الحفظ</h2>
+<ul>
+<li><strong>حسابك وكل ما في المنزل</strong> — ما دام الحساب والمنزل قائمين. تبقى الأيام الماضية والمهام المنجزة والقوائم المغلقة في المنزل ما دام قائمًا؛ ويمكن الرجوع في التطبيق ثلاثة أشهر إلى الوراء؛ أما أيام عمل المساعدين فموجودة في سجل الأيام عن كل الفترة.
+</li>
+<li><strong>إذا غادرت الفريق أو أُزلت منه،</strong> يبقى سجل يفيد بانتمائك السابق إلى المنزل، ليعيدك الرابط الجديد إلى إعداداتك. ويُحذف مع حسابك أو مع المنزل.
+</li>
+<li><strong>سجل أيام المساعدين.</strong> تُحفظ أيام العمل وأيام الراحة والإجازات والتغييرات عليها، مع بيان مَن أجرى كل تغيير ومتى، ما دام المنزل قائمًا، بما في ذلك بعد مغادرة المساعد للفريق: فهي لازمة لمطابقة أيام العمل المنجزة. إذا حذف المساعد حسابه، تبقى سجلات الأيام لدى المنزل <strong>30 يومًا أخرى من دون اسم</strong>، ومن دون ملاحظات أو سجل تغييرات، ليتمكن المنزل من إنهاء التسوية، ثم تُمحى. وإذا حُذف المنزل، يُمحى سجله فورًا معه. والملف الذي تم تنزيله يبقى لدى مَن نزّله.
+</li>
+<li><strong>الدعوات:</strong> يُمحى الاسم والبريد الإلكتروني فور قبول الدعوة؛ وتُحذف الدعوة غير المستخدمة في موعد لا يتجاوز 31 يومًا بعد انتهاء صلاحيتها (الروابط صالحة لمدة 7 أيام).
+</li>
+<li><strong>الإشعارات:</strong> يُمحى النص بمجرد إرسال الإشعار أو إلغائه؛ ويُحذف السجل الخاص به بعد 30 يومًا.
+</li>
+<li><strong>تسجيل دخول غير مكتمل عبر Apple أو Google أو بالرمز</strong> (البريد الإلكتروني والاسم) — يوم واحد تقريبًا. وعنوان البريد الإلكتروني الذي طُلب رمز إليه — يومان تقريبًا، للحد من عدد الرسائل.
+</li>
+<li><strong>اشتراك المتصفح في الإشعارات</strong> — حتى تسجيل الخروج، أو تغيير كلمة المرور أو إعادة تعيينها، أو تغيير البريد الإلكتروني، أو حذف الحساب، أو إلى أن تبلّغ خدمة المتصفح بانتهاء الاشتراك. <strong>الرمز المميز للهاتف</strong> — حتى تسجيل الخروج أو حذف الحساب.
+</li>
+<li><strong>النسخ الاحتياطية لقاعدة البيانات</strong> — مدة لا تتجاوز 30 يومًا. وهي موجودة فقط تحسبًا لحدوث عطل.
+</li>
+<li><strong>سجلات الخادم</strong> — مدة لا تتجاوز 30 يومًا.
+</li>
+<li><strong>رسائل الدعم</strong> — ما دامت لازمة للرد؛ ونحذفها عند الطلب.
+</li></ul>
+<h2>حذف حسابك</h2>
+<p>يمكن حذف الحساب في التطبيق: <strong>«الإعدادات ← حذف الحساب»</strong> (للمساعدين: الضغط على اسمك في شاشة «اليوم» ← «حذف الحساب»). يطلب التطبيق تأكيد هويتك بكلمة المرور أو Apple أو Google أو برمز مرسل بالبريد، ثم يسأل مرة أخرى.</p>
+<ul>
+<li>يُمحى حسابك واسمك وبريدك الإلكتروني وطرق الدخول والتطبيقات المرتبطة ورموز الأجهزة المميزة واشتراكات المتصفحات في الإشعارات والإعدادات <strong>فورًا ونهائيًا</strong>. ويمكنك تنزيل سجل أيامك قبل ذلك.
+</li>
+<li>إذا كان لديك دور المشرف الرئيسي، يلزم نقل المنزل إلى مشرف آخر أو حذفه بالكامل، مع كل مهامه ووصفاته وقوائمه ودعواته وفريقه. تبقى حسابات الأشخاص الآخرين لديهم، لكنهم يفقدون الوصول إلى المنزل المحذوف.
+</li>
+<li>الإدخالات التي أضفتها في منزل شخص آخر (المهام والوصفات والقوائم) تبقى في ذلك المنزل <strong>من دون اسمك</strong>. وإذا كتبت بنفسك اسمًا أو تفاصيل أخرى في مهمة أو ملاحظة، يمكنك الطلب من المنزل إزالتها أو مراسلتنا.
+</li>
+<li>إذا دعاك منزل آخر على هذا البريد ولم تنضم بعد، تُلغى الدعوة فورًا إذا كان البريد مؤكدًا، وإلا فعند انتهاء صلاحيتها.
+</li>
+<li>قد يصل إشعار موجود بالفعل في قائمة الانتظار إلى أشخاص آخرين في المنزل؛ ويُمحى نصه بعد الإرسال.
+</li>
+<li>تُحفظ بصمة رقمية غير قابلة للعكس لبريدك الإلكتروني لمدة يومين تقريبًا، فقط لكيلا يُستخدم حذف الحساب لتجاوز الحد المسموح به من الرسائل.
+</li>
+<li>تبقى البيانات في النسخ الاحتياطية إلى حين حذفها، لمدة لا تتجاوز 30 يومًا. لا نحتفظ بأرشيف للحسابات المحذوفة، باستثناء سجلات أيام عمل المساعد، التي تبقى لدى المنزل 30 يومًا من دون اسم (انظر قسم «مدة الحفظ»).
+</li></ul>
+<p>إذا تعذّر الحذف في التطبيق، يمكنك مراسلتنا على <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> من عنوان البريد الإلكتروني لحسابك، ونرد في غضون 30 يومًا.</p>
+<h2>حقوقك</h2>
+<p>يمكنك عرض بياناتك وتعديلها في التطبيق وتنزيل سجل أيامك كملف CSV.</p>
+<p><strong>إذا كان أحد الأيام في السجل خاطئًا،</strong> يمكنك الطلب من مشرف المنزل تصحيحه أو مراسلتنا. <strong>وإذا اعترضت على حفظ السجل</strong> — غادرت الفريق أو حذفت حسابك وليست لديك رغبة في أن يراه المنزل — يمكنك الكتابة إلى <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>: سنمحوه قبل موعده ما لم يكن المنزل بحاجة إليه لحماية حقوقه (مثلًا في نزاع بشأن الأجر). وللعثور على سجلات حساب محذوف سنحتاج إلى اسم المنزل وتواريخ العمل: فالسجلات لم تعد تحمل اسمًا.</p>
+<p>إذا كنت في الاتحاد الأوروبي، فلديك بموجب GDPR (اللائحة العامة لحماية البيانات) حقوق الوصول والتصحيح والمحو وتقييد المعالجة ونقل البيانات والاعتراض، ويمكنك الكتابة إلى <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>. ويمكنك تقديم شكوى إلى هيئة حماية البيانات في بلدك (في قبرص: Commissioner for Personal Data Protection، أي مفوّض حماية البيانات الشخصية).</p>
+<h2>الأطفال</h2>
+<p>يجب ألا يقل عمرك عن 16 عامًا لاستخدام التطبيق، بما في ذلك بصفة مساعد. إذا ذُكر طفل في ملاحظات رعاية الأطفال، فإن مَن يدخلها هو شخص بالغ من العائلة، ويُرجى ذكر ما يلزم للرعاية فقط.</p>
+<h2>الأمان</h2>
+<p>يتم الاتصال بالخادم عبر HTTPS. تُحفظ كلمات المرور والرموز على شكل تجزئات، ورمز Apple المميز مشفّر، ومفاتيح تسجيل الدخول على الهاتف محفوظة في تخزين آمن، والنسخ الاحتياطية مشفّرة.</p>
+<h2>التغييرات</h2>
+<p>سنعلن عن التغييرات الجوهرية في التطبيق أو في هذه الصفحة ونحدّث التاريخ في أعلاها. وقبل استخدام البيانات المستلمة من Apple أو Google بطريقة جديدة، سنُعلمك ونطلب موافقتك.</p>
+</main>
+<script>function go(){var h=location.hash,e=h.length>1&&document.getElementById(h.slice(1));if(e&&e.href){if(!e.hasAttribute("aria-current"))location.replace(e.href)}else document.querySelectorAll(".lang a").forEach(function(l){l.href=l.href.split("#")[0]+(e?h:"")})}go();addEventListener("hashchange",go);</script>
+</body>
+</html>

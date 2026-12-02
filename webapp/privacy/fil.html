@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="fil" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../site-icon.png?v=e6ac0f4e">
+<link rel="apple-touch-icon" href="../site-touch-icon.png?v=8f234536">
+<title>Patakaran sa privacy · Helper's Day</title>
+<meta name="description" content="Tinutulungan ng Helper's Day ang namamahala sa bahay at ang kanilang mga helper na ayusin ang iskedyul ng bahay: mga gawain, mga regular na gawain (Mga…">
+<link rel="canonical" href="https://www.helperday.app/app/privacy/fil">
+<link rel="alternate" hreflang="en" href="https://www.helperday.app/app/privacy/en">
+<link rel="alternate" hreflang="es" href="https://www.helperday.app/app/privacy/es">
+<link rel="alternate" hreflang="ar" href="https://www.helperday.app/app/privacy/ar">
+<link rel="alternate" hreflang="id" href="https://www.helperday.app/app/privacy/id">
+<link rel="alternate" hreflang="ru" href="https://www.helperday.app/app/privacy/ru">
+<link rel="alternate" hreflang="fil" href="https://www.helperday.app/app/privacy/fil">
+<link rel="alternate" hreflang="uk" href="https://www.helperday.app/app/privacy/uk">
+<link rel="alternate" hreflang="ne" href="https://www.helperday.app/app/privacy/ne">
+<link rel="alternate" hreflang="si" href="https://www.helperday.app/app/privacy/si">
+<link rel="alternate" hreflang="el" href="https://www.helperday.app/app/privacy/el">
+<link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/privacy">
+<style>
+  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
+  [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
+  html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  main { max-width: 792px; margin: 0 auto; }
+  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
+  header a { color: var(--cream); text-decoration: none; }
+  .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+  .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
+  .lang { max-width: 100%; }
+  .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+  .lang summary::-webkit-details-marker { display: none; }
+  .lang[open] .chev { transform: rotate(180deg); }
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+             display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
+  .lang li { margin: 0; }
+  .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
+  .lang li a[aria-current], .lang li a:hover, .lang li a:target { color: var(--cherry); font-weight: 800; }
+  h1 { margin: 8px 0 6px; font-size: 1.625rem; line-height: 1.25; text-wrap: balance; }
+  .docs { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .docs a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; border-bottom: 3px solid transparent; }
+  .docs a[aria-current] { border-color: var(--gold); }
+  main { padding: 12px 16px 56px; }
+  main a { color: var(--cherry); }
+  .date, .note { color: var(--muted); }
+  h2 { color: var(--cherry); margin: 1.75rem 0 .5rem; font-size: 1.25rem; line-height: 1.35; }
+  ul, ol { padding-inline-start: 1.5rem; }
+  li { margin: .4rem 0; }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+  .faq h2 { margin-top: 1.5rem; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
+  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card li { margin: 0; }
+  .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
+  .most .card a { font-weight: 600; }
+  .toc summary { font-weight: 700; cursor: pointer; list-style: none; }
+  .toc summary::-webkit-details-marker { display: none; }
+  .toc details[open] summary { color: var(--cherry); }
+  .toc details[open] .chev { transform: rotate(180deg); }
+  .toc small { color: var(--muted); font-size: 1em; font-weight: 500; }
+  .toc ul { list-style: none; margin: 0; padding: 0 0 10px; }
+  .toc li a { display: flex; align-items: center; min-height: 44px; padding: 7px 0; line-height: 1.4; text-decoration: none; }
+  .card svg { flex: none; }
+  [dir="rtl"] .next { transform: scaleX(-1); }
+  h3 { margin: 1.5rem 0 .25rem; font-size: 1.125rem; line-height: 1.35; scroll-margin-top: 12px; }
+  main h3 a { color: inherit; text-decoration: none; }
+  h3:target { color: var(--cherry); }
+  .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--cream); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .wide .wrap { max-width: 1060px; }
+  .wide main { max-width: 1092px; }
+  @media (min-width: 900px) {
+    .faq { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 40px; grid-template-areas: "toc intro" "toc most" "toc answers"; grid-template-rows: auto auto 1fr; }
+    .intro { grid-area: intro; } .most { grid-area: most; } .answers { grid-area: answers; } .toc { grid-area: toc; }
+    .toc > div { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding-bottom: 8px; }
+    .toc h2 { margin-top: 1rem; }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11pt; }
+    header { background: none; color: #000; padding: 0; }
+    .lang, .docs, .toc, .most, .up, .mail { display: none; }
+    .faq { display: block; }
+    .contact { background: none; padding: 0; }
+    .contact h2, .contact h3, main .contact a { color: #000; }
+    header a, main a, h2 { color: #000; }
+    h2 { break-after: avoid; }
+    li, p { orphans: 3; widows: 3; }
+  }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="top">
+<a class="home" href="/"><bdi>Helper's Day</bdi></a>
+<details class="lang">
+<summary><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sr">Wika: </span>Filipino<svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul>
+<li><a id="en" href="../privacy/en" hreflang="en"><bdi lang="en" dir="ltr">English</bdi></a></li>
+<li><a id="es" href="../privacy/es" hreflang="es"><bdi lang="es" dir="ltr">Español</bdi></a></li>
+<li><a id="ar" href="../privacy/ar" hreflang="ar"><bdi lang="ar" dir="rtl">العربية</bdi></a></li>
+<li><a id="id" href="../privacy/id" hreflang="id"><bdi lang="id" dir="ltr">Bahasa Indonesia</bdi></a></li>
+<li><a id="ru" href="../privacy/ru" hreflang="ru"><bdi lang="ru" dir="ltr">Русский</bdi></a></li>
+<li><a id="fil" href="../privacy/fil" hreflang="fil" aria-current="true"><bdi lang="fil" dir="ltr">Filipino</bdi><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></a></li>
+<li><a id="uk" href="../privacy/uk" hreflang="uk"><bdi lang="uk" dir="ltr">Українська</bdi></a></li>
+<li><a id="ne" href="../privacy/ne" hreflang="ne"><bdi lang="ne" dir="ltr">नेपाली</bdi></a></li>
+<li><a id="si" href="../privacy/si" hreflang="si"><bdi lang="si" dir="ltr">සිංහල</bdi></a></li>
+<li><a id="el" href="../privacy/el" hreflang="el"><bdi lang="el" dir="ltr">Ελληνικά</bdi></a></li>
+</ul>
+</details>
+</div>
+<h1>Patakaran sa privacy</h1>
+<nav class="docs"><a href="../privacy/fil" aria-current="page">Privacy</a><a href="../terms/fil">Terms</a><a href="../support/fil">Support</a></nav>
+</div></header>
+<main>
+<p class="date">May bisa mula Disyembre 1, 2026</p>
+<p>Tinutulungan ng Helper's Day ang namamahala sa bahay at ang kanilang mga helper na ayusin ang iskedyul ng bahay: mga gawain, mga regular na gawain (Mga routine), pagluluto ayon sa mga recipe, paglilinis, pag-aalaga ng bata at mga listahan ng bibilhin. Ipinaliliwanag ng patakarang ito kung anong data ang natatanggap namin, bakit, at paano ninyo ito nakokontrol.</p>
+<p><strong>Sino ang responsable.</strong> Ang data controller ay ang developer ng Helper's Day, na nakapangalan sa page ng app sa App Store. Para sa anumang tungkol sa inyong data: <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>.</p>
+<h2>Anong data ang natatanggap namin</h2>
+<ol>
+<li><strong>Account:</strong> email, pangalan, wika ng interface at, kung nagtakda kayo, password (nakaimbak lang bilang bcrypt hash; hindi namin nakikita ang mismong password). Kung binago ninyo ang email sa pag-sign in, ang luma at ang bagong address: kailangan ang mga ito para mabawi ninyo ang pagbabagong hindi ninyo ginawa.
+</li>
+<li><strong>Pag-sign in gamit ang Apple o Google</strong> (kung pinili ninyo ito): tingnan ang “Pag-sign in gamit ang Apple, Google at code”.
+</li>
+<li><strong>Bahay at team:</strong> pangalan ng bahay, time zone at unang araw ng linggo, sino ang kasama rito at ang kanilang papel (pangunahing admin, admin, miyembro o helper), ang pangalang ibinigay sa inyo ng isang admin, mga imbitasyon (pangalan at email kung inilagay).
+</li>
+<li><strong>Ang inilalagay ninyo:</strong> mga gawain, oras ng mga ito, mga komento at marka ng pagtatapos, mga regular na gawain at ang checklist ng mga ito, mga recipe at uri ng ulam (may mga link sa larawan, video at pinagmulan kung idinagdag ninyo), mga komento sa recipe, iskedyul at tala sa pag-aalaga ng bata, mga listahan ng bibilhin, mga kategorya ng gawain, mga araw na may pasok, mga day off, mga bakasyon ng mga helper at bansa ng mga holiday, ang petsa kung kailan sila nagsimula, kung bayad ang day off, mga tala sa mga araw, ang kasaysayan ng mga araw at ang talaan ng mga pagbabago nito. Huwag po sanang magsulat tungkol sa kalusugan sa mga tala sa mga araw: hindi ito kailangan ng app.
+</li>
+<li><strong>Mga notification</strong> (kung pinayagan ninyo): sa telepono, ang push token ng device, uri at pangalan ng device; sa browser, ang address ng subscription na ibinibigay ng serbisyo ng browser at ang mga key ng subscription na iyon (hindi namin iniimbak ang pangalan ng browser). Pati ang inyong time zone, wika, bersiyon ng app, kailan huling binuksan ang app at ang inyong mga setting ng notification. Sa browser, magsisimula lang ang mga notification pagkatapos ninyong i-tap ang I-on at hingin ng browser ang inyong pahintulot; para ihinto ang mga ito, gamitin ang mga setting ng site sa inyong browser o mag-log out. Maaaring may mga pangalan ng tao sa team, pamagat at oras ng gawain, at mga item sa listahan ng bibilhin ang teksto ng notification.
+</li>
+<li><strong>Teknikal na data:</strong> mga log ng server (oras ng kahilingan, path, IP address) para patakbuhin at protektahan ang serbisyo.
+</li>
+<li><strong>Mga ulat ng pag-crash:</strong> kung mag-crash ang isang screen, ipinapadala ng app sa server namin ang teksto ng error, ang lugar nito sa code, ang pangalan ng screen, ang platform at ang bersiyon ng app. Hindi kami nagdaragdag sa ulat ng pangalan, email o nilalaman ng inyong mga gawain.
+</li>
+<li><strong>Mga email sa support:</strong> ang inyong address at ang teksto ng inyong mensahe.
+</li></ol>
+<p>Sa inyong device, iniimbak ng app ang mga key sa pag-sign in (sa telepono, sa secure storage ng system; sa web na bersiyon, sa storage ng browser), ang naka-cache na kopya ng inyong data at mga panloob na marka (halimbawa, kung aling mga hint ang isinara ninyo at kung naka-on ang mga notification). Walang cookie para sa advertising.</p>
+<p><strong>Hindi</strong> kami nangongolekta ng lokasyon, mga contact, mga larawan mula sa inyong device, data ng pagbabayad o data ng kalusugan. Walang ads, analytics o tracking. Hindi namin ibinebenta ang inyong data, hindi namin ito ibinabahagi para sa advertising at hindi kami nagsasanay ng mga modelo ng artificial intelligence gamit ito.</p>
+<h2>Pag-sign in gamit ang Apple, Google at code</h2>
+<p>Kung mag-sign in kayo gamit ang Apple o Google, natatanggap namin mula sa kanila ang identifier ng inyong account sa serbisyong iyon, ang inyong email (maaaring magbigay ang Apple ng pribadong relay address) at ang inyong pangalan, kung ibinabahagi ninyo ito. Wala na kaming iba pang iniimbak (halimbawa, walang larawan sa profile): wala kaming access sa inyong mail, mga contact, mga file o ibang data ng Apple o Google, at hindi namin kailanman nakikita ang inyong password doon.</p>
+<p>Ginagamit namin ito para makilala kayo kapag nag-sign in kayo, gumawa ng inyong account, ipakita ang inyong pangalan sa team ng inyong bahay, magpadala ng mga email ng serbisyo at protektahan ang pag-sign in. Hindi namin ito ginagamit para sa ads, hindi namin ibinebenta at hindi namin ibinabahagi sa sinuman maliban sa mga provider na nakalista sa ibaba.</p>
+<ul>
+<li><strong>Hide My Email.</strong> Kung pipiliin ninyo ito, relay address lang ang alam namin; ipinapasa ng Apple sa inyo ang aming mga email. Hindi namin nalalaman ang tunay ninyong address at hindi namin ito hinihingi.
+</li>
+<li><strong>Mga token.</strong> Hindi iniimbak sa aming server ang mga token ng Google. Nakaimbak nang naka-encrypt ang token ng Apple at ginagamit lang para bawiin ang access.
+</li>
+<li><strong>Idiskonekta</strong> ang Apple o Google sa app: Profile → Mga paraan ng pag-sign in. Para alisin ang app sa panig ng serbisyo, gamitin ang inyong mga setting sa Apple (Sign in with Apple) o sa Google (myaccount.google.com/connections).
+</li>
+<li><strong>Kapag binura ninyo ang inyong account</strong>, binubura ang mga identifier at ang token at binabawi ang access sa Apple: ipinapadala agad ang kahilingan sa Apple; kung mabigo, inuulit namin ito nang humigit-kumulang isang araw at kalahati, pagkatapos ay binubura ang token (kung hindi talaga naipadala ang kahilingan, sa loob ng isang buwan). Sa telepono, binabawi ng app ang access sa Google kung nag-sign in kayo gamit ang Google mula nang huli itong sinimulan; sa ibang kaso, alisin ito sa inyong mga setting sa Google.
+</li>
+<li><strong>Code sa email.</strong> Ipinapadala ang code sa inyong email at may bisa sa loob ng 10 minuto. Iniimbak lang namin ito bilang hash.
+</li></ul>
+<p>Sumusunod ang paggamit namin ng data na natanggap mula sa Google sa Google API Services User Data Policy.</p>
+<h2>Bakit</h2>
+<p>Para lamang ibigay ang app: pag-sign in, iisang bahay para sa buong team, mga iskedyul at gawain, mga paalala, pagtutugma ng mga araw na pinasukan, pagsagot sa inyong mga email. Legal na batayan: pagtupad sa kontrata namin sa inyo (ang Mga tuntunin ng paggamit) at mga lehitimong interes: ang sa amin, ang panatilihing ligtas ang serbisyo; ang sa bahay at sa helper, na parehong makapagtugma ng mga araw na pinasukan. Hindi nagtatala ang app ng mga halaga, rate o oras ng pagdating: ipinapakita ng kasaysayan ang mga napagkasunduang araw sa iskedyul.</p>
+<p>Ang namamahala sa bahay ang nagpapasya kung anong impormasyon tungkol sa mga helper at miyembro ng pamilya ang ilalagay, at siya ang responsable sa pagtiyak na may karapatan siyang gawin iyon at sa anumang file na ida-download niya. Iniimbak namin ang impormasyong ito para gumana ang app para sa bahay.</p>
+<h2>Sino ang nakakakita ng inyong data</h2>
+<ul>
+<li><strong>Mga tao sa inyong bahay.</strong> Nakikita ng pangunahing admin, ng mga admin at ng mga taong may papel na Miyembro ang mga gawain, mga marka ng pagtatapos at ang mga pangalan ng kanilang mga helper. Ang pangunahing admin at ang mga admin lang ang nakakakita ng email at mga setting ng day off ng mga helper. Nakikita ng mga helper ang kanilang mga gawain, mga recipe, mga listahan ng bibilhin at ang sarili nilang kasaysayan ng mga araw (nang walang mga talang ginawa ng isang admin para sa sarili niya). Ang mga admin lang ng bahay ang nakakakita ng kasaysayan ng mga araw ng ibang tao at ng talaan ng mga pagbabago; nakikita ng mga may papel na Miyembro sa hanay ng mga araw kung sinong kasalukuyang helper ang may pasok at kung bakit sila walang pasok.
+</li>
+<li><strong>Mga provider na kailangan namin para mapatakbo ang app:</strong> hosting ng server at database (Railway); paghahatid ng push notification sa telepono (Expo, Apple, Google — token ng device at teksto ng notification); paghahatid ng notification sa mga browser (ang serbisyo ng inyong browser: Google, Mozilla, Apple o Microsoft — address ng subscription, oras at laki ng mensahe; naka-encrypt ang teksto at hindi nila ito mababasa); pagpapadala ng email (Resend — address at teksto ng mga email ng serbisyo); mail ng support (ipinapasa ito ng Cloudflare, iniingatan ito ng Google sa isang Gmail mailbox); naka-encrypt na backup ng database (GitHub). Maaaring ipasa ang mga ulat ng pag-crash sa isang serbisyong nagtatala ng error (Sentry). Ang pag-sign in gamit ang Apple at Google ay bineberipika mismo ng Apple at Google. Pinoproseso ng mga provider ang data para lang mapatakbo ang serbisyo. Ginagawa ito ng ilan sa kanila sa labas ng European Union, kasama na sa Estados Unidos.
+</li>
+<li><strong>Mga serbisyong ikinokonekta o binubuksan ninyo mismo.</strong> Kung magkonekta ang isang admin ng bahay ng isang AI app (halimbawa, ang Claude ng Anthropic), natatanggap ng kompanyang iyon ang mga recipe at uri ng ulam ng bahay, at binabago ng app ang mga iyon ayon sa inyong hiling. Hindi kami nagpapadala ng mga pangalan o email ng team; hindi nakikita ng app ang mga gawain o listahan. Kung nagpapahintulot ang app na magkonekta ng iba pang serbisyo ng AI, ganoon din ang naaangkop sa mga iyon; sinasabi ng screen ng pahintulot kung ano ang matatanggap ng serbisyo. Puwedeng idiskonekta anumang oras sa Settings → Mga koneksiyon. Ang pag-tap sa Isalin ay maaaring magbukas ng Google Translate na may teksto ng gawain o recipe. Naaangkop na mula roon ang mga tuntunin ng mga serbisyong iyon.
+</li>
+<li>Mga awtoridad, tanging kung iniaatas ng batas.
+</li></ul>
+<h2>Gaano katagal pinananatili ang data</h2>
+<ul>
+<li><strong>Ang inyong account at lahat ng nasa bahay</strong> — hangga't umiiral ang account at ang bahay. Nananatili sa bahay ang mga nakaraang araw, natapos na gawain at saradong listahan hangga't umiiral ito; sa app, makakabalik kayo nang tatlong buwan; ang mga araw na may pasok ng mga helper ay nasa kasaysayan ng mga araw mula pa sa simula.
+</li>
+<li><strong>Kung umalis kayo sa team o inalis kayo rito,</strong> mananatili ang rekord na naging bahagi kayo ng bahay, para maibalik kayo ng bagong link sa inyong mga setting. Binubura ito kasama ng inyong account o ng bahay.
+</li>
+<li><strong>Kasaysayan ng mga araw ng helper.</strong> Ang mga araw na may pasok, mga day off, mga bakasyon at mga pagbabago sa mga ito, kasama kung sino ang gumawa ng bawat pagbabago at kailan, ay pinananatili hangga't umiiral ang bahay, pati pagkatapos umalis ng helper sa team: kailangan ang mga ito para maitugma ang mga araw na pinasukan. Kung buburahin ng helper ang kanyang account, mananatili sa bahay ang mga rekord ng mga araw nang <strong>30 araw pa nang walang pangalan</strong>, walang mga tala sa mga araw at walang talaan ng mga pagbabago, para matapos ng bahay ang pagkukuwenta, at pagkatapos ay binubura ang mga ito. Kung binura ang bahay, agad na binubura kasama nito ang kasaysayan nito. Ang na-download na file ay mananatili sa nag-download nito.
+</li>
+<li><strong>Mga imbitasyon:</strong> binubura ang pangalan at email sa sandaling tanggapin ang imbitasyon; ang hindi nagamit ay binubura nang hindi lalampas sa 31 araw pagkatapos nitong mag-expire (may bisa ang mga link sa loob ng 7 araw).
+</li>
+<li><strong>Mga notification:</strong> binubura ang teksto kapag naipadala o nakansela ang notification; binubura ang rekord nito pagkalipas ng 30 araw.
+</li>
+<li><strong>Hindi natapos na pag-sign in gamit ang Apple, Google o code</strong> (email, pangalan) — humigit-kumulang isang araw. Email address na hiningan ng code — humigit-kumulang dalawang araw, para limitahan ang mga email.
+</li>
+<li><strong>Subscription ng browser sa notification</strong> — hanggang mag-log out kayo, palitan o i-reset ang inyong password, palitan ang inyong email, burahin ang inyong account, o iulat ng serbisyo ng browser na natapos na ang subscription. <strong>Token ng telepono</strong> — hanggang mag-log out kayo o burahin ang inyong account.
+</li>
+<li><strong>Mga backup ng database</strong> — hindi lalampas sa 30 araw. Para lang ang mga ito sakaling magkaproblema ang system.
+</li>
+<li><strong>Mga log ng server</strong> — hindi lalampas sa 30 araw.
+</li>
+<li><strong>Mga email sa support</strong> — hangga't kailangan para makasagot; binubura namin kapag hiniling ninyo.
+</li></ul>
+<h2>Pagbura ng inyong account</h2>
+<p>Burahin ang inyong account sa app: <strong>Settings → Burahin ang account</strong> (mga helper: i-tap ang inyong pangalan sa screen na Ngayon → Burahin ang account). Hihilingin ng app na kumpirmahin ninyong kayo ito — password, Apple, Google o code sa email — at magtatanong ito nang isang beses pa.</p>
+<ul>
+<li>Ang inyong account, pangalan, email, mga paraan ng pag-sign in, mga koneksiyon, mga token ng device, mga subscription sa notification ng browser at mga setting ay binubura <strong>agad at permanente</strong>. Puwede muna ninyong i-download ang inyong kasaysayan ng mga araw.
+</li>
+<li>Kung kayo ang pangunahing admin, ipapasa ninyo ang bahay sa ibang admin o buburahin ito nang buo — kasama ang lahat ng gawain, recipe, listahan, imbitasyon at team. Mananatili ang account ng ibang tao, pero mawawalan sila ng access sa nabura nang bahay.
+</li>
+<li>Ang mga inilagay ninyo sa bahay ng iba (mga gawain, recipe, listahan) ay mananatili sa bahay na iyon <strong>nang wala ang inyong pangalan</strong>. Kung kayo mismo ang nagsulat ng pangalan o iba pang detalye sa gawain o tala, hilingin sa bahay na alisin ang mga ito o sumulat sa amin.
+</li>
+<li>Kung inimbitahan kayo ng ibang bahay sa email na ito at hindi pa kayo sumasali, kinakansela agad ang imbitasyon kung kumpirmado na ang email; kung hindi pa, kapag nag-expire ito.
+</li>
+<li>Ang notification na nasa pila na ay maaari pang makarating sa ibang tao sa bahay; binubura ang teksto nito pagkatapos itong maipadala.
+</li>
+<li>Isang fingerprint ng inyong email, na hindi na maibabalik sa orihinal, ay pinananatili nang humigit-kumulang dalawang araw, para lang hindi magamit ang pagbura ng account para malusutan ang limitasyon sa email.
+</li>
+<li>Nananatili sa mga backup ang data hanggang mabura ang mga backup na iyon, hindi lalampas sa 30 araw. Wala kaming archive ng mga nabura nang account, maliban sa mga rekord ng mga araw na may pasok ng helper, na mananatili sa bahay nang 30 araw nang walang pangalan (tingnan ang seksiyong Gaano katagal pinananatili ang data).
+</li></ul>
+<p>Kung hindi ninyo ito mabura sa app, sumulat sa <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> mula sa address ng inyong account — sumasagot kami sa loob ng 30 araw.</p>
+<h2>Ang inyong mga karapatan</h2>
+<p>Puwede ninyong tingnan at baguhin ang inyong data sa app at i-download ang inyong kasaysayan ng mga araw bilang CSV file.</p>
+<p><strong>Kung mali ang isang araw sa kasaysayan,</strong> hilingin sa admin ng bahay na itama ito o sumulat sa amin. <strong>Kung tutol kayo na panatilihin ang kasaysayan</strong> — umalis kayo sa team o binura ang inyong account at ayaw ninyong makita ito ng bahay — sumulat sa <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>: buburahin namin ito nang mas maaga maliban kung kailangan ito ng bahay para protektahan ang mga karapatan nito (halimbawa, sa pagtatalo tungkol sa bayad). Para mahanap ang mga rekord ng isang nabura nang account, kakailanganin namin ang pangalan ng bahay at ang mga petsang pinasukan: wala nang pangalan ang mga ito.</p>
+<p>Kung nasa European Union kayo, may mga karapatan kayo sa ilalim ng GDPR: pag-access, pagtatama, pagbura, paglilimita sa pagproseso, paglilipat ng data at pagtutol — sumulat sa <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>. Puwede kayong magreklamo sa awtoridad sa proteksiyon ng data sa inyong lugar (sa Cyprus, ang Commissioner for Personal Data Protection).</p>
+<h2>Mga bata</h2>
+<p>Dapat ay hindi bababa sa 16 na taong gulang kayo para magamit ang app, kabilang ang bilang helper. Kung may batang nabanggit sa mga tala ng pag-aalaga, isang nasa hustong gulang na miyembro ng pamilya ang naglalagay ng mga iyon — isama lang po sana ang kailangan para sa pag-aalaga.</p>
+<h2>Seguridad</h2>
+<p>HTTPS ang gamit sa komunikasyon sa server. Nakaimbak bilang hash ang mga password at code, naka-encrypt ang token ng Apple, nasa secure storage ang mga key sa pag-sign in sa telepono, at naka-encrypt ang mga backup.</p>
+<h2>Mga pagbabago</h2>
+<p>Ipaaalam namin ang mahahalagang pagbabago sa app o sa page na ito at ia-update ang petsa sa itaas. Ipaaalam namin sa inyo at hihingin ang inyong pahintulot bago gamitin sa bagong paraan ang data na natanggap mula sa Apple o Google.</p>
+</main>
+<script>function go(){var h=location.hash,e=h.length>1&&document.getElementById(h.slice(1));if(e&&e.href){if(!e.hasAttribute("aria-current"))location.replace(e.href)}else document.querySelectorAll(".lang a").forEach(function(l){l.href=l.href.split("#")[0]+(e?h:"")})}go();addEventListener("hashchange",go);</script>
+</body>
+</html>

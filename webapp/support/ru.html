@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="ru" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../site-icon.png?v=e6ac0f4e">
+<link rel="apple-touch-icon" href="../site-touch-icon.png?v=8f234536">
+<title>Поддержка · Helper's Day</title>
+<meta name="description" content="Здесь ответы на частые вопросы о Helper's Day. Не нашли свой? Напишите на support@helperday.app, ответим в течение 2 рабочих дней.">
+<link rel="canonical" href="https://www.helperday.app/app/support/ru">
+<link rel="alternate" hreflang="en" href="https://www.helperday.app/app/support/en">
+<link rel="alternate" hreflang="es" href="https://www.helperday.app/app/support/es">
+<link rel="alternate" hreflang="ar" href="https://www.helperday.app/app/support/ar">
+<link rel="alternate" hreflang="id" href="https://www.helperday.app/app/support/id">
+<link rel="alternate" hreflang="ru" href="https://www.helperday.app/app/support/ru">
+<link rel="alternate" hreflang="fil" href="https://www.helperday.app/app/support/fil">
+<link rel="alternate" hreflang="uk" href="https://www.helperday.app/app/support/uk">
+<link rel="alternate" hreflang="ne" href="https://www.helperday.app/app/support/ne">
+<link rel="alternate" hreflang="si" href="https://www.helperday.app/app/support/si">
+<link rel="alternate" hreflang="el" href="https://www.helperday.app/app/support/el">
+<link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/support">
+<style>
+  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
+  [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
+  html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  main { max-width: 792px; margin: 0 auto; }
+  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
+  header a { color: var(--cream); text-decoration: none; }
+  .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+  .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
+  .lang { max-width: 100%; }
+  .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+  .lang summary::-webkit-details-marker { display: none; }
+  .lang[open] .chev { transform: rotate(180deg); }
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+             display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
+  .lang li { margin: 0; }
+  .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
+  .lang li a[aria-current], .lang li a:hover, .lang li a:target { color: var(--cherry); font-weight: 800; }
+  h1 { margin: 8px 0 6px; font-size: 1.625rem; line-height: 1.25; text-wrap: balance; }
+  .docs { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .docs a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; border-bottom: 3px solid transparent; }
+  .docs a[aria-current] { border-color: var(--gold); }
+  main { padding: 12px 16px 56px; }
+  main a { color: var(--cherry); }
+  .date, .note { color: var(--muted); }
+  h2 { color: var(--cherry); margin: 1.75rem 0 .5rem; font-size: 1.25rem; line-height: 1.35; }
+  ul, ol { padding-inline-start: 1.5rem; }
+  li { margin: .4rem 0; }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+  .faq h2 { margin-top: 1.5rem; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
+  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card li { margin: 0; }
+  .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
+  .most .card a { font-weight: 600; }
+  .toc summary { font-weight: 700; cursor: pointer; list-style: none; }
+  .toc summary::-webkit-details-marker { display: none; }
+  .toc details[open] summary { color: var(--cherry); }
+  .toc details[open] .chev { transform: rotate(180deg); }
+  .toc small { color: var(--muted); font-size: 1em; font-weight: 500; }
+  .toc ul { list-style: none; margin: 0; padding: 0 0 10px; }
+  .toc li a { display: flex; align-items: center; min-height: 44px; padding: 7px 0; line-height: 1.4; text-decoration: none; }
+  .card svg { flex: none; }
+  [dir="rtl"] .next { transform: scaleX(-1); }
+  h3 { margin: 1.5rem 0 .25rem; font-size: 1.125rem; line-height: 1.35; scroll-margin-top: 12px; }
+  main h3 a { color: inherit; text-decoration: none; }
+  h3:target { color: var(--cherry); }
+  .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--cream); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .wide .wrap { max-width: 1060px; }
+  .wide main { max-width: 1092px; }
+  @media (min-width: 900px) {
+    .faq { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 40px; grid-template-areas: "toc intro" "toc most" "toc answers"; grid-template-rows: auto auto 1fr; }
+    .intro { grid-area: intro; } .most { grid-area: most; } .answers { grid-area: answers; } .toc { grid-area: toc; }
+    .toc > div { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding-bottom: 8px; }
+    .toc h2 { margin-top: 1rem; }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11pt; }
+    header { background: none; color: #000; padding: 0; }
+    .lang, .docs, .toc, .most, .up, .mail { display: none; }
+    .faq { display: block; }
+    .contact { background: none; padding: 0; }
+    .contact h2, .contact h3, main .contact a { color: #000; }
+    header a, main a, h2 { color: #000; }
+    h2 { break-after: avoid; }
+    li, p { orphans: 3; widows: 3; }
+  }
+</style>
+</head>
+<body class="wide">
+<header><div class="wrap">
+<div class="top">
+<a class="home" href="/ru/"><bdi>Helper's Day</bdi></a>
+<details class="lang">
+<summary><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sr">Язык: </span>Русский<svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul>
+<li><a id="en" href="../support/en" hreflang="en"><bdi lang="en" dir="ltr">English</bdi></a></li>
+<li><a id="es" href="../support/es" hreflang="es"><bdi lang="es" dir="ltr">Español</bdi></a></li>
+<li><a id="ar" href="../support/ar" hreflang="ar"><bdi lang="ar" dir="rtl">العربية</bdi></a></li>
+<li><a id="id" href="../support/id" hreflang="id"><bdi lang="id" dir="ltr">Bahasa Indonesia</bdi></a></li>
+<li><a id="ru" href="../support/ru" hreflang="ru" aria-current="true"><bdi lang="ru" dir="ltr">Русский</bdi><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></a></li>
+<li><a id="fil" href="../support/fil" hreflang="fil"><bdi lang="fil" dir="ltr">Filipino</bdi></a></li>
+<li><a id="uk" href="../support/uk" hreflang="uk"><bdi lang="uk" dir="ltr">Українська</bdi></a></li>
+<li><a id="ne" href="../support/ne" hreflang="ne"><bdi lang="ne" dir="ltr">नेपाली</bdi></a></li>
+<li><a id="si" href="../support/si" hreflang="si"><bdi lang="si" dir="ltr">සිංහල</bdi></a></li>
+<li><a id="el" href="../support/el" hreflang="el"><bdi lang="el" dir="ltr">Ελληνικά</bdi></a></li>
+</ul>
+</details>
+</div>
+<h1>Поддержка</h1>
+<nav class="docs"><a href="../privacy/ru">Конфиденциальность</a><a href="../terms/ru">Условия</a><a href="../support/ru" aria-current="page">Поддержка</a></nav>
+</div></header>
+<main>
+<div class="faq">
+<div class="intro"><p>Здесь ответы на частые вопросы о Helper's Day. Не нашли свой? Напишите на <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>, ответим в течение 2 рабочих дней.</p></div>
+<section class="most"><h2>Частые вопросы</h2>
+<ul class="card">
+<li><a href="#invite"><span>Как пригласить помощника?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#link-broken"><span>Ссылка-приглашение не открывается</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#no-task"><span>Почему помощник не видит задачу?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#routine-missing"><span>Повторяющаяся задача не появилась</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#no-push"><span>Не приходят уведомления</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#forgot"><span>Забыли пароль или не приходит код?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#android"><span>У помощника Android. Как пользоваться?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#delete-account"><span>Как удалить аккаунт?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+</ul></section>
+<nav class="toc" id="all" aria-label="Все вопросы"><div><h2>Все вопросы</h2>
+<div class="card">
+<details><summary><span>О приложении <small>8</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#what">Что такое Helper's Day и кому он нужен?</a></li><li><a href="#price">Сколько это стоит? Будет ли подписка?</a></li><li><a href="#android">У помощника Android. Как пользоваться?</a></li><li><a href="#devices">Можно ли на компьютере и на iPad?</a></li><li><a href="#alone">Можно ли пользоваться без помощника?</a></li><li><a href="#languages">На каких языках есть приложение?</a></li><li><a href="#age">С какого возраста можно? Можно ли добавить ребёнка?</a></li><li><a href="#not-control">Это слежка за помощником? Есть ли геолокация?</a></li></ul></details>
+<details><summary><span>Начало <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#start">Дом создан. С чего начать?</a></li><li><a href="#helper-no-home">Я помощник. Где зарегистрироваться?</a></li><li><a href="#wrong-home">Случайно создан новый дом, а нужен чужой</a></li><li><a href="#where-things">Не вижу настроек</a></li><li><a href="#change-language">Как поменять язык приложения?</a></li><li><a href="#two-homes">Я работаю в двух домах. Нужны ли два аккаунта?</a></li></ul></details>
+<details><summary><span>Команда <small>11</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#invite">Как пригласить помощника?</a></li><li><a href="#link-broken">Ссылка-приглашение не открывается</a></li><li><a href="#email-taken">Пишет, что эта почта уже зарегистрирована</a></li><li><a href="#roles">Чем отличаются роли?</a></li><li><a href="#change-role">Как поменять роль?</a></li><li><a href="#main-admin">Как передать дом другому админу?</a></li><li><a href="#rename">Как поменять имя человека в команде?</a></li><li><a href="#remove-person">Помощник больше не работает. Как убрать его из команды?</a></li><li><a href="#leave">Как покинуть команду?</a></li><li><a href="#no-home">Пишет, что я не состою ни в одном доме</a></li><li><a href="#member-limits">Почему участник не может пригласить человека или изменить распорядок?</a></li></ul></details>
+<details><summary><span>Задачи <small>10</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#add-task">Как поставить задачу помощнику?</a></li><li><a href="#no-task">Почему помощник не видит задачу?</a></li><li><a href="#any-helper">Что значит задача для любого помощника?</a></li><li><a href="#done">Как отметить сделанное? А если нажали случайно?</a></li><li><a href="#see-done">Как увидеть, что помощник сделал?</a></li><li><a href="#helper-tasks">Может ли помощник добавить задачу?</a></li><li><a href="#edit-delete">Как изменить, перенести или убрать задачу?</a></li><li><a href="#important">Что значит ★ и почему нельзя добавить важную задачу?</a></li><li><a href="#translate-task">Задача написана на чужом языке. Как перевести?</a></li><li><a href="#past-days">Где прошлые дни? Почему лента кончается?</a></li></ul></details>
+<details><summary><span>Распорядок <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#routine-add">Как сделать, чтобы задача повторялась?</a></li><li><a href="#routine-missing">Повторяющаяся задача не появилась</a></li><li><a href="#routine-change">Распорядок изменён. Что будет с планом на ближайшие дни?</a></li><li><a href="#checklist">Как расписать уборку по пунктам?</a></li><li><a href="#pause-routine">Как остановить задачу на время?</a></li><li><a href="#categories">Как завести свою категорию?</a></li></ul></details>
+<details><summary><span>Еда <small>8</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#menu-how">Как составляется меню на день?</a></li><li><a href="#menu-empty">Почему в меню нет блюда?</a></li><li><a href="#replace-dish">Не хочу это блюдо сегодня. Как заменить?</a></li><li><a href="#servings">Будут гости или нас меньше. Как изменить порции?</a></li><li><a href="#twice">Как приготовить сразу на два раза?</a></li><li><a href="#recipe-add">Как добавить много рецептов сразу?</a></li><li><a href="#recipe-amounts">Почему в рецепте не те количества?</a></li><li><a href="#recipe-edit-helper">Может ли помощник править рецепт?</a></li></ul></details>
+<details><summary><span>Покупки <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#shop-how">Как работает список покупок?</a></li><li><a href="#shop-menu-empty">Из меню ничего не добавляется в покупки</a></li><li><a href="#shop-changed">Список поменялся, пока я в магазине</a></li><li><a href="#shop-two">Мы вдвоём в магазине. Не купим ли одно дважды?</a></li><li><a href="#shop-offline">В магазине нет связи</a></li></ul></details>
+<details><summary><span>Выходные <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#dayoff-set">Как отметить выходной, отпуск или отгул помощника?</a></li><li><a href="#dayoff-tasks">У помощника выходной. Что будет с его задачами?</a></li><li><a href="#work-dayoff">Помощник выйдет в выходной или праздник</a></li><li><a href="#holidays">Как выбрать страну праздников?</a></li><li><a href="#history">Где история рабочих дней и как её скачать?</a></li><li><a href="#history-wrong">В истории неверный день</a></li></ul></details>
+<details><summary><span>Уведомления <small>4</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#no-push">Не приходят уведомления</a></li><li><a href="#push-browser">Будут ли уведомления в браузере и на Android?</a></li><li><a href="#push-settings">Какие бывают уведомления и как выключить лишние?</a></li><li><a href="#push-why-late">Почему уведомления пришли позже или все вместе?</a></li></ul></details>
+<details><summary><span>Вход <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#forgot">Забыли пароль или не приходит код?</a></li><li><a href="#apple-android">Вход через Apple или Google на iPhone. Как войти на Android или компьютере?</a></li><li><a href="#ways">Как подключить или отключить Apple, Google, пароль?</a></li><li><a href="#change-email">Как сменить почту?</a></li><li><a href="#not-me">Пришло письмо о смене почты, но я её не меняю</a></li></ul></details>
+<details><summary><span>Данные и удаление <small>2</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#who-sees">Кто видит мои данные?</a></li><li><a href="#delete-account">Как удалить аккаунт?</a></li></ul></details>
+<details><summary><span>ИИ-приложения <small>1</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#ai">Как подключить Claude или ChatGPT и что он увидит?</a></li></ul></details>
+<details><summary><span>Не работает <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#try-first">Что-то не работает. Что сделать сначала?</a></li><li><a href="#not-saved">Пишет, что я не в сети или что сохранить не удалось</a></li><li><a href="#signed-out">Почему нужно войти заново?</a></li><li><a href="#update">Пишет, что версия устарела</a></li><li><a href="#all-gone">Всё пропало: дом пустой, задач нет</a></li></ul></details>
+<details><summary><span>Написать нам <small>1</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#contact">Не нашли ответ? Как с нами связаться?</a></li></ul></details>
+</div></div></nav>
+<div class="answers">
+<section><h2 id="about">О приложении</h2>
+<h3 id="what"><a href="#what">Что такое Helper's Day и кому он нужен?</a></h3>
+<p>Helper's Day составляет план домашних дел на день. Он для тех, кто ведёт дом, и для их помощников: няни, водителя, бабушки.</p>
+<p>Например, в плане видно, что сегодня на ужин и кто убирает кухню. Админ ставит задачи. Помощник видит свои задачи и отмечает, что сделано.</p>
+<h3 id="price"><a href="#price">Сколько это стоит? Будет ли подписка?</a></h3>
+<p>Сейчас приложение бесплатное. Рекламы, подписки и покупок внутри нет. Если условия изменятся, сообщим в приложении или на странице <a href="../terms/ru">условий</a>.</p>
+<h3 id="android"><a href="#android">У помощника Android. Как пользоваться?</a></h3>
+<p>Откройте Helper's Day в браузере. Приложения в Google Play пока нет.</p>
+<ol>
+<li>Откройте приглашение или адрес <bdi><a href="https://www.helperday.app/app">www.helperday.app/app</a></bdi> в Chrome.</li>
+<li>Войдите по паролю или по коду из письма. Кнопок Apple и Google в браузере пока нет.</li>
+<li>Чтобы открывать с экрана телефона, нажмите на своё имя, потом на карточку с именем → <strong>Добавить на экран телефона</strong>. Если этой строки нет, поищите такой же пункт в меню Chrome.</li>
+</ol>
+<p>Откройте <strong>Уведомления</strong> (там же, после нажатия на своё имя). Если есть кнопка <strong>Включить уведомления</strong>, нажмите её: уведомления будут приходить в браузер. Если кнопки нет, смотрите план в приложении.</p>
+<h3 id="devices"><a href="#devices">Можно ли на компьютере и на iPad?</a></h3>
+<p>Да. Откройте в браузере <bdi><a href="https://www.helperday.app/app">www.helperday.app/app</a></bdi> и войдите в тот же аккаунт. Приложение на iPad тоже откроется, но в размере iPhone. В браузере нужен пароль или код из письма: кнопок Apple и Google там пока нет.</p>
+<h3 id="alone"><a href="#alone">Можно ли пользоваться без помощника?</a></h3>
+<p>Да. Пока помощника нет, повторяющиеся задачи из <strong>Распорядок</strong> будут на том, кто их добавил: в <strong>Кто делает</strong> стоит <strong>Беру на себя</strong>. Мужа, жену или другого взрослого пригласите админом или участником, и вы вместе увидите план. Админ сможет добавить и свои повторяющиеся задачи.</p>
+<p>Пока есть ограничения. Задачу на один раз нельзя поставить на себя, админа или участника. Если помощника нет, такую задачу некому отметить. План на день, напоминания и итог дня без помощника тоже не приходят.</p>
+<p>Если нужны задачи на один раз для близкого человека, пригласите его с ролью <strong>Помощник</strong>. Тогда новые повторяющиеся задачи тоже ставятся только на помощников. Те, что уже на вас, останутся на вас.</p>
+<h3 id="languages"><a href="#languages">На каких языках есть приложение?</a></h3>
+<p>На 10 языках: русский, английский, испанский, филиппинский, индонезийский, греческий, украинский, непальский, сингальский и арабский.</p>
+<p>У каждого в команде свой язык: вы читаете по-русски, помощник по-непальски. Тексты, которые пишут люди, остаются на их языке. <a href="#translate-task">Как перевести задачу</a></p>
+<h3 id="age"><a href="#age">С какого возраста можно? Можно ли добавить ребёнка?</a></h3>
+<p>Аккаунт можно завести с 16 лет. Подростка от 16 лет пригласите с ролью <strong>Помощник</strong>. Для ребёнка младше аккаунт не нужен: добавьте в <strong>Распорядок</strong> задачу взрослому и назовите её понятно, например «Петя выносит мусор». Отметит её взрослый.</p>
+<h3 id="not-control"><a href="#not-control">Это слежка за помощником? Есть ли геолокация?</a></h3>
+<p>Нет. Приложение не знает, где человек, и не отмечает, когда он пришёл и ушёл. Камеры и доступа к контактам в нём нет.</p>
+<p>Админ и участник видят план, отметки о сделанном и рабочие дни по договорённости. Помощник видит свои задачи и свои рабочие дни. О каждой обычной задаче уведомление им не приходит.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Ко всем вопросам</a></p></section>
+<section><h2 id="getting-started">Начало</h2>
+<h3 id="start"><a href="#start">Дом создан. С чего начать?</a></h3>
+<p>Начните с двух или трёх дел. Остальное добавите позже.</p>
+<ol>
+<li>Откройте <strong>Настройки</strong> → <strong>Команда дома</strong> и пригласите помощника. Выбрать его в задачах можно, когда он примет приглашение.</li>
+<li>Откройте <strong>Настройки</strong> → <strong>Рецепты</strong> и добавьте несколько рецептов. У каждого выберите <strong>Тип блюда</strong>.</li>
+<li>Откройте <strong>Настройки</strong> → <strong>Распорядок</strong> и добавьте дела, которые повторяются. Например, обед каждый день и уборку по вторникам.</li>
+<li>На вкладке <strong>Дом</strong> нажмите + и поставьте первую задачу помощнику.</li>
+</ol>
+<p>Добавили повторяющиеся задачи раньше, чем пришёл помощник? Они на вас. Откройте их в <strong>Распорядок</strong> и поменяйте, кто делает.</p>
+<h3 id="helper-no-home"><a href="#helper-no-home">Я помощник. Где зарегистрироваться?</a></h3>
+<p>Вам нужна ссылка от админа. Новый дом создавать не надо.</p>
+<ol>
+<li>Попросите у админа ссылку или QR-код.</li>
+<li>На iPhone сначала установите приложение Helper's Day из App Store, тогда ссылка откроется в нём.</li>
+<li>Откройте ссылку. В <strong>У меня нет аккаунта</strong> напишите имя, почту и пароль и нажмите <strong>Присоединиться</strong>.</li>
+<li>Если аккаунт уже есть, выберите <strong>У меня есть аккаунт</strong>, введите почту и пароль и нажмите <strong>Войти и присоединиться</strong>.</li>
+</ol>
+<p>Дом уже создан по ошибке? Посмотрите <a href="#wrong-home">этот ответ</a>.</p>
+<h3 id="wrong-home"><a href="#wrong-home">Случайно создан новый дом, а нужен чужой</a></h3>
+<p>Ничего страшного. Аккаунт подойдёт, его можно оставить.</p>
+<ol>
+<li>Не выходите из аккаунта и откройте ссылку-приглашение.</li>
+<li>Примите приглашение. Дом добавится к вашему аккаунту.</li>
+<li>Между домами переходите так: <strong>Настройки</strong> → <strong>Мои дома</strong>. Помощнику: нажмите на своё имя → <strong>Мои дома</strong>.</li>
+</ol>
+<p>Лишний дом не мешает. Удалить только его пока нельзя: такой дом удаляется вместе с аккаунтом.</p>
+<h3 id="where-things"><a href="#where-things">Не вижу настроек</a></h3>
+<p>Помощнику: у вас три вкладки: <strong>Сегодня</strong>, <strong>Рецепты</strong> и <strong>Покупки</strong>. Язык, уведомления и аккаунт откроются, если на экране <strong>Сегодня</strong> нажать на своё имя.</p>
+<p>Участнику: вкладка <strong>Настройки</strong> у вас есть, но <strong>Команда дома</strong> и <strong>Подключения</strong> видит только админ, а распорядок, категории и число важных задач меняет только он. Если нужно больше, попросите админа <a href="#change-role">сменить вам роль</a>.</p>
+<h3 id="change-language"><a href="#change-language">Как поменять язык приложения?</a></h3>
+<p>На экране входа и в приглашении кнопка языка в углу. Когда вы уже вошли:</p>
+<ul>
+<li>Админу и участнику: <strong>Настройки</strong> → <strong>Язык</strong>.</li>
+<li>Помощнику: нажмите на своё имя на экране <strong>Сегодня</strong> → <strong>Язык</strong>.</li>
+</ul>
+<p>Язык поменяется только у вас. Письма и уведомления придут на нём же. После арабского на телефоне закройте приложение и откройте снова.</p>
+<h3 id="two-homes"><a href="#two-homes">Я работаю в двух домах. Нужны ли два аккаунта?</a></h3>
+<p>Нет, хватит одного. Попросите админа второго дома прислать ссылку и откройте её, не выходя из аккаунта. Потом переходите между домами: нажмите на своё имя → <strong>Мои дома</strong>.</p>
+<p>Задачи домов не смешиваются. Уведомления настраиваются в каждом доме отдельно.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Ко всем вопросам</a></p></section>
+<section><h2 id="team">Команда</h2>
+<h3 id="invite"><a href="#invite">Как пригласить помощника?</a></h3>
+<p>Отправьте ему ссылку или покажите QR-код. Это делает админ.</p>
+<ol>
+<li>Откройте <strong>Настройки</strong> → <strong>Команда дома</strong> и нажмите + (<strong>Добавить в команду</strong>).</li>
+<li>Напишите имя, выберите роль и нажмите <strong>Создать ссылку</strong>.</li>
+<li>Выберите <strong>Язык приглашения</strong>, чтобы помощнику было понятно.</li>
+<li>Нажмите <strong>Отправить ссылку</strong> или <strong>Показать QR-код</strong>.</li>
+</ol>
+<p>Ссылка работает 7 дней и только для одного человека. Помощнику должно быть не меньше 16 лет.</p>
+<h3 id="link-broken"><a href="#link-broken">Ссылка-приглашение не открывается</a></h3>
+<p>Посмотрите, что написано на экране.</p>
+<ul>
+<li>Приглашение использовано: по ссылке уже кто-то вошёл. Если это вы, откройте приложение и войдите. Если нет, попросите новую ссылку.</li>
+<li>Срок истёк: ссылка работает 7 дней. Нужна новая.</li>
+<li>Приглашение больше не действует: его отозвали или тот, кто его создал, больше не в команде. Нужна новая ссылка.</li>
+<li>Такого приглашения нет: ссылка скопирована не полностью. Попросите прислать ещё раз.</li>
+<li>Приглашение на другую почту: войдите с той почтой, что на экране, или попросите новую ссылку.</li>
+</ul>
+<p>Не помогло? Скопируйте ссылку и откройте её в Safari или Chrome.</p>
+<p>Админу: пока ссылка работает, она в <strong>Настройки</strong> → <strong>Команда дома</strong> → <strong>Ждём</strong>. Нажмите на имя и отправьте её ещё раз. Если имени там нет, создайте новую ссылку.</p>
+<h3 id="email-taken"><a href="#email-taken">Пишет, что эта почта уже зарегистрирована</a></h3>
+<p>Значит, аккаунт с этой почтой уже есть. Второй не нужен.</p>
+<ol>
+<li>В приглашении выберите <strong>У меня есть аккаунт</strong>.</li>
+<li>Введите пароль от этого аккаунта.</li>
+<li>Не помните пароль? Нажмите <strong>Забыли пароль?</strong> или <strong>Получить код на почту</strong>.</li>
+</ol>
+<p>Так пишет и при создании нового дома. Нажмите <strong>Войти с этой почтой →</strong>. Второй дом на ту же почту создать пока нельзя.</p>
+<p>Не помогло? Проверьте, нет ли в почте опечатки.</p>
+<h3 id="roles"><a href="#roles">Чем отличаются роли?</a></h3>
+<p>В доме четыре роли.</p>
+<ul>
+<li><strong>Основной админ</strong>: один на дом. Может всё, что админ, а ещё передать дом другому админу или удалить его вместе со своим аккаунтом.</li>
+<li><strong>Админ</strong>: ведёт дом. Ставит задачи, меняет распорядок и рецепты, приглашает и убирает людей, отмечает выходные.</li>
+<li><strong>Участник</strong>: видит план всех помощников, ставит и меняет задачи, заменяет блюда, правит рецепты. Команду, распорядок и выходные не меняет.</li>
+<li><strong>Помощник</strong>: видит свои задачи и общие. Отмечает сделанное, правит рецепты, ведёт покупки.</li>
+</ul>
+<h3 id="change-role"><a href="#change-role">Как поменять роль?</a></h3>
+<p>Роль меняет админ.</p>
+<ol>
+<li>Откройте <strong>Настройки</strong> → <strong>Команда дома</strong> и нажмите на человека.</li>
+<li>Нажмите <strong>Изменить роль</strong>, выберите роль и нажмите <strong>Сохранить</strong>.</li>
+</ol>
+<p>Свою роль так поменять нельзя. Роль основного админа можно только <a href="#main-admin">передать</a>.</p>
+<h3 id="main-admin"><a href="#main-admin">Как передать дом другому админу?</a></h3>
+<p>Это может сделать только основной админ.</p>
+<ol>
+<li>Если человек ещё не админ, сначала <a href="#change-role">поменяйте ему роль</a>.</li>
+<li>Откройте <strong>Настройки</strong> → <strong>Команда дома</strong> и нажмите на этого человека.</li>
+<li>Нажмите <strong>Сделать основным админом</strong> и подтвердите, что это вы.</li>
+</ol>
+<p>Вы останетесь админом. Вернуть вам роль сможет только новый основной админ.</p>
+<h3 id="rename"><a href="#rename">Как поменять имя человека в команде?</a></h3>
+<p>Каждый меняет своё имя сам: нажмите на карточку с именем в <strong>Настройки</strong>, откроется <strong>Профиль</strong>. Помощнику: на экране <strong>Сегодня</strong> нажмите на своё имя, потом на карточку с именем.</p>
+<p>Пока человек не принял приглашение, имя в нём правит админ: <strong>Настройки</strong> → <strong>Команда дома</strong> → <strong>Ждём</strong> → <strong>Изменить имя или роль</strong>.</p>
+<h3 id="remove-person"><a href="#remove-person">Помощник больше не работает. Как убрать его из команды?</a></h3>
+<p>Это делает админ.</p>
+<ol>
+<li>Откройте <strong>Настройки</strong> → <strong>Команда дома</strong> и нажмите на человека.</li>
+<li>Нажмите <strong>Убрать из команды</strong>.</li>
+</ol>
+<p>Он сразу перестанет видеть ваш дом. Аккаунт у него останется. Сделанные задачи и история дней останутся у вас.</p>
+<p>Повторяющиеся задачи будут на том, кто их поставил. Если его уже нет в команде, на основном админе. Задачи на один раз останутся без имени, их увидят остальные помощники. Если помощников больше нет, удалите эти задачи: отметить их некому.</p>
+<h3 id="leave"><a href="#leave">Как покинуть команду?</a></h3>
+<p>Откройте <strong>Настройки</strong> → <strong>Покинуть команду</strong>. Помощнику: нажмите на своё имя → <strong>Покинуть команду</strong>.</p>
+<p>Ваш аккаунт и другие дома останутся. Чтобы вернуться, попросите у админа новую ссылку.</p>
+<p>Основной админ сначала <a href="#main-admin">передаёт дом</a> другому админу.</p>
+<h3 id="no-home"><a href="#no-home">Пишет, что я не состою ни в одном доме</a></h3>
+<p>Значит, вы вышли из команды, вас убрали из неё или дом удалили. Ваш аккаунт цел.</p>
+<ol>
+<li>Попросите у админа новую ссылку. Старая не подойдёт.</li>
+<li>Откройте её и войдите с той же почтой.</li>
+</ol>
+<p>Новый аккаунт создавать не нужно.</p>
+<p>Не помогло? Может быть, вы вошли с другой почтой. Попробуйте другую или <a href="#contact">напишите нам</a>.</p>
+<h3 id="member-limits"><a href="#member-limits">Почему участник не может пригласить человека или изменить распорядок?</a></h3>
+<p>Это может сделать только админ. Участник ставит задачи всем помощникам, меняет их, заменяет блюда и решает, кто сделает задачи в выходной. Чтобы приглашать людей и менять распорядок, попросите админа <a href="#change-role">сменить вам роль</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Ко всем вопросам</a></p></section>
+<section><h2 id="tasks">Задачи</h2>
+<h3 id="add-task"><a href="#add-task">Как поставить задачу помощнику?</a></h3>
+<p>Это делает админ или участник.</p>
+<ol>
+<li>На вкладке <strong>Дом</strong> нажмите +.</li>
+<li>В <strong>Кому</strong> выберите помощника или <strong>Любой помощник</strong>.</li>
+<li>Напишите, что сделать.</li>
+<li>Выберите время: <strong>Точное время</strong>, <strong>Промежуток</strong> или <strong>В течение дня</strong>.</li>
+<li>Выберите день и нажмите <strong>Готово</strong>.</li>
+</ol>
+<p>Нужен день дальше, чем через неделю? Сначала откройте его в ленте дней, потом нажмите +.</p>
+<h3 id="no-task"><a href="#no-task">Почему помощник не видит задачу?</a></h3>
+<p>Проверьте по порядку.</p>
+<ol>
+<li>Открыт ли тот день, на который стоит задача.</li>
+<li>На кого задача. Чужие задачи помощник не видит, только свои и те, где стоит <strong>Любой помощник</strong>.</li>
+<li>Тот ли дом открыт. Если домов несколько, помощнику надо нажать на своё имя → <strong>Мои дома</strong>.</li>
+<li>Нет ли у помощника выходного или праздника. В этот день его задачи <a href="#dayoff-tasks">на том, кто их поставил</a>, а общие он не видит. Проверьте <a href="#holidays">страну праздников</a>: у нового помощника часто стоит Кипр.</li>
+<li>Есть ли интернет. В приложении потяните экран вниз, в браузере обновите страницу.</li>
+</ol>
+<p>Не помогло? <a href="#contact">Напишите нам</a> название задачи и день.</p>
+<h3 id="any-helper"><a href="#any-helper">Что значит задача для любого помощника?</a></h3>
+<p>Её видят все помощники, которые в этот день работают. Сделать может любой. Когда один отметит задачу, она станет сделанной у всех.</p>
+<p>Уведомление о ней может прийти и тем, у кого выходной. Если важно, кто сделает, выберите имя вместо <strong>Любой помощник</strong>.</p>
+<h3 id="done"><a href="#done">Как отметить сделанное? А если нажали случайно?</a></h3>
+<p>Нажмите на кружок у задачи. Можно открыть её и нажать <strong>Готово</strong>.</p>
+<p>Нажали случайно? Сразу после этого нажмите <strong>Отменить</strong>. Позже откройте задачу и нажмите <strong>Снять отметку</strong>.</p>
+<p>Помощник отмечает свои и общие задачи. Админ и участник отмечают только те, что на них, за сегодня и прошлые дни.</p>
+<h3 id="see-done"><a href="#see-done">Как увидеть, что помощник сделал?</a></h3>
+<p>На вкладке <strong>Дом</strong> нажмите на имя вверху и выберите помощника. Сделанное отмечено. Если в задаче есть пункты, внутри видно, сколько готово, например 2 из 4.</p>
+<p>Если уведомления включены, вечером придёт <strong>Итог дня</strong>, а о важной задаче ★ сообщим сразу, когда её отметят.</p>
+<h3 id="helper-tasks"><a href="#helper-tasks">Может ли помощник добавить задачу?</a></h3>
+<p>Пока нет. Задачи ставят админ и участник. Помощник может добавлять в <strong>Покупки</strong> и править рецепты.</p>
+<h3 id="edit-delete"><a href="#edit-delete">Как изменить, перенести или убрать задачу?</a></h3>
+<p>Откройте задачу. Это могут админ и участник.</p>
+<ul>
+<li>Изменить или перенести на другой день: нажмите <strong>Изменить</strong>. Это можно, пока задача не сделана.</li>
+<li>Убрать задачу на один раз: нажмите <strong>Удалить</strong>. Вернуть её нельзя.</li>
+<li>Убрать повторяющуюся из одного дня: нажмите <strong>Убрать из этого дня</strong>.</li>
+<li>Убрать повторяющуюся насовсем: удалите её в <strong>Настройки</strong> → <strong>Распорядок</strong>. Это может только админ.</li>
+</ul>
+<p>Еду и повторяющиеся задачи перенести на другой день нельзя. Если у помощника выходной, смотрите <a href="#dayoff-tasks">этот ответ</a>.</p>
+<h3 id="important"><a href="#important">Что значит ★ и почему нельзя добавить важную задачу?</a></h3>
+<p>Звёздочка ★ стоит у важной задачи: её делают первой. Обычно на день можно добавить 3 важные задачи для помощника. Если они уже есть, выбрать <strong>Важно</strong> не получится.</p>
+<p>Сделайте одну из задач обычной. Или попросите админа изменить число, от 1 до 10: <strong>Настройки</strong> → <strong>Категории и важные задачи</strong>.</p>
+<h3 id="translate-task"><a href="#translate-task">Задача написана на чужом языке. Как перевести?</a></h3>
+<p>Откройте задачу и нажмите <strong>Перевести</strong>. Обычно откроется Google Переводчик с текстом задачи. Так и должно быть. Если кнопки нет, приложение не узнало язык, так бывает с короткими задачами. Скопируйте текст в любой переводчик.</p>
+<p>Названия задач и рецептов мы не переводим. В рецептах, покупках и заметках кнопки перевода пока нет: скопируйте текст и откройте его в любом переводчике.</p>
+<h3 id="past-days"><a href="#past-days">Где прошлые дни? Почему лента кончается?</a></h3>
+<p>Дни листаются на 3 месяца назад и на 3 месяца вперёд. Задачи старше трёх месяцев в приложении не открыть.</p>
+<p>Рабочие дни помощников хранятся дольше, они в <a href="#history">истории дней</a>. Новые задачи на прошедший день не ставятся.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Ко всем вопросам</a></p></section>
+<section><h2 id="routines">Распорядок</h2>
+<h3 id="routine-add"><a href="#routine-add">Как сделать, чтобы задача повторялась?</a></h3>
+<p>Добавьте её в распорядок. Это делает админ.</p>
+<ol>
+<li>Откройте <strong>Настройки</strong> → <strong>Распорядок</strong> и нажмите +.</li>
+<li>Выберите вид, например <strong>Уборка</strong>, и напишите, что сделать.</li>
+<li>Выберите <strong>По дням недели</strong> или <strong>Каждые N дней</strong>. Например, 3 значит сегодня и потом каждый третий день.</li>
+<li>Выберите время.</li>
+<li>В <strong>Кто делает</strong> выберите помощника и нажмите <strong>Готово</strong>. Для еды ещё выберите тип блюда.</li>
+</ol>
+<p>Есть и другой путь: в новой задаче нажмите <strong>Сделать задачу повторяющейся</strong>. Повторяющаяся задача всегда на одном человеке, а не на любом помощнике. Повторять раз в месяц пока нельзя.</p>
+<h3 id="routine-missing"><a href="#routine-missing">Повторяющаяся задача не появилась</a></h3>
+<p>Это проверяет админ. Откройте задачу в <strong>Настройки</strong> → <strong>Распорядок</strong> и посмотрите по порядку.</p>
+<ol>
+<li>Стоит ли нужный день недели.</li>
+<li>Наступила ли дата <strong>Начать с</strong>.</li>
+<li>Включено ли <strong>Ставить в план</strong>.</li>
+<li>Нет ли у помощника выходного или праздника. Тогда задача <a href="#dayoff-tasks">на том, кто её поставил</a>. Проверьте и <a href="#holidays">страну праздников</a>.</li>
+<li>Не убрали ли её из этого дня.</li>
+<li>Тот ли человек выбран на вкладке <strong>Дом</strong>: нажмите на имя вверху.</li>
+</ol>
+<p>В прошедшие дни задача не добавляется.</p>
+<p>Не помогло? <a href="#contact">Напишите нам</a> название задачи и день.</p>
+<h3 id="routine-change"><a href="#routine-change">Распорядок изменён. Что будет с планом на ближайшие дни?</a></h3>
+<p>Задачи на сегодня и дальше изменятся. Сделанные останутся как были. Останутся и те дни, где вы заменили блюдо или готовите на два раза.</p>
+<p>В еде на ближайшие дни могут встать другие блюда, а порции, время и комментарий, которые вы меняли на один день, вернутся к обычным. Проверьте эти дни.</p>
+<p>Нужно изменить только один день? Откройте задачу этого дня, распорядок менять не надо.</p>
+<h3 id="checklist"><a href="#checklist">Как расписать уборку по пунктам?</a></h3>
+<p>Это делает админ. В <strong>Распорядок</strong> откройте задачу с видом <strong>Уборка</strong> или <strong>Другое</strong> и добавьте пункты в <strong>Что входит (по желанию)</strong>: например, плита, раковина, пол. Можно до 15 пунктов.</p>
+<p>Помощник откроет задачу и отметит каждый. Вы увидите, сколько готово, например 2 из 4. У остальных видов и у задач на один раз пунктов пока нет.</p>
+<h3 id="pause-routine"><a href="#pause-routine">Как остановить задачу на время?</a></h3>
+<p>Откройте её в <strong>Настройки</strong> → <strong>Распорядок</strong> и выключите <strong>Ставить в план</strong>. Задача исчезнет с сегодняшнего дня, сделанное останется. Когда понадобится, включите снова. Это делает админ.</p>
+<h3 id="categories"><a href="#categories">Как завести свою категорию?</a></h3>
+<p>Откройте <strong>Настройки</strong> → <strong>Категории и важные задачи</strong> → <strong>Добавить категорию</strong>. Выберите значок, цвет и важность. Это делает админ.</p>
+<p>Переименовать и удалить категорию пока нельзя, поэтому проверьте название.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Ко всем вопросам</a></p></section>
+<section><h2 id="food">Еда</h2>
+<h3 id="menu-how"><a href="#menu-how">Как составляется меню на день?</a></h3>
+<p>Из ваших рецептов. На каждый день берём тот, которого давно не было.</p>
+<ol>
+<li>В рецепте выберите <strong>Тип блюда</strong>, например суп, и включите <strong>Предлагать в меню</strong>.</li>
+<li>В <strong>Распорядок</strong> добавьте еду, например обед, и выберите для неё тот же тип.</li>
+</ol>
+<p>Теперь на каждый обед будет один из ваших супов. Типы вы придумываете сами. Если рецепт одного типа только один, он будет каждый раз.</p>
+<h3 id="menu-empty"><a href="#menu-empty">Почему в меню нет блюда?</a></h3>
+<p>Проверьте по порядку.</p>
+<ol>
+<li>Есть ли на этот день еда в <strong>Распорядок</strong>.</li>
+<li>Выбран ли у рецепта <strong>Тип блюда</strong> и тот ли он, что в распорядке.</li>
+<li>Включено ли у рецепта <strong>Предлагать в меню</strong>.</li>
+<li>Не добавлен ли рецепт недавно. В план на ближайшие 7 дней он сам не попадёт. Админу: откройте задачу еды в <strong>Распорядок</strong> и нажмите <strong>Готово</strong>. Блюда в этой задаче на эти дни подберутся снова и могут поменяться.</li>
+</ol>
+<p>Не помогло? <a href="#contact">Напишите нам</a>, какой это день и какое блюдо.</p>
+<h3 id="replace-dish"><a href="#replace-dish">Не хочу это блюдо сегодня. Как заменить?</a></h3>
+<p>Откройте задачу с едой и нажмите <strong>Заменить</strong> у блюда. Это могут админ и участник.</p>
+<p>Изменится только этот день. Список покупок из меню поправим. Передумали? Нажмите <strong>Вернуть</strong>. Добавить или убрать блюдо на один день пока нельзя, это меняется в <strong>Распорядок</strong>.</p>
+<h3 id="servings"><a href="#servings">Будут гости или нас меньше. Как изменить порции?</a></h3>
+<p>Откройте задачу с едой, нажмите на число порций и поменяйте его. Количество в рецепте и в покупках посчитаем. Изменится только этот день, кнопка <strong>Как обычно</strong> вернёт обычное число. Это могут админ и участник.</p>
+<p>Обычное число порций админ меняет в <strong>Распорядок</strong>.</p>
+<h3 id="twice"><a href="#twice">Как приготовить сразу на два раза?</a></h3>
+<p>Откройте задачу с едой и нажмите <strong>Приготовить и на другой день</strong>. Выберите блюдо и еду, на которую его оставить, в ближайшие 7 дней. Это могут админ и участник.</p>
+<p>Если второй раз на следующий день после готовки, блюдо хранится в холодильнике. Если позже, в морозилке. Накануне в 20:00 появится задача <strong>Достать из морозилки</strong>. Продукты на оба раза будут в покупках на первый день.</p>
+<h3 id="recipe-add"><a href="#recipe-add">Как добавить много рецептов сразу?</a></h3>
+<p>Загрузите их файлом. Это делает админ.</p>
+<ol>
+<li>Откройте <strong>Настройки</strong> → <strong>Рецепты</strong>, нажмите + → <strong>Загрузить таблицей</strong>.</li>
+<li>Нажмите <strong>Скачать шаблон</strong> и заполните его.</li>
+<li>Сохраните файл как CSV. Файл Excel (.xlsx) не подойдёт.</li>
+<li>Нажмите <strong>Выбрать файл</strong>. За раз можно до 50 рецептов.</li>
+</ol>
+<p>У каждого рецепта нужны название, тип блюда и ингредиенты. Если строка не подошла, покажем её номер. Рецепт с названием, которое уже есть, пропустим. Отменить загрузку можно в течение суток: нажмите <strong>Отменить загрузку</strong> сразу или <strong>Отменить</strong> в <strong>Рецепты</strong>.</p>
+<h3 id="recipe-amounts"><a href="#recipe-amounts">Почему в рецепте не те количества?</a></h3>
+<p>В рецепте пишут количество на 1 порцию. Если открыть рецепт из задачи, оно умножено на порции этого дня. Если из <strong>Рецепты</strong>, оно на 1 порцию.</p>
+<p>Количество неверное? Откройте рецепт → <strong>Изменить рецепт</strong>. Время, соотношения вроде 1:2 и числа словами остаются как в рецепте.</p>
+<h3 id="recipe-edit-helper"><a href="#recipe-edit-helper">Может ли помощник править рецепт?</a></h3>
+<p>Да. Помощник может изменить название, состав и то, как готовить. Видно, кто и когда изменил рецепт. Вернуть прежний вариант нельзя.</p>
+<p>Создаёт и удаляет рецепты, выбирает тип блюда и включает его в меню только админ. Фото в рецепт пока не добавить, но можно дать ссылку на видео или страницу.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Ко всем вопросам</a></p></section>
+<section><h2 id="shopping">Покупки</h2>
+<h3 id="shop-how"><a href="#shop-how">Как работает список покупок?</a></h3>
+<p>У дома один общий список, его видят и меняют все.</p>
+<ol>
+<li>Нажмите +, чтобы добавить продукт.</li>
+<li>Нажмите <strong>Взять из меню</strong>, чтобы взять продукты на 1–7 дней.</li>
+<li>В магазине отмечайте, что уже в корзине.</li>
+<li>В конце нажмите <strong>Закончить покупки</strong>.</li>
+</ol>
+<p>Что не купили, останется в списке. Чтобы удалить, смахните строку, а на компьютере наведите на неё и нажмите на значок корзины. Если 2 часа ничего не отмечать, покупки закончатся без кнопки. То, что обычно есть дома, например соль, мы в список не кладём: посмотрите в <strong>Обычно есть дома, проверьте</strong>.</p>
+<h3 id="shop-menu-empty"><a href="#shop-menu-empty">Из меню ничего не добавляется в покупки</a></h3>
+<p>Скорее всего, добавлять нечего. Проверьте:</p>
+<ol>
+<li>Есть ли блюда в плане на эти дни. Если нет, смотрите <a href="#menu-empty">этот ответ</a>.</li>
+<li>Есть ли у этих блюд ингредиенты.</li>
+<li>Может быть, продукты уже в списке или куплены сегодня.</li>
+<li>Может быть, они в <strong>Обычно есть дома, проверьте</strong>. Нажмите + у нужного.</li>
+</ol>
+<p>Нет самой кнопки <strong>Взять из меню</strong>? Вы уже отмечаете покупки: она вернётся после <strong>Закончить покупки</strong>.</p>
+<p>Не помогло? <a href="#contact">Напишите нам</a>, какие это дни и блюда.</p>
+<h3 id="shop-changed"><a href="#shop-changed">Список поменялся, пока я в магазине</a></h3>
+<p>Список общий, его мог изменить кто-то из команды. Ещё он меняется, когда в меню заменили блюдо или порции. Что нового, видно вверху списка, в разделе <strong>Изменения</strong>. Он появляется, когда вы уже отмечаете покупки. То, что вы добавили или поправили вручную, мы не трогаем.</p>
+<h3 id="shop-two"><a href="#shop-two">Мы вдвоём в магазине. Не купим ли одно дважды?</a></h3>
+<p>Нет, если отмечать покупки сразу. У отмеченного видно, кто положил его в корзину. В магазине список обновляется каждые несколько секунд. Чужую отметку можно снять, но приложение сначала переспросит.</p>
+<h3 id="shop-offline"><a href="#shop-offline">В магазине нет связи</a></h3>
+<p>Отмечайте дальше. Отметки сохранятся на телефоне и отправятся, когда связь вернётся, даже если закрыть приложение. До этого не выходите из аккаунта.</p>
+<p>Добавить и изменить продукт без связи нельзя.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Ко всем вопросам</a></p></section>
+<section><h2 id="days-off">Выходные</h2>
+<h3 id="dayoff-set"><a href="#dayoff-set">Как отметить выходной, отпуск или отгул помощника?</a></h3>
+<p>Это делает админ. Откройте <strong>Настройки</strong> → <strong>Команда дома</strong>, нажмите на помощника → <strong>Выходные, праздники, отпуск</strong>.</p>
+<ul>
+<li>Обычные выходные: нажмите на дни недели.</li>
+<li>Отпуск или отгул: <strong>Отпуска и особые дни</strong> → <strong>Добавить</strong>. У отгула можно указать, с оплатой он или без.</li>
+</ul>
+<p>Нужен один выходной? На вкладке <strong>Дом</strong> выберите помощника и день: кнопка под его задачами.</p>
+<p>Помощник увидит свои выходные в ленте дней. Попросить выходной в приложении пока нельзя, договоритесь с админом.</p>
+<h3 id="dayoff-tasks"><a href="#dayoff-tasks">У помощника выходной. Что будет с его задачами?</a></h3>
+<p>Задача будет на том, кто её поставил. Накануне вечером напомним вместе с <strong>Итог дня</strong>, если она у вас включена. Откройте день помощника на вкладке <strong>Дом</strong> и решите, кто сделает задачи:</p>
+<ul>
+<li>сделать самим;</li>
+<li>передать другому человеку;</li>
+<li>отложить на его ближайший рабочий день, кроме еды;</li>
+<li>нажать <strong>Не делать</strong>.</li>
+</ul>
+<p>Решение только на этот день. Если вы поставили задачу на выходной намеренно, она останется у помощника. Решают админ и участник.</p>
+<h3 id="work-dayoff"><a href="#work-dayoff">Помощник выйдет в выходной или праздник</a></h3>
+<p>Сделайте этот день рабочим. На вкладке <strong>Дом</strong> выберите помощника, откройте день и нажмите <strong>Сделать рабочим</strong>. Его задачи снова будут у него. Планы изменились? Нажмите <strong>Отменить</strong> там же. Это делает админ.</p>
+<h3 id="holidays"><a href="#holidays">Как выбрать страну праздников?</a></h3>
+<p>Откройте <strong>Настройки</strong> → <strong>Команда дома</strong>, нажмите на помощника → <strong>Выходные, праздники, отпуск</strong> → <strong>Праздники</strong>. Выберите страну. Если помощник в праздники работает или его страны в списке нет, выберите <strong>Без праздников</strong>. Если он выйдет в один праздник, <a href="#work-dayoff">сделайте этот день рабочим</a>.</p>
+<p>Проверьте страну у нового помощника: сначала часто стоит Кипр. Если праздников не видно, подождите: список загрузится позже.</p>
+<h3 id="history"><a href="#history">Где история рабочих дней и как её скачать?</a></h3>
+<ul>
+<li>Админу: <strong>Настройки</strong> → <strong>Команда дома</strong>, нажмите на помощника → <strong>История дней</strong> → <strong>Скачать историю</strong>. Тот, кто уже не в команде, внизу, в группе <strong>Ушедшие</strong>.</li>
+<li>Помощнику: на экране <strong>Сегодня</strong> нажмите на своё имя → <strong>Моя история дней</strong> → <strong>Скачать историю</strong>.</li>
+</ul>
+<p>Это файл CSV, его открывают Excel и Google Таблицы. В истории дни по договорённости и графику. Когда человек пришёл и ушёл, приложение не знает.</p>
+<p>Админ видит историю всех, помощник свою, без заметок админа. Подробнее в <a href="../privacy/ru">политике</a>.</p>
+<h3 id="history-wrong"><a href="#history-wrong">В истории неверный день</a></h3>
+<p>Админ нажимает на этот день и исправляет его. В <strong>Кто и что менял</strong> останется, кто и когда это сделал. Помощнику: попросите админа.</p>
+<p>Подпись <strong>по графику</strong> значит, что записи не было и день заполнен по графику. Проверьте его вместе.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Ко всем вопросам</a></p></section>
+<section><h2 id="notifications">Уведомления</h2>
+<h3 id="no-push"><a href="#no-push">Не приходят уведомления</a></h3>
+<p>Они приходят в приложении на iPhone. В браузере <a href="#push-browser">зависит от кнопки</a>. Проверьте по порядку.</p>
+<ol>
+<li>Откройте <strong>Настройки</strong> → <strong>Уведомления</strong>. Помощнику: нажмите на своё имя → <strong>Уведомления</strong>.</li>
+<li>Если там <strong>Включить уведомления</strong> или <strong>Открыть настройки телефона</strong>, нажмите и разрешите. Если уведомления запрещены в браузере, разрешите их в настройках сайта.</li>
+<li>Включён ли нужный вид уведомлений.</li>
+<li>Не идут ли <strong>Тихие часы</strong>. Обычно это 21:00–07:00.</li>
+<li>Вошли ли вы в свой аккаунт на этом устройстве. После смены пароля войдите заново.</li>
+<li>Есть ли у задачи время: без времени напоминания нет. В выходной план не приходит.</li>
+<li>На какой день задача. О новой задаче сообщаем, только если она на сегодня или завтра.</li>
+<li>Есть ли в доме помощник. Без него план, напоминания и итог дня не приходят.</li>
+</ol>
+<p>Время уведомлений считается по часовому поясу дома, в приложении его пока не поменять.</p>
+<p>Не помогло? <a href="#contact">Напишите нам</a>, какое уведомление вы ждали и когда.</p>
+<h3 id="push-browser"><a href="#push-browser">Будут ли уведомления в браузере и на Android?</a></h3>
+<p>Зависит от того, есть ли кнопка. Откройте <strong>Настройки</strong> → <strong>Уведомления</strong>. Помощнику: нажмите на своё имя → <strong>Уведомления</strong>.</p>
+<p>Если там <strong>Включить уведомления</strong>, нажмите и разрешите: уведомления будут приходить в этот браузер. На Android открывайте Helper's Day в Chrome. На iPhone уведомления приходят только в приложении, в браузере их нет.</p>
+<p>Если кнопки нет и написано, что уведомления приходят в приложении на iPhone, открывайте Helper's Day утром и смотрите план. Пока он открыт, новые задачи появляются в течение минуты.</p>
+<h3 id="push-settings"><a href="#push-settings">Какие бывают уведомления и как выключить лишние?</a></h3>
+<p>Откройте <strong>Настройки</strong> → <strong>Уведомления</strong>. Помощнику: нажмите на своё имя → <strong>Уведомления</strong>.</p>
+<ul>
+<li>Помощнику: <strong>План на день</strong>, <strong>Напоминания о задачах</strong>, <strong>Новые и изменённые задачи</strong>, <strong>Покупки привезли</strong>.</li>
+<li>Админу и участнику: <strong>Итог дня</strong> и <strong>Важные задачи выполнены</strong>. Вместе с <strong>Итог дня</strong> придёт и напоминание о завтрашнем выходном помощника.</li>
+</ul>
+<p>Там же меняется время и <strong>Не беспокоить</strong>. Об обычной сделанной задаче уведомления нет. Админу и участнику о новом человеке в команде сообщаем всегда, это не выключить.</p>
+<h3 id="push-why-late"><a href="#push-why-late">Почему уведомления пришли позже или все вместе?</a></h3>
+<p>Были <strong>Тихие часы</strong>. Обычно это 21:00–07:00, время можно поменять в <strong>Уведомления</strong>. То, что накопилось, придёт одним уведомлением. Напоминания о задачах в эти часы не приходят совсем, даже позже.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Ко всем вопросам</a></p></section>
+<section><h2 id="sign-in">Вход</h2>
+<h3 id="forgot"><a href="#forgot">Забыли пароль или не приходит код?</a></h3>
+<p>Нажмите <strong>Забыли пароль?</strong> или <strong>Получить код на почту</strong>. Ссылка для нового пароля работает 1 час и один раз, код 10 минут.</p>
+<p>Если письма нет:</p>
+<ol>
+<li>Проверьте почту: нет ли опечатки и с ней ли вы входили раньше.</li>
+<li>Посмотрите в спаме.</li>
+<li>Откройте самое новое письмо: старый код не подойдёт.</li>
+<li>Подождите минуту и попросите ещё раз.</li>
+</ol>
+<p>После кода просят назвать дом? С этой почтой аккаунта нет. Дом не создавайте, попробуйте другую почту.</p>
+<p>Пишет, что попыток слишком много? Подождите столько, сколько указано. Не помогло? <a href="#contact">Напишите нам</a> с почты аккаунта.</p>
+<h3 id="apple-android"><a href="#apple-android">Вход через Apple или Google на iPhone. Как войти на Android или компьютере?</a></h3>
+<p>Войдите по коду из письма. Кнопок Apple и Google в браузере пока нет.</p>
+<ol>
+<li>На iPhone нажмите на карточку с именем в <strong>Настройки</strong> и посмотрите почту в <strong>Профиль</strong>. Помощнику: нажмите на своё имя, потом на карточку с именем.</li>
+<li>На другом устройстве нажмите <strong>Получить код на почту</strong> и введите эту почту.</li>
+<li>Введите код из письма.</li>
+</ol>
+<p>Если почта от Apple скрытая, введите её точно так, как в профиле. Apple перешлёт письмо на ваш обычный адрес. Новый дом не создавайте.</p>
+<p>Не помогло? Поищите письмо в спаме или <a href="#contact">напишите нам</a>.</p>
+<h3 id="ways"><a href="#ways">Как подключить или отключить Apple, Google, пароль?</a></h3>
+<p>Нажмите на карточку с именем в <strong>Настройки</strong>: откроется <strong>Профиль</strong> → <strong>Способы входа</strong>. Помощнику: нажмите на своё имя, потом на карточку с именем. Подключить Apple и Google можно в приложении на iPhone. Попросим подтвердить, что это вы.</p>
+<p>Единственный способ входа отключить нельзя. Сначала задайте пароль. Пароль там же можно задать или сменить, убрать его нельзя.</p>
+<h3 id="change-email"><a href="#change-email">Как сменить почту?</a></h3>
+<ol>
+<li>Нажмите на карточку с именем в <strong>Настройки</strong>: <strong>Профиль</strong> → <strong>Почта для входа</strong>. Помощнику: нажмите на своё имя, потом на карточку с именем.</li>
+<li>Введите новую почту и подтвердите, что это вы.</li>
+<li>Откройте письмо на новой почте и нажмите ссылку. Она работает 24 часа.</li>
+</ol>
+<p>До этого входите со старой почтой. После этого войдите заново на всех устройствах. На старую почту тоже придёт письмо.</p>
+<h3 id="not-me"><a href="#not-me">Пришло письмо о смене почты, но я её не меняю</a></h3>
+<p>Откройте ссылку в этом письме и нажмите <strong>Это не я, отменить</strong>. Если почту уже сменили, придёт второе письмо: откройте ссылку в нём и нажмите <strong>Это не я, вернуть почту</strong>. Эта ссылка работает 14 дней.</p>
+<p>Прежний пароль перестанет работать, на всех устройствах нужно будет войти заново. Нажмите <strong>Задать новый пароль</strong>. Потом <a href="#contact">напишите нам</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Ко всем вопросам</a></p></section>
+<section><h2 id="data">Данные и удаление</h2>
+<h3 id="who-sees"><a href="#who-sees">Кто видит мои данные?</a></h3>
+<p>Только команда вашего дома, и каждый по своей роли. Помощник не видит личные задачи других помощников, их выходные и заметки админа. Вашу почту другие помощники и участники не видят. Другие дома вас не видят.</p>
+<p>Рекламы нет, данные мы не продаём. Есть сервисы, которые помогают приложению работать, например отправляют письма. Список и сроки хранения в <a href="../privacy/ru">политике</a>.</p>
+<h3 id="delete-account"><a href="#delete-account">Как удалить аккаунт?</a></h3>
+<ol>
+<li>Откройте <strong>Настройки</strong> → <strong>Удалить аккаунт</strong>. Помощнику: на экране <strong>Сегодня</strong> нажмите на своё имя → <strong>Удалить аккаунт</strong>. В браузере можно открыть <bdi><a href="https://www.helperday.app/app/delete-account">www.helperday.app/app/delete-account</a></bdi> и войти.</li>
+<li>Основному админу: выберите, что будет с домом. Его можно передать другому админу или удалить целиком. Других админов нет? Сначала сделайте кого-нибудь админом. Если в доме больше никого нет, он удалится вместе с аккаунтом.</li>
+<li>Если нужно, скачайте историю дней.</li>
+<li>Подтвердите, что это вы: пароль, Apple, Google или код из письма.</li>
+</ol>
+<p>Аккаунт удалится сразу, вернуть его нельзя. Если удалить и дом, его задачи, рецепты и списки пропадут у всех. Аккаунты остальных останутся.</p>
+<p>То, что вы записали в чужом доме, останется там без вашего имени. Рабочие дни помощника дом видит ещё 30 дней, тоже без имени. Из резервных копий данные уходят не позже чем через 30 дней.</p>
+<p>Не получается? Напишите на <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> с почты аккаунта, ответим в течение 30 дней. Подробнее в <a href="../privacy/ru">политике</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Ко всем вопросам</a></p></section>
+<section><h2 id="ai-apps">ИИ-приложения</h2>
+<h3 id="ai"><a href="#ai">Как подключить Claude или ChatGPT и что он увидит?</a></h3>
+<p>Он увидит рецепты и типы блюд вашего дома и сможет их добавлять и менять. Имён, почты и пароля он не получит. Задачи, меню и покупки ему пока недоступны.</p>
+<p>Подключает админ.</p>
+<ol>
+<li>Откройте <strong>Настройки</strong> → <strong>Подключения</strong> и нажмите <strong>Скопировать адрес</strong>.</li>
+<li>Вставьте адрес в ИИ-приложении: Claude, ChatGPT, Grok или Perplexity. Обычно это в его настройках, раздел про коннекторы, плагины или MCP.</li>
+<li>Откроется страница Helper's Day. Войдите, выберите дом и нажмите <strong>Разрешить</strong>. Делайте это, только если подключение начали вы.</li>
+</ol>
+<p>Отключить можно там же, в <strong>Подключения</strong> → <strong>Отключить</strong>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Ко всем вопросам</a></p></section>
+<section><h2 id="troubleshooting">Не работает</h2>
+<h3 id="try-first"><a href="#try-first">Что-то не работает. Что сделать сначала?</a></h3>
+<ol>
+<li>Проверьте интернет.</li>
+<li>В приложении потяните экран вниз, чтобы обновить.</li>
+<li>Закройте приложение и откройте снова.</li>
+<li>Обновите его в App Store. В браузере обновите страницу.</li>
+<li>Проверьте, тот ли аккаунт и тот ли дом открыт.</li>
+</ol>
+<p>Удалять приложение или аккаунт не нужно. Не помогло? <a href="#contact">Напишите нам</a>.</p>
+<h3 id="not-saved"><a href="#not-saved">Пишет, что я не в сети или что сохранить не удалось</a></h3>
+<p>Последнее изменение не сохранилось. Проверьте интернет и повторите. Если интернет есть, подождите минуту и попробуйте ещё раз.</p>
+<p>Без связи видны данные, которые загрузились раньше. Если на экране написано время, они на это время. Отметки в покупках <a href="#shop-offline">сохранятся и без связи</a>.</p>
+<p>Не помогло? <a href="#contact">Напишите нам</a>, что вы меняли.</p>
+<h3 id="signed-out"><a href="#signed-out">Почему нужно войти заново?</a></h3>
+<p>Вход закончился. Так бывает, если вы 30 дней не открывали приложение. Ещё если на другом устройстве сменили пароль или почту.</p>
+<p>Войдите как обычно. Задачи и рецепты на месте. Пароль и почту меняли не вы? Сразу <a href="#forgot">задайте новый пароль</a> и <a href="#contact">напишите нам</a>.</p>
+<h3 id="update"><a href="#update">Пишет, что версия устарела</a></h3>
+<p>Обновите приложение. На iPhone нажмите <strong>Обновить</strong> или откройте App Store. В браузере нажмите <strong>Обновить</strong> или обновите страницу. Ваши данные останутся.</p>
+<p>Не помогло? Закройте приложение и откройте снова. Если обновления в App Store ещё нет, <a href="#contact">напишите нам</a>.</p>
+<h3 id="all-gone"><a href="#all-gone">Всё пропало: дом пустой, задач нет</a></h3>
+<p>Скорее всего, открыт другой аккаунт или другой дом. Ничего не удаляйте и не создавайте новый дом.</p>
+<ol>
+<li>Нажмите на карточку с именем в <strong>Настройки</strong> и посмотрите почту в <strong>Профиль</strong>. Помощнику: нажмите на своё имя, потом на карточку с именем. Та ли это почта?</li>
+<li>Если нет, выйдите и войдите так, как раньше: с той же почтой, через Apple или Google.</li>
+<li>Если почта та, проверьте <strong>Мои дома</strong> там же, под карточкой с именем.</li>
+</ol>
+<p>Не помогло? Сразу <a href="#contact">напишите нам</a>.</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Ко всем вопросам</a></p></section>
+<section class="contact"><h2 id="contact-us">Написать нам</h2>
+<h3 id="contact"><a href="#contact">Не нашли ответ? Как с нами связаться?</a></h3>
+<p>Напишите на <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>, ответим в течение 2 рабочих дней. На запросы о ваших данных отвечаем в течение 30 дней. Чата у нас нет.</p>
+<p>Расскажите:</p>
+<ul>
+<li>что вы хотели сделать и что случилось;</li>
+<li>что написано на экране, или приложите снимок, но закройте чужие имена и почту;</li>
+<li>когда это было и в каком городе;</li>
+<li>какой у вас телефон или компьютер и какой браузер;</li>
+<li>какая у вас роль и как называется дом;</li>
+<li>что вы уже пробовали, и так ли это у других в команде.</li>
+</ul>
+<p>Пишите с почты аккаунта, так мы быстрее его найдём. Не присылайте пароль, код из письма, ссылку-приглашение, документы, номера карт и сведения о здоровье. Мы их никогда не просим.</p>
+<p><a class="mail" href="mailto:support@helperday.app">Написать нам</a></p></section>
+</div>
+</div>
+</main>
+<script>function go(){var h=location.hash,e=h.length>1&&document.getElementById(h.slice(1));if(e&&e.href){if(!e.hasAttribute("aria-current"))location.replace(e.href)}else document.querySelectorAll(".lang a").forEach(function(l){l.href=l.href.split("#")[0]+(e?h:"")})}go();addEventListener("hashchange",go);</script>
+</body>
+</html>

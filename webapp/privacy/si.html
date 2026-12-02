@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="si" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../site-icon.png?v=e6ac0f4e">
+<link rel="apple-touch-icon" href="../site-touch-icon.png?v=8f234536">
+<title>පෞද්ගලිකත්ව ප්‍රතිපත්තිය · Helper's Day</title>
+<meta name="description" content="Helper's Day ගෙදර භාරව ඉන්න කෙනාටත් එයාගේ සහායකයින්ටත් ගෙදර වැඩවල කාලසටහන පවත්වාගන්න උදව් කරනවා: වැඩ, නිතිපතා වැඩ (“දිනචරියාව”), වට්ටෝරු අනුව ඉවීම, පිරිසිදු…">
+<link rel="canonical" href="https://www.helperday.app/app/privacy/si">
+<link rel="alternate" hreflang="en" href="https://www.helperday.app/app/privacy/en">
+<link rel="alternate" hreflang="es" href="https://www.helperday.app/app/privacy/es">
+<link rel="alternate" hreflang="ar" href="https://www.helperday.app/app/privacy/ar">
+<link rel="alternate" hreflang="id" href="https://www.helperday.app/app/privacy/id">
+<link rel="alternate" hreflang="ru" href="https://www.helperday.app/app/privacy/ru">
+<link rel="alternate" hreflang="fil" href="https://www.helperday.app/app/privacy/fil">
+<link rel="alternate" hreflang="uk" href="https://www.helperday.app/app/privacy/uk">
+<link rel="alternate" hreflang="ne" href="https://www.helperday.app/app/privacy/ne">
+<link rel="alternate" hreflang="si" href="https://www.helperday.app/app/privacy/si">
+<link rel="alternate" hreflang="el" href="https://www.helperday.app/app/privacy/el">
+<link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/privacy">
+<style>
+  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
+  [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
+  html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  main { max-width: 792px; margin: 0 auto; }
+  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
+  header a { color: var(--cream); text-decoration: none; }
+  .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+  .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
+  .lang { max-width: 100%; }
+  .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+  .lang summary::-webkit-details-marker { display: none; }
+  .lang[open] .chev { transform: rotate(180deg); }
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+             display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
+  .lang li { margin: 0; }
+  .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
+  .lang li a[aria-current], .lang li a:hover, .lang li a:target { color: var(--cherry); font-weight: 800; }
+  h1 { margin: 8px 0 6px; font-size: 1.625rem; line-height: 1.25; text-wrap: balance; }
+  .docs { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .docs a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; border-bottom: 3px solid transparent; }
+  .docs a[aria-current] { border-color: var(--gold); }
+  main { padding: 12px 16px 56px; }
+  main a { color: var(--cherry); }
+  .date, .note { color: var(--muted); }
+  h2 { color: var(--cherry); margin: 1.75rem 0 .5rem; font-size: 1.25rem; line-height: 1.35; }
+  ul, ol { padding-inline-start: 1.5rem; }
+  li { margin: .4rem 0; }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+  .faq h2 { margin-top: 1.5rem; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
+  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card li { margin: 0; }
+  .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
+  .most .card a { font-weight: 600; }
+  .toc summary { font-weight: 700; cursor: pointer; list-style: none; }
+  .toc summary::-webkit-details-marker { display: none; }
+  .toc details[open] summary { color: var(--cherry); }
+  .toc details[open] .chev { transform: rotate(180deg); }
+  .toc small { color: var(--muted); font-size: 1em; font-weight: 500; }
+  .toc ul { list-style: none; margin: 0; padding: 0 0 10px; }
+  .toc li a { display: flex; align-items: center; min-height: 44px; padding: 7px 0; line-height: 1.4; text-decoration: none; }
+  .card svg { flex: none; }
+  [dir="rtl"] .next { transform: scaleX(-1); }
+  h3 { margin: 1.5rem 0 .25rem; font-size: 1.125rem; line-height: 1.35; scroll-margin-top: 12px; }
+  main h3 a { color: inherit; text-decoration: none; }
+  h3:target { color: var(--cherry); }
+  .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--cream); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .wide .wrap { max-width: 1060px; }
+  .wide main { max-width: 1092px; }
+  @media (min-width: 900px) {
+    .faq { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 40px; grid-template-areas: "toc intro" "toc most" "toc answers"; grid-template-rows: auto auto 1fr; }
+    .intro { grid-area: intro; } .most { grid-area: most; } .answers { grid-area: answers; } .toc { grid-area: toc; }
+    .toc > div { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding-bottom: 8px; }
+    .toc h2 { margin-top: 1rem; }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11pt; }
+    header { background: none; color: #000; padding: 0; }
+    .lang, .docs, .toc, .most, .up, .mail { display: none; }
+    .faq { display: block; }
+    .contact { background: none; padding: 0; }
+    .contact h2, .contact h3, main .contact a { color: #000; }
+    header a, main a, h2 { color: #000; }
+    h2 { break-after: avoid; }
+    li, p { orphans: 3; widows: 3; }
+  }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="top">
+<a class="home" href="/"><bdi>Helper's Day</bdi></a>
+<details class="lang">
+<summary><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sr">භාෂාව: </span>සිංහල<svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul>
+<li><a id="en" href="../privacy/en" hreflang="en"><bdi lang="en" dir="ltr">English</bdi></a></li>
+<li><a id="es" href="../privacy/es" hreflang="es"><bdi lang="es" dir="ltr">Español</bdi></a></li>
+<li><a id="ar" href="../privacy/ar" hreflang="ar"><bdi lang="ar" dir="rtl">العربية</bdi></a></li>
+<li><a id="id" href="../privacy/id" hreflang="id"><bdi lang="id" dir="ltr">Bahasa Indonesia</bdi></a></li>
+<li><a id="ru" href="../privacy/ru" hreflang="ru"><bdi lang="ru" dir="ltr">Русский</bdi></a></li>
+<li><a id="fil" href="../privacy/fil" hreflang="fil"><bdi lang="fil" dir="ltr">Filipino</bdi></a></li>
+<li><a id="uk" href="../privacy/uk" hreflang="uk"><bdi lang="uk" dir="ltr">Українська</bdi></a></li>
+<li><a id="ne" href="../privacy/ne" hreflang="ne"><bdi lang="ne" dir="ltr">नेपाली</bdi></a></li>
+<li><a id="si" href="../privacy/si" hreflang="si" aria-current="true"><bdi lang="si" dir="ltr">සිංහල</bdi><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></a></li>
+<li><a id="el" href="../privacy/el" hreflang="el"><bdi lang="el" dir="ltr">Ελληνικά</bdi></a></li>
+</ul>
+</details>
+</div>
+<h1>පෞද්ගලිකත්ව ප්‍රතිපත්තිය</h1>
+<nav class="docs"><a href="../privacy/si" aria-current="page">පෞද්ගලිකත්වය</a><a href="../terms/si">කොන්දේසි</a><a href="../support/si">සහාය</a></nav>
+</div></header>
+<main>
+<p class="date">2026 දෙසැම්බර් 1 සිට බලපැවැත්වේ</p>
+<p>Helper's Day ගෙදර භාරව ඉන්න කෙනාටත් එයාගේ සහායකයින්ටත් ගෙදර වැඩවල කාලසටහන පවත්වාගන්න උදව් කරනවා: වැඩ, නිතිපතා වැඩ (“දිනචරියාව”), වට්ටෝරු අනුව ඉවීම, පිරිසිදු කිරීම, ළමයි බලාගැනීම සහ බඩු ලැයිස්තු. අපට ලැබෙන දත්ත මොනවාද, ඒ ඇයි, ඔබ ඒවා පාලනය කරන්නේ කොහොමද කියලා මේ ප්‍රතිපත්තිය පැහැදිලි කරනවා.</p>
+<p><strong>වගකීම කාටද.</strong> දත්ත පාලකයා (data controller) Helper's Day හදන සංවර්ධකයා. එයාගේ නම App Store එකේ ඇප් එකේ පිටුවේ සඳහන් වෙනවා. ඔබේ දත්ත ගැන ඕනෑම දෙයකට සම්බන්ධ වෙන්න: <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>.</p>
+<h2>අපට ලැබෙන දත්ත</h2>
+<ol>
+<li><strong>ගිණුම:</strong> ඊමේල් එක, නම, ඇප් එකේ භාෂාව සහ, ඔබ මුරපදයක් දාලා තියෙනවා නම්, මුරපදය (තබාගන්නේ bcrypt හෑෂ් එකක් විදිහට විතරයි). ඔබ ඇතුල් වෙන ඊමේල් එක වෙනස් කළා නම්, පරණ ලිපිනය සහ අලුත් ලිපිනය: ඔබ නොකළ වෙනසක් ආපසු හරවන්න ඒවා උදව් වෙනවා.
+</li>
+<li><strong>Apple හෝ Google එකෙන් ඇතුල් වීම</strong> (ඔබ ඒක තෝරනවා නම්): “Apple, Google සහ කේතයෙන් ඇතුල් වීම” කොටස බලන්න.
+</li>
+<li><strong>ගෙදර සහ කණ්ඩායම:</strong> ගෙදර නම, වේලා කලාපය සහ සතියේ පළමු දවස, ගෙදරට එක් වෙලා ඉන්න අය සහ ඔවුන්ගේ භූමිකා (ප්‍රධාන ඇඩ්මින්, ඇඩ්මින්, සාමාජික හෝ සහායක), ඇඩ්මින් කෙනෙක් ඔබට දුන් නම, ආරාධනා (ලියලා තියෙනවා නම් නම සහ ඊමේල් එක).
+</li>
+<li><strong>ඔබ ලියන දේ:</strong> වැඩ, ඒවායේ වෙලාවන්, සටහන් සහ ඉවර කළ ලකුණු, නිතිපතා වැඩ සහ ඒවායේ ලැයිස්තු, වට්ටෝරු සහ කෑම වර්ග (ඔබ එක් කළා නම් පින්තූර, වීඩියෝ සහ මූලාශ්‍ර ලින්ක් සමඟ), වට්ටෝරුවලට දාන සටහන්, ළමයි බලාගැනීමේ කාලසටහන සහ සටහන්, බඩු ලැයිස්තු, වැඩවල කාණ්ඩ, සහායකයින්ගේ වැඩ කරන දවස්, නිවාඩු දවස්, වාර්ෂික නිවාඩු සහ පොදු නිවාඩු අයිති රට, වැඩ පටන් ගත් දිනය, අමතර නිවාඩුවට ගෙවනවාද කියන එක, දවස්වලට දාන සටහන්, දින ඉතිහාසය සහ එහි වෙනස්කම් ලොගය. කරුණාකර දවස්වලට දාන සටහන්වල සෞඛ්‍යය ගැන ලියන්න එපා: ඇප් එකට ඒක ඕනෑ නැහැ.
+</li>
+<li><strong>දැනුම්දීම්</strong> (ඔබ ඉඩ දෙනවා නම්): ෆෝන් එකේ නම්, උපාංගයේ පුෂ් ටෝකනය, උපාංගයේ වර්ගය සහ නම; බ්‍රව්සරයේ නම්, බ්‍රව්සරයේ සේවාව දෙන දායකත්ව ලිපිනය සහ ඒ දායකත්වයේ යතුරු (බ්‍රව්සරයේ නම අපි තබාගන්නේ නැහැ). ඒ වගේම ඔබේ වේලා කලාපය, භාෂාව, ඇප් එකේ අනුවාදය, ඇප් එක අන්තිමට විවෘත කළේ කවදාද කියන එක සහ ඔබේ දැනුම්දීම් සැකසුම්. බ්‍රව්සරයක දැනුම්දීම් පටන් ගන්නේ ඔබ “ඔන් කරන්න” ඔබලා, බ්‍රව්සරය ඔබේ කැමැත්ත ඇහුවාට පස්සේ විතරයි; ඒවා නවත්වන්න, බ්‍රව්සරයේ වෙබ් අඩවි සැකසුම් පාවිච්චි කරන්න, නැත්නම් ගිණුමෙන් ඉවත් වෙන්න. දැනුම්දීමක ටෙක්ස්ට් එකේ කණ්ඩායමේ අයගේ නම්, වැඩවල නම් සහ වෙලාවන්, බඩු ලැයිස්තුවේ බඩු තියෙන්න පුළුවන්.
+</li>
+<li><strong>තාක්ෂණික දත්ත:</strong> සේවාව පවත්වාගෙන යන්න සහ ආරක්ෂා කරන්න සර්වර් ලොග් (ඉල්ලීමේ වෙලාව, පාත් එක, IP ලිපිනය).
+</li>
+<li><strong>ක්‍රෑෂ් වාර්තා:</strong> තිරයක් ක්‍රෑෂ් වුණොත්, ඇප් එක අපේ සර්වරයට දෝෂයේ ටෙක්ස්ට් එක, කේතයේ ඒක තියෙන තැන, තිරයේ නම, වේදිකාව සහ ඇප් එකේ අනුවාදය යවනවා. නමක්, ඊමේල් එකක් හෝ ඔබේ වැඩවල අන්තර්ගතය අපි වාර්තාවට එක් කරන්නේ නැහැ.
+</li>
+<li><strong>සහායට එවන ඊමේල්:</strong> ඔබේ ඊමේල් ලිපිනය සහ පණිවිඩයේ ටෙක්ස්ට් එක.
+</li></ol>
+<p>ඔබේ උපාංගයේ ඇප් එක තබාගන්නේ ඇතුල් වීමේ යතුරු (ෆෝන් එකේ නම් පද්ධතියේ ආරක්ෂිත ගබඩාවේ, වෙබ් අනුවාදයේ නම් බ්‍රව්සරයේ ගබඩාවේ), ඔබේ දත්තවල කෑෂ් කළ පිටපතක් සහ සේවා ලකුණු (උදාහරණයක් විදිහට, ඔබ වැහුවේ මොන ඉඟිද, දැනුම්දීම් ඔන්ද කියන එක). දැන්වීම් කුකීස් නැහැ.</p>
+<p>ඔබේ ස්ථානය, සම්බන්ධතා ලැයිස්තුව, උපාංගයේ පින්තූර, ගෙවීම් හෝ සෞඛ්‍ය දත්ත අපි එකතු <strong>කරන්නේ නැහැ</strong>. දැන්වීම්, විශ්ලේෂණ හෝ ලුහුබැඳීම් නැහැ. අපි ඔබේ දත්ත විකුණන්නේ නැහැ, දැන්වීම්වලට දෙන්නේ නැහැ, ඒවායෙන් කෘත්‍රිම බුද්ධි ආකෘති පුහුණු කරන්නේත් නැහැ.</p>
+<h2>Apple, Google සහ කේතයෙන් ඇතුල් වීම</h2>
+<p>ඔබ Apple හෝ Google එකෙන් ඇතුල් වෙනවා නම්, අපට ඒවායෙන් ලැබෙන්නේ ඒ සේවාවේ ඔබේ ගිණුමේ හඳුනාගැනීමේ අංකය, ඔබේ ඊමේල් එක (Apple පුද්ගලික රිලේ ලිපිනයක් දෙන්න පුළුවන්) සහ, ඔබ බෙදාගන්නවා නම්, ඔබේ නම. අපි වෙන කිසිවක් තබාගන්නේ නැහැ (උදාහරණයක් විදිහට, ප්‍රොෆයිල් පින්තූරයක්): ඔබේ තැපැල්, සම්බන්ධතා, ගොනු හෝ Apple හෝ Google හි වෙනත් දත්තවලට අපට පිවිසීමක් නැහැ, එතන ඔබේ මුරපදය අපි කවදාවත් දකින්නෙත් නැහැ.</p>
+<p>ඔබ ඇතුල් වෙද්දී ඔබව හඳුනාගන්න, ඔබේ ගිණුම හදන්න, ඔබේ ගෙදර කණ්ඩායමට ඔබේ නම පෙන්වන්න, සේවා ඊමේල් යවන්න සහ ඇතුල් වීම ආරක්ෂා කරන්න අපි මේවා පාවිච්චි කරනවා. දැන්වීම්වලට අපි මේවා පාවිච්චි කරන්නේ නැහැ, විකුණන්නේ නැහැ, පහත ලැයිස්තුවේ ඉන්න සැපයුම්කරුවන්ට හැර වෙන කාටවත් දෙන්නේත් නැහැ.</p>
+<ul>
+<li><strong>Hide My Email (ඊමේල් එක සඟවන්න).</strong> ඔබ මෙය තෝරනවා නම්, අපි දන්නේ රිලේ ලිපිනය විතරයි; අපේ ඊමේල් Apple ඔබට යවනවා. ඔබේ සැබෑ ලිපිනය අපි දැනගන්නේ නැහැ, ඉල්ලන්නෙත් නැහැ.
+</li>
+<li><strong>ටෝකන.</strong> Google ටෝකන අපේ සර්වරයේ තබාගන්නේ නැහැ. Apple ටෝකනයක් එන්ක්‍රිප්ට් කරලා තබාගන්නවා, පාවිච්චි කරන්නේ පිවිසීම අවලංගු කරන්න විතරයි.
+</li>
+<li>ඇප් එකේ Apple හෝ Google <strong>විසන්ධි කරන්න:</strong> ප්‍රොෆයිල් → ඇතුල් වෙන ක්‍රම. සේවාවේ පැත්තෙන් ඇප් එක ඉවත් කරන්න, ඔබේ Apple සැකසුම් (Sign in with Apple) හෝ Google සැකසුම් (myaccount.google.com/connections) පාවිච්චි කරන්න.
+</li>
+<li><strong>ඔබ ගිණුම මකද්දී,</strong> හඳුනාගැනීමේ අංක සහ ටෝකනය මැකෙනවා, Apple පිවිසීම අවලංගු වෙනවා: ඉල්ලීම Apple වෙත වහාම යනවා, අසාර්ථක වුණොත් අපි දවස් එකහමාරක් විතර ආයෙත් උත්සාහ කරනවා, ඊට පස්සේ ටෝකනය මැකෙනවා (ඉල්ලීම යවන්නම බැරි වුණොත්, මාසයක් ඇතුළත). ෆෝන් එකේ, ඇප් එක අන්තිමට පටන් ගත්තාට පස්සේ ඔබ Google එකෙන් ඇතුල් වුණා නම්, ඇප් එක Google පිවිසීම අවලංගු කරනවා; වෙනත් අවස්ථාවල ඔබේ Google සැකසුම්වලින් ඒක ඉවත් කරන්න.
+</li>
+<li><strong>ඊමේල් කේතය.</strong> කේතය ඔබේ ඊමේල් එකට යනවා, විනාඩි 10ක් වලංගුයි. අපි ඒක තබාගන්නේ හෑෂ් එකක් විදිහට විතරයි.
+</li></ul>
+<p>Google එකෙන් ලැබුණු දත්ත අපි පාවිච්චි කරන්නේ Google API Services User Data Policy එකට අනුවයි.</p>
+<h2>ඇයි</h2>
+<p>ඇප් එක සපයන්න විතරයි: ඇතුල් වීම, මුළු කණ්ඩායමටම බෙදාගත් ගෙදරක්, කාලසටහන් සහ වැඩ, මතක් කිරීම්, වැඩ කළ දවස් ගණන සසඳාගැනීම, ඔබේ ඊමේල්වලට පිළිතුරු. නීතිමය පදනම: ඔබ සමඟ අපේ ගිවිසුම (භාවිත කොන්දේසි) ඉටු කිරීම සහ නීත්‍යානුකූල අවශ්‍යතා (legitimate interests): අපේ අවශ්‍යතාව සේවාව ආරක්ෂිතව තබාගැනීම, ගෙදර සහ සහායකයාගේ අවශ්‍යතාව දෙපැත්තටම වැඩ කළ දවස් ගණන සසඳාගන්න පුළුවන් වීම. ඇප් එක මුදල් ප්‍රමාණ, ගෙවීම් අනුපාත හෝ පැමිණීම් සටහන් තබාගන්නේ නැහැ: ඉතිහාසයේ පෙනෙන්නේ කාලසටහනේ එකඟ වුණු දවස්.</p>
+<p>සහායකයින් සහ පවුලේ අය ගැන මොනවා ලියනවාද කියලා තීරණය කරන්නේ ගෙදර භාරව ඉන්න කෙනා. එහෙම කරන්න අයිතියක් තියෙන එකටත් එයා බාගන්න ගොනුවලටත් වගකියන්නේ එයා. ඇප් එක ගෙදරට වැඩ කරන්න අපි මේ තොරතුරු තබාගන්නවා.</p>
+<h2>ඔබේ දත්ත කාට පෙනෙනවාද</h2>
+<ul>
+<li><strong>ඔබේ ගෙදර අය.</strong> ප්‍රධාන ඇඩ්මින්ට, ඇඩ්මින්ලාට සහ “සාමාජික” භූමිකාව තියෙන අයට වැඩ, ඉවර කළ ලකුණු සහ ඔවුන්ගේ සහායකයින්ගේ නම් පෙනෙනවා. සහායකයින්ගේ ඊමේල් සහ නිවාඩු දින සැකසුම් පෙනෙන්නේ ප්‍රධාන ඇඩ්මින්ට සහ ඇඩ්මින්ලාට විතරයි. සහායකයින්ට තමන්ගේ වැඩ, වට්ටෝරු, බඩු ලැයිස්තු සහ තමන්ගේම දින ඉතිහාසය පෙනෙනවා (ඇඩ්මින් කෙනෙක් තමන්ටම ලියාගත් සටහන් නැතුව). අනිත් අයගේ දින ඉතිහාසය සහ වෙනස්කම් ලොගය පෙනෙන්නේ ගෙදර ඇඩ්මින්ලාට විතරයි; “සාමාජික” භූමිකාව තියෙන අයට දවස් තීරුවේ දැන් ඉන්න සහායකයින්ගෙන් වැඩ කරන්නේ කවුද, නිවාඩු ඇයි කියන එක පෙනෙනවා.
+</li>
+<li><strong>ඇප් එක පවත්වාගෙන යන්න අපට ඕනෑ සේවා සැපයුම්කරුවන්:</strong> සර්වරය සහ දත්ත සමුදාය තබාගැනීම (Railway); ෆෝන්වලට පුෂ් දැනුම්දීම් යැවීම (Expo, Apple, Google: උපාංගයේ ටෝකනය සහ දැනුම්දීමේ ටෙක්ස්ට් එක); බ්‍රව්සරවලට දැනුම්දීම් යැවීම (ඔබේ බ්‍රව්සරයේ සේවාව: Google, Mozilla, Apple හෝ Microsoft: දායකත්ව ලිපිනය, වෙලාව සහ පණිවිඩයේ ප්‍රමාණය; ටෙක්ස්ට් එක එන්ක්‍රිප්ට් කරලා, ඒ අයට කියවන්න බැහැ); ඊමේල් යැවීම (Resend: ලිපිනය සහ සේවා ඊමේල්වල ටෙක්ස්ට් එක); සහාය තැපැල් (Cloudflare ඒවා ඉදිරියට යොමු කරනවා, Google ඒවා Gmail තැපැල් පෙට්ටියක තබාගන්නවා); එන්ක්‍රිප්ට් කළ දත්ත සමුදා උපස්ථ (GitHub). ක්‍රෑෂ් වාර්තා දෝෂ නිරීක්ෂණ සේවාවකට (Sentry) යවන්න පුළුවන්. Apple සහ Google එකෙන් ඇතුල් වීම පරීක්ෂා කරන්නේ Apple සහ Google ම. සැපයුම්කරුවන් දත්ත සකසන්නේ සේවාව පවත්වාගෙන යන්න විතරයි. ඔවුන්ගෙන් සමහරු ඒක කරන්නේ යුරෝපීය සංගමයෙන් පිට, එක්සත් ජනපදයත් ඇතුළුව.
+</li>
+<li><strong>ඔබම සම්බන්ධ කරන හෝ විවෘත කරන සේවා.</strong> ගෙදර ඇඩ්මින් කෙනෙක් AI ඇප් එකක් (උදාහරණයක් විදිහට, Anthropic හි Claude) සම්බන්ධ කළොත්, ඒ සමාගමට ගෙදර වට්ටෝරු සහ කෑම වර්ග ලැබෙනවා, ඔබේ ඉල්ලීම අනුව ඇප් එක ඒවා වෙනස් කරනවා. කණ්ඩායමේ නම් හෝ ඊමේල් අපි යවන්නේ නැහැ; වැඩ හෝ ලැයිස්තු AI ඇප් එකට පෙනෙන්නේ නැහැ. වෙනත් AI සේවා සම්බන්ධ කරන්න අපේ ඇප් එක ඉඩ දෙනවා නම්, ඒවාටත් මේක ම අදාළයි; සේවාවකට මොනවා ලැබෙනවාද කියලා අවසර තිරයේ ලියලා තියෙනවා. ඕනෑම වෙලාවක විසන්ධි කරන්න: සැකසුම් → සම්බන්ධතා. “පරිවර්තනය කරන්න” ඔබද්දී වැඩේ හෝ වට්ටෝරුවේ ටෙක්ස්ට් එක එක්ක Google Translate විවෘත වෙන්න පුළුවන්. ඊට පස්සේ ඒ සේවාවල තමන්ගේම කොන්දේසි අදාළ වෙනවා.
+</li>
+<li>රාජ්‍ය අධිකාරීන්, නීතියෙන් නියම වෙද්දී විතරයි.
+</li></ul>
+<h2>කොපමණ කල් තබාගන්නවාද</h2>
+<ul>
+<li><strong>ඔබේ ගිණුම සහ ගෙදර තියෙන හැම දෙයක්ම:</strong> ගිණුම සහ ගෙදර තියෙන තාක් කල්. ගිය දවස්, ඉවර කළ වැඩ සහ වහපු ලැයිස්තු ගෙදර තියෙන තාක් කල් ගෙදර ඉතුරු වෙනවා; ඇප් එකේ මාස තුනක් ආපස්සට යන්න පුළුවන්; සහායකයින්ගේ වැඩ කළ දවස් දින ඉතිහාසයේ මුළු කාලයටම තියෙනවා.
+</li>
+<li><strong>ඔබ කණ්ඩායමකින් ඉවත් වුණොත් හෝ ඔබව ඉවත් කළොත්,</strong> ඔබ ඒ ගෙදර කණ්ඩායමේ හිටියා කියන වාර්තාව ඉතුරු වෙනවා, අලුත් ලින්ක් එකකින් ආයෙත් ඔබේ සැකසුම් ලැබෙන්න. ඒක මැකෙන්නේ ඔබේ ගිණුම හෝ ගෙදර එක්ක.
+</li>
+<li><strong>සහායකයින්ගේ දින ඉතිහාසය.</strong> වැඩ කරන දවස්, නිවාඩු දවස්, වාර්ෂික නිවාඩු සහ ඒවායේ වෙනස්කම්, හැම වෙනසක්ම කවුද කවදාද කළේ කියන එකත් එක්ක, ගෙදර තියෙන තාක් කල් තබාගන්නවා, සහායකයෙක් කණ්ඩායමෙන් ගියාට පස්සේත්: වැඩ කළ දවස් ගණන සසඳාගන්න ඒවා ඕනෑ. සහායකයෙක් තමන්ගේ ගිණුම මැකුවොත්, දවස්වල වාර්තා <strong>තව දින 30ක් නමක් නැතුව</strong> ගෙදරට ඉතුරු වෙනවා, සටහන් හෝ වෙනස්කම් ලොගය නැතුව, ගෙදරට ගණන් බේරාගන්න, ඊට පස්සේ මැකෙනවා. ගෙදරක් මැකුවොත්, එහි ඉතිහාසය ඒ එක්කම වහාම මැකෙනවා. බාගත්ත ගොනුවක් ඒක බාගත්ත කෙනා ළඟ ඉතුරු වෙනවා.
+</li>
+<li><strong>ආරාධනා:</strong> ආරාධනාව පිළිගත්තු ගමන් නම සහ ඊමේල් එක මැකෙනවා; පාවිච්චි නොකළ එකක් මැකෙන්නේ කල් ඉකුත් වුණාට පස්සේ දින 31කට වඩා පහු නොවී (ලින්ක් වලංගු දින 7ක්).
+</li>
+<li><strong>දැනුම්දීම්:</strong> දැනුම්දීම යැව්වාම හෝ අවලංගු කළාම ටෙක්ස්ට් එක මැකෙනවා; ඒකේ වාර්තාව දින 30කට පස්සේ මැකෙනවා.
+</li>
+<li><strong>ඉවර නොවුණු Apple, Google හෝ කේතයෙන් ඇතුල් වීමක්</strong> (ඊමේල්, නම): දවසක් විතර. කේතයක් ඉල්ලපු ඊමේල් ලිපිනයක්: දවස් දෙකක් විතර, ඊමේල් ගණන සීමා කරන්න.
+</li>
+<li><strong>බ්‍රව්සරයක දැනුම්දීම් දායකත්වය:</strong> ඔබ ගිණුමෙන් ඉවත් වෙන තුරු, මුරපදය වෙනස් කරන හෝ යළි සකසන තුරු, ඊමේල් එක වෙනස් කරන තුරු, ගිණුම මකන තුරු, නැත්නම් දායකත්වය ඉවරයි කියලා බ්‍රව්සරයේ සේවාව දන්වන තුරු. <strong>ෆෝන් එකක ටෝකනය:</strong> ඔබ ගිණුමෙන් ඉවත් වෙන හෝ ගිණුම මකන තුරු.
+</li>
+<li><strong>දත්ත සමුදා උපස්ථ:</strong> දින 30කට වඩා වැඩියෙන් නැහැ. ඒවා තබාගන්නේ බිඳවැටීමකදී පාවිච්චි කරන්න විතරයි.
+</li>
+<li><strong>සර්වර් ලොග්:</strong> දින 30කට වඩා වැඩියෙන් නැහැ.
+</li>
+<li><strong>සහායට එවන ඊමේල්:</strong> පිළිතුරු දෙන්න ඕනෑ තාක් කල්; ඉල්ලුවොත් අපි ඒවා මකනවා.
+</li></ul>
+<h2>ඔබේ ගිණුම මැකීම</h2>
+<p>ඔබේ ගිණුම ඇප් එකෙන් මකන්න: <strong>සැකසුම් → ගිණුම මකන්න</strong> (සහායකයින්: “අද” තිරයේ ඔබේ නම ඔබන්න → ගිණුම මකන්න). මේ ඔබ කියලා තහවුරු කරන්න ඇප් එක ඉල්ලනවා (මුරපදය, Apple, Google හෝ ඊමේල් කළ කේතයක්) ඊට පස්සේ තව වතාවක් අහනවා.</p>
+<ul>
+<li>ඔබේ ගිණුම, නම, ඊමේල් එක, ඇතුල් වෙන ක්‍රම, සම්බන්ධතා, උපාංග ටෝකන, බ්‍රව්සර දැනුම්දීම් දායකත්ව සහ සැකසුම් <strong>වහාම සහ ස්ථිරවම</strong> මැකෙනවා. ඊට කලින් ඔබේ දින ඉතිහාසය බාගන්න පුළුවන්.
+</li>
+<li>ඔබ ප්‍රධාන ඇඩ්මින් නම්, ගෙදර වෙනත් ඇඩ්මින් කෙනෙකුට භාර දෙනවා, නැත්නම් ඒක සම්පූර්ණයෙන්ම මකනවා, එහි හැම වැඩක්ම, වට්ටෝරු, ලැයිස්තු, ආරාධනා සහ කණ්ඩායමත් එක්ක. අනිත් අයගේ ගිණුම් ඉතුරු වෙනවා, හැබැයි මකපු ගෙදරකට පිවිසීම නැති වෙනවා.
+</li>
+<li>වෙන කෙනෙකුගේ ගෙදරක ඔබ දැම්ම දේවල් (වැඩ, වට්ටෝරු, ලැයිස්තු) ඒ ගෙදරම ඉතුරු වෙනවා, <strong>ඔබේ නම නැතුව</strong>. වැඩේක හෝ සටහනක ඔබම නමක් හෝ වෙනත් විස්තර ලිව්වා නම්, ඒවා ඉවත් කරන්න කියලා ගෙදරට කියන්න, නැත්නම් අපට ලියන්න.
+</li>
+<li>වෙනත් ගෙදරක් මේ ඊමේල් එකට ඔබට ආරාධනා කරලා, ඔබ තාම එක් වුණේ නැත්නම්, ඊමේල් එක තහවුරු කරලා නම් ආරාධනාව වහාම අවලංගු වෙනවා, නැත්නම් කල් ඉකුත් වුණාම.
+</li>
+<li>දැනටමත් පෝලිමේ තියෙන දැනුම්දීමක් ගෙදර අනිත් අයට තවමත් ලැබෙන්න පුළුවන්; යැව්වාට පස්සේ ඒකේ ටෙක්ස්ට් එක මැකෙනවා.
+</li>
+<li>ඔබේ ඊමේල් එකෙන් හදපු, ආපසු හරවන්න බැරි ඩිජිටල් සලකුණක් (fingerprint) දවස් දෙකක් විතර තබාගන්නවා, ගිණුමක් මකලා ඊමේල් සීමාව මඟහරින්න බැරි වෙන්න විතරයි.
+</li>
+<li>උපස්ථවල දත්ත ඒවා මකන තුරු තියෙනවා, දින 30කට වඩා වැඩියෙන් නැහැ. මකපු ගිණුම්වල සංරක්ෂණාගාරයක් අපි තබාගන්නේ නැහැ, සහායකයෙකුගේ වැඩ කළ දවස්වල වාර්තා හැර, ඒවා දින 30ක් නමක් නැතුව ගෙදරට ඉතුරු වෙනවා (“කොපමණ කල් තබාගන්නවාද” කොටස බලන්න).
+</li></ul>
+<p>ඇප් එකෙන් මකන්න බැරි නම්, ඔබේ ගිණුමේ ඊමේල් ලිපිනයෙන් <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> වෙත ලියන්න, අපි දින 30ක් ඇතුළත පිළිතුරු දෙනවා.</p>
+<h2>ඔබේ අයිතිවාසිකම්</h2>
+<p>ඔබට ඇප් එකේ ඔබේ දත්ත බලන්නත් වෙනස් කරන්නත් පුළුවන්, ඔබේ දින ඉතිහාසය CSV ගොනුවක් විදිහට බාගන්නත් පුළුවන්.</p>
+<p><strong>ඉතිහාසයේ දවසක් වැරදි නම්,</strong> ඒක නිවැරදි කරන්න කියලා ගෙදර ඇඩ්මින්ට කියන්න, නැත්නම් අපට ලියන්න. <strong>ඉතිහාසය තබාගැනීමට ඔබ විරුද්ධ නම්</strong> (ඔබ කණ්ඩායමෙන් ගියා හෝ ගිණුම මැකුවා, ගෙදරට ඒක පෙනෙනවාට අකමැතියි) <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> වෙත ලියන්න: ගෙදරට තමන්ගේ අයිතිවාසිකම් ආරක්ෂා කරන්න (උදාහරණයක් විදිහට, ගෙවීම් ගැන ආරවුලකදී) ඒක ඕනෑ නැත්නම්, අපි ඒක කලින්ම මකනවා. මකපු ගිණුමක වාර්තා හොයාගන්න අපට ගෙදර නම සහ වැඩ කළ දින ඕනෑ: ඒවායේ තවදුරටත් නමක් නැහැ.</p>
+<p>ඔබ යුරෝපීය සංගමයේ නම්, ඔබට GDPR අනුව ප්‍රවේශ වීමේ, නිවැරදි කිරීමේ, මැකීමේ, දත්ත සැකසීම සීමා කිරීමේ, දත්ත වෙන තැනකට ගෙනයාමේ සහ විරුද්ධ වීමේ අයිතිවාසිකම් තියෙනවා, <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> වෙත ලියන්න. ඔබේ රටේ දත්ත ආරක්ෂණ අධිකාරියට පැමිණිලි කරන්න පුළුවන් (සයිප්‍රසයේ Commissioner for Personal Data Protection).</p>
+<h2>ළමයි</h2>
+<p>ඇප් එක පාවිච්චි කරන්න, සහායකයෙක් විදිහටත්, ඔබට අඩුම තරමින් අවුරුදු 16ක් වෙන්න ඕනෑ. ළමයි බලාගැනීමේ සටහන්වල ළමයෙක් ගැන සඳහන් නම්, ඒවා ලියන්නේ පවුලේ වැඩිහිටි කෙනෙක්, කරුණාකර බලාගැනීමට ඕනෑ දේ විතරක් ලියන්න.</p>
+<h2>ආරක්ෂාව</h2>
+<p>සර්වරයට යන එන දත්ත HTTPS හරහා. මුරපද සහ කේත හෑෂ් විදිහට තබාගන්නවා, Apple ටෝකනය එන්ක්‍රිප්ට් කරලා, ෆෝන් එකේ ඇතුල් වීමේ යතුරු ආරක්ෂිත ගබඩාවේ තබාගන්නවා, උපස්ථ එන්ක්‍රිප්ට් කරලා.</p>
+<h2>වෙනස්කම්</h2>
+<p>වැදගත් වෙනස්කම් අපි ඇප් එකේ හෝ මේ පිටුවේ දැනුම් දෙනවා, උඩ තියෙන දිනයත් යාවත්කාලීන කරනවා. Apple හෝ Google එකෙන් ලැබුණු දත්ත අලුත් විදිහකට පාවිච්චි කරන්න කලින් අපි ඔබට කියලා කැමැත්ත ඉල්ලනවා.</p>
+</main>
+<script>function go(){var h=location.hash,e=h.length>1&&document.getElementById(h.slice(1));if(e&&e.href){if(!e.hasAttribute("aria-current"))location.replace(e.href)}else document.querySelectorAll(".lang a").forEach(function(l){l.href=l.href.split("#")[0]+(e?h:"")})}go();addEventListener("hashchange",go);</script>
+</body>
+</html>

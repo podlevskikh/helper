@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="ne" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../site-icon.png?v=e6ac0f4e">
+<link rel="apple-touch-icon" href="../site-touch-icon.png?v=8f234536">
+<title>सहायता · Helper's Day</title>
+<meta name="description" content="Helper's Day बारे धेरै सोधिने प्रश्नका जवाफ यहाँ छन्। आफ्नो प्रश्न भेटिएन? support@helperday.app मा लेख्नुहोस्, हामी 2 कार्यदिनभित्र जवाफ दिन्छौं।">
+<link rel="canonical" href="https://www.helperday.app/app/support/ne">
+<link rel="alternate" hreflang="en" href="https://www.helperday.app/app/support/en">
+<link rel="alternate" hreflang="es" href="https://www.helperday.app/app/support/es">
+<link rel="alternate" hreflang="ar" href="https://www.helperday.app/app/support/ar">
+<link rel="alternate" hreflang="id" href="https://www.helperday.app/app/support/id">
+<link rel="alternate" hreflang="ru" href="https://www.helperday.app/app/support/ru">
+<link rel="alternate" hreflang="fil" href="https://www.helperday.app/app/support/fil">
+<link rel="alternate" hreflang="uk" href="https://www.helperday.app/app/support/uk">
+<link rel="alternate" hreflang="ne" href="https://www.helperday.app/app/support/ne">
+<link rel="alternate" hreflang="si" href="https://www.helperday.app/app/support/si">
+<link rel="alternate" hreflang="el" href="https://www.helperday.app/app/support/el">
+<link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/support">
+<style>
+  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
+  [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
+  html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  main { max-width: 792px; margin: 0 auto; }
+  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
+  header a { color: var(--cream); text-decoration: none; }
+  .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+  .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
+  .lang { max-width: 100%; }
+  .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+  .lang summary::-webkit-details-marker { display: none; }
+  .lang[open] .chev { transform: rotate(180deg); }
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+             display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
+  .lang li { margin: 0; }
+  .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
+  .lang li a[aria-current], .lang li a:hover, .lang li a:target { color: var(--cherry); font-weight: 800; }
+  h1 { margin: 8px 0 6px; font-size: 1.625rem; line-height: 1.25; text-wrap: balance; }
+  .docs { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .docs a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; border-bottom: 3px solid transparent; }
+  .docs a[aria-current] { border-color: var(--gold); }
+  main { padding: 12px 16px 56px; }
+  main a { color: var(--cherry); }
+  .date, .note { color: var(--muted); }
+  h2 { color: var(--cherry); margin: 1.75rem 0 .5rem; font-size: 1.25rem; line-height: 1.35; }
+  ul, ol { padding-inline-start: 1.5rem; }
+  li { margin: .4rem 0; }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+  .faq h2 { margin-top: 1.5rem; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
+  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card li { margin: 0; }
+  .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
+  .most .card a { font-weight: 600; }
+  .toc summary { font-weight: 700; cursor: pointer; list-style: none; }
+  .toc summary::-webkit-details-marker { display: none; }
+  .toc details[open] summary { color: var(--cherry); }
+  .toc details[open] .chev { transform: rotate(180deg); }
+  .toc small { color: var(--muted); font-size: 1em; font-weight: 500; }
+  .toc ul { list-style: none; margin: 0; padding: 0 0 10px; }
+  .toc li a { display: flex; align-items: center; min-height: 44px; padding: 7px 0; line-height: 1.4; text-decoration: none; }
+  .card svg { flex: none; }
+  [dir="rtl"] .next { transform: scaleX(-1); }
+  h3 { margin: 1.5rem 0 .25rem; font-size: 1.125rem; line-height: 1.35; scroll-margin-top: 12px; }
+  main h3 a { color: inherit; text-decoration: none; }
+  h3:target { color: var(--cherry); }
+  .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--cream); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .wide .wrap { max-width: 1060px; }
+  .wide main { max-width: 1092px; }
+  @media (min-width: 900px) {
+    .faq { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 40px; grid-template-areas: "toc intro" "toc most" "toc answers"; grid-template-rows: auto auto 1fr; }
+    .intro { grid-area: intro; } .most { grid-area: most; } .answers { grid-area: answers; } .toc { grid-area: toc; }
+    .toc > div { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding-bottom: 8px; }
+    .toc h2 { margin-top: 1rem; }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11pt; }
+    header { background: none; color: #000; padding: 0; }
+    .lang, .docs, .toc, .most, .up, .mail { display: none; }
+    .faq { display: block; }
+    .contact { background: none; padding: 0; }
+    .contact h2, .contact h3, main .contact a { color: #000; }
+    header a, main a, h2 { color: #000; }
+    h2 { break-after: avoid; }
+    li, p { orphans: 3; widows: 3; }
+  }
+</style>
+</head>
+<body class="wide">
+<header><div class="wrap">
+<div class="top">
+<a class="home" href="/"><bdi>Helper's Day</bdi></a>
+<details class="lang">
+<summary><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sr">भाषा: </span>नेपाली<svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul>
+<li><a id="en" href="../support/en" hreflang="en"><bdi lang="en" dir="ltr">English</bdi></a></li>
+<li><a id="es" href="../support/es" hreflang="es"><bdi lang="es" dir="ltr">Español</bdi></a></li>
+<li><a id="ar" href="../support/ar" hreflang="ar"><bdi lang="ar" dir="rtl">العربية</bdi></a></li>
+<li><a id="id" href="../support/id" hreflang="id"><bdi lang="id" dir="ltr">Bahasa Indonesia</bdi></a></li>
+<li><a id="ru" href="../support/ru" hreflang="ru"><bdi lang="ru" dir="ltr">Русский</bdi></a></li>
+<li><a id="fil" href="../support/fil" hreflang="fil"><bdi lang="fil" dir="ltr">Filipino</bdi></a></li>
+<li><a id="uk" href="../support/uk" hreflang="uk"><bdi lang="uk" dir="ltr">Українська</bdi></a></li>
+<li><a id="ne" href="../support/ne" hreflang="ne" aria-current="true"><bdi lang="ne" dir="ltr">नेपाली</bdi><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></a></li>
+<li><a id="si" href="../support/si" hreflang="si"><bdi lang="si" dir="ltr">සිංහල</bdi></a></li>
+<li><a id="el" href="../support/el" hreflang="el"><bdi lang="el" dir="ltr">Ελληνικά</bdi></a></li>
+</ul>
+</details>
+</div>
+<h1>सहायता</h1>
+<nav class="docs"><a href="../privacy/ne">गोपनीयता</a><a href="../terms/ne">सर्त</a><a href="../support/ne" aria-current="page">सहायता</a></nav>
+</div></header>
+<main>
+<div class="faq">
+<div class="intro"><p>Helper's Day बारे धेरै सोधिने प्रश्नका जवाफ यहाँ छन्। आफ्नो प्रश्न भेटिएन? <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> मा लेख्नुहोस्, हामी 2 कार्यदिनभित्र जवाफ दिन्छौं।</p></div>
+<section class="most"><h2>धेरै सोधिने प्रश्न</h2>
+<ul class="card">
+<li><a href="#invite"><span>सहयोगीलाई कसरी निम्तो दिने?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#link-broken"><span>निम्तोको लिंक खुल्दैन</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#no-task"><span>सहयोगीले काम किन देख्नुहुन्न?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#routine-missing"><span>दोहोरिने काम देखिएन</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#no-push"><span>सूचना आउँदैन</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#forgot"><span>पासवर्ड बिर्सें, वा कोड आएन</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#android"><span>मेरो सहयोगीको फोन Android हो। उहाँले कसरी चलाउने?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+<li><a href="#delete-account"><span>खाता कसरी मेटाउने?</span><svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></li>
+</ul></section>
+<nav class="toc" id="all" aria-label="सबै प्रश्न"><div><h2>सबै प्रश्न</h2>
+<div class="card">
+<details><summary><span>एपको बारेमा <small>8</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#what">Helper's Day के हो र कसका लागि हो?</a></li><li><a href="#price">कति पैसा लाग्छ? पछि सदस्यता शुल्क लाग्ने हो?</a></li><li><a href="#android">मेरो सहयोगीको फोन Android हो। उहाँले कसरी चलाउने?</a></li><li><a href="#devices">कम्प्युटर वा iPad मा चलाउन मिल्छ?</a></li><li><a href="#alone">सहयोगी नभए पनि चलाउन मिल्छ?</a></li><li><a href="#languages">एप कुन-कुन भाषामा छ?</a></li><li><a href="#age">कति वर्षदेखि चलाउन मिल्छ? बच्चालाई थप्न मिल्छ?</a></li><li><a href="#not-control">के यसले सहयोगीको निगरानी गर्छ? लोकेसन हेर्छ?</a></li></ul></details>
+<details><summary><span>सुरु गर्ने <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#start">घर बनाइसकें। अब कहाँबाट सुरु गर्ने?</a></li><li><a href="#helper-no-home">म सहयोगी हुँ। खाता कहाँ बनाउने?</a></li><li><a href="#wrong-home">झुक्किएर नयाँ घर बनाएँ, जानुपर्ने अर्कै घरमा थियो</a></li><li><a href="#where-things">सेटिङ भेटिएन</a></li><li><a href="#change-language">भाषा कसरी बदल्ने?</a></li><li><a href="#two-homes">म दुई घरमा काम गर्छु। दुई वटा खाता चाहिन्छ?</a></li></ul></details>
+<details><summary><span>टोली <small>11</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#invite">सहयोगीलाई कसरी निम्तो दिने?</a></li><li><a href="#link-broken">निम्तोको लिंक खुल्दैन</a></li><li><a href="#email-taken">यो इमेल दर्ता भइसकेको छ भन्छ</a></li><li><a href="#roles">भूमिकाहरूमा के फरक छ?</a></li><li><a href="#change-role">कसैको भूमिका कसरी बदल्ने?</a></li><li><a href="#main-admin">घर अर्को एडमिनलाई कसरी सुम्पने?</a></li><li><a href="#rename">टोलीमा कसैको नाम कसरी बदल्ने?</a></li><li><a href="#remove-person">सहयोगीले अब यहाँ काम गर्नुहुन्न। उहाँलाई कसरी हटाउने?</a></li><li><a href="#leave">टोली कसरी छोड्ने?</a></li><li><a href="#no-home">तपाईं कुनै घरमा हुनुहुन्न भन्छ</a></li><li><a href="#member-limits">सदस्यले किन निम्तो दिन वा दिनचर्या बदल्न सक्नुहुन्न?</a></li></ul></details>
+<details><summary><span>काम <small>10</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#add-task">सहयोगीलाई काम कसरी दिने?</a></li><li><a href="#no-task">सहयोगीले काम किन देख्नुहुन्न?</a></li><li><a href="#any-helper">“जुनसुकै सहयोगी” को काम भनेको के हो?</a></li><li><a href="#done">सकिएको काममा चिन्ह कसरी लगाउने? झुक्किएर थिचें भने?</a></li><li><a href="#see-done">सहयोगीले के-के सक्नुभयो, कसरी हेर्ने?</a></li><li><a href="#helper-tasks">सहयोगीले काम थप्न मिल्छ?</a></li><li><a href="#edit-delete">काम कसरी बदल्ने, सार्ने वा हटाउने?</a></li><li><a href="#important">★ भनेको के हो, र जरुरी काम किन थप्न मिलेन?</a></li><li><a href="#translate-task">काम अर्कै भाषामा छ। अनुवाद कसरी गर्ने?</a></li><li><a href="#past-days">बितेका दिन कहाँ छन्? दिनहरू किन एक ठाउँमा सकिन्छन्?</a></li></ul></details>
+<details><summary><span>दिनचर्या <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#routine-add">काम दोहोरिने कसरी बनाउने?</a></li><li><a href="#routine-missing">दोहोरिने काम देखिएन</a></li><li><a href="#routine-change">दिनचर्या बदलें। अब आउने दिनमा के हुन्छ?</a></li><li><a href="#checklist">सरसफाइलाई बुँदामा कसरी बाँड्ने?</a></li><li><a href="#pause-routine">काम केही समय कसरी रोक्ने?</a></li><li><a href="#categories">आफ्नै वर्ग कसरी थप्ने?</a></li></ul></details>
+<details><summary><span>खाना <small>8</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#menu-how">मेनु कसरी बन्छ?</a></li><li><a href="#menu-empty">मेनुमा परिकार किन छैन?</a></li><li><a href="#replace-dish">आज यो परिकार खान मन छैन। कसरी बदल्ने?</a></li><li><a href="#servings">पाहुना आउँदैछन्, वा आज हामी कम छौं। कति जनाका लागि पकाउने, कसरी बदल्ने?</a></li><li><a href="#twice">एकै पटक दुई छाकका लागि कसरी पकाउने?</a></li><li><a href="#recipe-add">एकैपटक धेरै रेसिपी कसरी थप्ने?</a></li><li><a href="#recipe-amounts">रेसिपीमा मात्रा किन फरक छ?</a></li><li><a href="#recipe-edit-helper">सहयोगीले रेसिपी बदल्न मिल्छ?</a></li></ul></details>
+<details><summary><span>किनमेल <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#shop-how">किनमेल सूचीले कसरी काम गर्छ?</a></li><li><a href="#shop-menu-empty">मेनुबाट केही थपिँदैन</a></li><li><a href="#shop-changed">म पसलमा हुँदा सूची बदलियो</a></li><li><a href="#shop-two">हामी दुई जना पसलमा छौं। एउटै सामान दुई पटक त किन्दैनौं?</a></li><li><a href="#shop-offline">पसलमा इन्टरनेट छैन</a></li></ul></details>
+<details><summary><span>बिदा <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#dayoff-set">सहयोगीको बिदा, छुट्टी वा थप बिदा कसरी राख्ने?</a></li><li><a href="#dayoff-tasks">सहयोगीको बिदा छ। उहाँका काम के हुन्छन्?</a></li><li><a href="#work-dayoff">सहयोगीले बिदाको दिन वा सार्वजनिक बिदामा काम गर्नुहुन्छ</a></li><li><a href="#holidays">सार्वजनिक बिदाको देश कसरी छान्ने?</a></li><li><a href="#history">कामका दिनको इतिहास कहाँ छ र कसरी डाउनलोड गर्ने?</a></li><li><a href="#history-wrong">इतिहासमा कुनै दिन गलत छ</a></li></ul></details>
+<details><summary><span>सूचना <small>4</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#no-push">सूचना आउँदैन</a></li><li><a href="#push-browser">ब्राउजरमा र Android मा सूचना आउँछ?</a></li><li><a href="#push-settings">कुन-कुन सूचना आउँछ, र नचाहिने कसरी बन्द गर्ने?</a></li><li><a href="#push-why-late">सूचना किन ढिलो वा सबै एकैपटक आयो?</a></li></ul></details>
+<details><summary><span>लग इन <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#forgot">पासवर्ड बिर्सें, वा कोड आएन</a></li><li><a href="#apple-android">म iPhone मा Apple वा Google बाट लग इन गर्छु। Android वा कम्प्युटरमा कसरी गर्ने?</a></li><li><a href="#ways">Apple, Google वा पासवर्ड कसरी जोड्ने वा हटाउने?</a></li><li><a href="#change-email">इमेल कसरी बदल्ने?</a></li><li><a href="#not-me">इमेल बदल्ने भनेर इमेल आयो, तर मैले बदलेको होइन</a></li></ul></details>
+<details><summary><span>डाटा र खाता मेटाउने <small>2</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#who-sees">मेरो डाटा कसले देख्छ?</a></li><li><a href="#delete-account">खाता कसरी मेटाउने?</a></li></ul></details>
+<details><summary><span>AI एप <small>1</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#ai">Claude वा ChatGPT कसरी जोड्ने, र त्यसले के देख्छ?</a></li></ul></details>
+<details><summary><span>एप चलेन <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#try-first">केही चलेन। पहिले के गर्ने?</a></li><li><a href="#not-saved">इन्टरनेट छैन वा सेभ भएन भन्छ</a></li><li><a href="#signed-out">फेरि लग इन किन गर्नुपर्‍यो?</a></li><li><a href="#update">एपको संस्करण पुरानो भयो भन्छ</a></li><li><a href="#all-gone">सबै हरायो: घर खाली छ, काम छैनन्</a></li></ul></details>
+<details><summary><span>हामीलाई लेख्नुहोस् <small>1</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#contact">जवाफ भेटिएन? हामीसँग कसरी सम्पर्क गर्ने?</a></li></ul></details>
+</div></div></nav>
+<div class="answers">
+<section><h2 id="about">एपको बारेमा</h2>
+<h3 id="what"><a href="#what">Helper's Day के हो र कसका लागि हो?</a></h3>
+<p>Helper's Day ले घरको दिनभरको योजना बनाउँछ। यो घर सम्हाल्ने व्यक्ति र उहाँका सहयोगीका लागि हो: बच्चा हेर्ने व्यक्ति, ड्राइभर, हजुरआमा।</p>
+<p>जस्तै, आज बेलुकी के पाक्छ र भान्सा कसले सफा गर्ने, योजनामै देखिन्छ। एडमिनले काम थप्नुहुन्छ। सहयोगीले आफ्ना काम देख्नुहुन्छ र सकिएका काममा चिन्ह लगाउनुहुन्छ।</p>
+<h3 id="price"><a href="#price">कति पैसा लाग्छ? पछि सदस्यता शुल्क लाग्ने हो?</a></h3>
+<p>अहिले एप सित्तैमा छ। विज्ञापन, सदस्यता शुल्क र एपभित्र किन्नुपर्ने केही छैन। सर्त बदलिए एपमा वा <a href="../terms/ne">प्रयोगका सर्त</a> पेजमा बताउँछौं।</p>
+<h3 id="android"><a href="#android">मेरो सहयोगीको फोन Android हो। उहाँले कसरी चलाउने?</a></h3>
+<p>Helper's Day ब्राउजरमा खोल्न सकिन्छ। एप Google Play मा अझै छैन।</p>
+<ol>
+<li>निम्तोको लिंक वा <bdi><a href="https://www.helperday.app/app">www.helperday.app/app</a></bdi> लाई Chrome मा खोल्नुहोस्।</li>
+<li>पासवर्ड वा इमेलमा आएको कोडले लग इन गर्नुहोस्। ब्राउजरमा Apple र Google का बटन अझै छैनन्।</li>
+<li>होम स्क्रिनबाटै खोल्न आफ्नो नाम थिच्नुहोस्, अनि आफ्नो नामको कार्ड → <strong>होम स्क्रिनमा थप्नुहोस्</strong>। यो देखिएन भने Chrome को मेनुमा यस्तै कुरा खोज्नुहोस्।</li>
+</ol>
+<p><strong>सूचना</strong> खोल्नुहोस् (यो पनि आफ्नो नाम थिचेपछि भेटिन्छ)। <strong>सूचना अन गर्नुहोस्</strong> देखियो भने थिच्नुहोस्, अनि सूचना ब्राउजरमा आउँछ। बटन छैन भने योजना एपमै हेर्नुहोस्।</p>
+<h3 id="devices"><a href="#devices">कम्प्युटर वा iPad मा चलाउन मिल्छ?</a></h3>
+<p>मिल्छ। ब्राउजरमा <bdi><a href="https://www.helperday.app/app">www.helperday.app/app</a></bdi> खोलेर त्यही खाताबाट लग इन गर्नुहोस्। एप iPad मा पनि खुल्छ, तर iPhone कै साइजमा। ब्राउजरमा पासवर्ड वा इमेलमा आएको कोड चाहिन्छ: त्यहाँ Apple र Google का बटन अझै छैनन्।</p>
+<h3 id="alone"><a href="#alone">सहयोगी नभए पनि चलाउन मिल्छ?</a></h3>
+<p>मिल्छ। सहयोगी नहुँदासम्म <strong>दिनचर्या</strong> का दोहोरिने काम जसले थप्नुभयो, उहाँकै जिम्मामा रहन्छन्: <strong>को गर्ने</strong> मा <strong>म आफैं गर्छु</strong> हुन्छ। श्रीमान्, श्रीमती वा अर्को ठूलो मान्छेलाई एडमिन वा सदस्यका रूपमा निम्तो दिनुहोस्, अनि दुवैले योजना देख्नुहुन्छ। एडमिनले आफ्नै दोहोरिने काम पनि थप्न सक्नुहुन्छ।</p>
+<p>अहिले केही कुरा मिल्दैन। एक पटकको काम आफैंलाई, एडमिनलाई वा सदस्यलाई दिन सकिँदैन। सहयोगी छैन भने एक पटकको काममा चिन्ह लगाउने कोही हुँदैन। सहयोगीबिना दिनको योजना, सम्झना र दिनको सारांश पनि आउँदैन।</p>
+<p>घरकै कसैलाई एक पटकका काम दिन चाहनुहुन्छ भने उहाँलाई <strong>सहयोगी</strong> भूमिका दिएर निम्तो दिनुहोस्। त्यसपछि नयाँ दोहोरिने काम पनि सहयोगीलाई मात्र दिन सकिन्छ। पहिलेदेखि तपाईंको जिम्मामा भएका काम तपाईंकै जिम्मामा रहन्छन्।</p>
+<h3 id="languages"><a href="#languages">एप कुन-कुन भाषामा छ?</a></h3>
+<p>10 भाषामा: अंग्रेजी, स्पेनिस, फिलिपिनो, इन्डोनेसियाली, ग्रीक, युक्रेनी, रुसी, नेपाली, सिंहला र अरबी।</p>
+<p>टोलीमा सबैले आ-आफ्नो भाषा राख्न सक्नुहुन्छ: तपाईं नेपालीमा पढ्नुहुन्छ, अर्को व्यक्ति अंग्रेजीमा। मान्छेले लेखेको कुरा उहाँकै भाषामा रहन्छ। <a href="#translate-task">कामको अनुवाद कसरी गर्ने</a></p>
+<h3 id="age"><a href="#age">कति वर्षदेखि चलाउन मिल्छ? बच्चालाई थप्न मिल्छ?</a></h3>
+<p>खाता 16 वर्षदेखि बनाउन सकिन्छ। 16 वर्ष पुगेका किशोरकिशोरीलाई <strong>सहयोगी</strong> भूमिका दिएर निम्तो दिनुहोस्। त्योभन्दा सानो बच्चालाई खाता चाहिँदैन: <strong>दिनचर्या</strong> मा ठूलो मान्छेको नाममा काम थप्नुहोस् र बुझिने नाम दिनुहोस्, जस्तै “पिटरले फोहोर फाल्ने”। चिन्ह ठूलो मान्छेले लगाउनुहुन्छ।</p>
+<h3 id="not-control"><a href="#not-control">के यसले सहयोगीको निगरानी गर्छ? लोकेसन हेर्छ?</a></h3>
+<p>गर्दैन। को कहाँ हुनुहुन्छ, कति बेला आउनुभयो वा जानुभयो, एपलाई थाहा हुँदैन। यसमा क्यामेरा छैन र यसले फोनका कन्ट्याक्ट देख्दैन।</p>
+<p>एडमिन र सदस्यले योजना, सकिएका काम र सहमति भएका कामका दिन देख्नुहुन्छ। सहयोगीले आफ्ना काम र कामका दिन देख्नुहुन्छ। हरेक सामान्य काम सकिँदा एडमिन र सदस्यलाई सूचना जाँदैन।</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>सबै प्रश्नमा फर्कनुहोस्</a></p></section>
+<section><h2 id="getting-started">सुरु गर्ने</h2>
+<h3 id="start"><a href="#start">घर बनाइसकें। अब कहाँबाट सुरु गर्ने?</a></h3>
+<p>दुई-तीन वटा कामबाट सुरु गर्नुहोस्। बाँकी पछि थप्न सकिन्छ।</p>
+<ol>
+<li><strong>सेटिङ</strong> → <strong>घरको टोली</strong> खोल्नुहोस् र सहयोगीलाई निम्तो दिनुहोस्। उहाँले निम्तो स्वीकार गरेपछि काममा उहाँलाई छान्न सकिन्छ।</li>
+<li><strong>सेटिङ</strong> → <strong>रेसिपी</strong> खोल्नुहोस् र केही रेसिपी थप्नुहोस्। हरेकमा <strong>परिकारको प्रकार</strong> छान्नुहोस्।</li>
+<li><strong>सेटिङ</strong> → <strong>दिनचर्या</strong> खोल्नुहोस् र दोहोरिने काम थप्नुहोस्। जस्तै, हरेक दिन दिउँसोको खाना र मंगलबार सरसफाइ।</li>
+<li><strong>घर</strong> ट्याबमा + थिच्नुहोस् र सहयोगीलाई पहिलो काम दिनुहोस्।</li>
+</ol>
+<p>सहयोगी आउनुभन्दा पहिले नै दोहोरिने काम थप्नुभएको थियो? ती तपाईंको जिम्मामा छन्। <strong>दिनचर्या</strong> मा खोलेर कसले गर्ने, बदल्नुहोस्।</p>
+<h3 id="helper-no-home"><a href="#helper-no-home">म सहयोगी हुँ। खाता कहाँ बनाउने?</a></h3>
+<p>एडमिनको लिंक चाहिन्छ। तपाईंले घर बनाउनु पर्दैन।</p>
+<ol>
+<li>एडमिनसँग लिंक वा QR कोड माग्नुहोस्।</li>
+<li>iPhone छ भने पहिले App Store बाट Helper's Day राख्नुहोस्, अनि लिंक एपमै खुल्छ।</li>
+<li>लिंक खोल्नुहोस्। <strong>मेरो खाता छैन</strong> मा आफ्नो नाम, इमेल र पासवर्ड लेखेर <strong>जोडिनुहोस्</strong> थिच्नुहोस्।</li>
+<li>खाता पहिल्यै छ भने <strong>मसँग खाता छ</strong> छान्नुहोस्, इमेल र पासवर्ड लेख्नुहोस् र <strong>साइन इन गरी सामेल हुनुहोस्</strong> थिच्नुहोस्।</li>
+</ol>
+<p>झुक्किएर घर बनाइसक्नुभयो? <a href="#wrong-home">यो जवाफ</a> हेर्नुहोस्।</p>
+<h3 id="wrong-home"><a href="#wrong-home">झुक्किएर नयाँ घर बनाएँ, जानुपर्ने अर्कै घरमा थियो</a></h3>
+<p>केही बिग्रेको छैन। यही खाता राख्न सक्नुहुन्छ।</p>
+<ol>
+<li>लग आउट नगरी निम्तोको लिंक खोल्नुहोस्।</li>
+<li>निम्तो स्वीकार गर्नुहोस्। त्यो घर तपाईंको खातामा थपिन्छ।</li>
+<li>एउटा घरबाट अर्कोमा जान <strong>सेटिङ</strong> → <strong>मेरा घरहरू</strong> खोल्नुहोस्। सहयोगी हुनुहुन्छ भने आफ्नो नाम थिच्नुहोस् → <strong>मेरा घरहरू</strong>।</li>
+</ol>
+<p>बढी भएको घरले केही असर गर्दैन। त्यो घर मात्र अहिले मेटाउन मिल्दैन: खाता मेटाउँदा त्यो पनि मेटिन्छ।</p>
+<h3 id="where-things"><a href="#where-things">सेटिङ भेटिएन</a></h3>
+<p>सहयोगी हुनुहुन्छ भने तीन वटा ट्याब छन्: <strong>आज</strong>, <strong>रेसिपी</strong> र <strong>किनमेल</strong>। भाषा, सूचना र खाता हेर्न <strong>आज</strong> स्क्रिनमा आफ्नो नाम थिच्नुहोस्।</p>
+<p>सदस्य हुनुहुन्छ भने <strong>सेटिङ</strong> ट्याब छ, तर <strong>घरको टोली</strong> र <strong>जडानहरू</strong> एडमिनले मात्र देख्नुहुन्छ। दिनचर्या, वर्ग र जरुरी कामको संख्या पनि एडमिनले मात्र बदल्नुहुन्छ। बढी चाहियो भने एडमिनलाई <a href="#change-role">भूमिका बदलिदिन</a> भन्नुहोस्।</p>
+<h3 id="change-language"><a href="#change-language">भाषा कसरी बदल्ने?</a></h3>
+<p>लग इन स्क्रिनमा र निम्तोमा कुनामा भएको भाषाको बटन थिच्नुहोस्। लग इन भइसक्नुभएको छ भने:</p>
+<ul>
+<li>एडमिन र सदस्य: <strong>सेटिङ</strong> → <strong>भाषा</strong>।</li>
+<li>सहयोगी: <strong>आज</strong> स्क्रिनमा आफ्नो नाम थिच्नुहोस् → <strong>भाषा</strong>।</li>
+</ul>
+<p>भाषा तपाईंको मात्र बदलिन्छ। इमेल र सूचना पनि त्यही भाषामा आउँछ। फोनमा अरबी छानेपछि एप बन्द गरेर फेरि खोल्नुहोस्।</p>
+<h3 id="two-homes"><a href="#two-homes">म दुई घरमा काम गर्छु। दुई वटा खाता चाहिन्छ?</a></h3>
+<p>चाहिँदैन, एउटै पुग्छ। दोस्रो घरको एडमिनसँग लिंक माग्नुहोस् र लग आउट नगरी खोल्नुहोस्। अनि एउटा घरबाट अर्कोमा जान आफ्नो नाम थिच्नुहोस् → <strong>मेरा घरहरू</strong>।</p>
+<p>दुई घरका काम मिसिँदैनन्। सूचना हरेक घरका लागि छुट्टै मिलाउन सकिन्छ।</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>सबै प्रश्नमा फर्कनुहोस्</a></p></section>
+<section><h2 id="team">टोली</h2>
+<h3 id="invite"><a href="#invite">सहयोगीलाई कसरी निम्तो दिने?</a></h3>
+<p>लिंक पठाउनुहोस् वा QR कोड देखाउनुहोस्। यो एडमिनले गर्नुहुन्छ।</p>
+<ol>
+<li><strong>सेटिङ</strong> → <strong>घरको टोली</strong> खोल्नुहोस् र + (<strong>टोलीमा थप्नुहोस्</strong>) थिच्नुहोस्।</li>
+<li>नाम लेख्नुहोस्, भूमिका छान्नुहोस् र <strong>लिंक बनाउनुहोस्</strong> थिच्नुहोस्।</li>
+<li><strong>निमन्त्रणाको भाषा</strong> मा सहयोगीले पढ्न जान्ने भाषा छान्नुहोस्।</li>
+<li><strong>लिंक पठाउनुहोस्</strong> वा <strong>QR कोड देखाउनुहोस्</strong> थिच्नुहोस्।</li>
+</ol>
+<p>लिंक 7 दिनसम्म र एक जनाका लागि मात्र चल्छ। सहयोगी कम्तीमा 16 वर्षको हुनुपर्छ।</p>
+<h3 id="link-broken"><a href="#link-broken">निम्तोको लिंक खुल्दैन</a></h3>
+<p>स्क्रिनमा के लेखिएको छ, हेर्नुहोस्।</p>
+<ul>
+<li>निम्तो प्रयोग भइसक्यो: यो लिंकबाट कोही जोडिइसक्नुभयो। तपाईं नै हो भने एप खोलेर लग इन गर्नुहोस्। होइन भने नयाँ लिंक माग्नुहोस्।</li>
+<li>समय सकियो: लिंक 7 दिन चल्छ। नयाँ लिंक चाहिन्छ।</li>
+<li>अब मान्य छैन: निम्तो फिर्ता लिइयो, वा लिंक बनाउने व्यक्ति टोलीमा हुनुहुन्न। नयाँ लिंक चाहिन्छ।</li>
+<li>यस्तो निम्तो छैन: लिंक पूरा कपी भएन। फेरि पठाउन भन्नुहोस्।</li>
+<li>अर्को इमेलका लागि हो: स्क्रिनमा देखिएको इमेलबाट लग इन गर्नुहोस्, वा नयाँ लिंक माग्नुहोस्।</li>
+</ul>
+<p>भएन? लिंक कपी गरेर Safari वा Chrome मा खोल्नुहोस्।</p>
+<p>एडमिन हुनुहुन्छ भने: लिंक चलुन्जेल <strong>सेटिङ</strong> → <strong>घरको टोली</strong> → <strong>पर्खिँदै</strong> मा भेटिन्छ। नाम थिचेर फेरि पठाउनुहोस्। नाम त्यहाँ छैन भने नयाँ लिंक बनाउनुहोस्।</p>
+<h3 id="email-taken"><a href="#email-taken">यो इमेल दर्ता भइसकेको छ भन्छ</a></h3>
+<p>यो इमेलको खाता पहिल्यै छ। अर्को खाता चाहिँदैन।</p>
+<ol>
+<li>निम्तोमा <strong>मसँग खाता छ</strong> छान्नुहोस्।</li>
+<li>त्यही खाताको पासवर्ड लेख्नुहोस्।</li>
+<li>पासवर्ड याद छैन? <strong>पासवर्ड बिर्सनुभयो?</strong> वा <strong>इमेलमा कोड लिनुहोस्</strong> थिच्नुहोस्।</li>
+</ol>
+<p>नयाँ घर बनाउँदा पनि यस्तै देखिन सक्छ। <strong>यो इमेलबाट लग इन गर्नुहोस् →</strong> थिच्नुहोस्। एउटै इमेलबाट दोस्रो घर बनाउन अहिले मिल्दैन।</p>
+<p>भएन? इमेल लेख्दा कतै गल्ती भयो कि, हेर्नुहोस्।</p>
+<h3 id="roles"><a href="#roles">भूमिकाहरूमा के फरक छ?</a></h3>
+<p>घरमा चार वटा भूमिका छन्।</p>
+<ul>
+<li><strong>मुख्य एडमिन</strong>: घरमा एक जना मात्र। एडमिनले गर्ने सबै काम गर्न सक्नुहुन्छ। घर अर्को एडमिनलाई सुम्पन, वा आफ्नो खातासँगै मेटाउन पनि सक्नुहुन्छ।</li>
+<li><strong>एडमिन</strong>: घर सम्हाल्नुहुन्छ। काम थप्नुहुन्छ, दिनचर्या र रेसिपी बदल्नुहुन्छ, मान्छेलाई निम्तो दिनुहुन्छ र हटाउनुहुन्छ, बिदा राख्नुहुन्छ।</li>
+<li><strong>सदस्य</strong>: सबै सहयोगीको योजना देख्नुहुन्छ, काम थप्नुहुन्छ र बदल्नुहुन्छ, परिकार र रेसिपी बदल्नुहुन्छ। टोली, दिनचर्या वा बिदा बदल्न सक्नुहुन्न।</li>
+<li><strong>सहयोगी</strong>: आफ्ना काम र साझा काम देख्नुहुन्छ। सकिएका काममा चिन्ह लगाउनुहुन्छ, रेसिपी बदल्नुहुन्छ, किनमेल सूची चलाउनुहुन्छ।</li>
+</ul>
+<h3 id="change-role"><a href="#change-role">कसैको भूमिका कसरी बदल्ने?</a></h3>
+<p>यो एडमिनले गर्नुहुन्छ।</p>
+<ol>
+<li><strong>सेटिङ</strong> → <strong>घरको टोली</strong> खोल्नुहोस् र त्यो व्यक्तिलाई थिच्नुहोस्।</li>
+<li><strong>भूमिका बदल्नुहोस्</strong> थिच्नुहोस्, भूमिका छान्नुहोस् र <strong>सेभ गर्नुहोस्</strong> थिच्नुहोस्।</li>
+</ol>
+<p>आफ्नै भूमिका यसरी बदल्न मिल्दैन। मुख्य एडमिनको भूमिका <a href="#main-admin">अर्कोलाई सुम्पन</a> मात्र सकिन्छ।</p>
+<h3 id="main-admin"><a href="#main-admin">घर अर्को एडमिनलाई कसरी सुम्पने?</a></h3>
+<p>यो मुख्य एडमिनले मात्र गर्न सक्नुहुन्छ।</p>
+<ol>
+<li>त्यो व्यक्ति अझै एडमिन हुनुहुन्न भने पहिले <a href="#change-role">भूमिका बदल्नुहोस्</a>।</li>
+<li><strong>सेटिङ</strong> → <strong>घरको टोली</strong> खोल्नुहोस् र त्यो व्यक्तिलाई थिच्नुहोस्।</li>
+<li><strong>मुख्य एडमिन बनाउनुहोस्</strong> थिच्नुहोस् र यो तपाईं नै हो भनेर पुष्टि गर्नुहोस्।</li>
+</ol>
+<p>तपाईं एडमिन नै रहनुहुन्छ। भूमिका फिर्ता दिन नयाँ मुख्य एडमिनले मात्र सक्नुहुन्छ।</p>
+<h3 id="rename"><a href="#rename">टोलीमा कसैको नाम कसरी बदल्ने?</a></h3>
+<p>आफ्नो नाम सबैले आफैं बदल्नुहुन्छ: <strong>सेटिङ</strong> मा आफ्नो नामको कार्ड थिच्नुहोस्, <strong>प्रोफाइल</strong> खुल्छ। सहयोगी हुनुहुन्छ भने <strong>आज</strong> स्क्रिनमा आफ्नो नाम थिच्नुहोस्, अनि आफ्नो नामको कार्ड।</p>
+<p>निम्तो स्वीकार नहुँदासम्म त्यसमा भएको नाम एडमिनले बदल्न सक्नुहुन्छ: <strong>सेटिङ</strong> → <strong>घरको टोली</strong> → <strong>पर्खिँदै</strong> → <strong>नाम वा भूमिका बदल्नुहोस्</strong>।</p>
+<h3 id="remove-person"><a href="#remove-person">सहयोगीले अब यहाँ काम गर्नुहुन्न। उहाँलाई कसरी हटाउने?</a></h3>
+<p>यो एडमिनले गर्नुहुन्छ।</p>
+<ol>
+<li><strong>सेटिङ</strong> → <strong>घरको टोली</strong> खोल्नुहोस् र त्यो व्यक्तिलाई थिच्नुहोस्।</li>
+<li><strong>टोलीबाट हटाउनुहोस्</strong> थिच्नुहोस्।</li>
+</ol>
+<p>उहाँले तुरुन्तै तपाईंको घर देख्न छोड्नुहुन्छ, तर उहाँको खाता रहन्छ। सकिएका काम र दिनको इतिहास तपाईंसँगै रहन्छ।</p>
+<p>दोहोरिने काम जसले थप्नुभयो, उहाँकै जिम्मामा जान्छन्। उहाँ टोलीमा हुनुहुन्न भने मुख्य एडमिनको जिम्मामा जान्छन्। एक पटकका काममा नाम रहँदैन र ती काम अरू सहयोगीले देख्नुहुन्छ। अरू सहयोगी छैनन् भने ती काम मेटाउनुहोस्: चिन्ह लगाउने कोही हुँदैन।</p>
+<h3 id="leave"><a href="#leave">टोली कसरी छोड्ने?</a></h3>
+<p><strong>सेटिङ</strong> → <strong>टोली छोड्नुहोस्</strong> खोल्नुहोस्। सहयोगी हुनुहुन्छ भने आफ्नो नाम थिच्नुहोस् → <strong>टोली छोड्नुहोस्</strong>।</p>
+<p>तपाईंको खाता र अरू घर रहन्छन्। फर्कन चाहनुभयो भने एडमिनसँग नयाँ लिंक माग्नुहोस्।</p>
+<p>मुख्य एडमिनले पहिले <a href="#main-admin">घर अर्को एडमिनलाई सुम्पनुपर्छ</a>।</p>
+<h3 id="no-home"><a href="#no-home">तपाईं कुनै घरमा हुनुहुन्न भन्छ</a></h3>
+<p>तपाईंले टोली छोड्नुभयो, एडमिनले हटाउनुभयो, वा घर मेटियो। तपाईंको खाता भने छ।</p>
+<ol>
+<li>एडमिनसँग नयाँ लिंक माग्नुहोस्। पुरानो लिंक चल्दैन।</li>
+<li>लिंक खोलेर पहिलेकै इमेलबाट लग इन गर्नुहोस्।</li>
+</ol>
+<p>नयाँ खाता बनाउनु पर्दैन।</p>
+<p>भएन? अर्कै इमेलबाट लग इन गर्नुभएको हुन सक्छ। अर्को इमेलबाट हेर्नुहोस् वा <a href="#contact">हामीलाई लेख्नुहोस्</a>।</p>
+<h3 id="member-limits"><a href="#member-limits">सदस्यले किन निम्तो दिन वा दिनचर्या बदल्न सक्नुहुन्न?</a></h3>
+<p>यो एडमिनले मात्र गर्न सक्नुहुन्छ। सदस्यले सबै सहयोगीका काम थप्नुहुन्छ र बदल्नुहुन्छ, परिकार बदल्नुहुन्छ र बिदाको दिन काम कसले गर्ने भनेर मिलाउनुहुन्छ। निम्तो दिन र दिनचर्या बदल्न एडमिनलाई <a href="#change-role">भूमिका बदलिदिन</a> भन्नुहोस्।</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>सबै प्रश्नमा फर्कनुहोस्</a></p></section>
+<section><h2 id="tasks">काम</h2>
+<h3 id="add-task"><a href="#add-task">सहयोगीलाई काम कसरी दिने?</a></h3>
+<p>यो एडमिन वा सदस्यले गर्नुहुन्छ।</p>
+<ol>
+<li><strong>घर</strong> ट्याबमा + थिच्नुहोस्।</li>
+<li><strong>को गर्ने</strong> मा सहयोगी वा <strong>जुनसुकै सहयोगी</strong> छान्नुहोस्।</li>
+<li>के गर्ने, लेख्नुहोस्।</li>
+<li>समय छान्नुहोस्: <strong>ठ्याक्कै समय</strong>, <strong>समय अवधि</strong> वा <strong>दिनभरमा</strong>।</li>
+<li>दिन छान्नुहोस् र <strong>भयो</strong> थिच्नुहोस्।</li>
+</ol>
+<p>एक हप्ताभन्दा पछिको दिन हो? पहिले दिनको लहरमा त्यो दिन खोल्नुहोस्, अनि + थिच्नुहोस्।</p>
+<h3 id="no-task"><a href="#no-task">सहयोगीले काम किन देख्नुहुन्न?</a></h3>
+<p>पालैपालो जाँच्नुहोस्।</p>
+<ol>
+<li>ठीक दिन खुलेको छ?</li>
+<li>काम कसका लागि हो? सहयोगीले आफ्ना काम र <strong>जुनसुकै सहयोगी</strong> का काम मात्र देख्नुहुन्छ।</li>
+<li>ठीक घर खुलेको छ? धेरै घर छन् भने सहयोगीले आफ्नो नाम थिच्नुपर्छ → <strong>मेरा घरहरू</strong>।</li>
+<li>त्यो दिन सहयोगीको बिदा वा सार्वजनिक बिदा हो? त्यस्तो दिन उहाँका काम <a href="#dayoff-tasks">थप्ने व्यक्तिको जिम्मामा</a> हुन्छन्, र साझा काम उहाँले देख्नुहुन्न। <a href="#holidays">सार्वजनिक बिदाको देश</a> हेर्नुहोस्: नयाँ सहयोगीको देश प्रायः साइप्रस हुन्छ।</li>
+<li>इन्टरनेट छ? एपमा स्क्रिन तल तान्नुहोस्। ब्राउजरमा पेज फेरि लोड गर्नुहोस्।</li>
+</ol>
+<p>भएन? कामको नाम र दिनसहित <a href="#contact">हामीलाई लेख्नुहोस्</a>।</p>
+<h3 id="any-helper"><a href="#any-helper">“जुनसुकै सहयोगी” को काम भनेको के हो?</a></h3>
+<p>त्यो दिन काम गर्ने सबै सहयोगीले यो काम देख्नुहुन्छ। जसले पनि गर्न सक्नुहुन्छ। एक जनाले चिन्ह लगाएपछि सबैका लागि सकियो।</p>
+<p>बिदामा भएका सहयोगीलाई पनि यसको सूचना आउन सक्छ। कसले गर्ने भन्ने कुरा महत्त्वको छ भने <strong>जुनसुकै सहयोगी</strong> को सट्टा नाम छान्नुहोस्।</p>
+<h3 id="done"><a href="#done">सकिएको काममा चिन्ह कसरी लगाउने? झुक्किएर थिचें भने?</a></h3>
+<p>कामको छेउको गोलो थिच्नुहोस्। काम खोलेर <strong>भयो</strong> थिचे पनि हुन्छ।</p>
+<p>झुक्किएर थिच्नुभयो? लगत्तै <strong>फिर्ता</strong> थिच्नुहोस्। पछि थाहा भयो भने काम खोलेर <strong>नभएको चिन्ह लगाउनुहोस्</strong> थिच्नुहोस्।</p>
+<p>सहयोगीले आफ्ना र साझा काममा चिन्ह लगाउनुहुन्छ। एडमिन र सदस्यले आफ्नै जिम्माका काममा मात्र, आज र बितेका दिनका लागि लगाउनुहुन्छ।</p>
+<h3 id="see-done"><a href="#see-done">सहयोगीले के-के सक्नुभयो, कसरी हेर्ने?</a></h3>
+<p><strong>घर</strong> ट्याबमा माथिको नाम थिचेर सहयोगी छान्नुहोस्। कुन काम सकियो, त्यहाँ देखिन्छ। काममा बुँदा छन् भने खोलेर हेर्नुहोस्, कति सकियो देखिन्छ, जस्तै 4 मध्ये 2।</p>
+<p>सूचना अन छ भने बेलुकी <strong>दिनको सारांश</strong> आउँछ। जरुरी काम ★ मा चिन्ह लाग्नेबित्तिकै पनि खबर गर्छौं।</p>
+<h3 id="helper-tasks"><a href="#helper-tasks">सहयोगीले काम थप्न मिल्छ?</a></h3>
+<p>अहिले मिल्दैन। काम एडमिन र सदस्यले थप्नुहुन्छ। सहयोगीले <strong>किनमेल</strong> मा थप्न र रेसिपी बदल्न सक्नुहुन्छ।</p>
+<h3 id="edit-delete"><a href="#edit-delete">काम कसरी बदल्ने, सार्ने वा हटाउने?</a></h3>
+<p>काम खोल्नुहोस्। यो एडमिन र सदस्यले गर्न सक्नुहुन्छ।</p>
+<ul>
+<li>काम बदल्न वा अर्को दिन सार्न <strong>बदल्नुहोस्</strong> थिच्नुहोस्। काम नसकिएसम्म यो मिल्छ।</li>
+<li>एक पटकको काम हटाउन <strong>मेटाउनुहोस्</strong> थिच्नुहोस्। यो फिर्ता ल्याउन मिल्दैन।</li>
+<li>दोहोरिने काम एक दिनबाट मात्र हटाउन <strong>यो दिनबाट हटाउनुहोस्</strong> थिच्नुहोस्।</li>
+<li>दोहोरिने काम सधैंका लागि हटाउन <strong>सेटिङ</strong> → <strong>दिनचर्या</strong> मा गएर मेटाउनुहोस्। यो एडमिनले मात्र गर्न सक्नुहुन्छ।</li>
+</ul>
+<p>खाना र दोहोरिने काम अर्को दिन सार्न मिल्दैन। सहयोगीको बिदा छ भने <a href="#dayoff-tasks">यो जवाफ</a> हेर्नुहोस्।</p>
+<h3 id="important"><a href="#important">★ भनेको के हो, र जरुरी काम किन थप्न मिलेन?</a></h3>
+<p>तारा ★ ले जरुरी काम जनाउँछ, पहिले गर्नुपर्ने काम। सामान्यतया एक सहयोगीका लागि दिनमा 3 वटा जरुरी काम थप्न सकिन्छ। त्यति भइसके <strong>जरुरी</strong> छान्न मिल्दैन।</p>
+<p>तीमध्ये एउटालाई सामान्य बनाउनुहोस्। वा एडमिनलाई 1 देखि 10 सम्मको संख्या राख्न भन्नुहोस्: <strong>सेटिङ</strong> → <strong>वर्ग र महत्त्वपूर्ण काम</strong>।</p>
+<h3 id="translate-task"><a href="#translate-task">काम अर्कै भाषामा छ। अनुवाद कसरी गर्ने?</a></h3>
+<p>काम खोलेर <strong>अनुवाद गर्नुहोस्</strong> थिच्नुहोस्। प्रायः Google Translate मा त्यो टेक्स्ट खुल्छ। यस्तै हुनुपर्ने हो। बटन छैन भने एपले भाषा चिनेन, छोटो काममा यस्तो हुन्छ। टेक्स्ट कपी गरेर जुनसुकै अनुवाद गर्ने एपमा राख्नुहोस्।</p>
+<p>काम र रेसिपीका नाम हामी अनुवाद गर्दैनौं। रेसिपी, किनमेल र नोटमा अनुवाद बटन अझै छैन: टेक्स्ट कपी गरेर जुनसुकै अनुवाद गर्ने एपमा खोल्नुहोस्।</p>
+<h3 id="past-days"><a href="#past-days">बितेका दिन कहाँ छन्? दिनहरू किन एक ठाउँमा सकिन्छन्?</a></h3>
+<p>3 महिना पछाडि र 3 महिना अगाडिसम्म हेर्न सकिन्छ। त्योभन्दा पुराना काम एपमा खुल्दैनन्।</p>
+<p>सहयोगीका कामका दिन धेरै समय रहन्छन्, <a href="#history">दिनको इतिहास</a> मा हेर्नुहोस्। बितेको दिनमा नयाँ काम थप्न मिल्दैन।</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>सबै प्रश्नमा फर्कनुहोस्</a></p></section>
+<section><h2 id="routines">दिनचर्या</h2>
+<h3 id="routine-add"><a href="#routine-add">काम दोहोरिने कसरी बनाउने?</a></h3>
+<p>दिनचर्यामा थप्नुहोस्। यो एडमिनले गर्नुहुन्छ।</p>
+<ol>
+<li><strong>सेटिङ</strong> → <strong>दिनचर्या</strong> खोल्नुहोस् र + थिच्नुहोस्।</li>
+<li>कस्तो काम हो, छान्नुहोस्, जस्तै <strong>सरसफाइ</strong>, अनि के गर्ने लेख्नुहोस्।</li>
+<li><strong>हप्ताका दिनमा</strong> वा <strong>हरेक N दिनमा</strong> छान्नुहोस्। जस्तै, 3 राख्नुभयो भने आज र त्यसपछि हरेक तेस्रो दिन।</li>
+<li>समय छान्नुहोस्।</li>
+<li><strong>को गर्ने</strong> मा सहयोगी छान्नुहोस् र <strong>भयो</strong> थिच्नुहोस्। खाना हो भने परिकारको प्रकार पनि छान्नुहोस्।</li>
+</ol>
+<p>अर्को तरिका पनि छ: नयाँ काममा <strong>दोहोरिने काम बनाउनुहोस्</strong> थिच्नुहोस्। दोहोरिने काम सधैं एक जनाको हुन्छ, जुनसुकै सहयोगीको हुँदैन। महिनामा एक पटक दोहोरिने काम अहिले मिल्दैन।</p>
+<h3 id="routine-missing"><a href="#routine-missing">दोहोरिने काम देखिएन</a></h3>
+<p>यो एडमिनले जाँच्नुहुन्छ। <strong>सेटिङ</strong> → <strong>दिनचर्या</strong> मा काम खोलेर पालैपालो हेर्नुहोस्।</p>
+<ol>
+<li>हप्ताको ठीक दिन छानिएको छ?</li>
+<li><strong>सुरु मिति</strong> आइसक्यो?</li>
+<li><strong>योजनामा राख्ने</strong> अन छ?</li>
+<li>सहयोगीको बिदा वा सार्वजनिक बिदा हो? त्यसो भए काम <a href="#dayoff-tasks">थप्ने व्यक्तिको जिम्मामा</a> हुन्छ। <a href="#holidays">सार्वजनिक बिदाको देश</a> पनि हेर्नुहोस्।</li>
+<li>यो दिनबाट काम हटाइएको हो कि?</li>
+<li><strong>घर</strong> ट्याबमा ठीक व्यक्ति छानिएको छ? माथिको नाम थिच्नुहोस्।</li>
+</ol>
+<p>बितेका दिनमा काम थपिँदैन।</p>
+<p>भएन? कामको नाम र दिनसहित <a href="#contact">हामीलाई लेख्नुहोस्</a>।</p>
+<h3 id="routine-change"><a href="#routine-change">दिनचर्या बदलें। अब आउने दिनमा के हुन्छ?</a></h3>
+<p>आज र आउने दिनका काम बदलिन्छन्। सकिएका काम जस्ताको तस्तै रहन्छन्। परिकार बदलेका दिन र दुई छाकका लागि पकाउने दिन पनि उस्तै रहन्छन्।</p>
+<p>आउने दिनको खानामा अर्कै परिकार आउन सक्छ। एक दिनका लागि बदलेको जनाको संख्या, समय र टिप्पणी भने सधैंको जस्तै हुन्छन्। ती दिन जाँच्नुहोस्।</p>
+<p>एक दिन मात्र बदल्नु छ? त्यो दिनको काम खोल्नुहोस्, दिनचर्या नबदल्नुहोस्।</p>
+<h3 id="checklist"><a href="#checklist">सरसफाइलाई बुँदामा कसरी बाँड्ने?</a></h3>
+<p>यो एडमिनले गर्नुहुन्छ। <strong>दिनचर्या</strong> मा <strong>सरसफाइ</strong> वा <strong>अन्य</strong> खालको काम खोलेर <strong>यसमा के-के (चाहे भने)</strong> मा बुँदा थप्नुहोस्: जस्तै चुलो, सिन्क, भुइँ। 15 वटासम्म थप्न सकिन्छ।</p>
+<p>सहयोगीले काम खोलेर हरेक बुँदामा चिन्ह लगाउनुहुन्छ। कति सकियो, तपाईंले देख्नुहुन्छ, जस्तै 4 मध्ये 2। अरू खालका काम र एक पटकका काममा बुँदा अझै छैन।</p>
+<h3 id="pause-routine"><a href="#pause-routine">काम केही समय कसरी रोक्ने?</a></h3>
+<p><strong>सेटिङ</strong> → <strong>दिनचर्या</strong> मा काम खोलेर <strong>योजनामा राख्ने</strong> बन्द गर्नुहोस्। आजदेखि काम देखिँदैन, सकिएका काम रहन्छन्। चाहिँदा फेरि अन गर्नुहोस्। यो एडमिनले गर्नुहुन्छ।</p>
+<h3 id="categories"><a href="#categories">आफ्नै वर्ग कसरी थप्ने?</a></h3>
+<p><strong>सेटिङ</strong> → <strong>वर्ग र महत्त्वपूर्ण काम</strong> → <strong>वर्ग थप्नुहोस्</strong> खोल्नुहोस्। आइकन, रङ र प्राथमिकता छान्नुहोस्। यो एडमिनले गर्नुहुन्छ।</p>
+<p>वर्गको नाम बदल्न वा वर्ग मेटाउन अहिले मिल्दैन, त्यसैले नाम राम्ररी हेर्नुहोस्।</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>सबै प्रश्नमा फर्कनुहोस्</a></p></section>
+<section><h2 id="food">खाना</h2>
+<h3 id="menu-how"><a href="#menu-how">मेनु कसरी बन्छ?</a></h3>
+<p>तपाईंकै रेसिपीबाट। हरेक दिनका लागि धेरै समयदेखि नबनेको परिकार छान्छौं।</p>
+<ol>
+<li>रेसिपीमा <strong>परिकारको प्रकार</strong> छान्नुहोस्, जस्तै सुप, र <strong>मेनुमा राख्ने</strong> अन गर्नुहोस्।</li>
+<li><strong>दिनचर्या</strong> मा खाना थप्नुहोस्, जस्तै दिउँसोको खाना, र त्यसमा त्यही प्रकार छान्नुहोस्।</li>
+</ol>
+<p>अब हरेक दिउँसोको खानामा तपाईंको कुनै एउटा सुप हुन्छ। प्रकार तपाईं आफैं बनाउनुहुन्छ। एउटा प्रकारको एउटै रेसिपी छ भने सधैं त्यही आउँछ।</p>
+<h3 id="menu-empty"><a href="#menu-empty">मेनुमा परिकार किन छैन?</a></h3>
+<p>पालैपालो जाँच्नुहोस्।</p>
+<ol>
+<li><strong>दिनचर्या</strong> मा यो दिनको खाना छ?</li>
+<li>रेसिपीमा <strong>परिकारको प्रकार</strong> छानिएको छ, र दिनचर्यामा पनि त्यही छ?</li>
+<li>रेसिपीमा <strong>मेनुमा राख्ने</strong> अन छ?</li>
+<li>रेसिपी भर्खरै थपिएको हो? आउने 7 दिनको मेनुमा यो आफैं आउँदैन। एडमिन हुनुहुन्छ भने <strong>दिनचर्या</strong> मा त्यो खाना खोलेर <strong>भयो</strong> थिच्नुहोस्। ती दिनका त्यस खानाका परिकार फेरि छानिन्छन् र बदलिन सक्छन्।</li>
+</ol>
+<p>भएन? दिन र परिकारको नामसहित <a href="#contact">हामीलाई लेख्नुहोस्</a>।</p>
+<h3 id="replace-dish"><a href="#replace-dish">आज यो परिकार खान मन छैन। कसरी बदल्ने?</a></h3>
+<p>खाना खोलेर परिकारको छेउमा <strong>बदल्नुहोस्</strong> थिच्नुहोस्। यो एडमिन र सदस्यले गर्न सक्नुहुन्छ।</p>
+<p>यो दिन मात्र बदलिन्छ। मेनुको किनमेल सूची हामी मिलाउँछौं। मन बदलियो? <strong>फिर्ता ल्याउनुहोस्</strong> थिच्नुहोस्। एक दिनका लागि परिकार थप्न वा हटाउन अहिले मिल्दैन, यो <strong>दिनचर्या</strong> मा मात्र हुन्छ।</p>
+<h3 id="servings"><a href="#servings">पाहुना आउँदैछन्, वा आज हामी कम छौं। कति जनाका लागि पकाउने, कसरी बदल्ने?</a></h3>
+<p>खाना खोलेर जनाको संख्या थिच्नुहोस् र बदल्नुहोस्। रेसिपी र किनमेल सूचीका मात्रा हामी मिलाउँछौं। यो दिन मात्र बदलिन्छ, र <strong>सधैं जस्तै</strong> थिच्दा पहिलेकै संख्या फर्कन्छ। यो एडमिन र सदस्यले गर्न सक्नुहुन्छ।</p>
+<p>सधैंको संख्या एडमिनले <strong>दिनचर्या</strong> मा बदल्नुहुन्छ।</p>
+<h3 id="twice"><a href="#twice">एकै पटक दुई छाकका लागि कसरी पकाउने?</a></h3>
+<p>खाना खोलेर <strong>अर्को दिनका लागि पनि पकाउने</strong> थिच्नुहोस्। परिकार छान्नुहोस्, अनि आउने 7 दिनभित्र कुन खानाका लागि राख्ने, छान्नुहोस्। यो एडमिन र सदस्यले गर्न सक्नुहुन्छ।</p>
+<p>दोस्रो छाक पकाएको भोलिपल्टै हो भने खाना फ्रिजमा राखिन्छ। त्योभन्दा पछि हो भने फ्रिजरमा। दोस्रो छाकको अघिल्लो दिन 20:00 बजे <strong>फ्रिजरबाट निकाल्ने</strong> भन्ने काम देखिन्छ। दुवै छाकका सामान पहिलो दिनको किनमेल सूचीमा हुन्छन्।</p>
+<h3 id="recipe-add"><a href="#recipe-add">एकैपटक धेरै रेसिपी कसरी थप्ने?</a></h3>
+<p>फाइलबाट थप्नुहोस्। यो एडमिनले गर्नुहुन्छ।</p>
+<ol>
+<li><strong>सेटिङ</strong> → <strong>रेसिपी</strong> खोल्नुहोस्, + थिच्नुहोस् → <strong>स्प्रेडसिट अपलोड गर्ने</strong>।</li>
+<li><strong>ढाँचा डाउनलोड गर्नुहोस्</strong> थिच्नुहोस् र ढाँचा भर्नुहोस्।</li>
+<li>फाइल CSV मा सेभ गर्नुहोस्। Excel फाइल (.xlsx) चल्दैन।</li>
+<li><strong>फाइल छान्नुहोस्</strong> थिच्नुहोस्। एक पटकमा 50 वटासम्म रेसिपी थप्न सकिन्छ।</li>
+</ol>
+<p>हरेक रेसिपीमा नाम, परिकारको प्रकार र सामग्री चाहिन्छ। कुनै लाइन मिलेन भने त्यसको नम्बर देखाउँछौं। पहिल्यै भएको नामको रेसिपी थप्दैनौं। एक दिनभित्र यो फिर्ता गर्न सकिन्छ: लगत्तै <strong>लोड रद्द गर्नुहोस्</strong> वा <strong>रेसिपी</strong> मा <strong>फिर्ता</strong> थिच्नुहोस्।</p>
+<h3 id="recipe-amounts"><a href="#recipe-amounts">रेसिपीमा मात्रा किन फरक छ?</a></h3>
+<p>रेसिपी 1 जनाका लागि लेखिन्छ। कामबाट खोल्नुभयो भने त्यो दिन जति जना हो, त्यसैअनुसार गुणा गरेर देखाउँछौं। <strong>रेसिपी</strong> बाट खोल्नुभयो भने 1 जनाकै देखिन्छ।</p>
+<p>मात्रा मिलेन? रेसिपी खोल्नुहोस् → <strong>रेसिपी बदल्नुहोस्</strong>। समय, 1:2 जस्ता अनुपात र अक्षरमा लेखिएका संख्या रेसिपीमा जस्तो छ त्यस्तै रहन्छन्।</p>
+<h3 id="recipe-edit-helper"><a href="#recipe-edit-helper">सहयोगीले रेसिपी बदल्न मिल्छ?</a></h3>
+<p>मिल्छ। सहयोगीले नाम, सामग्री र पकाउने तरिका बदल्न सक्नुहुन्छ। कसले र कहिले बदल्यो, देखिन्छ। पुरानो रेसिपी फिर्ता ल्याउन मिल्दैन।</p>
+<p>रेसिपी थप्न र मेटाउन, परिकारको प्रकार छान्न र रेसिपी मेनुमा राख्न एडमिनले मात्र सक्नुहुन्छ। फोटो अहिले थप्न मिल्दैन, तर भिडियो वा पेजको लिंक थप्न सकिन्छ।</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>सबै प्रश्नमा फर्कनुहोस्</a></p></section>
+<section><h2 id="shopping">किनमेल</h2>
+<h3 id="shop-how"><a href="#shop-how">किनमेल सूचीले कसरी काम गर्छ?</a></h3>
+<p>घरको एउटै साझा सूची हुन्छ। सबैले देख्न र बदल्न सक्नुहुन्छ।</p>
+<ol>
+<li>सामान थप्न + थिच्नुहोस्।</li>
+<li>1 देखि 7 दिनसम्मका सामान थप्न <strong>मेनुबाट थप्नुहोस्</strong> थिच्नुहोस्।</li>
+<li>पसलमा टोकरीमा राखेका सामानमा चिन्ह लगाउनुहोस्।</li>
+<li>अन्त्यमा <strong>किनमेल सक्नुहोस्</strong> थिच्नुहोस्।</li>
+</ol>
+<p>नकिनेका सामान सूचीमै रहन्छन्। लाइन मेटाउन त्यसलाई औंलाले छेउतिर सार्नुहोस्। कम्प्युटरमा माउस त्यहाँ लगेर फोहोरदानीको आइकन थिच्नुहोस्। 2 घण्टासम्म कुनै चिन्ह लागेन भने बटन नथिचे पनि किनमेल सकिन्छ। नुन जस्ता प्रायः घरमै हुने कुरा हामी थप्दैनौं: <strong>प्रायः घरमै हुन्छ — जाँच्नुहोस्</strong> मा हेर्नुहोस्।</p>
+<h3 id="shop-menu-empty"><a href="#shop-menu-empty">मेनुबाट केही थपिँदैन</a></h3>
+<p>सायद थप्नुपर्ने केही छैन। यी कुरा जाँच्नुहोस्:</p>
+<ol>
+<li>यी दिनमा परिकार छन्? छैनन् भने <a href="#menu-empty">यो जवाफ</a> हेर्नुहोस्।</li>
+<li>ती परिकारमा सामग्री लेखिएको छ?</li>
+<li>सामान सूचीमा पहिल्यै छन् वा आजै किनिसकिएको हुन सक्छ।</li>
+<li>सामान <strong>प्रायः घरमै हुन्छ — जाँच्नुहोस्</strong> मा हुन सक्छन्। चाहिने सामानको छेउमा + थिच्नुहोस्।</li>
+</ol>
+<p><strong>मेनुबाट थप्नुहोस्</strong> बटन नै छैन? तपाईं चिन्ह लगाउँदै हुनुहुन्छ: <strong>किनमेल सक्नुहोस्</strong> थिचेपछि बटन फर्कन्छ।</p>
+<p>भएन? दिन र परिकारको नामसहित <a href="#contact">हामीलाई लेख्नुहोस्</a>।</p>
+<h3 id="shop-changed"><a href="#shop-changed">म पसलमा हुँदा सूची बदलियो</a></h3>
+<p>सूची साझा हो, टोलीको कसैले बदलेको हुन सक्छ। मेनुमा परिकार वा जनाको संख्या बदलिँदा पनि सूची बदलिन्छ। के नयाँ छ, सूचीको माथि <strong>परिवर्तनहरू</strong> मा हेर्नुहोस्। चिन्ह लगाउन सुरु गरेपछि यो देखिन्छ। तपाईंले आफैं थपेको वा बदलेको कुरा हामी चलाउँदैनौं।</p>
+<h3 id="shop-two"><a href="#shop-two">हामी दुई जना पसलमा छौं। एउटै सामान दुई पटक त किन्दैनौं?</a></h3>
+<p>सामान राख्नेबित्तिकै चिन्ह लगाए किनिँदैन। कुन सामान कसले टोकरीमा राख्नुभयो, देखिन्छ। पसलमा सूची केही सेकेन्डमै नयाँ हुँदै जान्छ। अरूले लगाएको चिन्ह हटाउन सकिन्छ, तर एपले पहिले सोध्छ।</p>
+<h3 id="shop-offline"><a href="#shop-offline">पसलमा इन्टरनेट छैन</a></h3>
+<p>चिन्ह लगाउँदै जानुहोस्। फोनले चिन्ह सेभ गर्छ र इन्टरनेट आएपछि पठाउँछ, एप बन्द गरे पनि। त्यतिन्जेल लग आउट नगर्नुहोस्।</p>
+<p>इन्टरनेटबिना सामान थप्न वा बदल्न मिल्दैन।</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>सबै प्रश्नमा फर्कनुहोस्</a></p></section>
+<section><h2 id="days-off">बिदा</h2>
+<h3 id="dayoff-set"><a href="#dayoff-set">सहयोगीको बिदा, छुट्टी वा थप बिदा कसरी राख्ने?</a></h3>
+<p>यो एडमिनले गर्नुहुन्छ। <strong>सेटिङ</strong> → <strong>घरको टोली</strong> खोल्नुहोस्, सहयोगीलाई थिच्नुहोस् → <strong>बिदा, सार्वजनिक बिदा, छुट्टी</strong>।</p>
+<ul>
+<li>नियमित बिदा: हप्ताका दिन थिच्नुहोस्।</li>
+<li>छुट्टी वा थप बिदा: <strong>छुट्टी र विशेष दिन</strong> → <strong>थप्नुहोस्</strong>। थप बिदा तलबी वा बेतलबी, छान्न सकिन्छ।</li>
+</ul>
+<p>एक दिन मात्र बिदा चाहियो? <strong>घर</strong> ट्याबमा सहयोगी र दिन छान्नुहोस्: बटन उहाँका कामको तल छ।</p>
+<p>सहयोगीले आफ्नो बिदा दिनको लहरमा देख्नुहुन्छ। एपबाट बिदा माग्न अहिले मिल्दैन, एडमिनसँग कुरा गर्नुहोस्।</p>
+<h3 id="dayoff-tasks"><a href="#dayoff-tasks">सहयोगीको बिदा छ। उहाँका काम के हुन्छन्?</a></h3>
+<p>काम थप्ने व्यक्तिको जिम्मामा जान्छ। अघिल्लो बेलुकी सम्झाउँछौं, <strong>दिनको सारांश</strong> अन छ भने त्योसँगै। <strong>घर</strong> ट्याबमा सहयोगीको त्यो दिन खोलेर काम कसले गर्ने, मिलाउनुहोस्:</p>
+<ul>
+<li>आफैं गर्ने;</li>
+<li>अर्को व्यक्तिलाई दिने;</li>
+<li>सहयोगीको अर्को कामको दिनमा सार्ने (खाना सार्न मिल्दैन);</li>
+<li><strong>नगर्ने</strong> थिच्ने।</li>
+</ul>
+<p>यो त्यही दिनका लागि मात्र हो। तपाईंले जानीजानी बिदाको दिन छानेर काम राख्नुभएको हो भने काम सहयोगीकै रहन्छ। यो एडमिन र सदस्यले मिलाउन सक्नुहुन्छ।</p>
+<h3 id="work-dayoff"><a href="#work-dayoff">सहयोगीले बिदाको दिन वा सार्वजनिक बिदामा काम गर्नुहुन्छ</a></h3>
+<p>त्यो दिनलाई कामको दिन बनाउनुहोस्। <strong>घर</strong> ट्याबमा सहयोगी छान्नुहोस्, दिन खोल्नुहोस् र <strong>काम गर्ने दिन बनाउनुहोस्</strong> थिच्नुहोस्। उहाँका काम फेरि उहाँकै हुन्छन्। कुरा बदलियो? त्यहीँ <strong>फिर्ता</strong> थिच्नुहोस्। यो एडमिनले गर्नुहुन्छ।</p>
+<h3 id="holidays"><a href="#holidays">सार्वजनिक बिदाको देश कसरी छान्ने?</a></h3>
+<p><strong>सेटिङ</strong> → <strong>घरको टोली</strong> खोल्नुहोस्, सहयोगीलाई थिच्नुहोस् → <strong>बिदा, सार्वजनिक बिदा, छुट्टी</strong> → <strong>सार्वजनिक बिदा</strong>। देश छान्नुहोस्। सहयोगीले सार्वजनिक बिदामा काम गर्नुहुन्छ वा उहाँको देश सूचीमा छैन भने <strong>सार्वजनिक बिदा छैन</strong> छान्नुहोस्। एउटा सार्वजनिक बिदामा मात्र काम गर्नुहुन्छ भने <a href="#work-dayoff">त्यसलाई कामको दिन बनाउनुहोस्</a>।</p>
+<p>नयाँ सहयोगीको देश जाँच्नुहोस्: सुरुमा प्रायः साइप्रस हुन्छ। सार्वजनिक बिदा देखिएनन् भने केही बेर पर्खनुहोस्: सूची पछि लोड हुन्छ।</p>
+<h3 id="history"><a href="#history">कामका दिनको इतिहास कहाँ छ र कसरी डाउनलोड गर्ने?</a></h3>
+<ul>
+<li>एडमिन: <strong>सेटिङ</strong> → <strong>घरको टोली</strong> खोल्नुहोस्, सहयोगीलाई थिच्नुहोस् → <strong>दिनको इतिहास</strong> → <strong>इतिहास डाउनलोड गर्नुहोस्</strong>। टोलीमा नभएका व्यक्ति सबैभन्दा तल <strong>छोडेर गएका</strong> मा छन्।</li>
+<li>सहयोगी: <strong>आज</strong> स्क्रिनमा आफ्नो नाम थिच्नुहोस् → <strong>मेरो दिनको इतिहास</strong> → <strong>इतिहास डाउनलोड गर्नुहोस्</strong>।</li>
+</ul>
+<p>यो CSV फाइल हो, Excel र Google Sheets मा खुल्छ। इतिहासमा तालिकाअनुसार सहमति भएका दिन देखिन्छन्। को कति बेला आउनुभयो वा जानुभयो, एपलाई थाहा हुँदैन।</p>
+<p>एडमिनले सबैको इतिहास देख्नुहुन्छ। सहयोगीले आफ्नो मात्र देख्नुहुन्छ, एडमिनका नोट देख्नुहुन्न। थप कुरा <a href="../privacy/ne">गोपनीयता नीति</a> मा छ।</p>
+<h3 id="history-wrong"><a href="#history-wrong">इतिहासमा कुनै दिन गलत छ</a></h3>
+<p>एडमिनले त्यो दिन थिचेर सच्याउनुहुन्छ। कसले र कहिले सच्यायो, <strong>कसले के बदल्यो</strong> मा रहन्छ। सहयोगी हुनुहुन्छ भने एडमिनलाई भन्नुहोस्।</p>
+<p><strong>तालिकाअनुसार</strong> लेखिएको छ भने त्यो दिनको रेकर्ड थिएन, त्यसैले तालिका हेरेर भरिएको हो। सँगै बसेर जाँच्नुहोस्।</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>सबै प्रश्नमा फर्कनुहोस्</a></p></section>
+<section><h2 id="notifications">सूचना</h2>
+<h3 id="no-push"><a href="#no-push">सूचना आउँदैन</a></h3>
+<p>सूचना iPhone को एपमा आउँछ। ब्राउजरमा <a href="#push-browser">बटन छ कि छैन, त्यसमा भर पर्छ</a>। पालैपालो जाँच्नुहोस्।</p>
+<ol>
+<li><strong>सेटिङ</strong> → <strong>सूचना</strong> खोल्नुहोस्। सहयोगी हुनुहुन्छ भने आफ्नो नाम थिच्नुहोस् → <strong>सूचना</strong>।</li>
+<li><strong>सूचना अन गर्नुहोस्</strong> वा <strong>फोनको सेटिङ खोल्नुहोस्</strong> देखियो भने थिचेर अनुमति दिनुहोस्। ब्राउजरमा सूचना रोकिएको छ भने साइटको सेटिङमा अनुमति दिनुहोस्।</li>
+<li>यो खालको सूचना अन छ?</li>
+<li>अहिले <strong>शान्त समय</strong> चलिरहेको छ? यो प्रायः 21:00–07:00 हुन्छ।</li>
+<li>यो डिभाइसमा आफ्नो खाताबाट लग इन हुनुहुन्छ? पासवर्ड बदलेपछि फेरि लग इन गर्नुहोस्।</li>
+<li>काममा समय राखिएको छ? समय छैन भने सम्झना आउँदैन। बिदाको दिन दिनको योजना आउँदैन।</li>
+<li>काम कुन दिनको हो? नयाँ काम आज वा भोलिको हो भने मात्र खबर गर्छौं।</li>
+<li>घरमा सहयोगी हुनुहुन्छ? सहयोगीबिना योजना, सम्झना र सारांश आउँदैन।</li>
+</ol>
+<p>सूचनाको समय घरको टाइम जोनअनुसार हुन्छ। एपबाट यो बदल्न अहिले मिल्दैन।</p>
+<p>भएन? कुन सूचना कति बेला आउनुपर्थ्यो, लेखेर <a href="#contact">हामीलाई पठाउनुहोस्</a>।</p>
+<h3 id="push-browser"><a href="#push-browser">ब्राउजरमा र Android मा सूचना आउँछ?</a></h3>
+<p>बटन देखिन्छ कि देखिँदैन, त्यसमा भर पर्छ। <strong>सेटिङ</strong> → <strong>सूचना</strong> खोल्नुहोस्। सहयोगी हुनुहुन्छ भने आफ्नो नाम थिच्नुहोस् → <strong>सूचना</strong>।</p>
+<p><strong>सूचना अन गर्नुहोस्</strong> देखियो भने थिचेर अनुमति दिनुहोस्: सूचना यही ब्राउजरमा आउँछ। Android मा Helper's Day लाई Chrome मा खोल्नुहोस्। iPhone मा सूचना एपमा मात्र आउँछ, ब्राउजरमा आउँदैन।</p>
+<p>बटन छैन र सूचना iPhone को एपमा आउँछ भनेर लेखिएको छ भने बिहान Helper's Day खोलेर योजना हेर्नुहोस्। खुला छउन्जेल नयाँ काम एक मिनेटभित्र देखिन्छ।</p>
+<h3 id="push-settings"><a href="#push-settings">कुन-कुन सूचना आउँछ, र नचाहिने कसरी बन्द गर्ने?</a></h3>
+<p><strong>सेटिङ</strong> → <strong>सूचना</strong> खोल्नुहोस्। सहयोगी हुनुहुन्छ भने आफ्नो नाम थिच्नुहोस् → <strong>सूचना</strong>।</p>
+<ul>
+<li>सहयोगीलाई: <strong>दिनको योजना</strong>, <strong>कामको सम्झना</strong>, <strong>नयाँ र बदलिएका काम</strong>, <strong>सामान आइपुग्यो</strong>।</li>
+<li>एडमिन र सदस्यलाई: <strong>दिनको सारांश</strong> र <strong>जरुरी काम भयो</strong>। <strong>दिनको सारांश</strong> सँगै भोलि कुन सहयोगीको बिदा छ भन्ने सम्झना पनि आउँछ।</li>
+</ul>
+<p>समय र <strong>बाधा नदिनुहोस्</strong> पनि त्यहीँ बदल्न सकिन्छ। सामान्य काम सकिँदा सूचना आउँदैन। टोलीमा नयाँ व्यक्ति आउँदा एडमिन र सदस्यलाई सधैं खबर गर्छौं, यो बन्द गर्न मिल्दैन।</p>
+<h3 id="push-why-late"><a href="#push-why-late">सूचना किन ढिलो वा सबै एकैपटक आयो?</a></h3>
+<p>त्यति बेला <strong>शान्त समय</strong> थियो। यो प्रायः 21:00–07:00 हुन्छ, <strong>सूचना</strong> मा बदल्न सकिन्छ। जम्मा भएका कुरा एउटै सूचनामा आउँछन्। कामको सम्झना भने त्यो समयमा आउँदै आउँदैन, पछि पनि आउँदैन।</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>सबै प्रश्नमा फर्कनुहोस्</a></p></section>
+<section><h2 id="sign-in">लग इन</h2>
+<h3 id="forgot"><a href="#forgot">पासवर्ड बिर्सें, वा कोड आएन</a></h3>
+<p><strong>पासवर्ड बिर्सनुभयो?</strong> वा <strong>इमेलमा कोड लिनुहोस्</strong> थिच्नुहोस्। नयाँ पासवर्डको लिंक 1 घण्टा र एक पटक मात्र चल्छ। कोड 10 मिनेट चल्छ।</p>
+<p>इमेल आएन भने:</p>
+<ol>
+<li>इमेल ठेगानामा गल्ती छ कि हेर्नुहोस्, र पहिले यही इमेलबाट लग इन गर्नुभएको हो कि जाँच्नुहोस्।</li>
+<li>स्प्याममा हेर्नुहोस्।</li>
+<li>सबैभन्दा नयाँ इमेल खोल्नुहोस्: पुरानो कोड चल्दैन।</li>
+<li>एक मिनेट पर्खेर फेरि माग्नुहोस्।</li>
+</ol>
+<p>कोड लेखेपछि घरको नाम सोध्यो? यो इमेलको खाता छैन। घर नबनाउनुहोस्, अर्को इमेलबाट हेर्नुहोस्।</p>
+<p>धेरै पटक प्रयास भयो भन्छ? जति समय लेखिएको छ, त्यति पर्खनुहोस्। भएन? खाताकै इमेलबाट <a href="#contact">हामीलाई लेख्नुहोस्</a>।</p>
+<h3 id="apple-android"><a href="#apple-android">म iPhone मा Apple वा Google बाट लग इन गर्छु। Android वा कम्प्युटरमा कसरी गर्ने?</a></h3>
+<p>इमेलमा आउने कोडले लग इन गर्नुहोस्। ब्राउजरमा Apple र Google का बटन अझै छैनन्।</p>
+<ol>
+<li>iPhone मा <strong>सेटिङ</strong> भित्र आफ्नो नामको कार्ड थिच्नुहोस् र <strong>प्रोफाइल</strong> मा इमेल हेर्नुहोस्। सहयोगी हुनुहुन्छ भने आफ्नो नाम थिच्नुहोस्, अनि आफ्नो नामको कार्ड।</li>
+<li>अर्को डिभाइसमा <strong>इमेलमा कोड लिनुहोस्</strong> थिचेर यही इमेल लेख्नुहोस्।</li>
+<li>इमेलमा आएको कोड लेख्नुहोस्।</li>
+</ol>
+<p>Apple ले तपाईंको इमेल लुकाएको छ भने प्रोफाइलमा जस्तो छ ठ्याक्कै त्यस्तै लेख्नुहोस्। Apple ले इमेल तपाईंको सधैंको ठेगानामा पठाउँछ। नयाँ घर नबनाउनुहोस्।</p>
+<p>भएन? स्प्याममा हेर्नुहोस् वा <a href="#contact">हामीलाई लेख्नुहोस्</a>।</p>
+<h3 id="ways"><a href="#ways">Apple, Google वा पासवर्ड कसरी जोड्ने वा हटाउने?</a></h3>
+<p><strong>सेटिङ</strong> मा आफ्नो नामको कार्ड थिच्नुहोस्, <strong>प्रोफाइल</strong> खुल्छ → <strong>लग इन गर्ने तरिका</strong>। सहयोगी हुनुहुन्छ भने आफ्नो नाम थिच्नुहोस्, अनि आफ्नो नामको कार्ड। Apple र Google लाई iPhone को एपमा जोड्न सकिन्छ। यो तपाईं नै हो भनेर पुष्टि गर्न भन्छौं।</p>
+<p>लग इन गर्ने एउटै तरिका छ भने त्यो हटाउन मिल्दैन। पहिले पासवर्ड राख्नुहोस्। पासवर्ड त्यहीँ राख्न वा बदल्न सकिन्छ, तर हटाउन मिल्दैन।</p>
+<h3 id="change-email"><a href="#change-email">इमेल कसरी बदल्ने?</a></h3>
+<ol>
+<li><strong>सेटिङ</strong> मा आफ्नो नामको कार्ड थिच्नुहोस्: <strong>प्रोफाइल</strong> → <strong>लग इन इमेल</strong>। सहयोगी हुनुहुन्छ भने आफ्नो नाम थिच्नुहोस्, अनि आफ्नो नामको कार्ड।</li>
+<li>नयाँ इमेल लेख्नुहोस् र यो तपाईं नै हो भनेर पुष्टि गर्नुहोस्।</li>
+<li>नयाँ ठेगानामा हामीले पठाएको इमेल खोलेर लिंक थिच्नुहोस्। लिंक 24 घण्टा चल्छ।</li>
+</ol>
+<p>त्यतिन्जेल पुरानै इमेलबाट लग इन गर्नुहोस्। त्यसपछि सबै डिभाइसमा फेरि लग इन गर्नुहोस्। पुरानो ठेगानामा पनि हामी लेख्छौं।</p>
+<h3 id="not-me"><a href="#not-me">इमेल बदल्ने भनेर इमेल आयो, तर मैले बदलेको होइन</a></h3>
+<p>त्यो इमेलको लिंक खोलेर <strong>म होइन — रद्द गर्नुहोस्</strong> थिच्नुहोस्। इमेल बदलिइसकेको छ भने अर्को इमेल आउँछ: त्यसको लिंक खोलेर <strong>म होइन — मेरो इमेल फिर्ता ल्याउनुहोस्</strong> थिच्नुहोस्। त्यो लिंक 14 दिन चल्छ।</p>
+<p>पुरानो पासवर्ड चल्दैन, र सबै डिभाइसमा फेरि लग इन गर्नुपर्छ। <strong>नयाँ पासवर्ड बनाउनुहोस्</strong> थिच्नुहोस्। अनि <a href="#contact">हामीलाई लेख्नुहोस्</a>।</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>सबै प्रश्नमा फर्कनुहोस्</a></p></section>
+<section><h2 id="data">डाटा र खाता मेटाउने</h2>
+<h3 id="who-sees"><a href="#who-sees">मेरो डाटा कसले देख्छ?</a></h3>
+<p>तपाईंको घरको टोलीले मात्र, त्यो पनि आ-आफ्नो भूमिकाअनुसार। सहयोगीले अरू सहयोगीका आफ्नै काम, बिदा वा एडमिनका नोट देख्नुहुन्न। अरू सहयोगी र सदस्यले तपाईंको इमेल देख्नुहुन्न। अरू घरले तपाईंलाई देख्दैनन्।</p>
+<p>विज्ञापन छैन, र हामी डाटा बेच्दैनौं। एप चलाउन केही सेवाले मद्दत गर्छन्, जस्तै इमेल पठाउन। तिनको सूची र डाटा कति समय राख्छौं भन्ने कुरा <a href="../privacy/ne">गोपनीयता नीति</a> मा छ।</p>
+<h3 id="delete-account"><a href="#delete-account">खाता कसरी मेटाउने?</a></h3>
+<ol>
+<li><strong>सेटिङ</strong> → <strong>खाता मेटाउनुहोस्</strong> खोल्नुहोस्। सहयोगी हुनुहुन्छ भने <strong>आज</strong> स्क्रिनमा आफ्नो नाम थिच्नुहोस् → <strong>खाता मेटाउनुहोस्</strong>। ब्राउजरमा <bdi><a href="https://www.helperday.app/app/delete-account">www.helperday.app/app/delete-account</a></bdi> खोलेर लग इन गरे पनि हुन्छ।</li>
+<li>मुख्य एडमिन हुनुहुन्छ भने घरलाई के गर्ने, छान्नुहोस्। अर्को एडमिनलाई दिन वा मेटाउन सकिन्छ। अर्को एडमिन छैन? पहिले कसैलाई एडमिन बनाउनुहोस्। घरमा अरू कोही छैन भने घर पनि खातासँगै मेटिन्छ।</li>
+<li>चाहिन्छ भने दिनको इतिहास डाउनलोड गर्नुहोस्।</li>
+<li>यो तपाईं नै हो भनेर पुष्टि गर्नुहोस्: पासवर्ड, Apple, Google वा इमेलमा आएको कोड।</li>
+</ol>
+<p>खाता तुरुन्तै मेटिन्छ र फिर्ता ल्याउन मिल्दैन। घर पनि मेटाउनुभयो भने त्यसका काम, रेसिपी र सूची सबैका लागि हराउँछन्। अरूका खाता रहन्छन्।</p>
+<p>अरूको घरमा तपाईंले थपेका कुरा तपाईंको नामबिना त्यहीँ रहन्छन्। सहयोगीका कामका दिन घरले अझै 30 दिन देख्छ, त्यो पनि नामबिना। ब्याकअपमा डाटा बढीमा 30 दिन रहन्छ।</p>
+<p>मेटाउन सकिएन? खाताकै इमेलबाट <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> मा लेख्नुहोस्, हामी 30 दिनभित्र जवाफ दिन्छौं। थप कुरा <a href="../privacy/ne">गोपनीयता नीति</a> मा छ।</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>सबै प्रश्नमा फर्कनुहोस्</a></p></section>
+<section><h2 id="ai-apps">AI एप</h2>
+<h3 id="ai"><a href="#ai">Claude वा ChatGPT कसरी जोड्ने, र त्यसले के देख्छ?</a></h3>
+<p>त्यसले तपाईंको घरका रेसिपी र परिकारका प्रकार देख्छ, थप्न र बदल्न सक्छ। नाम, इमेल वा तपाईंको पासवर्ड पाउँदैन। काम, मेनु र किनमेल अहिले त्यसले देख्न सक्दैन।</p>
+<p>यो एडमिनले जोड्नुहुन्छ।</p>
+<ol>
+<li><strong>सेटिङ</strong> → <strong>जडानहरू</strong> खोल्नुहोस् र <strong>ठेगाना कपी गर्नुहोस्</strong> थिच्नुहोस्।</li>
+<li>ठेगाना आफ्नो AI एपमा पेस्ट गर्नुहोस्: Claude, ChatGPT, Grok वा Perplexity। यो प्रायः त्यस एपको सेटिङमा “Connectors”, “Plugins” वा “MCP” मा हुन्छ।</li>
+<li>Helper's Day को पेज खुल्छ। लग इन गर्नुहोस्, घर छान्नुहोस् र <strong>अनुमति दिनुहोस्</strong> थिच्नुहोस्। तपाईं आफैंले सुरु गरेको हो भने मात्र यसो गर्नुहोस्।</li>
+</ol>
+<p>जडान हटाउन <strong>जडानहरू</strong> → <strong>विच्छेद गर्नुहोस्</strong> खोल्नुहोस्।</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>सबै प्रश्नमा फर्कनुहोस्</a></p></section>
+<section><h2 id="troubleshooting">एप चलेन</h2>
+<h3 id="try-first"><a href="#try-first">केही चलेन। पहिले के गर्ने?</a></h3>
+<ol>
+<li>इन्टरनेट जाँच्नुहोस्।</li>
+<li>एपमा स्क्रिन तल तानेर नयाँ गर्नुहोस्।</li>
+<li>एप बन्द गरेर फेरि खोल्नुहोस्।</li>
+<li>App Store मा एप अपडेट गर्नुहोस्। ब्राउजरमा पेज फेरि लोड गर्नुहोस्।</li>
+<li>ठीक खाता र ठीक घर खुलेको छ कि, हेर्नुहोस्।</li>
+</ol>
+<p>एप वा खाता मेटाउनु पर्दैन। भएन? <a href="#contact">हामीलाई लेख्नुहोस्</a>।</p>
+<h3 id="not-saved"><a href="#not-saved">इन्टरनेट छैन वा सेभ भएन भन्छ</a></h3>
+<p>तपाईंले पछिल्लो पटक बदलेको कुरा सेभ भएन। इन्टरनेट जाँचेर फेरि प्रयास गर्नुहोस्। इन्टरनेट छ भने एक मिनेट पर्खेर अर्को पटक प्रयास गर्नुहोस्।</p>
+<p>इन्टरनेटबिना पहिले लोड भएका कुरा देखिन्छन्। स्क्रिनमा समय लेखिएको छ भने जानकारी त्यही समयको हो। किनमेलका चिन्ह <a href="#shop-offline">इन्टरनेटबिना पनि सेभ हुन्छन्</a>।</p>
+<p>भएन? के बदल्दै हुनुहुन्थ्यो, लेखेर <a href="#contact">हामीलाई पठाउनुहोस्</a>।</p>
+<h3 id="signed-out"><a href="#signed-out">फेरि लग इन किन गर्नुपर्‍यो?</a></h3>
+<p>तपाईंको लग इनको समय सकियो। 30 दिनसम्म एप नखोल्दा, वा अर्को डिभाइसमा पासवर्ड वा इमेल बदल्दा यस्तो हुन्छ।</p>
+<p>पहिले जस्तै लग इन गर्नुहोस्। तपाईंका काम र रेसिपी त्यहीँ छन्। पासवर्ड वा इमेल तपाईंले बदल्नुभएको होइन भने अहिल्यै <a href="#forgot">नयाँ पासवर्ड बनाउनुहोस्</a> र <a href="#contact">हामीलाई लेख्नुहोस्</a>।</p>
+<h3 id="update"><a href="#update">एपको संस्करण पुरानो भयो भन्छ</a></h3>
+<p>एप अपडेट गर्नुहोस्। iPhone मा <strong>अपडेट गर्नुहोस्</strong> थिच्नुहोस् वा App Store खोल्नुहोस्। ब्राउजरमा <strong>अपडेट गर्नुहोस्</strong> थिच्नुहोस् वा पेज फेरि लोड गर्नुहोस्। तपाईंको डाटा रहन्छ।</p>
+<p>भएन? एप बन्द गरेर फेरि खोल्नुहोस्। App Store मा अपडेट अझै छैन भने <a href="#contact">हामीलाई लेख्नुहोस्</a>।</p>
+<h3 id="all-gone"><a href="#all-gone">सबै हरायो: घर खाली छ, काम छैनन्</a></h3>
+<p>सायद अर्को खाता वा अर्को घर खुलेको छ। केही नमेटाउनुहोस् र नयाँ घर नबनाउनुहोस्।</p>
+<ol>
+<li><strong>सेटिङ</strong> मा आफ्नो नामको कार्ड थिच्नुहोस् र <strong>प्रोफाइल</strong> मा इमेल हेर्नुहोस्। सहयोगी हुनुहुन्छ भने आफ्नो नाम थिच्नुहोस्, अनि आफ्नो नामको कार्ड। इमेल ठीक छ?</li>
+<li>ठीक छैन भने लग आउट गरेर पहिले जसरी लग इन गर्नुहुन्थ्यो, त्यसरी नै गर्नुहोस्: त्यही इमेलबाट, Apple बाट वा Google बाट।</li>
+<li>ठीक छ भने त्यहीँ आफ्नो नामको कार्डको तल <strong>मेरा घरहरू</strong> हेर्नुहोस्।</li>
+</ol>
+<p>भएन? तुरुन्तै <a href="#contact">हामीलाई लेख्नुहोस्</a>।</p>
+<p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>सबै प्रश्नमा फर्कनुहोस्</a></p></section>
+<section class="contact"><h2 id="contact-us">हामीलाई लेख्नुहोस्</h2>
+<h3 id="contact"><a href="#contact">जवाफ भेटिएन? हामीसँग कसरी सम्पर्क गर्ने?</a></h3>
+<p><bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> मा लेख्नुहोस्, हामी 2 कार्यदिनभित्र जवाफ दिन्छौं। आफ्नो डाटाबारे सोध्नुभयो भने 30 दिनभित्र जवाफ दिन्छौं। हाम्रो च्याट छैन।</p>
+<p>यी कुरा लेख्नुहोस्:</p>
+<ul>
+<li>के गर्न खोज्नुभएको थियो र के भयो;</li>
+<li>स्क्रिनमा के लेखिएको छ, वा स्क्रिनसट पठाउनुहोस्, तर अरूका नाम र इमेल छोप्नुहोस्;</li>
+<li>कहिले र कुन सहरमा भयो;</li>
+<li>कुन फोन वा कम्प्युटर, र कुन ब्राउजर;</li>
+<li>तपाईंको भूमिका र घरको नाम;</li>
+<li>के-के गरेर हेर्नुभयो, र टोलीमा अरूलाई पनि यस्तै भयो कि।</li>
+</ul>
+<p>खाताकै इमेलबाट लेख्नुहोस्, हामी छिटो भेट्टाउँछौं। पासवर्ड, इमेलमा आएको कोड, निम्तोको लिंक, कागजपत्र, कार्ड नम्बर वा स्वास्थ्यका कुरा नपठाउनुहोस्। यी कुरा हामी कहिल्यै माग्दैनौं।</p>
+<p><a class="mail" href="mailto:support@helperday.app">हामीलाई लेख्नुहोस्</a></p></section>
+</div>
+</div>
+</main>
+<script>function go(){var h=location.hash,e=h.length>1&&document.getElementById(h.slice(1));if(e&&e.href){if(!e.hasAttribute("aria-current"))location.replace(e.href)}else document.querySelectorAll(".lang a").forEach(function(l){l.href=l.href.split("#")[0]+(e?h:"")})}go();addEventListener("hashchange",go);</script>
+</body>
+</html>

@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="uk" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../site-icon.png?v=e6ac0f4e">
+<link rel="apple-touch-icon" href="../site-touch-icon.png?v=8f234536">
+<title>Політика конфіденційності · Helper's Day</title>
+<meta name="description" content="Helper's Day допомагає тому, хто веде дім, і його помічникам вести розклад домашніх справ: завдання, регулярні завдання («Розпорядок»), приготування страв…">
+<link rel="canonical" href="https://www.helperday.app/app/privacy/uk">
+<link rel="alternate" hreflang="en" href="https://www.helperday.app/app/privacy/en">
+<link rel="alternate" hreflang="es" href="https://www.helperday.app/app/privacy/es">
+<link rel="alternate" hreflang="ar" href="https://www.helperday.app/app/privacy/ar">
+<link rel="alternate" hreflang="id" href="https://www.helperday.app/app/privacy/id">
+<link rel="alternate" hreflang="ru" href="https://www.helperday.app/app/privacy/ru">
+<link rel="alternate" hreflang="fil" href="https://www.helperday.app/app/privacy/fil">
+<link rel="alternate" hreflang="uk" href="https://www.helperday.app/app/privacy/uk">
+<link rel="alternate" hreflang="ne" href="https://www.helperday.app/app/privacy/ne">
+<link rel="alternate" hreflang="si" href="https://www.helperday.app/app/privacy/si">
+<link rel="alternate" hreflang="el" href="https://www.helperday.app/app/privacy/el">
+<link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/privacy">
+<style>
+  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
+  [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
+  html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  main { max-width: 792px; margin: 0 auto; }
+  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
+  header a { color: var(--cream); text-decoration: none; }
+  .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+  .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
+  .lang { max-width: 100%; }
+  .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+  .lang summary::-webkit-details-marker { display: none; }
+  .lang[open] .chev { transform: rotate(180deg); }
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+             display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
+  .lang li { margin: 0; }
+  .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
+  .lang li a[aria-current], .lang li a:hover, .lang li a:target { color: var(--cherry); font-weight: 800; }
+  h1 { margin: 8px 0 6px; font-size: 1.625rem; line-height: 1.25; text-wrap: balance; }
+  .docs { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .docs a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; border-bottom: 3px solid transparent; }
+  .docs a[aria-current] { border-color: var(--gold); }
+  main { padding: 12px 16px 56px; }
+  main a { color: var(--cherry); }
+  .date, .note { color: var(--muted); }
+  h2 { color: var(--cherry); margin: 1.75rem 0 .5rem; font-size: 1.25rem; line-height: 1.35; }
+  ul, ol { padding-inline-start: 1.5rem; }
+  li { margin: .4rem 0; }
+  a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+  .faq h2 { margin-top: 1.5rem; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
+  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card li { margin: 0; }
+  .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
+  .most .card a { font-weight: 600; }
+  .toc summary { font-weight: 700; cursor: pointer; list-style: none; }
+  .toc summary::-webkit-details-marker { display: none; }
+  .toc details[open] summary { color: var(--cherry); }
+  .toc details[open] .chev { transform: rotate(180deg); }
+  .toc small { color: var(--muted); font-size: 1em; font-weight: 500; }
+  .toc ul { list-style: none; margin: 0; padding: 0 0 10px; }
+  .toc li a { display: flex; align-items: center; min-height: 44px; padding: 7px 0; line-height: 1.4; text-decoration: none; }
+  .card svg { flex: none; }
+  [dir="rtl"] .next { transform: scaleX(-1); }
+  h3 { margin: 1.5rem 0 .25rem; font-size: 1.125rem; line-height: 1.35; scroll-margin-top: 12px; }
+  main h3 a { color: inherit; text-decoration: none; }
+  h3:target { color: var(--cherry); }
+  .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--cream); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .wide .wrap { max-width: 1060px; }
+  .wide main { max-width: 1092px; }
+  @media (min-width: 900px) {
+    .faq { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 40px; grid-template-areas: "toc intro" "toc most" "toc answers"; grid-template-rows: auto auto 1fr; }
+    .intro { grid-area: intro; } .most { grid-area: most; } .answers { grid-area: answers; } .toc { grid-area: toc; }
+    .toc > div { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding-bottom: 8px; }
+    .toc h2 { margin-top: 1rem; }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media print {
+    body { background: #fff; color: #000; font-size: 11pt; }
+    header { background: none; color: #000; padding: 0; }
+    .lang, .docs, .toc, .most, .up, .mail { display: none; }
+    .faq { display: block; }
+    .contact { background: none; padding: 0; }
+    .contact h2, .contact h3, main .contact a { color: #000; }
+    header a, main a, h2 { color: #000; }
+    h2 { break-after: avoid; }
+    li, p { orphans: 3; widows: 3; }
+  }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="top">
+<a class="home" href="/"><bdi>Helper's Day</bdi></a>
+<details class="lang">
+<summary><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span class="sr">Мова: </span>Українська<svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul>
+<li><a id="en" href="../privacy/en" hreflang="en"><bdi lang="en" dir="ltr">English</bdi></a></li>
+<li><a id="es" href="../privacy/es" hreflang="es"><bdi lang="es" dir="ltr">Español</bdi></a></li>
+<li><a id="ar" href="../privacy/ar" hreflang="ar"><bdi lang="ar" dir="rtl">العربية</bdi></a></li>
+<li><a id="id" href="../privacy/id" hreflang="id"><bdi lang="id" dir="ltr">Bahasa Indonesia</bdi></a></li>
+<li><a id="ru" href="../privacy/ru" hreflang="ru"><bdi lang="ru" dir="ltr">Русский</bdi></a></li>
+<li><a id="fil" href="../privacy/fil" hreflang="fil"><bdi lang="fil" dir="ltr">Filipino</bdi></a></li>
+<li><a id="uk" href="../privacy/uk" hreflang="uk" aria-current="true"><bdi lang="uk" dir="ltr">Українська</bdi><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></a></li>
+<li><a id="ne" href="../privacy/ne" hreflang="ne"><bdi lang="ne" dir="ltr">नेपाली</bdi></a></li>
+<li><a id="si" href="../privacy/si" hreflang="si"><bdi lang="si" dir="ltr">සිංහල</bdi></a></li>
+<li><a id="el" href="../privacy/el" hreflang="el"><bdi lang="el" dir="ltr">Ελληνικά</bdi></a></li>
+</ul>
+</details>
+</div>
+<h1>Політика конфіденційності</h1>
+<nav class="docs"><a href="../privacy/uk" aria-current="page">Конфіденційність</a><a href="../terms/uk">Умови</a><a href="../support/uk">Підтримка</a></nav>
+</div></header>
+<main>
+<p class="date">Діє з 1 грудня 2026 р.</p>
+<p>Helper's Day допомагає тому, хто веде дім, і його помічникам вести розклад домашніх справ: завдання, регулярні завдання («Розпорядок»), приготування страв за рецептами, прибирання, догляд за дитиною та списки покупок. Ця політика пояснює, які дані ми отримуємо, навіщо і як ви можете ними керувати.</p>
+<p><strong>Хто відповідає за дані.</strong> Контролер персональних даних — розробник застосунку Helper's Day, його імʼя вказано на сторінці застосунку в App Store. Звʼязок із будь-яких питань щодо ваших даних: <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>.</p>
+<h2>Які дані ми отримуємо</h2>
+<ol>
+<li><strong>Акаунт:</strong> пошта, імʼя, мова інтерфейсу та, якщо ви його встановили, пароль (зберігається лише як хеш bcrypt). Якщо ви змінювали пошту для входу — стара й нова адреси: вони дають змогу скасувати зміну, якої ви не робили.
+</li>
+<li><strong>Вхід через Apple або Google</strong> (якщо ви його обрали): див. розділ «Вхід через Apple, Google і за кодом».
+</li>
+<li><strong>Дім і команда:</strong> назва дому, часовий пояс і перший день тижня, хто входить до дому та з якою роллю (головний адмін, адмін, учасник або помічник), імʼя, яке дав вам адмін, запрошення (імʼя та пошта, якщо їх указали).
+</li>
+<li><strong>Те, що ви вносите:</strong> завдання, їхній час, коментарі та позначки про виконання, регулярні завдання та пункти в них, рецепти й типи страв (із посиланнями на фото, відео та джерело, якщо ви їх додали), коментарі до рецептів, розклад догляду за дитиною та нотатки до нього, списки покупок, категорії завдань, робочі дні помічників, вихідні, відпустки та країна свят, дата початку їхньої роботи, чи оплачується відгул, нотатки до днів, історія днів і журнал її змін. Будь ласка, не пишіть у нотатках до днів про здоровʼя: застосунку ці відомості не потрібні.
+</li>
+<li><strong>Сповіщення</strong> (якщо ви їх дозволили): на телефоні — токен пристрою для push-сповіщень, тип і назва пристрою; у браузері — адреса підписки, яку видає служба браузера, і ключі цієї підписки (назву браузера не зберігаємо). Також ваш часовий пояс, мова, версія застосунку, коли застосунок востаннє відкривали, і ваші налаштування сповіщень. У браузері сповіщення починають надходити лише після того, як ви натиснете «Увімкнути» і браузер попросить вашої згоди; щоб припинити їх, скористайтеся налаштуваннями сайту у браузері або вийдіть з акаунта. У тексті сповіщення можуть бути імена людей із команди, назви та час завдань і пункти списку покупок.
+</li>
+<li><strong>Технічні дані:</strong> журнали сервера (час запиту, шлях, IP-адреса) для роботи та захисту сервісу.
+</li>
+<li><strong>Звіти про збої:</strong> якщо екран застосунку аварійно закривається, застосунок надсилає на наш сервер текст помилки, її місце в коді, назву екрана, платформу та версію застосунку. Імені, пошти чи вмісту ваших завдань ми до звіту не додаємо.
+</li>
+<li><strong>Листи до підтримки:</strong> ваша адреса й текст вашого листа.
+</li></ol>
+<p>На вашому пристрої застосунок зберігає ключі входу (на телефоні — у захищеному сховищі системи, у вебверсії — у сховищі браузера), кешовану копію ваших даних і службові позначки (наприклад, які підказки ви закрили і що сповіщення ввімкнено). Рекламних файлів cookie немає.</p>
+<p>Ми <strong>не</strong> збираємо геолокацію, контакти, фото з вашого пристрою, платіжні або медичні дані. У застосунку немає реклами, аналітики та відстеження. Ми не продаємо ваші дані, не передаємо їх для реклами й не навчаємо на них моделі штучного інтелекту.</p>
+<h2>Вхід через Apple, Google і за кодом</h2>
+<p>Якщо ви входите через Apple або Google, ми отримуємо від них ідентифікатор вашого облікового запису в цій службі, вашу пошту (Apple може надати приватну адресу для пересилання) та ваше імʼя, якщо ви ним ділитеся. Нічого іншого (наприклад, фото профілю) не зберігаємо: ми не маємо доступу до вашої пошти, контактів, файлів та інших даних Apple чи Google і ніколи не бачимо там вашого пароля.</p>
+<p>Ці дані потрібні, щоб упізнати вас під час входу, створити акаунт, показати ваше імʼя команді вашого дому, надсилати службові листи та захищати вхід. Ми не використовуємо їх для реклами, не продаємо й не передаємо нікому, крім постачальників, перелічених нижче.</p>
+<ul>
+<li><strong>Hide My Email («Сховати мою е-пошту»).</strong> Якщо ви обрали цю функцію, ми знаємо лише адресу для пересилання; наші листи вам пересилає Apple. Справжньої адреси ми не дізнаємося й не просимо.
+</li>
+<li><strong>Токени.</strong> Токени Google на нашому сервері не зберігаються. Токен Apple зберігається зашифрованим і потрібен лише для того, щоб відкликати доступ.
+</li>
+<li><strong>Відключити</strong> Apple або Google можна в застосунку: «Профіль» → «Способи входу». Щоб прибрати застосунок на боці служби, скористайтеся налаштуваннями Apple («Вхід з Apple») або Google (myaccount.google.com/connections).
+</li>
+<li><strong>Коли ви видаляєте акаунт</strong>, ідентифікатори й токен стираються, а доступ Apple відкликається: запит до Apple надсилається одразу, у разі збою ми повторюємо його приблизно півтори доби, після чого токен видаляється (якщо запит узагалі не вдалося надіслати — не пізніше ніж через місяць). На телефоні застосунок відкликає доступ Google, якщо ви входили через Google після останнього запуску застосунку; в інших випадках приберіть доступ у налаштуваннях Google.
+</li>
+<li><strong>Вхід за кодом.</strong> Код надходить на вашу пошту й діє 10 хвилин. Ми зберігаємо його лише у вигляді хешу.
+</li></ul>
+<p>Використання нами даних, отриманих від Google, відповідає Google API Services User Data Policy (правилам щодо даних користувачів служб API).</p>
+<h2>Навіщо</h2>
+<p>Лише для роботи застосунку: вхід, спільний дім для всієї команди, розклад і завдання, нагадування, звірка відпрацьованих днів, відповіді на ваші листи. Правова підстава — виконання договору з вами (Умови використання) та законні інтереси: наш інтерес — захист сервісу; інтерес дому й помічника — щоб обидві сторони могли звірити відпрацьовані дні. Застосунок не веде сум, ставок чи позначок про прихід: історія показує дні за домовленістю та графіком.</p>
+<p>Що вносити про помічників і членів сімʼї, вирішує той, хто веде дім. Він відповідає за те, що має на це право, і за всі завантажені ним файли. Ми зберігаємо ці відомості, щоб застосунок працював для дому.</p>
+<h2>Хто може бачити ваші дані</h2>
+<ul>
+<li><strong>Люди вашого дому.</strong> Головний адмін, адміни та люди з роллю «Учасник» бачать завдання, позначки про виконання та імена помічників свого дому. Пошту й налаштування вихідних помічників бачать лише головний адмін і адміни. Помічники бачать свої завдання, рецепти, списки покупок і власну історію днів (без нотаток, які адмін зробив для себе). Історію днів інших людей і журнал змін бачать лише адміни дому; учасники бачать у стрічці днів, хто з теперішніх помічників працює і чому відпочиває.
+</li>
+<li><strong>Постачальники послуг, без яких застосунок не працює:</strong> хостинг сервера та бази даних (Railway); доставка push-сповіщень на телефони (Expo, Apple, Google — токен пристрою та текст сповіщення); доставка сповіщень у браузери (служба вашого браузера: Google, Mozilla, Apple або Microsoft — адреса підписки, час і розмір повідомлення; текст зашифровано, прочитати його вони не можуть); надсилання листів (Resend — адреса й текст службових листів); пошта підтримки (Cloudflare пересилає листи, Google зберігає їх у скриньці Gmail); зашифровані резервні копії бази даних (GitHub). Звіти про збої можуть передаватися до служби обліку помилок (Sentry). Вхід через Apple і Google перевіряють самі Apple і Google. Постачальники обробляють дані лише для роботи сервісу. Деякі з них роблять це за межами Європейського Союзу, зокрема у Сполучених Штатах.
+</li>
+<li><strong>Сервіси, які ви підключаєте або відкриваєте самі.</strong> Якщо адмін дому підключає ШІ-застосунок (наприклад, Claude компанії Anthropic), ця компанія отримує рецепти й типи страв дому, а застосунок змінює їх на ваше прохання. Імен і пошти людей із команди ми не передаємо; завдань і списків застосунок не бачить. Якщо наш застосунок дає змогу підключити інші ШІ-сервіси, до них застосовується те саме; що отримає сервіс, написано на екрані дозволу. Відключити можна будь-коли: «Налаштування» → «Підключення». Якщо натиснути «Перекласти», може відкритися Google Перекладач із текстом завдання або рецепта. Далі діють умови самих цих сервісів.
+</li>
+<li>Державні органи — лише якщо цього вимагає закон.
+</li></ul>
+<h2>Скільки зберігаємо</h2>
+<ul>
+<li><strong>Ваш акаунт і все, що в домі,</strong> — доки існують акаунт і дім. Минулі дні, виконані завдання та закриті списки залишаються в домі, доки він існує; у застосунку можна гортати назад на три місяці, а робочі дні помічників доступні в історії днів за весь час.
+</li>
+<li><strong>Якщо ви вийшли з команди або вас із неї прибрали,</strong> запис про те, що ви були в домі, залишається, щоб за новим посиланням ви повернулися до своїх налаштувань. Він видаляється разом із вашим акаунтом або домом.
+</li>
+<li><strong>Історія днів помічників.</strong> Робочі дні, вихідні, відпустки та їхні зміни, із зазначенням, хто й коли зробив кожну зміну, зберігаються, доки існує дім, зокрема після того, як помічник вийшов із команди: вони потрібні, щоб звірити відпрацьовані дні. Якщо помічник видаляє акаунт, записи про дні залишаються в дому ще <strong>30 днів без імені</strong>, нотаток і журналу змін, щоб дім міг завершити розрахунки, а потім стираються. Якщо дім видаляють, його історія стирається одразу разом із ним. Завантажений файл залишається в того, хто його завантажив.
+</li>
+<li><strong>Запрошення:</strong> імʼя та пошта стираються, щойно запрошення прийнято; невикористане видаляється не пізніше ніж через 31 день після закінчення терміну його дії (посилання діють 7 днів).
+</li>
+<li><strong>Сповіщення:</strong> текст стирається, щойно сповіщення надіслано або скасовано; запис про нього видаляється через 30 днів.
+</li>
+<li><strong>Незавершений вхід через Apple, Google або за кодом</strong> (пошта, імʼя) — близько доби. Адреса пошти, на яку запитали код, — близько двох діб, щоб обмежити розсилання листів.
+</li>
+<li><strong>Підписка браузера на сповіщення</strong> — доки ви не вийдете з акаунта, не зміните чи не скинете пароль, не зміните пошту, не видалите акаунт або доки служба браузера не повідомить, що підписка припинилася. <strong>Токен телефону</strong> — доки ви не вийдете з акаунта або не видалите його.
+</li>
+<li><strong>Резервні копії бази даних</strong> — не довше 30 днів. Вони існують лише на випадок збою.
+</li>
+<li><strong>Журнали сервера</strong> — не довше 30 днів.
+</li>
+<li><strong>Листи до підтримки</strong> — доки потрібні, щоб відповісти; видаляємо їх на ваше прохання.
+</li></ul>
+<h2>Видалення акаунта</h2>
+<p>Видалити акаунт можна в застосунку: <strong>«Налаштування» → «Видалити акаунт»</strong> (помічникам: натиснути на своє імʼя на екрані «Сьогодні» → «Видалити акаунт»). Застосунок попросить підтвердити, що це ви, — пароль, Apple, Google або код із листа, — і перепитає ще раз.</p>
+<ul>
+<li>Ваш акаунт, імʼя, пошта, способи входу, підключення, токени пристроїв, підписки браузерів на сповіщення та налаштування стираються <strong>одразу й безповоротно</strong>. Перед цим можна завантажити свою історію днів.
+</li>
+<li>Якщо ви головний адмін, ви передаєте дім іншому адміну або видаляєте його повністю — з усіма завданнями, рецептами, списками, запрошеннями та командою. Акаунти інших людей залишаються, але доступ до видаленого дому вони втрачають.
+</li>
+<li>Записи, які ви зробили в чужому домі (завдання, рецепти, списки), залишаються в цьому домі <strong>без вашого імені</strong>. Якщо ви самі вписали імʼя чи інші відомості в завдання або нотатку, попросіть дім прибрати їх або напишіть нам.
+</li>
+<li>Якщо інший дім запросив вас на цю пошту, а ви ще не приєдналися, запрошення скасовується одразу, якщо пошту підтверджено, інакше — коли закінчиться термін його дії.
+</li>
+<li>Сповіщення, яке вже стоїть у черзі, ще може дійти до інших людей у домі; після надсилання його текст стирається.
+</li>
+<li>Незворотний відбиток вашої пошти зберігається близько двох діб, лише для того, щоб видаленням акаунта не можна було обійти ліміт листів.
+</li>
+<li>У резервних копіях дані залишаються до їх видалення, не довше 30 днів. Архіву видалених акаунтів ми не ведемо, крім записів про робочі дні помічника: вони залишаються в дому на 30 днів без імені (див. розділ «Скільки зберігаємо»).
+</li></ul>
+<p>Якщо не вдається видалити акаунт у застосунку, напишіть на <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi> з адреси акаунта — відповімо протягом 30 днів.</p>
+<h2>Ваші права</h2>
+<p>Ви можете переглянути й змінити свої дані в застосунку та завантажити свою історію днів файлом CSV.</p>
+<p><strong>Якщо в історії днів є помилка,</strong> попросіть адміна дому виправити її або напишіть нам. <strong>Якщо ви заперечуєте проти зберігання історії</strong> — ви вийшли з команди або видалили акаунт і не хочете, щоб дім її бачив, — напишіть на <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>: ми зітремо її достроково, якщо тільки вона не потрібна дому для захисту своїх прав (наприклад, у спорі про оплату). Щоб знайти записи видаленого акаунта, нам знадобляться назва дому та дати роботи: імені в них уже немає.</p>
+<p>Якщо ви перебуваєте в Європейському Союзі, ви маєте права за GDPR: доступ, виправлення, стирання, обмеження обробки, перенесення даних і заперечення проти обробки — напишіть на <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>. Скаргу можна подати до наглядового органу із захисту даних вашої країни (на Кіпрі — Commissioner for Personal Data Protection).</p>
+<h2>Діти</h2>
+<p>Користуватися застосунком, зокрема як помічник, можна з 16 років. Якщо в нотатках про догляд за дитиною згадано дитину, їх вносить дорослий член сімʼї — будь ласка, зазначайте лише те, що потрібно для догляду.</p>
+<h2>Безпека</h2>
+<p>Звʼязок із сервером захищено протоколом HTTPS. Паролі та коди зберігаються у вигляді хешів, токен Apple зашифровано, ключі входу на телефоні зберігаються в захищеному сховищі, резервні копії зашифровано.</p>
+<h2>Зміни</h2>
+<p>Про суттєві зміни ми повідомимо в застосунку або на цій сторінці й оновимо дату вгорі. Перш ніж використовувати дані, отримані від Apple або Google, по-новому, ми повідомимо вас і попросимо згоду.</p>
+</main>
+<script>function go(){var h=location.hash,e=h.length>1&&document.getElementById(h.slice(1));if(e&&e.href){if(!e.hasAttribute("aria-current"))location.replace(e.href)}else document.querySelectorAll(".lang a").forEach(function(l){l.href=l.href.split("#")[0]+(e?h:"")})}go();addEventListener("hashchange",go);</script>
+</body>
+</html>
