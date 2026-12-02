@@ -195,3 +195,20 @@ func TestMinutes(t *testing.T) {
 		}
 	}
 }
+
+// RIMP-13: «Ккал: 450» / «Kcal per serving: 450» — калорийность порции; не число или больше предела — ошибка.
+func TestParseKcal(t *testing.T) {
+	items := Parse("## Суп\nПорций: 1 · Ккал: ~450 ккал\nИнгредиенты:\nСвёкла — 80 г\n\n## Soup\nKcal per serving: 9000\nIngredients:\nBeet — 80 g\n\n## Каша\nИнгредиенты:\nГречка — 60 г")
+	if len(items) != 3 {
+		t.Fatalf("ждали 3 рецепта: %+v", items)
+	}
+	if items[0].Kcal != 450 || !items[0].OK() {
+		t.Fatalf("ккал: %+v", items[0])
+	}
+	if items[1].OK() || items[1].Errors[0].Field != "kcal" {
+		t.Fatalf("9000 ккал на порцию должны быть ошибкой: %+v", items[1])
+	}
+	if items[2].Kcal != 0 || !items[2].OK() {
+		t.Fatalf("без строки ккал: %+v", items[2])
+	}
+}

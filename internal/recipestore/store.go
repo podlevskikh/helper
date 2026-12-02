@@ -161,7 +161,7 @@ func (h *house) typeByName(tx *gorm.DB, orgID uint, name string) (*uint, error) 
 func newRecipe(orgID uint, who Actor, it recipeimport.Item, typeID *uint, importID uint) models.Recipe {
 	return models.Recipe{OrganizationID: orgID, Name: it.Name, Description: it.Description,
 		Ingredients: it.Ingredients, Instructions: it.Instructions, PrepTime: it.PrepTime, CookTime: it.CookTime,
-		Servings: it.Servings, FamilyMember: "all", Tags: it.Tags, VideoURL: it.VideoURL, SourceURL: it.SourceURL,
+		Servings: it.Servings, Kcal: it.Kcal, FamilyMember: "all", Tags: it.Tags, VideoURL: it.VideoURL, SourceURL: it.SourceURL,
 		IsActive: true, DishTypeID: typeID, ImportID: &importID, UpdatedByID: &who.UserID, UpdatedByName: who.Name}
 }
 
@@ -326,6 +326,9 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 				// Заменяем текст; оценка, «готовим сейчас», «для кого», заметки и ротации остаются.
 				r.Description, r.Ingredients, r.Instructions = it.Description, it.Ingredients, it.Instructions
 				r.PrepTime, r.CookTime, r.Servings, r.Tags = it.PrepTime, it.CookTime, it.Servings, it.Tags
+				if it.Kcal > 0 {
+					r.Kcal = it.Kcal // в загрузке калорий нет — прежние не стираем
+				}
 				if it.VideoURL != "" {
 					r.VideoURL = it.VideoURL
 				}
@@ -437,6 +440,9 @@ func Delete(tx *gorm.DB, recipe models.Recipe) error {
 	return tx.Delete(&recipe).Error
 }
 
+// MaxKcal — предел ккал на порцию (как в загрузке списком).
+const MaxKcal = recipeimport.MaxKcal
+
 // Patch — правка рецепта: меняются только переданные поля (nil — не трогаем).
 type Patch struct {
 	Name         *string   `json:"name,omitempty"`
@@ -446,6 +452,7 @@ type Patch struct {
 	PrepTime     *int      `json:"prep_time,omitempty"`
 	CookTime     *int      `json:"cook_time,omitempty"`
 	Servings     *int      `json:"servings,omitempty"`
+	Kcal         *int      `json:"kcal,omitempty"` // ккал на порцию; 0 — убрать
 	Tags         *[]string `json:"tags,omitempty"`
 	VideoURL     *string   `json:"video_url,omitempty"`
 	SourceURL    *string   `json:"source_url,omitempty"`
@@ -521,6 +528,12 @@ func Update(db *gorm.DB, orgID, recipeID uint, who Actor, p Patch) (*models.Reci
 			return nil, fail(http.StatusBadRequest, "bad_number", "servings must be 1–100")
 		}
 		r.Servings = *p.Servings
+	}
+	if p.Kcal != nil {
+		if *p.Kcal < 0 || *p.Kcal > MaxKcal {
+			return nil, fail(http.StatusBadRequest, "bad_number", "kcal must be 0–5000")
+		}
+		r.Kcal = *p.Kcal
 	}
 	if p.Tags != nil {
 		if len(*p.Tags) > maxTags {

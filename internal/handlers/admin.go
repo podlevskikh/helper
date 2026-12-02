@@ -96,6 +96,10 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 		return
 	}
 	recipe.VideoURL = video
+	if recipe.Kcal < 0 || recipe.Kcal > recipestore.MaxKcal {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "kcal must be 0–5000", "code": "bad_kcal"})
+		return
+	}
 	if !h.validDishType(c, recipe.DishTypeID) {
 		return
 	}
@@ -143,6 +147,8 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 		MealTimeIDs []uint `json:"meal_time_ids"`
 		// Указатель: старые клиенты поле не шлют — источник не затираем.
 		SourceURL *string `json:"source_url"`
+		// Ккал на порцию — так же: нет поля — не трогаем, 0 — убрать.
+		Kcal *int `json:"kcal"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -156,6 +162,13 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 			return
 		}
 		recipe.SourceURL = src
+	}
+	if input.Kcal != nil {
+		if *input.Kcal < 0 || *input.Kcal > recipestore.MaxKcal {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "kcal must be 0–5000", "code": "bad_kcal"})
+			return
+		}
+		recipe.Kcal = *input.Kcal
 	}
 	// Видео открывают все участники: только http(s). Старое значение, которое не меняли, правке не мешает.
 	if input.VideoURL != recipe.VideoURL {

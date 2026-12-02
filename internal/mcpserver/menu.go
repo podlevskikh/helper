@@ -34,7 +34,8 @@ type dishView struct {
 	RecipeID uint   `json:"recipe_id"`
 	Name     string `json:"name"`
 	Servings int    `json:"servings"`
-	Instead  string `json:"instead_of,omitempty"` // что стояло до замены
+	Kcal     int    `json:"kcal_per_serving,omitempty"` // калорийность одной порции, если указана
+	Instead  string `json:"instead_of,omitempty"`       // что стояло до замены
 	Twice    *twice `json:"cooked_for_two_times,omitempty"`
 }
 
@@ -85,7 +86,7 @@ func viewMeal(t models.ScheduleTask, date string) mealView {
 		}
 	}
 	for _, r := range menu.TaskRecipes(t) {
-		d := dishView{RecipeID: r.ID, Name: r.Name, Servings: own[r.ID]}
+		d := dishView{RecipeID: r.ID, Name: r.Name, Servings: own[r.ID], Kcal: r.Kcal}
 		if d.Servings <= 0 {
 			d.Servings = v.Servings
 		}
