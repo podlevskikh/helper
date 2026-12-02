@@ -58,6 +58,7 @@ var routePolicy = map[string]policy{
 	// Коннектор для Claude: OAuth (публичные точки — по стандарту), согласие и «Подключения» — после входа; /mcp — по OAuth-токену.
 	"GET /.well-known/oauth-protected-resource": pub(), "GET /.well-known/oauth-protected-resource/mcp": pub(),
 	"GET /.well-known/apple-app-site-association": pub(), // универсальные ссылки iOS
+	"GET /.well-known/change-password":            pub(), // «Сменить пароль» в менеджерах паролей → «Забыли пароль?»
 	"GET /.well-known/oauth-authorization-server": pub(), "POST /oauth/register": pub(), "GET /oauth/authorize": pub(),
 	"POST /oauth/token": pub(), "GET /oauth/requests/:id": authOnly(), "POST /oauth/requests/:id/decision": authOnly(), "POST /oauth/requests/:id/release": authOnly(),
 	"GET /me/connections": authOnly(), "DELETE /me/connections/:id": authOnly(), "PUT /me/connections/:id/rights": authOnly(),
