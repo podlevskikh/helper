@@ -122,7 +122,7 @@
 <nav class="docs"><a href="../privacy/fil" aria-current="page">Privacy</a><a href="../terms/fil">Terms</a><a href="../support/fil">Support</a></nav>
 </div></header>
 <main>
-<p class="date">May bisa mula Disyembre 1, 2026</p>
+<p class="date">May bisa mula Disyembre 3, 2026</p>
 <p>Tinutulungan ng Helper's Day ang namamahala sa bahay at ang kanilang mga helper na ayusin ang iskedyul ng bahay: mga gawain, mga regular na gawain (Mga routine), pagluluto ayon sa mga recipe, paglilinis, pag-aalaga ng bata at mga listahan ng bibilhin. Ipinaliliwanag ng patakarang ito kung anong data ang natatanggap namin, bakit, at paano ninyo ito nakokontrol.</p>
 <p><strong>Sino ang responsable.</strong> Ang data controller ay ang developer ng Helper's Day, na nakapangalan sa page ng app sa App Store. Para sa anumang tungkol sa inyong data: <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>.</p>
 <h2>Anong data ang natatanggap namin</h2>
@@ -169,7 +169,17 @@
 </li>
 <li><strong>Mga provider na kailangan namin para mapatakbo ang app:</strong> hosting ng server at database (Railway); paghahatid ng push notification sa telepono (Expo, Apple, Google — token ng device at teksto ng notification); paghahatid ng notification sa mga browser (ang serbisyo ng inyong browser: Google, Mozilla, Apple o Microsoft — address ng subscription, oras at laki ng mensahe; naka-encrypt ang teksto at hindi nila ito mababasa); pagpapadala ng email (Resend — address at teksto ng mga email ng serbisyo); mail ng support (ipinapasa ito ng Cloudflare, iniingatan ito ng Google sa isang Gmail mailbox); naka-encrypt na backup ng database (GitHub). Maaaring ipasa ang mga ulat ng pag-crash sa isang serbisyong nagtatala ng error (Sentry). Ang pag-sign in gamit ang Apple at Google ay bineberipika mismo ng Apple at Google. Pinoproseso ng mga provider ang data para lang mapatakbo ang serbisyo. Ginagawa ito ng ilan sa kanila sa labas ng European Union, kasama na sa Estados Unidos.
 </li>
-<li><strong>Mga serbisyong ikinokonekta o binubuksan ninyo mismo.</strong> Kung magkonekta ang isang admin ng bahay ng isang AI app (halimbawa, ang Claude ng Anthropic), natatanggap ng kompanyang iyon ang mga recipe at uri ng ulam ng bahay, at binabago ng app ang mga iyon ayon sa inyong hiling. Hindi kami nagpapadala ng mga pangalan o email ng team; hindi nakikita ng app ang mga gawain o listahan. Kung nagpapahintulot ang app na magkonekta ng iba pang serbisyo ng AI, ganoon din ang naaangkop sa mga iyon; sinasabi ng screen ng pahintulot kung ano ang matatanggap ng serbisyo. Puwedeng idiskonekta anumang oras sa Settings → Mga koneksiyon. Ang pag-tap sa Isalin ay maaaring magbukas ng Google Translate na may teksto ng gawain o recipe. Naaangkop na mula roon ang mga tuntunin ng mga serbisyong iyon.
+<li><strong>Mga serbisyong ikinokonekta o binubuksan ninyo mismo.</strong> Maaaring magkonekta ang isang admin ng bahay ng isang AI app (halimbawa, ang Claude ng Anthropic o ang ChatGPT ng OpenAI) at pumili kung ano ang puwede nitong gawin. Ang kompanyang gumagawa ng app ay tumatanggap lang ng naka-on, at binabago ito ng app ayon sa hiling ng admin:
+<ul>
+<li>Mga recipe at menu: mga recipe, uri ng ulam, ang menu at mga serving;
+</li>
+<li>Pamimili: ang listahan ng bibilhin at mga item para sa menu;
+</li>
+<li>Mga gawain: mga pangalan at papel ng mga tao sa bahay, mga gawain sa araw at regular na gawain na may mga komento (kasama ang anumang nakasulat doon tungkol sa mga bata), sino ang may pasok at sino ang walang pasok;
+</li>
+<li>Team at mga day off: mga pangalan at papel, mga araw na may pasok, mga regular na day off, mga holiday, iba pang napagkasunduang day off at mga bakasyon ng mga helper.
+</li></ul>
+<p>Sa alinman sa mga pahintulot na ito, nakikita rin ng app ang pangalan ng bahay. Puwede nitong tingnan ang mga nakaraang araw hanggang tatlong buwan pabalik, pero hindi nito mababago ang mga iyon. Naka-off ang mga pahintulot na may kasamang pangalan ng tao hanggang i-on ng isang admin ang mga iyon. Hindi namin kailanman ibinabahagi ang mga email, password, tala tungkol sa day off o kung bayad ito, talaan ng mga pagbabago sa mga araw na may pasok, mga rekord ng pag-aalaga ng bata o mga imbitasyon. Ang namamahala sa bahay ang nagpapasya kung ano ang ilalagay tungkol sa mga helper at kung ibabahagi ito sa isang AI app. Puwedeng i-off ang isang pahintulot at idiskonekta ang app anumang oras sa Settings → Mga koneksiyon. Pinananatili nang dalawang araw ang mga sagot sa app para hindi maisagawa nang dalawang beses ang isang inulit na kahilingan. Ang nagkonekta ng app o nagbigay dito ng bagong pahintulot ay tatanggap ng email; kung ibang admin ang gumawa nito, tatanggap ng notification ang pangunahing admin. Ang pag-tap sa Isalin ay maaaring magbukas ng Google Translate na may teksto ng gawain o recipe. Naaangkop na mula roon ang mga tuntunin ng mga serbisyong iyon.</p>
 </li>
 <li>Mga awtoridad, tanging kung iniaatas ng batas.
 </li></ul>
@@ -190,6 +200,8 @@
 <li><strong>Subscription ng browser sa notification</strong> — hanggang mag-log out kayo, palitan o i-reset ang inyong password, palitan ang inyong email, burahin ang inyong account, o iulat ng serbisyo ng browser na natapos na ang subscription. <strong>Token ng telepono</strong> — hanggang mag-log out kayo o burahin ang inyong account.
 </li>
 <li><strong>Mga backup ng database</strong> — hindi lalampas sa 30 araw. Para lang ang mga ito sakaling magkaproblema ang system.
+</li>
+<li><strong>Mga sagot sa mga AI app</strong> — dalawang araw.
 </li>
 <li><strong>Mga log ng server</strong> — hindi lalampas sa 30 araw.
 </li>
