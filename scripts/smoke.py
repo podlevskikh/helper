@@ -157,6 +157,8 @@ for path in ["/", "/ru/", "/robots.txt", "/sitemap.xml"]:
     s, _, _ = call("HEAD", path)
     expect(f"PUB-13 HEAD {path}", s, 200)
 for accept, want in [("text/html", "text/html"), ("application/json", "text/plain")]:
+    if accept == "text/html" and ".up.railway.app" in BASE:
+        continue  # PUB-18: страницы на адресе Railway переадресуются на www.helperday.app
     s, _, h = call("GET", "/no-such-page", headers={"Accept": accept})
     check(f"PUB-13 404 [{accept}]", s == 404 and (h.get("Content-Type") or "").startswith(want), f"({s} {h.get('Content-Type')})")
 for path in ["/admin2/", "/helper2/"]:
@@ -238,7 +240,8 @@ else:
     check("PUB-18 свой адрес без переадресации", s == 200, f"({s} {h.get('Location')})")
 # MCP-51: /mcp из браузера — страница-инструкция (если она в сборке), программам — 401
 s, _, h = call("GET", "/mcp", headers={"Accept": "text/html"})
-check("MCP-51 /mcp в браузере", (s == 302 and h.get("Location") == "/app/mcp") or s == 401, f"({s} {h.get('Location')})")
+check("MCP-51 /mcp в браузере", (s == 302 and h.get("Location") == "/app/mcp") or s == 401
+      or (".up.railway.app" in BASE and s == 301 and h.get("Location") == "https://www.helperday.app/mcp"), f"({s} {h.get('Location')})")
 s, _, h = call("GET", "/mcp", headers={"Accept": "text/event-stream"})
 check("MCP-51 /mcp программе — 401", s == 401 and "resource_metadata" in (h.get("WWW-Authenticate") or ""), f"({s})")
 # LINK-01: универсальные ссылки iOS — файла нет (Team ID не задан) или в нём только экраны приложения.
