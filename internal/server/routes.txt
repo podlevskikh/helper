@@ -87,6 +87,7 @@ GET /orgs/:orgId/calendar
 GET /orgs/:orgId/former-members
 GET /orgs/:orgId/former-staff/:id/day-history
 GET /orgs/:orgId/invites
+GET /orgs/:orgId/invites/history
 GET /orgs/:orgId/members
 GET /orgs/:orgId/members/:userId/day-history
 GET /orgs/:orgId/members/:userId/day-overrides

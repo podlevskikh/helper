@@ -68,7 +68,7 @@ var routePolicy = map[string]policy{
 	"POST /orgs/:orgId/invites": org(team), "GET /orgs/:orgId/members": org(schedule),
 	"PATCH /orgs/:orgId/members/:userId": org(team), "DELETE /orgs/:orgId/members/:userId": org(team),
 	"POST /orgs/:orgId/leave": org(all), "POST /orgs/:orgId/transfer-ownership": org(ownerOnly),
-	"GET /orgs/:orgId/invites": org(team), "DELETE /orgs/:orgId/invites/:id": org(team), "PATCH /orgs/:orgId/invites/:id": org(team),
+	"GET /orgs/:orgId/invites": org(team), "GET /orgs/:orgId/invites/history": org(team), "DELETE /orgs/:orgId/invites/:id": org(team), "PATCH /orgs/:orgId/invites/:id": org(team),
 	"POST /auth/password/reset/check":                    pub(),
 	"GET /orgs/:orgId/calendar":                          org(all),
 	"GET /orgs/:orgId/members/:userId/schedule-settings": org(team), "PATCH /orgs/:orgId/members/:userId/schedule-settings": org(team),

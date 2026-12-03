@@ -41,6 +41,10 @@ func RunRetention(db *gorm.DB) {
 			log.Printf("retention: %s: %v", s.what, err)
 		}
 	}
+	// Журнал приглашений живёт, пока живёт само приглашение.
+	if err := db.Exec("DELETE FROM invite_events e WHERE NOT EXISTS (SELECT 1 FROM invites i WHERE i.id = e.invite_id)").Error; err != nil {
+		log.Printf("retention: invite_events: %v", err)
+	}
 	if err := db.Exec("DELETE FROM meal_pins p WHERE NOT EXISTS (SELECT 1 FROM schedule_tasks t WHERE t.id = p.task_id)").Error; err != nil {
 		log.Printf("retention: meal_pins: %v", err) // приём пищи убрали
 	}

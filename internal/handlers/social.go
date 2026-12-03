@@ -445,8 +445,8 @@ func shutOut(tx *gorm.DB, userID uint) error {
 		return err
 	}
 	// Неиспользованные приглашения: иначе по своей ссылке он вернулся бы в дом позже.
-	if err := tx.Model(&models.Invite{}).Where("(invited_by = ? OR role_set_by = ?) AND status = ?", userID, userID, models.InvitePending).
-		Update("status", models.InviteRevoked).Error; err != nil {
+	// В журнале — причина account_secured: ссылки отозвал не админ, а защита аккаунта.
+	if _, err := revokeInvites(tx, models.InviteRevokeAccountSecured, userID, "invited_by = ? OR role_set_by = ?", userID, userID); err != nil {
 		return err
 	}
 	return endSessions(tx, userID, now)

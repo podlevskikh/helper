@@ -433,6 +433,13 @@ try:
     check("INV-30 ссылка говорит, что с ней, без имён", s == 410 and js == {"error": "invite expired or already used", "code": "invite_used", "reason": "used"}, f"({s} {js})")
     s, js, _ = call("GET", f"/orgs/{orgA}/invites", token=tokA, org=orgA)
     check("INV-15 никого больше не ждём", s == 200 and js == [], f"({s} {js})")
+    s, js, _ = call("GET", f"/orgs/{orgA}/invites/history?limit=10", token=tokA, org=orgA)
+    hist = {i.get("id"): i for i in js} if isinstance(js, list) else {}
+    check("INV-33 история приглашений: принятое, кто пригласил, без токенов и почты",
+          s == 200 and hist.get(inv2.get("id"), {}).get("status") == "accepted" and hist.get(inv2.get("id"), {}).get("inviter_name") is not None
+          and "token" not in json.dumps(js) and "@" not in json.dumps(js), f"({s})")
+    s, _, _ = call("GET", f"/orgs/{orgA}/invites/history", token=tokH, org=orgA)
+    expect("INV-33 помощнику история приглашений не видна", s, 403)
     s, _, _ = call("POST", f"/orgs/{orgA}/leave", {}, tokJ, orgA)
     expect("INV-10 ушёл из дома — свой дом остался", s, 204)
     # HOME-10…12 «Мои дома»: завести ещё один дом, переименовать

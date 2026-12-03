@@ -363,9 +363,6 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.Notification{}).Error },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.NotificationPref{}).Error },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.PushDevice{}).Error },
-		func() error {
-			return tx.Where("(invited_by = ? OR role_set_by = ?) AND status = ?", userID, userID, models.InvitePending).Delete(&models.Invite{}).Error
-		},
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.PasswordReset{}).Error },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.EmailChange{}).Error },
 		func() error { return dropOAuth(tx, "user_id = ?", userID) },
@@ -397,6 +394,9 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 // forgetAuthor — записи, которые человек сделал в чужих домах, остаются у дома, но без его имени, почты и номера.
 // updated_at не меняем: «Изменено» у рецепта не должно прыгать на день удаления чужого аккаунта.
 func forgetAuthor(tx *gorm.DB, userID uint) error {
+	if err := revokeForDeleted(tx, userID); err != nil {
+		return err
+	}
 	for _, q := range []string{
 		"UPDATE recipes SET updated_by_id = NULL, updated_by_name = '' WHERE updated_by_id = ?",
 		"UPDATE recipe_imports SET user_id = 0, user_name = '' WHERE user_id = ?",
@@ -429,14 +429,39 @@ func forgetAuthor(tx *gorm.DB, userID uint) error {
 		`UPDATE invites SET email = '', name = '', status = CASE WHEN status = 'pending' THEN 'revoked' ELSE status END
 			WHERE EXISTS (SELECT 1 FROM users u WHERE u.id = ? AND LOWER(u.email) = LOWER(invites.email)
 			AND (invites.status <> 'pending' OR u.email_verified_at IS NOT NULL))`,
-		"UPDATE invites SET invited_by = 0 WHERE invited_by = ? AND status <> 'pending'", // ожидающие удаляются ниже
+		// Его ожидающие ссылки уже отозваны (revokeForDeleted): номер автора не остаётся ни в одной.
+		"UPDATE invites SET invited_by = 0 WHERE invited_by = ? AND status <> 'pending'",
 		"UPDATE invites SET role_set_by = 0 WHERE role_set_by = ? AND status <> 'pending'",
+		"UPDATE invite_events SET actor_user_id = NULL WHERE actor_user_id = ?",
 	} {
 		if err := tx.Exec(q, userID).Error; err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// revokeForDeleted — аккаунт удаляют: его ожидающие ссылки и ожидающие приглашения на его доказанную почту
+// отзываются с причиной account_deleted (в журнале дома видно, куда делась ссылка). В отозванных ссылках
+// автора не остаётся ни имени, ни почты приглашённого: их вводил он.
+func revokeForDeleted(tx *gorm.DB, userID uint) error {
+	byHim, err := revokeInvites(tx, models.InviteRevokeAccountDeleted, 0, "invited_by = ? OR role_set_by = ?", userID, userID)
+	if err != nil {
+		return err
+	}
+	if len(byHim) > 0 {
+		ids := make([]uint, len(byHim))
+		for i, inv := range byHim {
+			ids[i] = inv.ID
+		}
+		if err := tx.Model(&models.Invite{}).Where("id IN ?", ids).UpdateColumns(map[string]any{"email": "", "name": ""}).Error; err != nil {
+			return err
+		}
+	}
+	// Как в forgetAuthor ниже: недоказанная почта чужие приглашения не гасит.
+	_, err = revokeInvites(tx, models.InviteRevokeAccountDeleted, 0,
+		"EXISTS (SELECT 1 FROM users u WHERE u.id = ? AND LOWER(u.email) = LOWER(invites.email) AND u.email_verified_at IS NOT NULL)", userID)
+	return err
 }
 
 // dropOAuth удаляет подключения (Claude) вместе с их кодами и токенами.
@@ -533,6 +558,7 @@ func deleteOrganization(tx *gorm.DB, orgID uint) error {
 		&models.RecipeImport{},
 		&models.DishType{},
 		&models.Settings{},
+		&models.InviteEvent{},
 		&models.Invite{},
 		&models.Membership{},
 	}
