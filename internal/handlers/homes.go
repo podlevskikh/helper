@@ -155,3 +155,12 @@ func (h *AuthHandler) RenameHome(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"organization_id": m.OrganizationID, "name": name})
 }
+
+// ourHomeNames — «Наш дом» на языках интерфейса (как «Our home» в словарях фронта): дом нового человека,
+// который сохранил день из онбординга, не назвав дом.
+var ourHomeNames = map[string]string{
+	"en": "Our home", "ru": "Наш дом", "es": "Nuestra casa", "fil": "Bahay namin", "id": "Rumah kami",
+	"el": "Το σπίτι μας", "uk": "Наш дім", "ne": "हाम्रो घर", "si": "අපේ ගෙදර", "ar": "منزلنا",
+}
+
+func ourHomeName(locale string) string { return ourHomeNames[pickLocale(locale)] }

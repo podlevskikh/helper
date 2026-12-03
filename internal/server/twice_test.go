@@ -113,6 +113,13 @@ func (s *twice) complete(id uint, done bool) {
 	if !done {
 		act = "uncomplete"
 	}
+	// Будущее не отметить (task_in_future): отмечают в сам день — на это время и переводим часы.
+	var day time.Time
+	s.db.Raw("SELECT ds.date FROM schedule_tasks t JOIN daily_schedules ds ON ds.id = t.schedule_id WHERE t.id = ?", id).Scan(&day)
+	if old := clock.Now; day.After(clock.Day(old())) {
+		clock.Now = func() time.Time { return day.Add(7 * time.Hour) }
+		defer func() { clock.Now = old }()
+	}
 	s.expect(act, s.do(req{method: "POST", path: fmt.Sprintf("/helper/api/tasks/%d/%s", id, act), token: s.h.Token, org: s.h.Org}), 200)
 }
 

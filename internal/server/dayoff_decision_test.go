@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"podlevskikh/awesomeProject/internal/clock"
 	"reflect"
 	"sort"
 	"testing"
@@ -174,7 +175,11 @@ func TestDayOffMoveUndo(t *testing.T) {
 	// Перенесли и сделали — решение уже не меняется.
 	e.decide(hm.o, cat, "2026-11-18", "move", 0, 200)
 	id := findTask(e.dayTasks(hm.o, "2026-11-19"), "Лоток")["id"].(float64)
+	// Отмечают в сам день (будущее не отметить — task_in_future), решение меняют раньше.
+	monday := clock.Now
+	withNow(t, "2026-11-19T06:00:00Z")
 	e.expect("сделано", e.do(req{method: "POST", path: fmt.Sprintf("/helper/api/tasks/%.0f/complete", id), token: hm.o.Token, org: hm.o.Org}), 200)
+	clock.Now = monday
 	e.decide(hm.o, cat, "2026-11-18", "me", 0, 400)
 }
 

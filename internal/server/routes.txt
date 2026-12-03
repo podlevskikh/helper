@@ -162,6 +162,7 @@ POST /auth/register
 POST /auth/social/:provider
 POST /auth/ticket/link
 POST /auth/ticket/signup
+POST /events
 POST /helper/api/childcare/today
 POST /helper/api/shopping-lists
 POST /helper/api/shopping-lists/:id/close
@@ -192,6 +193,7 @@ POST /orgs/:orgId/invites
 POST /orgs/:orgId/leave
 POST /orgs/:orgId/members/:userId/day-overrides
 POST /orgs/:orgId/notification-prefs/test
+POST /orgs/:orgId/plan
 POST /orgs/:orgId/task-categories
 POST /orgs/:orgId/transfer-ownership
 PUT /admin/api/childcare/:id

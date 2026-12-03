@@ -99,8 +99,12 @@ type Invite struct {
 	ExpiresAt      time.Time    `json:"expires_at"` // TTL 7 дней
 	InvitedBy      uint         `json:"invited_by"`
 	RoleSetBy      uint         `gorm:"not null;default:0" json:"-"` // кто поменял роль в готовой ссылке (0 — никто); уберут его — ссылка отзовётся, как и у автора
-	CreatedAt      time.Time    `json:"created_at"`
-	UpdatedAt      time.Time    `json:"updated_at"`
+	// Ключ человека из плана онбординга («nanny»): вступив, он забирает несделанные задачи с этой меткой (Routine.AssigneeKey).
+	Label string `gorm:"type:varchar(32);not null;default:''" json:"label"`
+	// Выходные, выбранные в приглашении («6,7»; "" — без выходных); nil — по поясу дома.
+	DaysOff   *string   `gorm:"type:varchar(16)" json:"-"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // RefreshToken — серверный refresh-токен (хранится хэш) с ротацией и отзывом.

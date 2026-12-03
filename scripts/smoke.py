@@ -583,6 +583,50 @@ try:
           s == 200 and (wash.get("task_category") or {}).get("system_key") == "custom", f"({s} {wash})")
     call("DELETE", f"/admin/api/routines/{rid}", None, tokA, orgA)
 
+    section("Онбординг")
+    # Дом заводят без названия дома, день — на послезавтра (в любом поясе дома это будущее), задачи няни — с меткой.
+    s, tokO, orgO = register("onb")
+    expect("ONB-50 дом для онбординга", s, 201)
+    later = (datetime.now(timezone.utc) + timedelta(days=2)).strftime("%Y-%m-%d")
+    every = [1, 2, 3, 4, 5, 6, 7]
+    plan = {"draft_id": "smoke-" + RUN, "people": [{"key": "nanny", "role": "helper", "label": "няня"}],
+            "tasks": [{"key": "breakfast", "title": "Завтрак", "kind": "food", "time_mode": "exact", "times": ["08:30"],
+                       "weekdays": every, "start_date": later, "person_key": "nanny"},
+                      {"key": "clean_kitchen", "title": "Убрать кухню", "kind": "clean", "time_mode": "any", "times": [],
+                       "weekdays": every, "start_date": later, "person_key": None}]}
+    s, js, _ = call("POST", f"/orgs/{orgO}/plan", plan, tokO, orgO)
+    rs = {r.get("key"): r for r in (js or {}).get("routines", [])}
+    check("ONB-50 день сохранён: еда с типом «Завтрак», задача няни с меткой",
+          s == 201 and [d.get("name") for d in (js or {}).get("dish_types", [])] == ["Завтрак"]
+          and rs.get("breakfast", {}).get("assignee_label") == "няня", f"({s} {js})")
+    s, js, _ = call("POST", f"/orgs/{orgO}/plan", plan, tokO, orgO)
+    _, rl, _ = call("GET", "/admin/api/routines", token=tokO, org=orgO)
+    check("ONB-51 повтор с тем же draft_id ничего не задваивает", s == 200 and len(rl or []) == 2, f"({s} {len(rl or [])})")
+    _, js, _ = call("GET", f"/helper/api/schedule/date/{later}", token=tokO, org=orgO)
+    brk = next((t for t in (js or {}).get("tasks", []) if t.get("title") == "Завтрак"), {})
+    check("ONB-50 задача дня с меткой «няня»", brk.get("assignee_label") == "няня", f"({brk})")
+    s, js, _ = call("POST", f"/helper/api/tasks/{brk.get('id')}/complete", {}, tokO, orgO)
+    check("ONB-56 будущее не отметить", s == 409 and (js or {}).get("code") == "task_in_future", f"({s} {js})")
+    s, js, _ = call("POST", f"/orgs/{orgO}/invites", {"role": "helper", "name": "Smoke Няня", "label": "nanny", "days_off": []}, tokO, orgO)
+    invO = js or {}
+    check("ONB-53 приглашение с меткой", s == 201 and invO.get("label") == "nanny" and invO.get("days_off") == [], f"({s} {js})")
+    s, js, _ = call("GET", f"/invites/{invO.get('token')}")
+    check("ONB-55 в ссылке имя позвавшего", s == 200 and bool((js or {}).get("inviter_name")), f"({s} {js})")
+    s, js, _ = call("POST", f"/invites/{invO.get('token')}/accept", {"name": "Smoke Няня", "password": PW, "email": email("onbh")})
+    expect("ONB-54 няня вступила", s, 200)
+    tokN, uidN = (js or {}).get("access"), ((js or {}).get("user") or {}).get("id")
+    if tokN:
+        created["onbh"] = (tokN, PW)
+    call("PATCH", f"/orgs/{orgO}/members/{uidN}/schedule-settings", {"holiday_country": "-"}, tokO, orgO)
+    _, rl, _ = call("GET", "/admin/api/routines", token=tokO, org=orgO)
+    mine = [r for r in rl or [] if r.get("assigned_to_user_id") == uidN]
+    check("ONB-54 задачи с меткой перешли к ней, метки нет", len(mine) == 1 and mine[0].get("assignee_label") == "", f"({rl})")
+    _, js, _ = call("GET", f"/helper/api/schedule/date/{later}", token=tokN, org=orgO)
+    brk = next((t for t in (js or {}).get("tasks", []) if t.get("title") == "Завтрак"), {})
+    check("ONB-54 завтрак в её дне", brk.get("assigned_to_user_id") == uidN and not brk.get("assignee_label"), f"({brk})")
+    s, _, _ = call("POST", "/events", {"platform": "web", "events": [{"name": "day_saved", "tasks": 2, "method": "email"}, {"name": "x"}]}, tokO)
+    expect("ONB-58 события", s, 204)
+
     section("Покупки")
     shop = "/helper/api/shopping"
     op = lambda: str(uuid.uuid4())

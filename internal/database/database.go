@@ -114,6 +114,9 @@ func Initialize(databaseURL string) error {
 		&models.TaskDish{},
 		&models.Batch{},        // на два раза: отложенные части блюд
 		&models.RecipeImport{}, // загрузка рецептов списком
+		// Онбординг: сохранённые планы (повтор по draft_id) и события без личных данных
+		&models.OnboardingPlan{},
+		&models.AppEvent{},
 		// Коннектор для Claude (OAuth)
 		&models.OAuthClient{},
 		&models.OAuthRequest{},

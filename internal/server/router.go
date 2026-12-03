@@ -232,6 +232,10 @@ func NewRouter(d Deps) *gin.Engine {
 	// Своя история дней во всех домах — выгрузка перед удалением аккаунта.
 	router.GET("/me/day-history", authMw, staffCalHandler.MyHistory)
 
+	// События онбординга для метрик, без личных данных (internal/handlers/events.go).
+	router.POST("/events", authMw, middleware.RateLimit(middleware.RateLimitOptions{Max: 30, Per: 15 * time.Minute, ByUser: true}),
+		middleware.RateLimit(middleware.RateLimitOptions{Max: 3000, Per: time.Hour, Global: true}), handlers.PostEvents(db))
+
 	// Ещё один свой дом («Мои дома»): без дома в заголовке, вошедший становится в нём основным админом.
 	router.POST("/orgs", authMw, middleware.RateLimit(middleware.RateLimitOptions{Max: 20, Per: time.Hour}), authHandler.CreateHome)
 
@@ -240,6 +244,9 @@ func NewRouter(d Deps) *gin.Engine {
 	{
 		orgsGroup.PATCH("/:orgId", middleware.Require(middleware.CapManageSettings), authHandler.RenameHome)
 		orgsGroup.POST("/:orgId/invites", middleware.Require(middleware.CapManageTeam), inviteHandler.CreateInvite)
+		// Онбординг: день, собранный до аккаунта (internal/handlers/plan.go). Заводит регулярные задачи и типы блюд — только админы.
+		orgsGroup.POST("/:orgId/plan", middleware.Require(middleware.CapManageRoutines), middleware.Require(middleware.CapManageRecipes),
+			middleware.RateLimit(middleware.RateLimitOptions{Max: 20, Per: time.Hour, ByUser: true}), adminHandler.SavePlan)
 		// Список команды видят и модераторы — имена и роли, чтобы ставить задачи людям (решение 21.11.2026).
 		orgsGroup.GET("/:orgId/members", middleware.Require(middleware.CapManageSchedule), orgHandler.GetMembers)
 		orgsGroup.PATCH("/:orgId/members/:userId", middleware.Require(middleware.CapManageTeam), teamHandler.UpdateMember)

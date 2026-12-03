@@ -619,6 +619,9 @@ func (h *AuthHandler) TicketSignup(c *gin.Context) {
 	if name == "" {
 		name = t.Name
 	}
+	if invite == nil && strings.TrimSpace(req.OrgName) == "" {
+		req.OrgName = ourHomeName(req.Locale) // онбординг: название дома не спрашиваем (PRD §3.5)
+	}
 	orgName, validHome := cleanHomeName(req.OrgName)
 	if name == "" && invite != nil && t.Provider != social.Apple {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "name is required", "code": "name_required"})

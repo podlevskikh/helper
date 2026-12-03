@@ -359,6 +359,17 @@ func (h *HelperHandler) CompleteTask(c *gin.Context) {
 		return
 	}
 
+	// Будущее не отметить (онбординг, PRD §4.3): иначе завтрашний завтрак «сделан» сегодня и завтра его нет в «осталось».
+	var date time.Time
+	if err := h.db.Model(&models.DailySchedule{}).Select("date").Where("id = ?", task.ScheduleID).Scan(&date).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
+		return
+	}
+	if !date.IsZero() && clock.Day(date).After(clock.OrgToday(h.db, task.OrganizationID)) {
+		c.JSON(http.StatusConflict, gin.H{"error": "the task can be completed on its day", "code": "task_in_future"})
+		return
+	}
+
 	wasDone := task.Completed
 	task.Completed = true
 	now := time.Now()
@@ -369,6 +380,7 @@ func (h *HelperHandler) CompleteTask(c *gin.Context) {
 	batches.SyncNow(h.db, task.OrganizationID) // готовку на два раза отметили: вторая часть лежит
 	if !wasDone {
 		notify.TaskCompleted(h.db, currentUserID(c), &task)
+		firstDone(h.db, task.OrganizationID)
 	}
 
 	c.JSON(http.StatusOK, task)

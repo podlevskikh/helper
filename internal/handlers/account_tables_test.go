@@ -60,6 +60,7 @@ var homeTables = map[string]string{
 	"routine_day_decisions":   "routine_id IN (SELECT id FROM routines WHERE organization_id = @org)",
 	"task_dishes":             "task_id IN (SELECT id FROM schedule_tasks WHERE organization_id = @org)",
 	"recipe_imports":          "organization_id = @org",
+	"onboarding_plans":        "organization_id = @org",
 	"o_auth_codes":            "org_id = @org",
 	"o_auth_grants":           "org_id = @org",
 	"o_auth_tokens":           "grant_id IN (SELECT id FROM o_auth_grants WHERE org_id = @org)",
@@ -106,6 +107,7 @@ var otherTables = map[string]string{
 	"holiday_syncs":     "когда обновляли праздники",
 	"o_auth_clients":    "программы (Claude), не люди",
 	"auth_nonces":       "случайное число без связи с человеком, живёт 10 минут",
+	"app_events":        "события онбординга для метрик: имя, числа и короткие ключи, без аккаунта и дома",
 	"apple_revocations": "зашифрованный токен без связи с человеком: нужен, чтобы отозвать доступ у Apple; удаляется после отзыва",
 }
 
@@ -416,6 +418,7 @@ func mkHome(t *testing.T, db *gorm.DB, owner, helper person) uint {
 	create(&dt)
 	imp := models.RecipeImport{OrganizationID: id, UserID: owner.ID, UserName: owner.Name}
 	create(&imp)
+	create(&models.OnboardingPlan{OrganizationID: id, DraftID: "d-" + u, Result: "{}"})
 	recipe := models.Recipe{OrganizationID: id, Name: "Борщ", UpdatedByID: &owner.ID, UpdatedByName: owner.Name, DishTypeID: &dt.ID, ImportID: &imp.ID, UpdatedAt: long}
 	create(&recipe)
 	mt := models.MealTime{OrganizationID: id, Name: "lunch", DefaultTime: "13:00"}

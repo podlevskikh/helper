@@ -195,6 +195,9 @@ func (h *AdminHandler) buildRoutine(c *gin.Context, in routineInput, r *models.R
 		r.AnchorDate = start
 	}
 	r.TimeMode, r.Times = in.TimeMode, string(rawTimes)
+	if r.ID != 0 && r.AssignedToUserID != in.AssignedToUserID {
+		r.AssigneeKey, r.AssigneeLabel = "", "" // задачу отдали другому — метка онбординга («няня») больше не про неё
+	}
 	r.AssignedToUserID = in.AssignedToUserID
 	if in.Active != nil {
 		r.Active = *in.Active
@@ -331,6 +334,10 @@ func (h *AdminHandler) UpdateRoutine(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
+	}
+	if was != r.AssignedToUserID {
+		h.db.Model(&models.ScheduleTask{}).Where("routine_id = ? AND completed = ? AND assignee_label <> ''", r.ID, false).
+			Update("assignee_label", "")
 	}
 	h.refreshRoutine(r.OrganizationID, r.ID)
 	if was != r.AssignedToUserID {
