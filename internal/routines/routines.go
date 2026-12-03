@@ -292,7 +292,7 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 		return w
 	}
 
-	created := false
+	created := fillEmptyDishes(db, schedule, date, due) // день изменился — вызывающий перечитает задачи
 	for _, r := range due {
 		if skipped[r.ID] {
 			continue
@@ -331,6 +331,84 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 		}
 	}
 	return created
+}
+
+// fillEmptyDishes — блюда без рецепта в уже стоящих приёмах пищи дня получают рецепт, если рецепты этого типа появились.
+// Дни строятся заранее: пока рецептов не было, блюдо осталось пустым, и без этого оно так и стояло бы пустым (03.12.2026,
+// рецепты загрузили после «Распорядка»). Не трогаем сделанное, составленное руками, замены и еду на два раза.
+func fillEmptyDishes(db *gorm.DB, schedule *models.DailySchedule, date time.Time, due []models.Routine) bool {
+	byID := map[uint]models.Routine{}
+	var ids []uint
+	for _, r := range due {
+		if r.Kind == models.RoutineFood {
+			byID[r.ID] = r
+			ids = append(ids, r.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return false
+	}
+	var empty []struct {
+		models.TaskDish
+		RoutineID uint
+	}
+	db.Model(&models.TaskDish{}).Select("task_dishes.*, st.routine_id").
+		Joins("JOIN schedule_tasks st ON st.id = task_dishes.task_id").
+		Where("st.schedule_id = ? AND st.routine_id IN ? AND st.completed = false", schedule.ID, ids).
+		Where("task_dishes.recipe_id IS NULL AND task_dishes.dish_type_id IS NOT NULL AND task_dishes.batch_id IS NULL").
+		Where("NOT EXISTS (SELECT 1 FROM meal_pins mp WHERE mp.task_id = st.id)").
+		Where("NOT EXISTS (SELECT 1 FROM meal_swaps ms WHERE ms.task_id = st.id)").
+		Where("NOT EXISTS (SELECT 1 FROM batches b WHERE b.cook_task_id = st.id OR b.eat_task_id = st.id)").
+		Order("task_dishes.task_id, task_dishes.position").Scan(&empty)
+	touched := map[uint]models.Routine{}
+	before := map[uint]string{} // подпись, как её поставили при создании: названия блюд, что уже были
+	names := func(taskID uint) string {
+		var ns []string
+		db.Model(&models.TaskDish{}).Select("recipes.name").
+			Joins("JOIN recipes ON recipes.id = task_dishes.recipe_id").
+			Where("task_dishes.task_id = ?", taskID).Order("task_dishes.position").Pluck("recipes.name", &ns)
+		return strings.Join(ns, " · ")
+	}
+	for _, e := range empty {
+		r := byID[e.RoutineID]
+		if _, ok := before[e.TaskID]; !ok {
+			before[e.TaskID] = names(e.TaskID)
+		}
+		used := map[uint]bool{}
+		var have []uint
+		db.Model(&models.TaskDish{}).Where("task_id = ? AND recipe_id IS NOT NULL", e.TaskID).Pluck("recipe_id", &have)
+		for _, id := range have {
+			used[id] = true
+		}
+		rec := PickRecipe(db, r, models.RoutineDish{Position: e.Position, DishTypeID: *e.DishTypeID}, date, used)
+		if rec == nil {
+			continue
+		}
+		err := db.Transaction(func(tx *gorm.DB) error {
+			res := tx.Model(&models.TaskDish{}).Where("id = ? AND recipe_id IS NULL", e.ID).Update("recipe_id", rec.ID)
+			if res.Error != nil || res.RowsAffected == 0 {
+				return res.Error
+			}
+			if err := tx.Exec("INSERT INTO meal_recipes (schedule_task_id, recipe_id) VALUES (?, ?) ON CONFLICT DO NOTHING", e.TaskID, rec.ID).Error; err != nil {
+				return err
+			}
+			return tx.Model(&models.ScheduleTask{}).Where("id = ? AND recipe_id IS NULL", e.TaskID).Update("recipe_id", rec.ID).Error
+		})
+		if err != nil {
+			log.Printf("routines: fill dish %d: %v", e.ID, err)
+			continue
+		}
+		touched[e.TaskID] = r
+	}
+	// Подпись приёма пищи — названия блюд, если у регулярной задачи нет своего описания (как при создании)
+	// и подпись не правили руками.
+	for taskID, r := range touched {
+		if r.Description != "" {
+			continue
+		}
+		db.Model(&models.ScheduleTask{}).Where("id = ? AND description = ?", taskID, before[taskID]).Update("description", names(taskID))
+	}
+	return len(touched) > 0
 }
 
 // categoryFor — категория задачи: своя у регулярной задачи (если она ещё есть в доме) или системная по виду.
