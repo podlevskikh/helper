@@ -98,15 +98,23 @@ func kitchenUnit(u string) string {
 		return "ст. л."
 	case strings.HasPrefix(l, "зуб") || l == "clove" || l == "cloves":
 		return "зубч."
-	case strings.HasPrefix(l, "ломт"):
+	case strings.HasPrefix(l, "ломт") || l == "slice" || l == "slices":
 		return "ломт."
-	case strings.HasPrefix(l, "пуч"):
+	case strings.HasPrefix(l, "пуч") || l == "bunch" || l == "bunches":
 		return "пучок"
+	case strings.HasPrefix(l, "веточ") || l == "sprig" || l == "sprigs":
+		return "веточка"
+	case strings.HasPrefix(l, "почат") || l == "cob" || l == "cobs":
+		return "початок"
+	case strings.HasPrefix(l, "банк") || l == "банок" || l == "can" || l == "cans" || l == "tin" || l == "tins":
+		return "банка"
+	case l == "лист" || l == "листа" || l == "листов" || l == "sheet" || l == "sheets":
+		return "лист"
 	case strings.HasPrefix(l, "стакан") || l == "cup" || l == "cups":
 		return "стакан"
-	case strings.HasPrefix(l, "щепот"):
+	case strings.HasPrefix(l, "щепот") || l == "pinch" || l == "pinches":
 		return "щепотка"
-	case strings.HasPrefix(l, "голов") || l == "гол" || l == "гол.":
+	case strings.HasPrefix(l, "голов") || l == "гол" || l == "гол." || l == "head" || l == "heads":
 		return "гол."
 	}
 	return ""
@@ -139,14 +147,23 @@ func Format(amt float64, unit string) string {
 	return quantity.Format([]quantity.Part{quantity.Large(quantity.Part{Amount: amt, Unit: unit})})
 }
 
-// Key — по нему складываем одинаковые продукты: название без регистра и уточнений в скобках.
+// Key — по нему складываем одинаковые продукты: название без регистра, уточнений в скобках и жирности
+// («Сметана 10%» и «Sour cream» из разных рецептов — одна строка), дефис как пробел («хмели-сунели»).
 func Key(name string) string {
 	n := strings.ToLower(strings.TrimSpace(name))
 	if i := strings.Index(n, "("); i > 0 {
-		n = strings.TrimSpace(n[:i])
+		n = n[:i]
 	}
-	return strings.ReplaceAll(n, "ё", "е")
+	n = pctRe.ReplaceAllString(n, " ")
+	n = keyReplacer.Replace(n)
+	return strings.Join(strings.Fields(n), " ")
 }
+
+var (
+	// «10%», «1–5% fat», «2,5 % жирности».
+	pctRe       = regexp.MustCompile(`\d+(?:[.,]\d+)?\s*(?:[–—-]\s*\d+(?:[.,]\d+)?\s*)?%(?:\s*(?:fat|жирн\S*))?`)
+	keyReplacer = strings.NewReplacer("ё", "е", "-", " ", "‐", " ", "‑", " ")
+)
 
 // Отделы магазина — значения поля ShoppingListItem.Category.
 const (
@@ -188,6 +205,11 @@ var pieceGrams = []struct {
 }{
 	{"картоф", 100}, {"лук", 100}, {"морков", 80}, {"помидор", 120}, {"томат", 120}, {"перец слад", 150},
 	{"кабач", 300}, {"баклаж", 250}, {"лимон", 100}, {"банан", 120}, {"яблок", 150}, {"огур", 120}, {"свекл", 200},
+	{"авокадо", 150}, {"апельсин", 200}, {"куриное филе", 250}, {"филе куриной груд", 250},
+	{"potato", 100}, {"red onion", 100}, {"onion", 100}, {"carrot", 80}, {"tomato", 120}, {"bell pepper", 150},
+	{"zucchini", 300}, {"eggplant", 250}, {"lemon", 100}, {"lime", 60}, {"banana", 120}, {"apple", 150},
+	{"green apple", 150}, {"cucumber", 120}, {"beetroot", 200}, {"avocado", 150}, {"orange", 200},
+	{"chicken breast", 250}, {"chicken fillet", 250},
 }
 
 // PieceGrams — вес штуки в граммах; 0 — не знаем.

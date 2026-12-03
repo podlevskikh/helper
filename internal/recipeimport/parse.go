@@ -54,6 +54,13 @@ const (
 	WarnNoInstructions = "no_instructions" // нет «как готовить»
 	WarnNoMain         = "no_main_product" // главный продукт не нашёлся
 	WarnBadLink        = "bad_link"        // ссылка не http(s) — не сохраним
+
+	// Названия, с которыми список покупок неудобен (Names — какие строки). Рецепт сохраняется.
+	WarnFatPercent   = "fat_percent"      // «Сметана 10%»: жирность выбирает тот, кто покупает
+	WarnCooked       = "cooked_product"   // «Варёная куриная грудка»: в магазине покупают сырую
+	WarnMeatCut      = "meat_without_cut" // «Говядина»: какую часть брать
+	WarnAlternatives = "alternatives"     // «Пекан или арахис»: что купить
+	WarnTwoProducts  = "two_products"     // «Масло и пармезан» в одной строке
 )
 
 // Item — один рецепт из текста.
@@ -392,6 +399,7 @@ func (b *block) item(idx int) Item {
 		if len(noQty) > 0 {
 			it.Warnings = append(it.Warnings, Issue{Code: WarnNoQty, Names: noQty})
 		}
+		it.Warnings = append(it.Warnings, shoppingIssues(parsed)...)
 		if i := menu.Main(it.Name, parsed); i >= 0 {
 			it.MainProduct = parsed[i].Name
 		} else {
@@ -616,4 +624,47 @@ func IsVideo(u string) bool {
 		}
 	}
 	return false
+}
+
+var (
+	fatRe    = regexp.MustCompile(`\d\s*%`)
+	cookedRe = regexp.MustCompile(`(?i)^(boiled|hard-boiled|cooked|braised|slow-braised|варен|варён|отварн|тушен|тушён)`)
+	meatRe   = regexp.MustCompile(`(?i)^(beef|pork|lamb|veal|mutton|meat|говядина|свинина|баранина|телятина|мясо)$`)
+	orRe     = regexp.MustCompile(`(?i)\s(or|или|або|o)\s|/`)
+	andRe    = regexp.MustCompile(`(?i)\s(and|и|та|y)\s`)
+)
+
+// shoppingIssues — названия продуктов, которые в списке покупок неудобны: жирность, готовое вместо сырого,
+// мясо без части, «или», два продукта в строке. Скобки и «то, что после количества» не смотрим: там уточнения.
+func shoppingIssues(parsed []menu.Ingredient) []Issue {
+	byCode := map[string][]string{}
+	order := []string{WarnFatPercent, WarnCooked, WarnMeatCut, WarnAlternatives, WarnTwoProducts}
+	for _, in := range parsed {
+		name := strings.TrimSpace(in.Name)
+		if i := strings.Index(name, "("); i > 0 {
+			name = strings.TrimSpace(name[:i])
+		}
+		if name == "" || menu.Skip(name) || menu.Pantry(name) {
+			continue
+		}
+		switch {
+		case fatRe.MatchString(name):
+			byCode[WarnFatPercent] = append(byCode[WarnFatPercent], in.Name)
+		case cookedRe.MatchString(name):
+			byCode[WarnCooked] = append(byCode[WarnCooked], in.Name)
+		case meatRe.MatchString(name):
+			byCode[WarnMeatCut] = append(byCode[WarnMeatCut], in.Name)
+		case orRe.MatchString(name):
+			byCode[WarnAlternatives] = append(byCode[WarnAlternatives], in.Name)
+		case andRe.MatchString(name):
+			byCode[WarnTwoProducts] = append(byCode[WarnTwoProducts], in.Name)
+		}
+	}
+	var out []Issue
+	for _, c := range order {
+		if len(byCode[c]) > 0 {
+			out = append(out, Issue{Code: c, Names: byCode[c]})
+		}
+	}
+	return out
 }

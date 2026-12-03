@@ -25,6 +25,14 @@ var pantryExact = wordSet(`salt|table salt|sea salt|fine salt|fine sea salt|kosh
 	olive oil|extra virgin olive oil|extra-virgin olive oil|virgin olive oil|vegetable oil|sunflower oil|canola oil|cooking oil|rapeseed oil
 	spices|seasoning|seasonings|tomato paste|honey|vinegar|white vinegar|apple cider vinegar|balsamic vinegar|wine vinegar
 	baking soda|bicarbonate of soda|baking powder|bay leaf|bay leaves
+	turmeric|ground turmeric|cinnamon|ground cinnamon|paprika|smoked paprika|sweet paprika|cumin|ground cumin|cumin seeds
+	ground coriander|coriander seeds|ground ginger|nutmeg|ground nutmeg|cardamom|ground cardamom|cloves|ground cloves
+	star anise|juniper berries|allspice|black peppercorns|lemon pepper|cayenne pepper|chili flakes|chilli flakes|red pepper flakes
+	chili powder|curry|curry powder|garam masala|pilaf spice mix|plov spices|fennel seeds|mustard seeds|sumac|za'atar|zaatar
+	dried basil|dried oregano|oregano|dried thyme|dried rosemary|dried mint|dried parsley|dried sage|dried dill|dried marjoram
+	italian herbs|italian seasoning|herbes de provence|herbes de provence mix|provençal herbs|provencal herbs|mixed dried herbs
+	dried herbs|dried herb mix|khmeli suneli|caucasian herbs|dried garlic|garlic powder|onion powder|smoked garlic
+	smoked salt|mushroom salt|smoked mushroom salt|vanilla|vanilla extract|vanilla paste
 	перец
 	asin|paminta|asukal|harina|mantika|olive oil|suka|langis|langis ng oliba|pulot|baking soda|baking powder|tomato paste|dahon ng laurel
 	asukal na puti|asukal na pula|brown na asukal|pamintang durog
@@ -34,7 +42,14 @@ var pantryExact = wordSet(`salt|table salt|sea salt|fine salt|fine sea salt|kosh
 	ලුණු|ගම්මිරිස්|සීනි|පිටි|තිරිඟු පිටි|තෙල්|ඔලිව් තෙල්|පොල්තෙල්|මී පැණි|විනාකිරි|බේකින් සෝඩා|බේකින් පවුඩර්|කුළුබඩු`)
 
 // pantryPrefix — название начинается с этих слов, дальше уточнение: «соль морская», «harina de trigo», «ملح خشن».
-var pantryPrefix = list(`соль|перец черный|черный перец|перец молотый|специи|сахар|мука|масло растительное|масло оливковое|масло подсолнечное
+// Специи — тоже здесь: их покупают пачкой, а не граммами под блюдо; заканчиваются — «+» в «проверьте».
+var pantryPrefix = list(`salt and|salt &
+	куркума|корица|паприка|зира|кумин|кориандр молотый|молотый кориандр|имбирь молотый|молотый имбирь|мускатный орех
+	кардамон|гвоздика|бадьян|ягоды можжевельника|можжевельник|душистый перец|сушеный базилик|базилик сушеный|орегано
+	сушеный тимьян|тимьян сушеный|сушеный розмарин|розмарин сушеный|итальянские травы|прованские травы|сушеные травы
+	хмели сунели|сушеный чеснок|чеснок сушеный|чесночный порошок|карри|гарам масала|приправа|ваниль|ванильный экстракт
+	кориця|мускатний горіх|сушений часник|прованські трави|італійські трави|приправа
+	соль|перец черный|черный перец|перец молотый|специи|сахар|мука|масло растительное|масло оливковое|масло подсолнечное
 	растительное масло|оливковое масло|подсолнечное масло|томатная паста|мед|уксус|сода|разрыхлитель|лавровый лист
 	сіль|перець чорний|чорний перець|перець мелений|спеції|цукор|борошно|олія|оливкова олія|соняшникова олія|томатна паста|оцет|розпушувач|лавровий лист
 	sal|pimienta|pimienta negra|azúcar|azucar|harina|aceite de oliva|aceite vegetal|aceite de girasol|aceite|miel|vinagre|especias

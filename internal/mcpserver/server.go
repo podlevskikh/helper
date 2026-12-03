@@ -667,6 +667,7 @@ How to cook:
 Rules:
 - Every recipe starts with "## Name". Quantities are for 1 serving — recalculate if the source is for more (or write "Servings: 4" and the app will ask to recalculate).
 - One ingredient per line: "Product — amount". Salt, pepper, water may go without an amount.
+- Name each product the way it is bought, because the shopping list is built from these names: no fat %% ("Sour cream", not "Sour cream 10%%"), raw instead of cooked ("Chicken breast fillet — 520 g (boil in advance)", not "Boiled chicken breast — 400 g"), the cut of meat in the name itself ("Beef brisket", not "Beef"), one product and no "or" per line, and the same name for the same product in every recipe (use the names find_recipes and get_recipe show). Notes go in brackets after the amount. Warnings fat_percent, cooked_product, meat_without_cut, alternatives and two_products list the lines to rewrite.
 - Type is one of the home's dish types (list_dish_types); an unknown type is offered as a new one.
 - Labels may be in English or Russian (Тип, Описание, Подготовка, Готовка, Ккал, Сейчас готовим, Теги, Ссылка, Ингредиенты, Как готовить). Write the recipe itself in the user's language.
 - Link to a video (YouTube etc.) is saved as the video, any other link — as the recipe's source.

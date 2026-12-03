@@ -224,6 +224,12 @@ func DishNeeds(r models.Recipe) []Need {
 	return out
 }
 
+// Примерный вес зубчика чеснока и пучка зелени — чтобы граммы складывались с зубчиками и пучками.
+const (
+	cloveGrams = 5
+	bunchGrams = 30
+)
+
 // Total — сколько купить: одинаковые единицы сложены и округлены вверх до удобного. Один продукт в штуках и в граммах
 // (картофель «1 шт» в борще и «200 г» в курице) — граммы переводим в штуки.
 func Total(name string, amounts []quantity.Part) []quantity.Part {
@@ -241,6 +247,26 @@ func Total(name string, amounts []quantity.Part) []quantity.Part {
 	if w := PieceGrams(name); w > 0 && sum[quantity.G] > 0 && sum[quantity.Pcs] > 0 {
 		sum[quantity.Pcs] += sum[quantity.G] / w
 		delete(sum, quantity.G)
+	}
+	// Чеснок «2 зубч.» и «30 г», зелень «1 пучок» и «10 г» — в зубчиках и пучках.
+	for _, u := range []struct {
+		unit  string
+		grams float64
+	}{{"зубч.", cloveGrams}, {"пучок", bunchGrams}} {
+		if sum[u.unit] > 0 && sum[quantity.G] > 0 {
+			sum[u.unit] += sum[quantity.G] / u.grams
+			delete(sum, quantity.G)
+		}
+	}
+	// Молоко «50 г» и «550 мл»: у жидкостей грамм ≈ миллилитр — одна строка в той единице, которой больше.
+	if g, ml := sum[quantity.G], sum[quantity.Ml]; g > 0 && ml > 0 {
+		if ml >= g {
+			sum[quantity.Ml] += g
+			delete(sum, quantity.G)
+		} else {
+			sum[quantity.G] += ml
+			delete(sum, quantity.Ml)
+		}
 	}
 	out := []quantity.Part{}
 	for _, u := range order {
