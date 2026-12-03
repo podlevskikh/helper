@@ -274,9 +274,10 @@ type addedView struct {
 }
 
 type planDay struct {
-	Date   string     `json:"date"`
-	Dishes []string   `json:"dishes"`
-	Added  *addedView `json:"added"`
+	Date   string             `json:"date"`
+	Dishes []string           `json:"dishes"`
+	Meals  []shopping.DayMeal `json:"meals"` // приёмы пищи по времени и их блюда; пусто — рецепта нет
+	Added  *addedView         `json:"added"`
 }
 
 func texts(s []string) []string {
@@ -308,7 +309,7 @@ func (h *HelperHandler) GetMenuPlan(c *gin.Context) {
 	names := shopping.Names(h.db, h.orgID(c), ids)
 	days := make([]planDay, 0, len(p.Days))
 	for _, d := range p.Days {
-		v := planDay{Date: d.Date, Dishes: d.Dishes}
+		v := planDay{Date: d.Date, Dishes: d.Dishes, Meals: d.Meals}
 		if d.Added {
 			v.Added = &addedView{At: d.AddedAt}
 			if d.AddedBy != nil {
@@ -331,8 +332,13 @@ func (h *HelperHandler) GetMenuPlan(c *gin.Context) {
 	for _, x := range p.More {
 		more = append(more, gin.H{"item": x.Item, "parts": orNone(x.Parts), "prev_parts": orNone(x.PrevParts)})
 	}
+	noProducts := p.NoProducts
+	if noProducts == nil {
+		noProducts = []shopping.DishRef{}
+	}
+	// empty — почему добавить нечего: no_meals / no_recipes / no_products, "" — есть что добавить или всё уже добавлено.
 	c.JSON(http.StatusOK, gin.H{"from": p.From, "to": p.To, "days": days, "new_days": texts(p.NewDays), "add": add, "more": more,
-		"bought": texts(p.Bought), "pantry": texts(p.Pantry)})
+		"bought": texts(p.Bought), "pantry": texts(p.Pantry), "no_products": noProducts, "empty": p.Empty})
 }
 
 // POST /shopping/menu {days, op_id}
