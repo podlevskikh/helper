@@ -131,7 +131,7 @@ func TestInviteRevokedByAccountSecurity(t *testing.T) {
 	raw := "reset-" + uniq()
 	e.db.Create(&models.PasswordReset{UserID: o.UserID, TokenHash: auth.HashToken(raw), ExpiresAt: time.Now().Add(time.Hour)})
 	e.expect("сброс пароля", e.do(req{method: "POST", path: "/auth/password/reset", body: map[string]string{"token": raw, "password": "reset-pass-" + uniq()}}), 200)
-	e.wantEvent("сброс пароля", inv["id"], models.InviteEventRevoked, models.InviteRevokeAccountSecured, o.UserID)
+	e.wantEvent("сброс пароля", inv["id"], models.InviteEventRevoked, models.InviteRevokeAccountSecured, 0) // защита, а не человек
 	if r := e.deadReason(inv["token"]); r != "revoked" {
 		t.Errorf("ссылка после сброса: %s", r)
 	}
