@@ -23,6 +23,7 @@ var homeTables = map[string]string{
 	"organizations":           "id = @org",
 	"memberships":             "organization_id = @org",
 	"invites":                 "organization_id = @org",
+	"invite_events":           "organization_id = @org",
 	"recipes":                 "organization_id = @org",
 	"meal_times":              "organization_id = @org",
 	"cleaning_zones":          "organization_id = @org",
@@ -237,6 +238,7 @@ func TestDeleteAccountInSomeoneElsesHome(t *testing.T) {
 				t.Error("у рецепта сдвинулась дата правки")
 			}
 			// Приглашения на его почту: ожидающее не превратилось в ссылку «для любого», чужое цело.
+			// Его ссылка отозвана, без автора, имени и почты; обе отозванные — в журнале с причиной account_deleted (INV-34).
 			var inv []models.Invite
 			db.Where("organization_id = ?", home).Order("id").Find(&inv)
 			for _, i := range inv {
@@ -250,7 +252,16 @@ func TestDeleteAccountInSomeoneElsesHome(t *testing.T) {
 						t.Errorf("чужое приглашение задето: %+v", i)
 					}
 				case "byhim":
-					t.Error("осталась ссылка, созданная удалённым человеком")
+					if i.Status != models.InviteRevoked || i.InvitedBy != 0 || i.Email != "" || i.Name != "" {
+						t.Errorf("ссылка удалённого человека: %+v", i)
+					}
+				}
+				if i.Status == models.InviteRevoked {
+					var ev models.InviteEvent
+					must(t, db.Where("invite_id = ? AND event = ?", i.ID, models.InviteEventRevoked).First(&ev).Error)
+					if ev.Reason != models.InviteRevokeAccountDeleted || ev.ActorUserID != nil {
+						t.Errorf("журнал отзыва %s: %+v", i.Token[:5], ev)
+					}
 				}
 			}
 		})
@@ -343,7 +354,8 @@ func TestRetention(t *testing.T) {
 	ticket := models.PushTicket{TicketID: "old-" + u, CreatedAt: old}
 	apple := models.AppleRevocation{ClientID: "old-" + u, TokenEnc: "t", NextAt: old, CreatedAt: old}
 	fresh := models.AppleRevocation{ClientID: "new-" + u, TokenEnc: "t", NextAt: time.Now()}
-	must(t, db.Create(&stale).Error, db.Create(&sent).Error, db.Create(&queued).Error, db.Create(&ticket).Error, db.Create(&apple).Error, db.Create(&fresh).Error)
+	must(t, db.Create(&stale).Error)
+	must(t, db.Create(&models.InviteEvent{InviteID: stale.ID, OrganizationID: home, Event: models.InviteEventCreated}).Error, db.Create(&sent).Error, db.Create(&queued).Error, db.Create(&ticket).Error, db.Create(&apple).Error, db.Create(&fresh).Error)
 	before := homeRows(t, db, home)
 	RunRetention(db)
 	for what, n := range map[string]int64{
@@ -359,6 +371,7 @@ func TestRetention(t *testing.T) {
 	}
 	after := homeRows(t, db, home)
 	before["invites"]--
+	before["invite_events"]-- // журнал удалённого приглашения
 	before["notifications"]--
 	sameRows(t, before, after, nil)
 	db.Delete(&models.AppleRevocation{}, fresh.ID)
@@ -471,7 +484,9 @@ func mkHome(t *testing.T, db *gorm.DB, owner, helper person) uint {
 	create(&former)
 	create(&models.StaffFormerDay{FormerID: former.ID, OrganizationID: id, Date: today})
 	create(&models.RecipeComment{OrganizationID: id, RecipeID: recipe.ID, Comment: "вкусно"})
-	create(&models.Invite{OrganizationID: id, Email: "guest" + u + "@example.test", Name: "Guest", Role: models.RoleHelper, Token: "other-" + u, Status: models.InvitePending, ExpiresAt: time.Now().Add(time.Hour), InvitedBy: owner.ID})
+	guest := models.Invite{OrganizationID: id, Email: "guest" + u + "@example.test", Name: "Guest", Role: models.RoleHelper, Token: "other-" + u, Status: models.InvitePending, ExpiresAt: time.Now().Add(time.Hour), InvitedBy: owner.ID}
+	create(&guest)
+	create(&models.InviteEvent{InviteID: guest.ID, OrganizationID: id, ActorUserID: &owner.ID, Event: models.InviteEventCreated})
 	create(&models.NotificationPref{UserID: helper.ID, OrganizationID: id})
 	n := models.Notification{OrganizationID: id, UserID: helper.ID, Kind: "x", DedupKey: "n-" + u, ScheduledFor: time.Now(), Status: models.NotificationSent}
 	create(&n)
@@ -539,6 +554,8 @@ func authored(t *testing.T, db *gorm.DB, home uint, p, owner person) {
 		db.Create(&models.Invite{OrganizationID: home, Role: models.RoleHelper, Token: "byhim-" + u, Status: models.InvitePending, ExpiresAt: now.Add(time.Hour), InvitedBy: p.ID}).Error,
 		db.Create(&models.Invite{OrganizationID: home, Role: models.RoleHelper, Token: "used-" + u, Status: models.InviteAccepted, ExpiresAt: now, InvitedBy: p.ID, RoleSetBy: p.ID}).Error,
 		db.Create(&models.Invite{OrganizationID: home, Email: strings.ToUpper(p.Email), Name: p.Name, Role: models.RoleHelper, Token: "tohim-" + u, Status: models.InvitePending, ExpiresAt: now.Add(time.Hour), InvitedBy: owner.ID}).Error,
+		// Он поправил чужое приглашение: в журнале его номер.
+		db.Exec("INSERT INTO invite_events (invite_id, organization_id, actor_user_id, event, reason, created_at) SELECT id, organization_id, ?, 'updated', 'name', now() FROM invites WHERE token LIKE 'other-%' AND organization_id = ?", p.ID, home).Error,
 	)
 }
 
@@ -603,8 +620,8 @@ func sameRows(t *testing.T, before, after map[string]int64, less map[string]bool
 	sort.Strings(names)
 	for _, name := range names {
 		b, a := before[name], after[name]
-		if name == "invites" && less != nil {
-			b-- // ссылка, созданная самим человеком
+		if name == "invite_events" && less != nil {
+			b += 2 // отзыв его ссылки и ссылки на его почту
 		}
 		if a != b && !(less[name] && a < b) {
 			t.Errorf("%s: чужой дом изменился — было %d, стало %d", name, before[name], a)

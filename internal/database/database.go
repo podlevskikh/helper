@@ -63,6 +63,7 @@ func Initialize(databaseURL string) error {
 		&models.Organization{},
 		&models.Membership{},
 		&models.Invite{},
+		&models.InviteEvent{}, // журнал приглашений
 		&models.RefreshToken{},
 		&models.PasswordReset{},
 		&models.EmailChange{},

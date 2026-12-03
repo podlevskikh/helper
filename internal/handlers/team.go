@@ -276,9 +276,9 @@ func deactivateMember(tx *gorm.DB, m *models.Membership, actor uint) error {
 		return err
 	}
 	// Ссылки, которые он создал или в которых поменял роль, больше не работают — иначе мог бы вернуться по своей же ссылке.
-	if err := tx.Model(&models.Invite{}).
-		Where("organization_id = ? AND (invited_by = ? OR role_set_by = ?) AND status = ?", m.OrganizationID, m.UserID, m.UserID, models.InvitePending).
-		Update("status", models.InviteRevoked).Error; err != nil {
+	// В журнале — кто убрал (или сам ушёл): причина inviter_left.
+	if _, err := revokeInvites(tx, models.InviteRevokeInviterLeft, actor,
+		"organization_id = ? AND (invited_by = ? OR role_set_by = ?)", m.OrganizationID, m.UserID, m.UserID); err != nil {
 		return err
 	}
 	return releaseMemberWork(tx, m.OrganizationID, m.UserID)

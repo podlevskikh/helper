@@ -99,13 +99,19 @@
   .mcp .lead { font-size: 1.125rem; font-weight: 600; }
   .mcp h2 { margin-top: 2rem; }
   .mcp h3 { font-size: 1rem; margin: 1.25rem 0 .25rem; }
-  .copy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: .75rem 0; padding: 8px 8px 8px 14px; border-radius: 16px; background: rgba(213,178,114,.22); }
-  .copy code { flex: 1 1 14rem; min-width: 0; font: 700 1rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; direction: ltr; text-align: start; unicode-bidi: isolate; }
-  .copy.cmd { background: #2A1F22; color: #FAECD2; }
-  .copy.cmd code { font-size: .875rem; font-weight: 500; }
-  .copy button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--card); color: var(--cherry); font: inherit; font-weight: 800; cursor: pointer; }
-  .copy.cmd button { background: #FAECD2; color: #3A0E1C; }
-  .copy button.done { background: #CFE7D2; color: #1D4A2A; }
+  .copy { display: flex; align-items: center; gap: 4px; margin: .75rem 0; min-height: 48px; padding: 6px 2px 6px 14px; border-radius: 14px; background: rgba(213,178,114,.22); }
+  [dir="rtl"] .copy { padding: 6px 14px 6px 2px; }
+  .copy .what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .copy code { font: 700 1rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; direction: ltr; text-align: start; unicode-bidi: isolate; }
+  .copy.cmd { margin: .5rem 0; background: #2A1F22; color: #FAECD2; }
+  .copy.cmd code { font-size: .875rem; font-weight: 500; overflow-wrap: anywhere; word-break: break-all; }
+  .copy .prog { font-size: .8125rem; font-weight: 800; color: var(--gold); }
+  .copy button { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 12px; background: transparent; color: var(--cherry); font: inherit; font-size: .8125rem; font-weight: 800; cursor: pointer; }
+  .copy.cmd button { color: #FAECD2; }
+  .copy button svg:nth-of-type(2), .copy button.done svg:first-of-type { display: none; }
+  .copy button.done svg:nth-of-type(2) { display: inline; }
+  .copy button.done { color: #1D4A2A; }
+  .copy.cmd button.done { color: #CFE7D2; }
   .copy button:focus-visible, .tabs a:focus-visible, .panel:focus-visible, .go:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
   main .mcp code { color: inherit; }
   .mcp p code, .mcp li code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; padding: 1px 6px; border-radius: 6px; background: rgba(213,178,114,.22); direction: ltr; unicode-bidi: isolate; }
@@ -121,7 +127,6 @@
   .notes li { display: flex; gap: 8px; margin: .35rem 0; font-size: .9375rem; }
   .notes svg { flex: none; margin-top: .3em; }
   main .go { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 0 20px; border-radius: 18px; background: var(--gold); color: var(--ink); font-size: 1.0625rem; font-weight: 800; text-decoration: none; box-shadow: 0 10px 24px rgba(213,178,114,.45); }
-  .prog { margin-bottom: 0; }
   main .home-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 800; text-decoration: none; }
   [dir="rtl"] .home-link .next { transform: scaleX(-1); }
   @media print {
@@ -156,7 +161,7 @@
 <main>
 <div class="mcp">
 <p class="lead">यसलाई ब्राउजरमा खोल्नु पर्दैन। यो ठेगाना आफ्नो AI एपमा थप्नुहोस्, अनि एपले Helper's Day मा तपाईंको घरसँग काम गर्न सक्छ।</p>
-<div class="copy"><code>https://www.helperday.app/mcp</code><button type="button" hidden data-copy="https://www.helperday.app/mcp" data-label="ठेगाना कपी गर्नुहोस्"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>ठेगाना कपी गर्नुहोस्</span></button></div>
+<div class="copy"><div class="what"><code>https://www.helperday.app/mcp</code></div><button type="button" hidden data-copy="https://www.helperday.app/mcp" aria-label="ठेगाना कपी गर्नुहोस्"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg><span></span></button></div>
 <p>जोड्दा Helper's Day को पेज खुल्छ। लग इन गर्नुहोस्, घर छान्नुहोस् र <strong>अनुमति दिनुहोस्</strong> थिच्नुहोस्। एपले के गर्न पाउँछ, तपाईं आफैं निर्णय गर्नुहुन्छ।</p>
 <h2 id="how">कसरी जोड्ने</h2>
 <nav class="tabs" aria-label="AI एप">
@@ -179,8 +184,6 @@
 </ol>
 <ul class="notes">
 <li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>Claude को सूचीमा Helper's Day छैन, त्यसैले त्यहाँ खोज्नु पर्दैन।</span></li>
-<li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>निःशुल्क प्लानमा एउटा आफ्नै connector थप्न सकिन्छ।</span></li>
-<li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>Team र Enterprise प्लानमा खाताको मालिकले “Organization settings” मा थप्नुहुन्छ। त्यसपछि तपाईं “Connect” थिच्नुहुन्छ।</span></li>
 <li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>फोनबाट: एक पटक कम्प्युटर वा ब्राउजरमा थप्नुहोस्, अनि Helper's Day Claude एपमा पनि चल्छ।</span></li>
 </ul class="notes">
 <h3>लिंक खुलेन भने</h3>
@@ -200,10 +203,6 @@
 <li>प्लगइन इन्स्टल गरेर लग इन गर्नुहोस्। Helper's Day को पेज खुल्छ: घर छान्नुहोस् र <strong>अनुमति दिनुहोस्</strong> थिच्नुहोस्।</li>
 <li>च्याटमा @ लेखेर Helper's Day छान्नुहोस्। हरेक सन्देशमा यसो गर्नुहोस्।</li>
 </ol>
-<ul class="notes">
-<li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>Business, Enterprise र Edu प्लानमा ChatGPT ले रेसिपी र काम थप्न सक्छ। Pro मा यसले पढ्न मात्र सक्छ।</span></li>
-<li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>Business मा workspace को एडमिन वा मालिकले मात्र थप्न सक्नुहुन्छ।</span></li>
-</ul class="notes">
 </section>
 <section class="panel" id="perplexity" aria-labelledby="tab-perplexity">
 <h2 class="tab-title">Perplexity</h2>
@@ -214,10 +213,6 @@
 <li>Helper's Day को कार्ड थिच्नुहोस्। Helper's Day को पेज खुल्छ: लग इन गर्नुहोस्, घर छान्नुहोस् र <strong>अनुमति दिनुहोस्</strong> थिच्नुहोस्।</li>
 <li>आफ्नो अनुरोधमा Helper's Day को नाम लिनुहोस्।</li>
 </ol>
-<ul class="notes">
-<li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>Pro, Max र Enterprise प्लानमा चल्छ।</span></li>
-<li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>संस्थामा एडमिनले थप्नुहुन्छ वा सदस्यहरूलाई आफैं थप्ने अनुमति दिनुहुन्छ।</span></li>
-</ul class="notes">
 </section>
 <section class="panel" id="grok" aria-labelledby="tab-grok">
 <h2 class="tab-title">Grok</h2>
@@ -227,27 +222,20 @@
 <li>ठेगाना पेस्ट गरेर अगाडि बढ्नुहोस्।</li>
 <li>Helper's Day को पेज खुल्छ। लग इन गर्नुहोस्, घर छान्नुहोस् र <strong>अनुमति दिनुहोस्</strong> थिच्नुहोस्।</li>
 </ol>
-<ul class="notes">
-<li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>Grok Business मा एडमिनले console.x.ai मा थप्नुहुन्छ। त्यसपछि तपाईं grok.com/connectors मा जोड्नुहुन्छ।</span></li>
-</ul class="notes">
 </section>
 <section class="panel" id="terminal" aria-labelledby="tab-terminal">
 <h2 class="tab-title">टर्मिनल</h2>
-<p>कमान्डबाट MCP थप्ने प्रोग्रामहरूका लागि। कमान्ड कपी गर्नुहोस्, टर्मिनलमा चलाउनुहोस्, अनि लग इन गर्नुहोस्।</p>
-<h3 class="prog">Claude Code</h3><div class="copy cmd"><code>claude mcp add --transport http helpers-day https://www.helperday.app/mcp</code><button type="button" hidden data-copy="claude mcp add --transport http helpers-day https://www.helperday.app/mcp" data-label="कपी गर्नुहोस्" aria-label="कमान्ड कपी गर्नुहोस्: claude mcp add --transport http helpers-day https://www.helperday.app/mcp"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>कपी गर्नुहोस्</span></button></div>
-<p>त्यसपछि Claude Code मा <code>/mcp</code> लेख्नुहोस्, helpers-day छान्नुहोस् र लग इन गर्नुहोस्। ब्राउजर खुल्छ: घर छान्नुहोस् र <strong>अनुमति दिनुहोस्</strong> थिच्नुहोस्।</p>
-<h3 class="prog">Codex</h3><div class="copy cmd"><code>codex mcp add helpers-day --url https://www.helperday.app/mcp</code><button type="button" hidden data-copy="codex mcp add helpers-day --url https://www.helperday.app/mcp" data-label="कपी गर्नुहोस्" aria-label="कमान्ड कपी गर्नुहोस्: codex mcp add helpers-day --url https://www.helperday.app/mcp"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>कपी गर्नुहोस्</span></button></div>
-<div class="copy cmd"><code>codex mcp login helpers-day</code><button type="button" hidden data-copy="codex mcp login helpers-day" data-label="कपी गर्नुहोस्" aria-label="कमान्ड कपी गर्नुहोस्: codex mcp login helpers-day"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>कपी गर्नुहोस्</span></button></div>
-<p>ब्राउजर खुल्छ। लग इन गर्नुहोस्, घर छान्नुहोस् र <strong>अनुमति दिनुहोस्</strong> थिच्नुहोस्।</p>
-<h3 class="prog">Gemini CLI</h3><div class="copy cmd"><code>gemini mcp add --transport http helpers-day https://www.helperday.app/mcp</code><button type="button" hidden data-copy="gemini mcp add --transport http helpers-day https://www.helperday.app/mcp" data-label="कपी गर्नुहोस्" aria-label="कमान्ड कपी गर्नुहोस्: gemini mcp add --transport http helpers-day https://www.helperday.app/mcp"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>कपी गर्नुहोस्</span></button></div>
-<p>त्यसपछि Gemini CLI मा <code>/mcp auth helpers-day</code> लेख्नुहोस्। ब्राउजर खुल्छ: घर छान्नुहोस् र <strong>अनुमति दिनुहोस्</strong> थिच्नुहोस्।</p>
-<ul class="notes">
-<li><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.2"/></svg><span>Claude मा Helper's Day थपिसक्नुभएको छ भने, उही खाताबाट लग इन गर्दा Claude Code मा पनि हुन्छ।</span></li>
-</ul class="notes">
+<p>हरेक प्रोग्रामको आफ्नै कमान्ड छ, ठेगाना एउटै हो। आफ्नो प्रोग्रामको लाइन कपी गर्नुहोस् र टर्मिनलमा चलाउनुहोस्।</p>
+<div class="copy"><div class="what"><code>https://www.helperday.app/mcp</code></div><button type="button" hidden data-copy="https://www.helperday.app/mcp" aria-label="ठेगाना कपी गर्नुहोस्"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg><span></span></button></div>
+<div class="copy cmd"><div class="what"><span class="prog">Claude Code</span><code>claude mcp add --transport http helpers-day https://www.helperday.app/mcp</code></div><button type="button" hidden data-copy="claude mcp add --transport http helpers-day https://www.helperday.app/mcp" aria-label="Claude Code को कमान्ड कपी गर्नुहोस्"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg><span></span></button></div>
+<div class="copy cmd"><div class="what"><span class="prog">Codex</span><code>codex mcp add helpers-day --url https://www.helperday.app/mcp &amp;&amp; codex mcp login helpers-day</code></div><button type="button" hidden data-copy="codex mcp add helpers-day --url https://www.helperday.app/mcp &amp;&amp; codex mcp login helpers-day" aria-label="Codex को कमान्ड कपी गर्नुहोस्"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg><span></span></button></div>
+<div class="copy cmd"><div class="what"><span class="prog">Gemini CLI</span><code>gemini mcp add --transport http helpers-day https://www.helperday.app/mcp</code></div><button type="button" hidden data-copy="gemini mcp add --transport http helpers-day https://www.helperday.app/mcp" aria-label="Gemini CLI को कमान्ड कपी गर्नुहोस्"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg><span></span></button></div>
+<p>त्यसपछि लग इन गर्नुहोस्: Claude Code मा <code>/mcp</code> लेख्नुहोस्, Gemini CLI मा <code>/mcp auth helpers-day</code> लेख्नुहोस्, Codex ले भने ब्राउजर आफैँ खोल्छ। ब्राउजरमा घर छान्नुहोस् र <strong>अनुमति दिनुहोस्</strong> थिच्नुहोस्।</p>
 </section>
 <section class="other" id="other"><h2>अर्को एप</h2>
 <p>आफ्नो एपको सेटिङमा “Connectors”, “Plugins” वा “MCP” खोजेर यो ठेगाना थप्नुहोस्। एपले सोधेमा OAuth र Streamable HTTP छान्नुहोस्।</p>
-<div class="copy"><code>https://www.helperday.app/mcp</code><button type="button" hidden data-copy="https://www.helperday.app/mcp" data-label="ठेगाना कपी गर्नुहोस्"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>ठेगाना कपी गर्नुहोस्</span></button></div>
+<div class="copy"><div class="what"><code>https://www.helperday.app/mcp</code></div><button type="button" hidden data-copy="https://www.helperday.app/mcp" aria-label="ठेगाना कपी गर्नुहोस्"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg><span></span></button></div>
+<p>जडान भएन? <a href="../support/ne#ai-cant-connect">सम्भावित कारणहरू</a>।</p>
 <p>संयोगले यहाँ आइपुग्नुभयो? Helper's Day ले पूरै घरको दिनको योजना बनाउँछ।</p>
 <p><a class="home-link" href="/">Helper's Day खोल्नुहोस्<svg class="next" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 6l6 6-6 6"/></svg></a></p>
 </section>
@@ -263,6 +251,7 @@ t.addEventListener("click",function(e){e.preventDefault();pick(t);history.replac
 t.addEventListener("keydown",function(e){var i=tabs.indexOf(t),k=e.key,n=k==="Home"?0:k==="End"?tabs.length-1:k===(rtl?"ArrowLeft":"ArrowRight")?(i+1)%tabs.length:k===(rtl?"ArrowRight":"ArrowLeft")?(i+tabs.length-1)%tabs.length:-1;if(n<0)return;e.preventDefault();pick(tabs[n],true)})});
 var h=location.hash.slice(1),start=tabs.filter(function(t){return t.getAttribute("aria-controls")===h})[0];pick(start||tabs[0]);
 var st=root.querySelector(".status");if(!(navigator.clipboard&&navigator.clipboard.writeText))return;
-[].slice.call(root.querySelectorAll("button[data-copy]")).forEach(function(b){b.hidden=false;var l=b.querySelector("span"),timer;b.addEventListener("click",function(){navigator.clipboard.writeText(b.getAttribute("data-copy")).then(function(){l.textContent=st.getAttribute("data-copied");b.classList.add("done");st.textContent=st.getAttribute("data-copied");clearTimeout(timer);timer=setTimeout(function(){l.textContent=b.getAttribute("data-label");b.classList.remove("done");st.textContent=""},3000)},function(){st.textContent=st.getAttribute("data-failed")})})})})();</script>
+var bs=[].slice.call(root.querySelectorAll("button[data-copy]")),timer;function reset(){bs.forEach(function(x){x.classList.remove("done");x.querySelector("span").textContent=""})}
+bs.forEach(function(b){b.hidden=false;b.addEventListener("click",function(){navigator.clipboard.writeText(b.getAttribute("data-copy")).then(function(){reset();b.querySelector("span").textContent=st.getAttribute("data-copied");b.classList.add("done");st.textContent=st.getAttribute("data-copied");clearTimeout(timer);timer=setTimeout(function(){reset();st.textContent=""},3000)},function(){st.textContent=st.getAttribute("data-failed")})})})})();</script>
 </body>
 </html>

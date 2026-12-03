@@ -413,30 +413,74 @@ func ingredients(raw []string) (lines []string, parsed []menu.Ingredient, noQty 
 		if l == "" {
 			continue
 		}
-		ps := menu.Parse(l)
-		if len(ps) == 0 {
-			continue
-		}
-		in := ps[0]
-		if in.Raw == "" {
-			// «Мука: 100 г» — двоеточие как разделитель.
-			if i := strings.LastIndex(l, ":"); i > 0 && strings.TrimSpace(l[i+1:]) != "" {
-				if q := menu.Parse("x — " + strings.TrimSpace(l[i+1:])); len(q) > 0 {
-					in.Name, in.Raw, in.Amount, in.Unit = strings.TrimSpace(l[:i]), q[0].Raw, q[0].Amount, q[0].Unit
+		for _, in := range lineIngredients(l) {
+			if in.Raw == "" {
+				// «Мука: 100 г» — двоеточие как разделитель.
+				if i := strings.LastIndex(l, ":"); i > 0 && strings.TrimSpace(l[i+1:]) != "" {
+					if q := menu.Parse("x — " + strings.TrimSpace(l[i+1:])); len(q) > 0 {
+						in.Name, in.Raw, in.Amount, in.Unit = strings.TrimSpace(l[:i]), q[0].Raw, q[0].Amount, q[0].Unit
+					}
 				}
 			}
-		}
-		parsed = append(parsed, in)
-		if in.Raw == "" {
-			lines = append(lines, in.Name)
-			if !menu.Skip(in.Name) && !menu.Pantry(in.Name) && !toTaste[strings.ToLower(in.Name)] {
-				noQty = append(noQty, in.Name)
+			parsed = append(parsed, in)
+			if in.Raw == "" {
+				lines = append(lines, in.Name)
+				if !menu.Skip(in.Name) && !menu.Pantry(in.Name) && !toTaste[strings.ToLower(in.Name)] {
+					noQty = append(noQty, in.Name)
+				}
+			} else {
+				lines = append(lines, in.Name+" — "+in.Raw)
 			}
-		} else {
-			lines = append(lines, in.Name+" — "+in.Raw)
 		}
 	}
 	return lines, parsed, noQty
+}
+
+// lineIngredients — продукты одной строки списка. Строка — один продукт, запятые в названии и количестве сохраняются:
+// «Говядина (лопатка, шея) — 500 г», «Соль, перец — по вкусу». Делим по запятым только старый формат, где у каждой
+// части своё количество: «Молоко - 2 стакана, Банан - 1 шт».
+func lineIngredients(l string) []menu.Ingredient {
+	if parts := topCommaParts(l); len(parts) > 1 {
+		var out []menu.Ingredient
+		for _, p := range parts {
+			in, ok := menu.ParseLine(p)
+			if !ok || in.Raw == "" {
+				out = nil
+				break
+			}
+			out = append(out, in)
+		}
+		if out != nil {
+			return out
+		}
+	}
+	if in, ok := menu.ParseLine(l); ok {
+		return []menu.Ingredient{in}
+	}
+	return nil
+}
+
+// topCommaParts — части строки по «, » вне скобок.
+func topCommaParts(s string) []string {
+	var parts []string
+	depth, start := 0, 0
+	rs := []rune(s)
+	for i := 0; i < len(rs); i++ {
+		switch rs[i] {
+		case '(', '[':
+			depth++
+		case ')', ']':
+			if depth > 0 {
+				depth--
+			}
+		case ',':
+			if depth == 0 && i+1 < len(rs) && (rs[i+1] == ' ' || rs[i+1] == '\t') {
+				parts = append(parts, string(rs[start:i]))
+				start = i + 1
+			}
+		}
+	}
+	return append(parts, string(rs[start:]))
 }
 
 // NormalizeIngredients — список продуктов (как пишут люди или Claude) → строки «Продукт — 170 г» для рецепта.

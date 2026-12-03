@@ -107,6 +107,38 @@ type Invite struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+// InviteEvent — журнал приглашения: кто и почему создал, продлил, поправил, отозвал ссылку, кто по ней вошёл.
+// Только добавление; пишется в одной транзакции с самим изменением. Живёт, пока живёт приглашение
+// (RunRetention, удаление дома). Ни токена, ни почты — только номера и причина.
+type InviteEvent struct {
+	ID             uint      `gorm:"primaryKey" json:"-"`
+	InviteID       uint      `gorm:"index;not null" json:"-"`
+	OrganizationID uint      `gorm:"index;not null" json:"-"`
+	ActorUserID    *uint     `json:"-"` // кто сделал; пусто — сервер сам или аккаунт удалён
+	Event          string    `gorm:"size:24;not null" json:"event"`
+	Reason         string    `gorm:"size:32;not null;default:''" json:"reason,omitempty"`
+	CreatedAt      time.Time `json:"created_at"`
+}
+
+// События журнала приглашений.
+const (
+	InviteEventCreated  = "created"
+	InviteEventExtended = "extended" // та же ссылка выдана ещё раз, срок продлён
+	InviteEventUpdated  = "updated"  // поправили роль или имя; Reason — что именно
+	InviteEventRevoked  = "revoked"  // Reason — почему (InviteRevoke*)
+	InviteEventAccepted = "accepted" // по ссылке вошли
+)
+
+// Почему ссылку отозвали.
+const (
+	InviteRevokeManual         = "manual"           // админ нажал «Отозвать»
+	InviteRevokeReplaced       = "replaced"         // админ снова пригласил того же, а после ссылки кого-то убрали из команды: выдана новая
+	InviteRevokeJoinedDup      = "joined_duplicate" // человек вошёл по другой ссылке
+	InviteRevokeInviterLeft    = "inviter_left"     // автора ссылки (или того, кто поменял роль) убрали из команды или он ушёл
+	InviteRevokeAccountSecured = "account_secured"  // автор впервые подтвердил почту (Apple, Google, код, сброс пароля) или отменил смену почты: всё прежнее закрыто
+	InviteRevokeAccountDeleted = "account_deleted"  // автор или приглашённый удалил аккаунт
+)
+
 // RefreshToken — серверный refresh-токен (хранится хэш) с ротацией и отзывом.
 type RefreshToken struct {
 	ID     uint `gorm:"primaryKey" json:"id"`

@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	netmail "net/mail"
@@ -227,8 +228,17 @@ func (h *InviteHandler) createOrRenewInvite(m *models.Membership, role models.Ro
 				if res.Error != nil {
 					return res.Error
 				}
-				if removed == 0 && res.RowsAffected == 1 {
-					return tx.First(&invite, invite.ID).Error
+				if res.RowsAffected == 1 {
+					if removed == 0 {
+						// Перечитываем: могли поменяться метка и выходные (онбординг), не только срок.
+						if err := tx.First(&invite, invite.ID).Error; err != nil {
+							return err
+						}
+						return logInviteEvent(tx, &invite, models.InviteEventExtended, "", m.UserID)
+					}
+					if err := logInviteEvent(tx, &invite, models.InviteEventRevoked, models.InviteRevokeReplaced, m.UserID); err != nil {
+						return err
+					}
 				}
 			}
 		}
@@ -249,7 +259,10 @@ func (h *InviteHandler) createOrRenewInvite(m *models.Membership, role models.Ro
 			DaysOff:        daysOff,
 		}
 		created = true
-		return tx.Create(&invite).Error
+		if err := tx.Create(&invite).Error; err != nil {
+			return err
+		}
+		return logInviteEvent(tx, &invite, models.InviteEventCreated, "", m.UserID)
 	})
 	return &invite, created, err
 }
@@ -318,7 +331,10 @@ func (h *InviteHandler) UpdateInvite(c *gin.Context) {
 		if res.RowsAffected != 1 {
 			return errInviteGone
 		}
-		return tx.First(&invite, id).Error
+		if err := tx.First(&invite, id).Error; err != nil {
+			return err
+		}
+		return logInviteEvent(tx, &invite, models.InviteEventUpdated, changedFields(body.Role != nil, body.Name != nil), m.UserID)
 	})
 	switch {
 	case errors.Is(err, errNotManager):
@@ -332,6 +348,18 @@ func (h *InviteHandler) UpdateInvite(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, inviteView(c, invite))
+}
+
+// changedFields — что поправили в приглашении (причина события updated).
+func changedFields(role, name bool) string {
+	switch {
+	case role && name:
+		return "role,name"
+	case role:
+		return "role"
+	default:
+		return "name"
+	}
 }
 
 // --- GET /invites/:token (public) ---
@@ -407,6 +435,8 @@ func deadInvite(c *gin.Context, inv *models.Invite) bool {
 	default:
 		return false
 	}
+	// Ссылку открыли, а по ней уже не войти: в логе видно, какую и почему (журнал — в invite_events).
+	log.Printf("invite_dead_link invite=%d org=%d reason=%s", inv.ID, inv.OrganizationID, reason)
 	c.JSON(http.StatusGone, gin.H{"error": "invite expired or already used", "code": "invite_used", "reason": reason})
 	return true
 }
@@ -686,7 +716,10 @@ func joinHome(tx *gorm.DB, invite *models.Invite, userID uint) (joined bool, err
 	if err := logSetting(tx, models.DayEventJoined, invite.OrganizationID, userID, userID, "role", "", string(invite.Role)); err != nil {
 		return false, err
 	}
-	if err := revokeDuplicates(tx, invite, user.Email); err != nil {
+	if err := logInviteEvent(tx, invite, models.InviteEventAccepted, "", userID); err != nil {
+		return false, err
+	}
+	if err := revokeDuplicates(tx, invite, user.Email, userID); err != nil {
 		return false, err
 	}
 	// Имя и почта из приглашения были подсказкой для формы: человек в доме — они больше не нужны.
@@ -696,12 +729,11 @@ func joinHome(tx *gorm.DB, invite *models.Invite, userID uint) (joined bool, err
 // revokeDuplicates — человек пришёл: остальные его приглашения в этот дом больше не ждут ответа.
 // «Его» — на его почту или с тем же именем и той же ролью без почты (случайный дубль). Приглашения
 // с другим именем или ролью не трогаем: это могут быть другие люди, отзывает их админ сам.
-func revokeDuplicates(tx *gorm.DB, invite *models.Invite, email string) error {
-	return tx.Model(&models.Invite{}).
-		Where("organization_id = ? AND status = ? AND id <> ?", invite.OrganizationID, models.InvitePending, invite.ID).
-		Where("(LOWER(email) = LOWER(?) OR (email = '' AND ? <> '' AND LOWER(name) = LOWER(?) AND role = ?))",
-			email, invite.Name, invite.Name, invite.Role).
-		Update("status", models.InviteRevoked).Error
+func revokeDuplicates(tx *gorm.DB, invite *models.Invite, email string, userID uint) error {
+	_, err := revokeInvites(tx, models.InviteRevokeJoinedDup, userID,
+		"organization_id = ? AND id <> ? AND (LOWER(email) = LOWER(?) OR (email = '' AND ? <> '' AND LOWER(name) = LOWER(?) AND role = ?))",
+		invite.OrganizationID, invite.ID, email, invite.Name, invite.Name, invite.Role)
+	return err
 }
 
 // afterJoin — пуш команде и приветственное письмо новому участнику.
@@ -728,11 +760,20 @@ func (h *InviteHandler) ListInvites(c *gin.Context) {
 }
 
 // RevokeInvite — DELETE /orgs/:orgId/invites/:id: ссылка перестаёт работать.
+// В журнал пишется, кто отозвал (причина manual).
 func (h *InviteHandler) RevokeInvite(c *gin.Context) {
-	orgID := middleware.MustMembership(c).OrganizationID
-	res := h.db.Model(&models.Invite{}).Where("id = ? AND organization_id = ? AND status = ?", middleware.ID(c, "id"), orgID, models.InvitePending).
-		Update("status", models.InviteRevoked)
-	if res.RowsAffected == 0 {
+	m := middleware.MustMembership(c)
+	var revoked []models.Invite
+	err := h.db.Transaction(func(tx *gorm.DB) error {
+		var err error
+		revoked, err = revokeInvites(tx, models.InviteRevokeManual, m.UserID, "id = ? AND organization_id = ?", middleware.ID(c, "id"), m.OrganizationID)
+		return err
+	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
+		return
+	}
+	if len(revoked) == 0 {
 		c.JSON(http.StatusNotFound, gin.H{"error": "invite not found"})
 		return
 	}

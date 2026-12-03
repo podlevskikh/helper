@@ -254,6 +254,7 @@ func NewRouter(d Deps) *gin.Engine {
 		orgsGroup.POST("/:orgId/leave", teamHandler.Leave)
 		orgsGroup.POST("/:orgId/transfer-ownership", loginLimit, middleware.Require(middleware.CapOwnHome), teamHandler.TransferOwnership)
 		orgsGroup.GET("/:orgId/invites", middleware.Require(middleware.CapManageTeam), inviteHandler.ListInvites)
+		orgsGroup.GET("/:orgId/invites/history", middleware.Require(middleware.CapManageTeam), inviteHandler.InviteHistory)
 		orgsGroup.PATCH("/:orgId/invites/:id", middleware.Require(middleware.CapManageTeam), inviteHandler.UpdateInvite)
 		orgsGroup.DELETE("/:orgId/invites/:id", middleware.Require(middleware.CapManageTeam), inviteHandler.RevokeInvite)
 
