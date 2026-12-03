@@ -127,6 +127,9 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 		}
 	}
 
+	// Новый рецепт сразу встаёт в уже заведённые дни, где у блюда этого типа рецепта нет.
+	routines.FillRecipes(h.db, recipe.OrganizationID)
+
 	// Reload recipe with associations
 	h.db.Preload("MealTimes").First(&recipe, recipe.ID)
 
@@ -237,6 +240,9 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 			return
 		}
 	}
+
+	// Тип блюда или «готовим сейчас» поменялись — рецепт встаёт в дни, где блюда этого типа без рецепта.
+	routines.FillRecipes(h.db, recipe.OrganizationID)
 
 	// Reload recipe with associations
 	h.db.Preload("MealTimes").First(&recipe, recipe.ID)

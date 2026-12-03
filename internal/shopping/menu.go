@@ -27,10 +27,30 @@ const MaxDays = 7
 type DayInfo struct {
 	Date    string
 	Dishes  []string
+	Meals   []DayMeal
 	Added   bool
 	AddedBy *uint
 	AddedAt time.Time
 }
+
+// DayMeal — приём пищи дня и его блюда (пусто — рецепта нет).
+type DayMeal struct {
+	Meal   string   `json:"meal"`
+	Dishes []string `json:"dishes"`
+}
+
+// DishRef — блюдо, у рецепта которого не записаны продукты.
+type DishRef struct {
+	ID   uint   `json:"id"`
+	Name string `json:"name"`
+}
+
+// Почему из меню нечего добавить (Plan.Empty).
+const (
+	EmptyNoMeals    = "no_meals"    // в эти дни нет приёмов пищи
+	EmptyNoRecipes  = "no_recipes"  // приёмы пищи есть, рецептов у них нет
+	EmptyNoProducts = "no_products" // блюда есть, но у их рецептов не записаны продукты
+)
 
 // Change — что станет с пунктом после сбора.
 type Change struct {
@@ -49,6 +69,9 @@ type Plan struct {
 	More     []Change
 	Bought   []string
 	Pantry   []string
+	// NoProducts — блюда ещё не добавленных дней без продуктов в рецепте; Empty — почему добавить нечего.
+	NoProducts []DishRef
+	Empty      string
 }
 
 type dishKey struct {
@@ -65,9 +88,15 @@ type current struct {
 }
 
 func currentDishes(db *gorm.DB, org uint, from, to time.Time) ([]*current, error) {
+	out, _, err := currentMenu(db, org, from, to)
+	return out, err
+}
+
+// currentMenu — блюда меню и сами дни (с приёмами пищи без рецепта).
+func currentMenu(db *gorm.DB, org uint, from, to time.Time) ([]*current, []menu.Day, error) {
 	days, err := menu.Menu(db, org, from, to, clock.OrgNow(db, org))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := []*current{}
 	at := map[dishKey]*current{}
@@ -86,7 +115,7 @@ func currentDishes(db *gorm.DB, org uint, from, to time.Time) ([]*current, error
 			}
 		}
 	}
-	return out, nil
+	return out, days, nil
 }
 
 // recorded — собранные блюда с сегодняшнего дня.
@@ -579,9 +608,13 @@ func (s *Session) MenuDays(n int) (*Plan, []*current, error) {
 		}
 		known[keyOf(r)] = true
 	}
-	cur, err := currentDishes(s.tx, s.Org, from, to)
+	cur, days, err := currentMenu(s.tx, s.Org, from, to)
 	if err != nil {
 		return nil, nil, err
+	}
+	mealsOf := map[string][]menu.DayMeal{}
+	for _, d := range days {
+		mealsOf[d.Date] = d.Meals
 	}
 	fresh := []*current{}
 	for d := from; !d.After(to); d = d.AddDate(0, 0, 1) {
@@ -608,6 +641,31 @@ func (s *Session) MenuDays(n int) (*Plan, []*current, error) {
 		if n > 0 {
 			p.NewDays = append(p.NewDays, date)
 		}
+		// Приёмы пищи по времени; одноимённые (завтрак двум людям) — одной строкой.
+		info.Meals = []DayMeal{}
+		mealAt := map[string]int{}
+		for _, m := range mealsOf[date] {
+			var dishes []string
+			for _, d := range m.Dishes() {
+				if !m.Passed || known[dishKey{date, m.Meal, d.Recipe.ID}] {
+					dishes = append(dishes, d.Recipe.Name)
+				}
+			}
+			if m.Passed && len(dishes) == 0 {
+				continue // прошёл без собранных блюд — не покупаем и не показываем
+			}
+			i, ok := mealAt[m.Meal]
+			if !ok {
+				i = len(info.Meals)
+				mealAt[m.Meal] = i
+				info.Meals = append(info.Meals, DayMeal{Meal: m.Meal, Dishes: []string{}})
+			}
+			for _, name := range dishes {
+				if !contains(info.Meals[i].Dishes, name) {
+					info.Meals[i].Dishes = append(info.Meals[i].Dishes, name)
+				}
+			}
+		}
 		p.Days = append(p.Days, info)
 	}
 	return p, fresh, nil
@@ -622,6 +680,7 @@ func (s *Session) Collect(n int, collect string) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
+	fresh = p.withProducts(fresh)
 	var needs []*models.ShoppingNeed
 	stock, err := s.boughtToday()
 	if err != nil {
@@ -683,6 +742,74 @@ func (s *Session) Collect(n int, collect string) (*Plan, error) {
 		}
 	}
 	return p, nil
+}
+
+// withProducts — блюда дней, где хоть у одного рецепта записаны продукты. День, где продуктов нет ни у одного блюда,
+// не собираем и не помечаем добавленным: в список из него ничего не попало бы. Заодно — какие блюда без продуктов
+// (NoProducts) и, если добавить нечего, почему (Empty).
+func (p *Plan) withProducts(fresh []*current) []*current {
+	has := map[string]bool{}
+	seen := map[uint]bool{}
+	for _, c := range fresh {
+		if len(menu.DishNeeds(c.recipe)) > 0 {
+			has[c.key.date] = true
+		} else if !seen[c.recipe.ID] {
+			seen[c.recipe.ID] = true
+			p.NoProducts = append(p.NoProducts, DishRef{ID: c.recipe.ID, Name: c.recipe.Name})
+		}
+	}
+	keep := fresh[:0:0]
+	for _, c := range fresh {
+		if has[c.key.date] {
+			keep = append(keep, c)
+		}
+	}
+	days := p.NewDays[:0:0]
+	for _, d := range p.NewDays {
+		if has[d] {
+			days = append(days, d)
+		}
+	}
+	p.NewDays = days
+	if len(p.NewDays) == 0 {
+		p.Empty = p.emptyReason()
+	}
+	return keep
+}
+
+// emptyReason — почему из ещё не добавленных дней нечего добавить. Все дни уже добавлены — причины нет.
+func (p *Plan) emptyReason() string {
+	var open, meals, dishes int
+	for _, d := range p.Days {
+		if d.Added {
+			continue
+		}
+		open++
+		for _, m := range d.Meals {
+			meals++
+			dishes += len(m.Dishes)
+		}
+	}
+	switch {
+	case open == 0:
+		return ""
+	case dishes > 0:
+		return EmptyNoProducts
+	case meals > 0:
+		return EmptyNoRecipes
+	case open == len(p.Days):
+		return EmptyNoMeals
+	}
+	return ""
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
 }
 
 // CollectOnce — сбор по запросу приложения: повтор op_id возвращает то же.

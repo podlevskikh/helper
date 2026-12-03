@@ -596,6 +596,7 @@ try:
                        "weekdays": every, "start_date": later, "person_key": None}]}
     s, js, _ = call("POST", f"/orgs/{orgO}/plan", plan, tokO, orgO)
     rs = {r.get("key"): r for r in (js or {}).get("routines", [])}
+    dtB = next((d.get("id") for d in (js or {}).get("dish_types", []) if d.get("name") == "Завтрак"), None)
     check("ONB-50 день сохранён: еда с типом «Завтрак», задача няни с меткой",
           s == 201 and [d.get("name") for d in (js or {}).get("dish_types", [])] == ["Завтрак"]
           and rs.get("breakfast", {}).get("assignee_label") == "няня", f"({s} {js})")
@@ -626,6 +627,21 @@ try:
     check("ONB-54 завтрак в её дне", brk.get("assigned_to_user_id") == uidN and not brk.get("assignee_label"), f"({brk})")
     s, _, _ = call("POST", "/events", {"platform": "web", "events": [{"name": "day_saved", "tasks": 2, "method": "email"}, {"name": "x"}]}, tokO)
     expect("ONB-58 события", s, 204)
+    # «Взять из меню» в новом доме: почему пусто, рецепт сразу в заведённые дни, пустое добавление дни не помечает.
+    menuO = "/helper/api/shopping/menu?days=4"
+    s, js, _ = call("GET", menuO, token=tokO, org=orgO)
+    check("SHOP-34 приёмы пищи есть, рецептов нет", s == 200 and (js or {}).get("empty") == "no_recipes"
+          and any(m.get("meal") == "Завтрак" for d in (js or {}).get("days", []) for m in d.get("meals", [])), f"({s} {js})")
+    s, js, _ = call("POST", "/admin/api/recipes", {"name": "Smoke Овсянка", "ingredients": "", "family_member": "all",
+                                                    "is_active": True, "servings": 1, "dish_type_id": dtB}, tokO, orgO)
+    expect("SHOP-33 рецепт завтрака", s, 201)
+    s, js, _ = call("GET", menuO, token=tokO, org=orgO)
+    day = next((d for d in (js or {}).get("days", []) if d.get("date") == later), {})
+    check("SHOP-33 рецепт встал в заведённый день", any("Smoke Овсянка" in m.get("dishes", []) for m in day.get("meals", [])), f"({day})")
+    check("SHOP-34 у блюда нет продуктов", (js or {}).get("empty") == "no_products"
+          and [d.get("name") for d in (js or {}).get("no_products", [])] == ["Smoke Овсянка"], f"({js})")
+    s, js, _ = call("POST", "/helper/api/shopping/menu", {"days": 4, "op_id": str(uuid.uuid4())}, tokO, orgO)
+    check("SHOP-35 пустое добавление не помечает дни", s == 200 and (js or {}).get("added_days") == [], f"({s} {js})")
 
     section("Покупки")
     shop = "/helper/api/shopping"

@@ -6,6 +6,7 @@ import (
 
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/recipeimport"
+	"podlevskikh/awesomeProject/internal/routines"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -94,5 +95,6 @@ func ImportCSV(db *gorm.DB, orgID uint, who Actor, data []byte) (*CSVResult, *Er
 	if txErr != nil {
 		return nil, dbFail(txErr)
 	}
+	routines.FillRecipes(db, orgID)
 	return res, nil
 }

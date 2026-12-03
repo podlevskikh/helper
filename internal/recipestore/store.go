@@ -14,6 +14,7 @@ import (
 	"podlevskikh/awesomeProject/internal/batches"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/recipeimport"
+	"podlevskikh/awesomeProject/internal/routines"
 
 	"gorm.io/gorm"
 )
@@ -381,6 +382,7 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 	if err != nil {
 		return nil, dbFail(err)
 	}
+	routines.FillRecipes(db, orgID)
 	return &Result{ImportID: imp.ID, Created: imp.Created, Replaced: imp.Replaced, Skipped: imp.Skipped,
 		Recipes: saved, UndoUntil: imp.CreatedAt.Add(UndoWindow), Source: source}, nil
 }
@@ -494,6 +496,7 @@ func Update(db *gorm.DB, orgID, recipeID uint, who Actor, p Patch) (*models.Reci
 	if err := db.Omit("MealTimes").Save(&r).Error; err != nil {
 		return nil, dbFail(err)
 	}
+	routines.FillRecipes(db, orgID)
 	return &r, nil
 }
 
@@ -571,6 +574,7 @@ func UpdateMany(db *gorm.DB, orgID uint, who Actor, list []BulkPatch) ([]models.
 	if err != nil {
 		return nil, dbFail(err)
 	}
+	routines.FillRecipes(db, orgID)
 	return out, nil
 }
 
