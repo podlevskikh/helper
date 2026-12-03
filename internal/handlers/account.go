@@ -445,21 +445,16 @@ func forgetAuthor(tx *gorm.DB, userID uint) error {
 // отзываются с причиной account_deleted (в журнале дома видно, куда делась ссылка). В отозванных ссылках
 // автора не остаётся ни имени, ни почты приглашённого: их вводил он.
 func revokeForDeleted(tx *gorm.DB, userID uint) error {
-	byHim, err := revokeInvites(tx, models.InviteRevokeAccountDeleted, 0, "invited_by = ? OR role_set_by = ?", userID, userID)
-	if err != nil {
+	if _, err := revokeInvites(tx, models.InviteRevokeAccountDeleted, 0, "invited_by = ? OR role_set_by = ?", userID, userID); err != nil {
 		return err
 	}
-	if len(byHim) > 0 {
-		ids := make([]uint, len(byHim))
-		for i, inv := range byHim {
-			ids[i] = inv.ID
-		}
-		if err := tx.Model(&models.Invite{}).Where("id IN ?", ids).UpdateColumns(map[string]any{"email": "", "name": ""}).Error; err != nil {
-			return err
-		}
+	// Имя и почта приглашённых — подсказки удалённого человека: стираем во всех его приглашениях, не только в ждавших.
+	if err := tx.Model(&models.Invite{}).Where("invited_by = ? OR role_set_by = ?", userID, userID).
+		UpdateColumns(map[string]any{"email": "", "name": ""}).Error; err != nil {
+		return err
 	}
 	// Как в forgetAuthor ниже: недоказанная почта чужие приглашения не гасит.
-	_, err = revokeInvites(tx, models.InviteRevokeAccountDeleted, 0,
+	_, err := revokeInvites(tx, models.InviteRevokeAccountDeleted, 0,
 		"EXISTS (SELECT 1 FROM users u WHERE u.id = ? AND LOWER(u.email) = LOWER(invites.email) AND u.email_verified_at IS NOT NULL)", userID)
 	return err
 }

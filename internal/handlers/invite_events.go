@@ -17,6 +17,9 @@ import (
 // Журнал приглашений: кто и почему создал, отозвал ссылку, кто по ней вошёл. Пишется в той же транзакции,
 // что и само изменение, и дублируется строкой в логе сервера (без токенов и почты).
 
+// maxInviteEvents — сколько событий одного приглашения отдаёт история.
+const maxInviteEvents = 20
+
 func actorPtr(actor uint) *uint {
 	if actor == 0 {
 		return nil
@@ -149,6 +152,10 @@ func (h *InviteHandler) InviteHistory(c *gin.Context) {
 			case models.InviteEventAccepted:
 				item["accepted_at"], item["accepted_by_name"] = ev.CreatedAt, actorName(ev.ActorUserID)
 			}
+		}
+		// Повторные «пригласить» продлевают ту же ссылку и пишут событие каждый раз: в ответе — первое и последние.
+		if len(evs) > maxInviteEvents {
+			evs = append([]gin.H{evs[0]}, evs[len(evs)-maxInviteEvents+1:]...)
 		}
 		item["events"] = evs
 		out = append(out, item)
