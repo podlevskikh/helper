@@ -35,21 +35,28 @@ func Parse(text string) []Ingredient {
 	}
 	out := []Ingredient{}
 	for _, line := range lines {
-		line = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(line), "-•·*"))
-		if line == "" {
-			continue
+		if in, ok := ParseLine(line); ok {
+			out = append(out, in)
 		}
-		name, qty := line, ""
-		if loc := sepRe.FindStringIndex(line); loc != nil {
-			name, qty = strings.TrimSpace(line[:loc[0]]), strings.TrimSpace(line[loc[1]:])
-		} else if q, n := quantity.Lead(line, isKitchenUnit); q != "" && n != "" {
-			// Количество впереди, как в рецептах на английском: «1/4 cup buckwheat groats», «100 g cottage cheese».
-			qty, name = q, n
-		}
-		amt, unit := parseQty(qty)
-		out = append(out, Ingredient{Name: name, Amount: amt, Unit: unit, Raw: qty})
 	}
 	return out
+}
+
+// ParseLine разбирает одну строку как один продукт, запятые не делят: «Говядина (лопатка, шея) — 500 г».
+func ParseLine(line string) (Ingredient, bool) {
+	line = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(line), "-•·*"))
+	if line == "" {
+		return Ingredient{}, false
+	}
+	name, qty := line, ""
+	if loc := sepRe.FindStringIndex(line); loc != nil {
+		name, qty = strings.TrimSpace(line[:loc[0]]), strings.TrimSpace(line[loc[1]:])
+	} else if q, n := quantity.Lead(line, isKitchenUnit); q != "" && n != "" {
+		// Количество впереди, как в рецептах на английском: «1/4 cup buckwheat groats», «100 g cottage cheese».
+		qty, name = q, n
+	}
+	amt, unit := parseQty(qty)
+	return Ingredient{Name: name, Amount: amt, Unit: unit, Raw: qty}, true
 }
 
 // parseQty — количество рецепта в единицах, в которых складываем: «1,5 кг» → 1500, г; «1 tbsp» → 1, «ст. л.».
