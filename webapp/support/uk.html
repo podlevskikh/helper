@@ -159,8 +159,8 @@
 <ul><li><a href="#forgot">Забули пароль або не надходить код?</a></li><li><a href="#apple-android">На iPhone я входжу через Apple або Google. Як увійти на Android чи компʼютері?</a></li><li><a href="#ways">Як підключити або відключити Apple, Google чи пароль?</a></li><li><a href="#change-email">Як змінити пошту?</a></li><li><a href="#not-me">Надійшов лист про зміну пошти, але я її не змінюю</a></li></ul></details>
 <details><summary><span>Дані та видалення <small>2</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
 <ul><li><a href="#who-sees">Хто бачить мої дані?</a></li><li><a href="#delete-account">Як видалити акаунт?</a></li></ul></details>
-<details><summary><span>ШІ-застосунки <small>2</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
-<ul><li><a href="#ai">Як підключити Claude або ChatGPT і що він побачить?</a></li><li><a href="#ai-cant-connect">ШІ-застосунок не підключається</a></li></ul></details>
+<details><summary><span>ШІ-застосунки <small>3</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#ai">Як підключити Claude або ChatGPT і що він побачить?</a></li><li><a href="#ai-cant-connect">ШІ-застосунок не підключається</a></li><li><a href="#ai-disconnect">Вимкнули Claude у самому застосунку, а він досі підключений</a></li></ul></details>
 <details><summary><span>Не працює <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
 <ul><li><a href="#try-first">Щось не працює. Що зробити спершу?</a></li><li><a href="#not-saved">Пише, що я не в мережі або що зберегти не вдалося</a></li><li><a href="#signed-out">Чому треба увійти знову?</a></li><li><a href="#update">Пише, що версія застаріла</a></li><li><a href="#all-gone">Усе зникло: дім порожній, завдань немає</a></li></ul></details>
 <details><summary><span>Написати нам <small>1</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
@@ -589,14 +589,14 @@
 <p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>До всіх запитань</a></p></section>
 <section><h2 id="ai-apps">ШІ-застосунки</h2>
 <h3 id="ai"><a href="#ai">Як підключити Claude або ChatGPT і що він побачить?</a></h3>
-<p>Він побачить рецепти й типи страв вашого дому та зможе їх додавати й змінювати. Імен, пошти й пароля він не отримає. Завдання, меню й покупки йому поки недоступні.</p>
+<p>Що йому можна, адмін обирає під час підключення: рецепти й меню, покупки, завдання, команду й вихідні. Права з іменами людей (завдання, команда) вимкнені, доки ви їх не ввімкнете. Пошти й паролів він не отримає ніколи. Права можна змінити потім у <strong>Підключення</strong>.</p>
 <p>Підключає адмін.</p>
 <ol>
 <li>Відкрийте <strong>Налаштування</strong> → <strong>Підключення</strong> і натисніть <strong>Скопіювати адресу</strong>.</li>
 <li>Вставте адресу у ШІ-застосунку: Claude, ChatGPT, Grok або Perplexity. Зазвичай це в його налаштуваннях, у розділі про конектори, плагіни або MCP.</li>
 <li>Відкриється сторінка Helper's Day. Увійдіть, оберіть дім і натисніть <strong>Дозволити</strong>. Робіть це, лише якщо ви самі почали підключення.</li>
 </ol>
-<p>Щоб відключити, відкрийте <strong>Підключення</strong> → <strong>Вимкнути</strong>.</p>
+<p>Щоб відключити, відкрийте <strong>Підключення</strong> → <strong>Вимкнути</strong>. Вимкнути в самому Claude чи ChatGPT замало: доступ до дому закривається лише тут.</p>
 <h3 id="ai-cant-connect"><a href="#ai-cant-connect">ШІ-застосунок не підключається</a></h3>
 <p>Зазвичай справа в налаштуваннях самого ШІ-застосунку, а не Helper's Day. Перевірте:</p>
 <ul>
@@ -606,6 +606,11 @@
 <li>Helper's Day. Підключити ШІ-застосунок може лише адмін дому. На сторінці Helper's Day оберіть дім і натисніть <strong>Дозволити</strong>.</li>
 </ul>
 <p>Не допомогло? <a href="#contact">Напишіть нам</a>, який у вас ШІ-застосунок і який тариф.</p>
+<h3 id="ai-disconnect"><a href="#ai-disconnect">Вимкнули Claude у самому застосунку, а він досі підключений</a></h3>
+<p>Claude, ChatGPT та інші ШІ-застосунки не повідомляють нам, що ви вимкнули їх у себе. Підключення лишається, і доступ у застосунку може зберегтися.</p>
+<p>Щоб закрити доступ, відкрийте <strong>Налаштування</strong> → <strong>Підключення</strong> → <strong>Вимкнути</strong>. Доступ закриється одразу.</p>
+<p>Підключіть той самий застосунок знову, і попереднє підключення закриється саме. Зміна пароля теж закриває всі підключення ШІ-застосунків.</p>
+<p>Якщо Claude пише, що такий конектор уже є, спершу видаліть його в налаштуваннях конекторів Claude, потім додайте знову.</p>
 <p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>До всіх запитань</a></p></section>
 <section><h2 id="troubleshooting">Не працює</h2>
 <h3 id="try-first"><a href="#try-first">Щось не працює. Що зробити спершу?</a></h3>

@@ -159,8 +159,8 @@
 <ul><li><a href="#forgot">Забыли пароль или не приходит код?</a></li><li><a href="#apple-android">Вход через Apple или Google на iPhone. Как войти на Android или компьютере?</a></li><li><a href="#ways">Как подключить или отключить Apple, Google, пароль?</a></li><li><a href="#change-email">Как сменить почту?</a></li><li><a href="#not-me">Пришло письмо о смене почты, но я её не меняю</a></li></ul></details>
 <details><summary><span>Данные и удаление <small>2</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
 <ul><li><a href="#who-sees">Кто видит мои данные?</a></li><li><a href="#delete-account">Как удалить аккаунт?</a></li></ul></details>
-<details><summary><span>ИИ-приложения <small>2</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
-<ul><li><a href="#ai">Как подключить Claude или ChatGPT и что он увидит?</a></li><li><a href="#ai-cant-connect">ИИ-приложение не подключается</a></li></ul></details>
+<details><summary><span>ИИ-приложения <small>3</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#ai">Как подключить Claude или ChatGPT и что он увидит?</a></li><li><a href="#ai-cant-connect">ИИ-приложение не подключается</a></li><li><a href="#ai-disconnect">Отключили Claude в самом приложении, а он всё ещё подключён</a></li></ul></details>
 <details><summary><span>Не работает <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
 <ul><li><a href="#try-first">Что-то не работает. Что сделать сначала?</a></li><li><a href="#not-saved">Пишет, что я не в сети или что сохранить не удалось</a></li><li><a href="#signed-out">Почему нужно войти заново?</a></li><li><a href="#update">Пишет, что версия устарела</a></li><li><a href="#all-gone">Всё пропало: дом пустой, задач нет</a></li></ul></details>
 <details><summary><span>Написать нам <small>1</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
@@ -589,14 +589,14 @@
 <p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Ко всем вопросам</a></p></section>
 <section><h2 id="ai-apps">ИИ-приложения</h2>
 <h3 id="ai"><a href="#ai">Как подключить Claude или ChatGPT и что он увидит?</a></h3>
-<p>Он увидит рецепты и типы блюд вашего дома и сможет их добавлять и менять. Имён, почты и пароля он не получит. Задачи, меню и покупки ему пока недоступны.</p>
+<p>Что ему можно, админ выбирает при подключении: рецепты и меню, покупки, задачи, команду и выходные. Права с именами людей (задачи, команда) выключены, пока вы их не включите. Почту и пароли он не получит никогда. Права можно поменять потом в <strong>Подключения</strong>.</p>
 <p>Подключает админ.</p>
 <ol>
 <li>Откройте <strong>Настройки</strong> → <strong>Подключения</strong> и нажмите <strong>Скопировать адрес</strong>.</li>
 <li>Вставьте адрес в ИИ-приложении: Claude, ChatGPT, Grok или Perplexity. Обычно это в его настройках, раздел про коннекторы, плагины или MCP.</li>
 <li>Откроется страница Helper's Day. Войдите, выберите дом и нажмите <strong>Разрешить</strong>. Делайте это, только если подключение начали вы.</li>
 </ol>
-<p>Отключить можно там же, в <strong>Подключения</strong> → <strong>Отключить</strong>.</p>
+<p>Отключить можно там же, в <strong>Подключения</strong> → <strong>Отключить</strong>. Отключить в самом Claude или ChatGPT мало: доступ к дому закрывается только здесь.</p>
 <h3 id="ai-cant-connect"><a href="#ai-cant-connect">ИИ-приложение не подключается</a></h3>
 <p>Обычно дело в настройках самого ИИ-приложения, а не Helper's Day. Проверьте:</p>
 <ul>
@@ -606,6 +606,11 @@
 <li>Helper's Day. Подключить ИИ-приложение может только админ дома. На странице Helper's Day выберите дом и нажмите <strong>Разрешить</strong>.</li>
 </ul>
 <p>Не помогло? <a href="#contact">Напишите нам</a>, какое у вас ИИ-приложение и какой тариф.</p>
+<h3 id="ai-disconnect"><a href="#ai-disconnect">Отключили Claude в самом приложении, а он всё ещё подключён</a></h3>
+<p>Claude, ChatGPT и другие ИИ-приложения не сообщают нам, что вы отключили их у себя. Подключение остаётся, и доступ у приложения может сохраниться.</p>
+<p>Чтобы закрыть доступ, откройте <strong>Настройки</strong> → <strong>Подключения</strong> → <strong>Отключить</strong>. Доступ закроется сразу.</p>
+<p>Подключите то же приложение снова, и прежнее подключение закроется само. Смена пароля тоже закрывает все подключения ИИ-приложений.</p>
+<p>Если Claude пишет, что такой коннектор уже есть, сначала удалите его в настройках коннекторов Claude, потом добавьте снова.</p>
 <p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Ко всем вопросам</a></p></section>
 <section><h2 id="troubleshooting">Не работает</h2>
 <h3 id="try-first"><a href="#try-first">Что-то не работает. Что сделать сначала?</a></h3>
