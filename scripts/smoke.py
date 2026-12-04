@@ -147,8 +147,9 @@ for path in SITE_PATHS:
     menu = re.search(r'(?s)<details class="langs">.*?</details>', body)
     check(f"LANG-22 {path} — языки по порядку", re.findall(r'hreflang="([a-z-]+)"', head) == SITE_LANGS + ["x-default"]
           and bool(menu) and re.findall(r'hreflang="([a-z-]+)"', menu.group(0)) == SITE_LANGS, f"({s})")
-# LANG-23: / открывает язык браузера, явный выбор (?lang=, кука site_lang) сильнее, без наших языков — английский
-for al, cookie, path, want in [("", None, "/", None), ("ru-RU,ru;q=0.9,en;q=0.8", None, "/", "/ru/"),
+# LANG-23: / открывает язык браузера, явный выбор (?lang=, кука site_lang) сильнее, без наших языков — английский.
+# На адресе Railway страницы сразу уходят на www.helperday.app (canonicalHost) — там язык и проверяем.
+for al, cookie, path, want in [] if ".up.railway.app" in BASE else [("", None, "/", None), ("ru-RU,ru;q=0.9,en;q=0.8", None, "/", "/ru/"),
                                ("es-MX,es;q=0.9", None, "/", "/es/"), ("de-DE,de;q=0.9", None, "/", None),
                                ("ru", "en", "/", None), ("en", "ar", "/", "/ar/"), ("ru", None, "/?lang=en", None),
                                ("", None, "/?lang=si&utm_source=x", "/si/?utm_source=x"), ("en", "en", "/uk/", None)]:
