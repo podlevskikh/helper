@@ -323,6 +323,16 @@ s, _, _ = call("PUT", "/me/connections/1/rights", {"rights": ["tasks"]})
 expect("MCP-23 сменить права без входа", s, 401)
 s, _, _ = call("POST", "/oauth/register", {"redirect_uris": ["https://evil.example/cb"]})
 expect("MCP-02 регистрация клиента с чужим адресом возврата", s, 400)
+# MCP-61: начало подключения ставит браузеру метку (cookie только для /oauth/, HttpOnly) — согласие примет только он.
+# Только локально: на проде шаг завёл бы клиента и запрос.
+if LOCAL:
+    s, js, _ = call("POST", "/oauth/register", {"redirect_uris": ["https://claude.ai/api/mcp/auth_callback"], "client_name": "Smoke"})
+    _q = urllib.parse.urlencode({"response_type": "code", "client_id": (js or {}).get("client_id", ""), "redirect_uri": "https://claude.ai/api/mcp/auth_callback",
+                                 "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", "code_challenge_method": "S256", "state": "smoke", "scope": "recipes"})
+    s, _, h = call("GET", "/oauth/authorize?" + _q)
+    _ck = h.get("Set-Cookie") or ""
+    check("MCP-61 начало подключения ставит метку браузера", s == 302 and _ck.startswith("hd_oauth_browser=") and "Path=/oauth/" in _ck
+          and "HttpOnly" in _ck, f"({s} {_ck[:80]})")
 s, _, h = call("OPTIONS", "/mcp", headers={"Origin": "https://chatgpt.com", "Access-Control-Request-Method": "POST"})
 check("MCP-12 /mcp открыт приложениям с других сайтов, без cookie", s == 204 and h.get("Access-Control-Allow-Origin") == "*"
       and not h.get("Access-Control-Allow-Credentials"), f"({s} {h.get('Access-Control-Allow-Origin')})")

@@ -1,7 +1,10 @@
 package server
 
 import (
+	"fmt"
+	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -119,5 +122,99 @@ func TestMCPAccessEnds(t *testing.T) {
 	e.expect("сброс пароля", e.do(req{method: "POST", path: "/auth/password/reset", body: map[string]string{"token": raw, "password": "reset-pass-" + uniq()}}), 200)
 	if works(b) || refreshes(br) {
 		t.Fatalf("MCP-58: после сброса пароля ИИ-приложение работает")
+	}
+}
+
+// MCP-61 (M3): согласие принимает только браузер, где подключение начали. Чужой браузер получает 403 other_browser
+// и запрос не забирает: тот, кто начал, по-прежнему может его открыть и решить.
+func TestMCPConsentSameBrowser(t *testing.T) {
+	e := newEnv(t, 1400)
+	o := e.owner("mcpbrowser")
+	victim := e.owner("mcpbrowserVictim")
+
+	id := e.authorize(e.registerClient())
+	if e.browser == "" {
+		t.Fatalf("MCP-61: /oauth/authorize не поставил метку браузера")
+	}
+	for _, w := range []*httptest.ResponseRecorder{
+		e.do(req{method: "GET", path: "/oauth/requests/" + id, token: victim.Token, otherBrowser: true}),
+		e.do(req{method: "POST", path: "/oauth/requests/" + id + "/decision", token: victim.Token, otherBrowser: true,
+			body: map[string]any{"approve": true, "org_id": victim.Org}}),
+		e.do(req{method: "POST", path: "/oauth/requests/" + id + "/release", token: victim.Token, otherBrowser: true}),
+		e.do(req{method: "GET", path: "/oauth/requests/" + id, token: victim.Token, headers: map[string]string{"Cookie": "hd_oauth_browser=" + strings.Repeat("x", 32)}}),
+	} {
+		if w.Code != 403 || code(w.Body.String()) != "other_browser" {
+			t.Fatalf("MCP-61: чужой браузер: %d %s", w.Code, w.Body.String())
+		}
+	}
+	// В своём браузере запрос открывается и решается — чужие попытки его не заняли.
+	e.expect("MCP-61: свой браузер", e.do(req{method: "GET", path: "/oauth/requests/" + id, token: o.Token}), 200)
+	e.expect("MCP-61: «Разрешить» в своём браузере", e.do(req{method: "POST", path: "/oauth/requests/" + id + "/decision", token: o.Token,
+		body: map[string]any{"approve": true, "org_id": o.Org}}), 200)
+	if n := len(e.connections(victim)); n != 0 {
+		t.Fatalf("MCP-61: у того, кому прислали ссылку, появилось подключение: %d", n)
+	}
+
+	// Два подключения подряд в одном браузере: второе не перебивает первое.
+	first := e.authorize(e.registerClient())
+	second := e.authorize(e.registerClient())
+	e.expect("MCP-61: первое из двух", e.do(req{method: "GET", path: "/oauth/requests/" + first, token: o.Token}), 200)
+	e.expect("MCP-61: второе из двух", e.do(req{method: "GET", path: "/oauth/requests/" + second, token: o.Token}), 200)
+
+	// Запрос без метки (создан до неё) открывается, как раньше.
+	legacy := e.authorize(e.registerClient())
+	e.db.Model(&models.OAuthRequest{}).Where("id = ?", legacy).Update("browser_hash", "")
+	e.expect("MCP-61: запрос без метки", e.do(req{method: "GET", path: "/oauth/requests/" + legacy, token: o.Token, otherBrowser: true}), 200)
+}
+
+// MCP-62 (L5): владелица видит подключения ИИ других админов своего дома (кто подключил) и может их отключить;
+// права чужого подключения не меняет. Админ чужих подключений не видит и не отключает.
+func TestMCPOwnerSeesConnections(t *testing.T) {
+	e := newEnv(t, 1400)
+	o := e.owner("mcpowner")
+	adm := e.member(o, "admin", "mcpowner")
+	stranger := e.owner("mcpownerOther")
+
+	admAccess, _ := e.connect(adm, o.Org)
+	_, _ = e.connect(o, o.Org)
+	strangerAccess, _ := e.connect(stranger, stranger.Org)
+
+	list := e.connections(o)
+	if len(list) != 2 {
+		t.Fatalf("MCP-62: владелица видит %d подключений, ждали своё и админа: %v", len(list), list)
+	}
+	var admID, ownID float64
+	for _, c := range list {
+		if c["mine"] == true {
+			ownID = c["id"].(float64)
+		}
+		if c["mine"] == false {
+			admID = c["id"].(float64)
+			if by, _ := c["by"].(string); by == "" {
+				t.Fatalf("MCP-62: у чужого подключения нет «кто подключил»: %v", c)
+			}
+		} else if _, has := c["by"]; has {
+			t.Fatalf("MCP-62: у своего подключения есть «by»: %v", c)
+		}
+	}
+	if admID == 0 {
+		t.Fatalf("MCP-62: подключения админа нет в списке владелицы: %v", list)
+	}
+	if l := e.connections(adm); len(l) != 1 || l[0]["mine"] != true {
+		t.Fatalf("MCP-62: админ видит не только своё: %v", l)
+	}
+
+	path := fmt.Sprintf("/me/connections/%d", int(admID))
+	e.expect("MCP-62: права чужого — не меняет", e.do(req{method: "PUT", path: path + "/rights", token: o.Token,
+		body: map[string]any{"rights": []string{"recipes"}}}), 404)
+	e.expect("MCP-62: чужой дом — не отключает", e.do(req{method: "DELETE", path: path, token: stranger.Token}), 404)
+	e.expect("MCP-62: админ — не отключает подключение владелицы",
+		e.do(req{method: "DELETE", path: fmt.Sprintf("/me/connections/%d", int(ownID)), token: adm.Token}), 404)
+	e.expect("MCP-62: владелица отключает подключение админа", e.do(req{method: "DELETE", path: path, token: o.Token}), 200)
+	if code, _, _ := e.mcpCall(admAccess, "tools/list", map[string]any{}); code == 200 {
+		t.Fatalf("MCP-62: подключение админа работает после отключения владелицей")
+	}
+	if code, _, _ := e.mcpCall(strangerAccess, "tools/list", map[string]any{}); code != 200 {
+		t.Fatalf("MCP-62: подключение в чужом доме задето")
 	}
 }

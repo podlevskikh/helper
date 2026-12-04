@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
@@ -26,6 +27,9 @@ type env struct {
 	t  *testing.T
 	r  *gin.Engine
 	db *gorm.DB
+	// browser — метка браузера (cookie hd_oauth_browser) из последнего /oauth/authorize: запросы на согласие
+	// по умолчанию идут из того же браузера (M3). req.otherBrowser — из другого.
+	browser string
 }
 
 type acct struct {
@@ -85,6 +89,7 @@ type req struct {
 	body                any
 	headers             map[string]string
 	remote              string
+	otherBrowser        bool // запрос на согласие — из другого браузера, без метки того, где подключение начали
 }
 
 func (e *env) do(r req) *httptest.ResponseRecorder {
@@ -114,8 +119,18 @@ func (e *env) do(r req) *httptest.ResponseRecorder {
 	if r.remote != "" {
 		hr.RemoteAddr = r.remote
 	}
+	if strings.HasPrefix(r.path, "/oauth/") && e.browser != "" && !r.otherBrowser && hr.Header.Get("Cookie") == "" {
+		hr.AddCookie(&http.Cookie{Name: "hd_oauth_browser", Value: e.browser})
+	}
 	w := httptest.NewRecorder()
 	e.r.ServeHTTP(w, hr)
+	if strings.HasPrefix(r.path, "/oauth/authorize") {
+		for _, ck := range w.Result().Cookies() {
+			if ck.Name == "hd_oauth_browser" {
+				e.browser = ck.Value
+			}
+		}
+	}
 	return w
 }
 
