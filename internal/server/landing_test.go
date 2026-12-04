@@ -11,7 +11,17 @@ import (
 	"testing"
 )
 
-// PUB-02: главная — лендинг (EN на /, RU на /ru/), картинки на /site/; старые /admin2/ и /helper2/ ведут в приложение.
+// siteLangs — языки сайта в порядке LOCALES фронта; английская на /, остальные на /<язык>/.
+var siteLangs = strings.Fields("en es ar id ru fil uk ne si el")
+
+func sitePath(l string) string {
+	if l == "en" {
+		return "/"
+	}
+	return "/" + l + "/"
+}
+
+// PUB-02: главная — лендинг (EN на /, остальные языки на /<язык>/), картинки на /site/; старые /admin2/ и /helper2/ ведут в приложение.
 func TestLandingPages(t *testing.T) {
 	t.Chdir("../..")
 	r := NewRouter(Deps{})
@@ -21,24 +31,32 @@ func TestLandingPages(t *testing.T) {
 		return w
 	}
 
-	for _, c := range []struct{ path, lang, hash string }{{"/", `lang="en"`, "?lang=en"}, {"/ru/", `lang="ru"`, "?lang=ru"}} {
-		w := get(c.path)
+	for _, l := range siteLangs {
+		path := sitePath(l)
+		w := get(path)
 		body := w.Body.String()
 		if w.Code != http.StatusOK || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/html") {
-			t.Fatalf("%s: %d %s", c.path, w.Code, w.Header().Get("Content-Type"))
+			t.Fatalf("%s: %d %s", path, w.Code, w.Header().Get("Content-Type"))
 		}
-		if !strings.Contains(body, c.lang) || !strings.Contains(body, `href="/app/?lang=`) || !strings.Contains(body, "/app/site-icon.png?v=2") {
-			t.Errorf("%s: нет языка, ссылки на приложение или иконки сайта", c.path)
+		if !strings.Contains(body, `<html lang="`+l+`"`) || !strings.Contains(body, `href="/app/?lang=`+l+`"`) || !strings.Contains(body, "/app/site-icon.png?v=2") {
+			t.Errorf("%s: нет языка, ссылки на приложение или иконки сайта", path)
 		}
-		for _, link := range []string{"/app/privacy", "/app/terms", "/app/support"} {
-			if !strings.Contains(body, `href="`+link+c.hash+`"`) { // язык страницы сохраняется
-				t.Errorf("%s: нет ссылки %s", c.path, link)
+		for _, doc := range []string{"privacy", "terms", "support"} {
+			link := "/app/" + doc + "/" + l
+			if !strings.Contains(body, `href="`+link+`"`) { // документ на языке страницы
+				t.Errorf("%s: нет ссылки %s", path, link)
+			} else if w := get(link); w.Code != http.StatusOK {
+				t.Errorf("%s: %s отвечает %d", path, link, w.Code)
 			}
+		}
+		if rtl := strings.Contains(body, ` dir="rtl"`); rtl != (l == "ar") {
+			t.Errorf("%s: справа налево %v", path, rtl)
 		}
 	}
 
 	// PUB-11: шрифты со своего сервера — адреса посетителей не уходят в Google.
-	for _, path := range []string{"/", "/ru/"} {
+	for _, l := range siteLangs {
+		path := sitePath(l)
 		body := get(path).Body.String()
 		if strings.Contains(body, "fonts.googleapis") || strings.Contains(body, "fonts.gstatic") {
 			t.Errorf("%s: шрифт грузится с серверов Google", path)
@@ -54,8 +72,8 @@ func TestLandingPages(t *testing.T) {
 		}
 	}
 
-	// Прежний адрес английской страницы — навсегда на главную, метки рекламы не теряются.
-	for from, to := range map[string]string{"/en": "/", "/en/": "/", "/en/?utm_source=x&y=1": "/?utm_source=x&y=1", "/ru": "/ru/"} {
+	// Прежний адрес английской страницы — навсегда на английскую главную (явный выбор), метки рекламы не теряются.
+	for from, to := range map[string]string{"/en": "/?lang=en", "/en/": "/?lang=en", "/en/?utm_source=x&y=1": "/?lang=en&utm_source=x&y=1", "/ru": "/ru/", "/es": "/es/"} {
 		if w := get(from); w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != to {
 			t.Errorf("%s: %d %s, ждали 301 на %s", from, w.Code, w.Header().Get("Location"), to)
 		}
@@ -99,15 +117,17 @@ func TestSEO(t *testing.T) {
 
 	const site = "https://www.helperday.app"
 	ld := regexp.MustCompile(`(?s)<script type="application/ld\+json">(.*?)</script>`)
-	for path, word := range map[string]string{"/": "nanny", "/ru/": "няни"} {
+	for path, word := range map[string]string{"/": "nanny", "/ru/": "няни", "/es/": "niñera", "/uk/": "няні"} {
 		body := get(path).Body.String()
-		for _, want := range []string{
+		wants := []string{
 			`<link rel="canonical" href="` + site + path + `">`,
-			`hreflang="ru" href="` + site + `/ru/"`,
-			`hreflang="en" href="` + site + `/"`,
 			`hreflang="x-default" href="` + site + `/"`,
 			`<meta name="description" content="`,
-		} {
+		}
+		for _, l := range siteLangs {
+			wants = append(wants, `hreflang="`+l+`" href="`+site+sitePath(l)+`"`)
+		}
+		for _, want := range wants {
 			if strings.Count(body, want) != 1 {
 				t.Errorf("%s: ждали один раз %s", path, want)
 			}
@@ -213,31 +233,42 @@ func TestSiteLanguageOrder(t *testing.T) {
 		}
 		return strings.Join(out, " ")
 	}
-	for _, p := range []string{"/", "/ru/"} {
+	const all = "en es ar id ru fil uk ne si el"
+	switcher := regexp.MustCompile(`(?s)<details class="langs">.*?</details>`)
+	for _, l := range siteLangs {
+		p := sitePath(l)
 		body := get(p, "text/html")
-		if got := langs(body); got != "en ru x-default" {
+		head := body[:strings.Index(body, "<body>")]
+		if got := langs(head); got != all+" x-default" {
 			t.Errorf("%s: hreflang %q", p, got)
 		}
-		en, ru := strings.Index(body, ">EN</"), strings.Index(body, ">RU</")
-		if en < 0 || ru < en || !strings.Contains(body, `"inLanguage": ["en", "ru"]`) {
-			t.Errorf("%s: английский не первый (EN %d, RU %d)", p, en, ru)
+		// переключатель: все языки по порядку, английский — явным выбором (иначе / вернула бы на язык браузера)
+		menu := switcher.FindString(body)
+		if got := langs(menu); got != all {
+			t.Errorf("%s: переключатель %q", p, got)
+		}
+		if !strings.Contains(menu, `href="/?lang=en"`) || strings.Count(menu, `aria-current="page"`) != 1 ||
+			!strings.Contains(menu, `href="`+map[bool]string{true: "/?lang=en", false: p}[l == "en"]+`" hreflang="`+l+`" lang="`+l+`" aria-current="page"`) {
+			t.Errorf("%s: в переключателе не отмечен текущий язык или нет английского", p)
+		}
+		if !strings.Contains(body, `"inLanguage": ["en", "es", "ar", "id", "ru", "fil", "uk", "ne", "si", "el"]`) {
+			t.Errorf("%s: языки сайта в schema.org", p)
 		}
 	}
 
-	const all = "en es ar id ru fil uk ne si el"
 	locs := []string{}
 	for _, u := range strings.Split(get("/sitemap.xml", "*/*"), "<url>")[1:] {
 		loc := strings.TrimPrefix(regexp.MustCompile(`<loc>(.*?)</loc>`).FindStringSubmatch(u)[1], "https://www.helperday.app")
 		locs = append(locs, loc)
 		want := all + " x-default"
-		if !strings.HasPrefix(loc, "/app/") {
-			want = "en ru x-default"
-		}
 		if got := langs(u); got != want {
 			t.Errorf("sitemap %s: языки %q", loc, got)
 		}
 	}
-	want := []string{"/", "/ru/"}
+	want := []string{}
+	for _, l := range siteLangs {
+		want = append(want, sitePath(l))
+	}
 	for _, doc := range []string{"privacy", "terms", "support"} {
 		for _, l := range strings.Fields(all) {
 			want = append(want, "/app/"+doc+"/"+l)
@@ -250,5 +281,86 @@ func TestSiteLanguageOrder(t *testing.T) {
 	body := get("/no-such-page", "text/html")
 	if en, ru := strings.Index(body, "This page"), strings.Index(body, "Такой страницы нет</"); en < 0 || ru < en || !strings.Contains(body, `<html lang="en">`) {
 		t.Errorf("404: английский не первый")
+	}
+}
+
+// LANG-23: на / язык выбирается сам — ?lang=, потом запомненный выбор (кука site_lang), потом язык браузера,
+// иначе английский. Страницы с языком не переадресуют никуда (цикла нет) и запоминают выбор; поисковик без
+// Accept-Language получает английскую.
+func TestSiteLanguageChoice(t *testing.T) {
+	t.Chdir("../..")
+	r := NewRouter(Deps{})
+	do := func(path, acceptLang, cookie string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		if acceptLang != "" {
+			req.Header.Set("Accept-Language", acceptLang)
+		}
+		if cookie != "" {
+			req.Header.Set("Cookie", "site_lang="+cookie)
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
+	}
+	for _, c := range []struct{ path, acceptLang, cookie, want string }{
+		{"/", "", "", ""}, // поисковик
+		{"/", "en-US,en;q=0.9,ru;q=0.8", "", ""},
+		{"/", "ru-RU,ru;q=0.9,en;q=0.8", "", "/ru/"},
+		{"/", "es-MX", "", "/es/"},
+		{"/", "de-DE,de;q=0.9,uk;q=0.5", "", "/uk/"}, // первый наш язык из списка браузера
+		{"/", "de-DE,fr;q=0.9", "", ""},              // наших нет — английская
+		{"/", "tl-PH", "", "/fil/"},                  // как в приложении: tl = филиппинский
+		{"/", "ar;q=0, el", "", "/el/"},
+		{"/", "ru", "en", ""},         // выбрали английский — язык браузера не важен
+		{"/", "en", "si", "/si/"},     // выбрали сингальский
+		{"/", "ru", "xx", "/ru/"},     // кука не наша — как без неё
+		{"/?lang=en", "ru", "ru", ""}, // ?lang сильнее всего
+		{"/?lang=ne", "", "", "/ne/"},
+		{"/?utm_source=x&lang=id&y=1", "", "", "/id/?utm_source=x&y=1"}, // метки рекламы не теряются
+		{"/?utm_source=x", "ru", "", "/ru/?utm_source=x"},
+		{"/?lang=zz", "es", "", "/es/"},
+	} {
+		w := do(c.path, c.acceptLang, c.cookie)
+		name := c.path + " [" + c.acceptLang + "] cookie=" + c.cookie
+		if c.want == "" {
+			if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `<html lang="en">`) {
+				t.Errorf("%s: %d %s, ждали английскую страницу", name, w.Code, w.Header().Get("Location"))
+			}
+		} else if w.Code != http.StatusFound || w.Header().Get("Location") != c.want {
+			t.Errorf("%s: %d %s, ждали 302 на %s", name, w.Code, w.Header().Get("Location"), c.want)
+		}
+		if !strings.Contains(w.Header().Get("Vary"), "Accept-Language") || !strings.Contains(w.Header().Get("Vary"), "Cookie") {
+			t.Errorf("%s: Vary %q — кеш отдал бы чужой язык", name, w.Header().Get("Vary"))
+		}
+	}
+
+	// Выбор запоминается: ?lang= и страница с языком ставят куку, / без выбора — нет.
+	cookieOf := func(w *httptest.ResponseRecorder) string {
+		for _, ck := range w.Result().Cookies() {
+			if ck.Name == "site_lang" {
+				if !ck.HttpOnly || ck.SameSite != http.SameSiteLaxMode || ck.MaxAge < 300*24*3600 {
+					t.Errorf("кука site_lang: %+v", ck)
+				}
+				return ck.Value
+			}
+		}
+		return ""
+	}
+	for path, want := range map[string]string{"/?lang=en": "en", "/?lang=ar": "ar", "/es/": "es", "/": "", "/ru/": "ru"} {
+		if got := cookieOf(do(path, "ru", "")); got != want {
+			t.Errorf("%s: кука %q, ждали %q", path, got, want)
+		}
+	}
+	if got := cookieOf(do("/ru/", "", "ru")); got != "" {
+		t.Errorf("кука переставляется, хотя язык тот же: %q", got)
+	}
+
+	// Цикла нет: страница с языком отвечает 200 при любом языке браузера и любой куке.
+	for _, l := range siteLangs[1:] {
+		for _, al := range []string{"en", "ru", "es"} {
+			if w := do("/"+l+"/", al, "en"); w.Code != http.StatusOK {
+				t.Errorf("/%s/ [%s]: %d %s", l, al, w.Code, w.Header().Get("Location"))
+			}
+		}
 	}
 }

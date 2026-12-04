@@ -11,9 +11,27 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Главная страница сайта (лендинг) — статические файлы из landing/: английская версия на /,
-// русская на /ru/ (landing/ru, без своего маршрута — landingPage), картинки на /site/*. Исходник — макет на холсте Claude Design,
-// тексты по docs/brand/voice.md фронта.
+// Главная страница сайта (лендинг) — статические файлы из landing/: английская версия на /, остальные языки
+// на /<язык>/ (landing/<язык>, без своего маршрута — landingPage), картинки на /site/*. Страницы собирает
+// scripts/landing/build.py из одного шаблона, тексты по docs/brand/voice.md фронта.
+//
+// Язык на / (siteHome): явный выбор (?lang= или запомненный в куке site_lang) → язык браузера (Accept-Language)
+// → английский. Адрес с языком (/es/) открывается как есть и запоминается: так выбор в переключателе сильнее
+// автоопределения. Поисковики приходят без Accept-Language и кук и получают английскую страницу (hreflang x-default).
+
+// siteLangs — языки сайта в порядке LOCALES фронта (src/i18n/locales.ts); у каждого, кроме en, есть landing/<язык>/.
+var siteLangs = []string{"en", "es", "ar", "id", "ru", "fil", "uk", "ne", "si", "el"}
+
+const siteLangCookie = "site_lang"
+
+func isSiteLang(l string) bool {
+	for _, s := range siteLangs {
+		if s == l {
+			return true
+		}
+	}
+	return false
+}
 
 // RegisterLanding подключает лендинг из dir. Если папки нет — ничего не делает и возвращает false.
 func RegisterLanding(router *gin.Engine, dir string) bool {
@@ -27,11 +45,16 @@ func RegisterLanding(router *gin.Engine, dir string) bool {
 			c.File(filepath.Join(root, file))
 		}
 	}
-	router.GET("/", page("index.html"))
-	router.HEAD("/", page("index.html"))
-	// До 12.2026 английская жила на /en/, а / была русской: старые ссылки — навсегда на /, метки рекламы сохраняем.
+	router.GET("/", siteHome(root))
+	router.HEAD("/", siteHome(root))
+	// До 12.2026 английская жила на /en/, а / была русской: старые ссылки — навсегда на английскую /
+	// (с ?lang=en, иначе / открыла бы язык браузера), метки рекламы сохраняем.
 	toRoot := func(c *gin.Context) {
-		c.Redirect(http.StatusMovedPermanently, (&url.URL{Path: "/", RawQuery: c.Request.URL.RawQuery}).String())
+		q := "lang=en"
+		if rest := withoutLang(c.Request.URL.RawQuery); rest != "" {
+			q += "&" + rest
+		}
+		c.Redirect(http.StatusMovedPermanently, (&url.URL{Path: "/", RawQuery: q}).String())
 	}
 	for _, p := range []string{"/en", "/en/"} {
 		router.GET(p, toRoot)
@@ -82,6 +105,9 @@ func landingPage(root string) gin.HandlerFunc {
 				return
 			}
 			c.Header("Cache-Control", "no-cache")
+			if l := strings.Trim(clean, "/"); isSiteLang(l) {
+				rememberSiteLang(c, l) // открыли страницу на языке — это выбор, / дальше ведёт сюда же
+			}
 			if body, err := os.ReadFile(file); err == nil {
 				c.Data(http.StatusOK, "text/html; charset=utf-8", body)
 				return
@@ -96,4 +122,53 @@ func landingPage(root string) gin.HandlerFunc {
 			c.Data(http.StatusNotFound, "text/html; charset=utf-8", body)
 		}
 	}
+}
+
+// siteHome — главная: английская страница или переадресация на язык человека (см. начало файла). Метки в адресе
+// (utm_*) сохраняются. Переадресация только с / на /<язык>/, а страницы с языком не переадресуют никуда — цикла нет.
+func siteHome(root string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("Cache-Control", "no-cache")
+		c.Header("Vary", "Accept-Language, Cookie")
+		lang := ""
+		if q := strings.ToLower(c.Query("lang")); isSiteLang(q) {
+			lang = q
+			rememberSiteLang(c, q)
+		} else if v, err := c.Cookie(siteLangCookie); err == nil && isSiteLang(v) {
+			lang = v
+		} else {
+			for _, l := range legalLangs(c.GetHeader("Accept-Language")) {
+				if isSiteLang(l) {
+					lang = l
+					break
+				}
+			}
+		}
+		if lang != "" && lang != "en" && isRegularFile(filepath.Join(root, lang, "index.html")) {
+			c.Redirect(http.StatusFound, (&url.URL{Path: "/" + lang + "/", RawQuery: withoutLang(c.Request.URL.RawQuery)}).String())
+			return
+		}
+		c.File(filepath.Join(root, "index.html"))
+	}
+}
+
+// rememberSiteLang — выбранный язык сайта на год: настройка, не слежка (без неё / вернул бы на язык браузера).
+func rememberSiteLang(c *gin.Context, lang string) {
+	if v, err := c.Cookie(siteLangCookie); err == nil && v == lang {
+		return
+	}
+	secure := c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https"
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie(siteLangCookie, lang, 365*24*3600, "/", "", secure, true)
+}
+
+// withoutLang — строка запроса без lang=, остальное (метки рекламы) в прежнем порядке.
+func withoutLang(raw string) string {
+	var keep []string
+	for _, p := range strings.Split(raw, "&") {
+		if p != "" && p != "lang" && !strings.HasPrefix(p, "lang=") {
+			keep = append(keep, p)
+		}
+	}
+	return strings.Join(keep, "&")
 }

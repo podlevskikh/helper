@@ -11,6 +11,7 @@ PG="${PG_ADMIN_URL:-postgres://helper:helper_password@localhost:5432/helper_db?s
 go build ./...
 CGO_ENABLED=0 GOOS=linux go build -o /dev/null ./cmd/server   # как в Dockerfile
 go vet ./...
+python3 scripts/landing/build.py --check   # лендинг собран из шаблона и строк (scripts/landing)
 if [ -z "${TEST_DATABASE_URL:-}" ]; then
   DB="helper_check_$$"
   psql -q "$PG" -c "CREATE DATABASE $DB" >/dev/null
