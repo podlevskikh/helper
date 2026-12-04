@@ -9,12 +9,15 @@
 (ключи как в en.json; голос — docs/brand/voice.md и словари docs/brand/glossary фронта).
 Английская страница на /, остальные на /<язык>/. Порядок языков — LOCALES фронта (src/i18n/locales.ts).
 Какой язык открыть на / — решает сервер (internal/handlers/landing.go, siteLangs).
+Гайды (/guides/, /ru/guides/) собираются тем же запуском из scripts/landing/guides/*.md — см. guides.py и guides/README.md.
 """
 import html
 import json
 import re
 import sys
 from pathlib import Path
+
+import guides
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = Path(__file__).resolve().parent
@@ -147,6 +150,18 @@ RTL = [
 ]
 
 
+# Ссылка на гайды (scripts/landing/guides.py) — на языках, где они есть: в шапке и в подвале.
+GUIDES_LINK = {"en": ("/guides/", "Guides"), "ru": ("/ru/guides/", "Гайды")}
+
+
+def guides_links(code):
+    if code not in GUIDES_LINK:
+        return "", ""
+    href, label = GUIDES_LINK[code]
+    return (f'      <a href="{href}" class="tap wide-only" style="color: #FAECD2; text-decoration: none">{label}</a>\n',
+            f'      <a class="tap" href="{href}">{label}</a>\n')
+
+
 def render(code, og_locale, direction, strings):
     tpl = (SRC / "template.html").read_text(encoding="utf-8")
     values = {
@@ -161,6 +176,7 @@ def render(code, og_locale, direction, strings):
         "extra_css": CSS + "\n",
         "script": SCRIPT,
     }
+    values["guides_nav"], values["guides_footer"] = guides_links(code)
     for k, v in strings.items():
         if '"' in v:
             sys.exit(f"{code}.json {k}: прямая кавычка в тексте — нужны кавычки языка")
@@ -180,15 +196,17 @@ def render(code, og_locale, direction, strings):
     return out
 
 
-def sitemap(current):
+def sitemap(current, guide_urls):
     landing = []
     for code, _, _, _ in LANGS:
         alts = "".join(f'<xhtml:link rel="alternate" hreflang="{c}" href="{SITE}{path_of(c)}"/>' for c, _, _, _ in LANGS)
         alts += f'<xhtml:link rel="alternate" hreflang="x-default" href="{SITE}/"/>'
         landing.append(f"  <url><loc>{SITE}{path_of(code)}</loc>{alts}</url>")
-    lines = [l for l in current.split("\n") if not re.match(rf"  <url><loc>{re.escape(SITE)}/([a-z]+/)?</loc>", l)]
+    codes = "|".join(c for c, _, _, _ in LANGS)
+    lines = [l for l in current.split("\n") if not re.match(rf"  <url><loc>{re.escape(SITE)}/(({codes})/)?(guides/.*)?</loc>", l)]
     i = next(n for n, l in enumerate(lines) if l.startswith("  <url>"))
-    return "\n".join(lines[:i] + landing + lines[i:])
+    end = lines.index("</urlset>")
+    return "\n".join(lines[:i] + landing + lines[i:end] + guide_urls + lines[end:])
 
 
 def main():
@@ -206,12 +224,15 @@ def main():
             sys.exit(f"{code}.json: ключи не как в en.json")
         target = ROOT / "landing" / ("index.html" if code == "en" else f"{code}/index.html")
         files[target] = render(code, og_locale, direction, strings)
+    guide_files, guide_urls, orphans = guides.build(ROOT)
+    files.update(guide_files)
     sm = ROOT / "landing" / "sitemap.xml"
-    files[sm] = sitemap(sm.read_text(encoding="utf-8"))
+    files[sm] = sitemap(sm.read_text(encoding="utf-8"), guide_urls)
 
     stale = [p for p, body in files.items() if not p.exists() or p.read_text(encoding="utf-8") != body]
     if check:
-        if stale:
+        if stale or orphans:
+            stale += orphans
             sys.exit("лендинг не совпадает с шаблоном, пересоберите: python3 scripts/landing/build.py\n  "
                      + "\n  ".join(str(p.relative_to(ROOT)) for p in stale))
         return
@@ -219,6 +240,10 @@ def main():
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(files[p], encoding="utf-8")
         print("✓", p.relative_to(ROOT))
+    for p in orphans:  # статью убрали или переименовали: старой страницы быть не должно
+        p.unlink()
+        p.parent.rmdir()
+        print("✗", p.relative_to(ROOT))
 
 
 if __name__ == "__main__":

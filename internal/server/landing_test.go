@@ -315,6 +315,9 @@ func TestSiteLanguageOrder(t *testing.T) {
 	locs := []string{}
 	for _, u := range strings.Split(get("/sitemap.xml", "*/*"), "<url>")[1:] {
 		loc := strings.TrimPrefix(regexp.MustCompile(`<loc>(.*?)</loc>`).FindStringSubmatch(u)[1], "https://www.helperday.app")
+		if strings.Contains(loc, "/guides/") {
+			continue // гайды только на английском и русском — TestGuides
+		}
 		locs = append(locs, loc)
 		want := all + " x-default"
 		if got := langs(u); got != want {

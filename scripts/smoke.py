@@ -178,6 +178,16 @@ for path, want in [("/app/", "noindex"), ("/app/login", "noindex"), ("/app/priva
     # документ без языка может вести на свою языковую версию (302) — запрета на индексацию нет и там
     check(f"PUB-12 индексация {path}", s in ((200,) if want else (200, 302)) and h.get("X-Robots-Tag") == want, f"({s} {h.get('X-Robots-Tag')})")
 # PUB-13: HEAD у страниц и файлов для поиска; 404 — браузеру страницей, приложению текстом
+# SITE-GUIDES: гайды из sitemap открываются, у каждого canonical на себя, hreflang и разметка Article/FAQPage
+_, smap, _ = page("/sitemap.xml")
+guide_paths = [u.replace("https://www.helperday.app", "") for u in re.findall(r"<loc>(https://www\.helperday\.app/(?:ru/)?guides/[^<]*)</loc>", smap)]
+check("SITE-GUIDES гайды в sitemap", "/guides/" in guide_paths and "/ru/guides/" in guide_paths, f"({len(guide_paths)})")
+for path in guide_paths:
+    s, html, _ = page(path)
+    article = not path.endswith("/guides/")
+    check(f"SITE-GUIDES {path}", s == 200 and f'<link rel="canonical" href="https://www.helperday.app{path}">' in html
+          and 'hreflang="x-default"' in html and '"BreadcrumbList"' in html
+          and (not article or '"Article"' in html and '"FAQPage"' in html), f"({s})")
 for path in SITE_PATHS + ["/robots.txt", "/sitemap.xml"]:
     s, _, _ = call("HEAD", path)
     expect(f"PUB-13 HEAD {path}", s, 200)
