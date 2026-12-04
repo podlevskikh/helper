@@ -95,7 +95,7 @@ func TestLandingPages(t *testing.T) {
 	if w := get("/site/../index.html"); w.Code == http.StatusOK && strings.Contains(w.Body.String(), "<html") {
 		t.Errorf("/site/ отдаёт файлы вне папки картинок")
 	}
-	for _, p := range []string{"/robots.txt", "/sitemap.xml", "/yandex_845a191336ad7b04.html"} {
+	for _, p := range []string{"/robots.txt", "/sitemap.xml", "/llms.txt", "/yandex_845a191336ad7b04.html"} {
 		if w := get(p); w.Code != http.StatusOK {
 			t.Errorf("%s: %d", p, w.Code)
 		}

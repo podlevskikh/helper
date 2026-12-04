@@ -230,8 +230,8 @@ def container(kind, arg, lines, lang, ctx):
                 cur[1].append(ln)
             elif ln.strip():
                 fail(f"{ctx['file']}: в :::faq текст до первого вопроса ###")
-        if not 3 <= len(qa) <= 6:
-            fail(f"{ctx['file']}: в :::faq {len(qa)} вопросов, нужно 3–5")
+        if not 3 <= len(qa) <= 8:
+            fail(f"{ctx['file']}: в :::faq {len(qa)} вопросов, нужно 3–8")
         items = []
         for q, a in qa:
             qh, ah = inline(q, lang), blocks(a, lang, ctx)
@@ -273,6 +273,7 @@ def read_guide(path):
     for k in ("published", "updated"):
         datetime.date.fromisoformat(meta[k])
     meta["related"] = [r.strip() for r in meta.get("related", "").split(",") if r.strip()]
+    meta["queries"] = [q.strip() for q in meta.get("queries", "").split(",") if q.strip()]
     meta["body"] = m.group(2)
     meta["file"] = path.name
     return meta
@@ -325,6 +326,12 @@ def ld(data):
 
 ORG = {"@type": "Organization", "@id": f"{SITE}/#organization", "name": "Helper's Day", "url": f"{SITE}/",
        "logo": {"@type": "ImageObject", "url": f"{SITE}/app/site-icon.png"}}
+
+
+# Приложение, о котором статьи: для поиска и ИИ-ассистентов — что это, для кого и сколько стоит.
+APP = {"@type": "WebApplication", "@id": f"{SITE}/#app", "name": "Helper's Day", "url": f"{SITE}/",
+       "applicationCategory": "LifestyleApplication", "operatingSystem": "Any",
+       "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}
 
 
 def crumbs_ld(url, items):
@@ -392,7 +399,8 @@ def render_guide(tpl, g, pair, guides):
         {"@type": "Article", "@id": f"{url}#article", "headline": g["title"], "description": g["description"],
          "image": image, "inLanguage": lang, "datePublished": g["published"], "dateModified": g["updated"],
          "author": {"@id": f"{SITE}/#organization"}, "publisher": {"@id": f"{SITE}/#organization"},
-         "mainEntityOfPage": url, "keywords": g["keyword"]},
+         "mainEntityOfPage": url, "keywords": ", ".join([g["keyword"]] + g["queries"]),
+         "about": APP},
         crumbs_ld(url, items),
     ]
     if g["faq"]:
@@ -453,6 +461,7 @@ def build(root):
         if pair:
             by_lang[pair["lang"]] = guide_path(pair)
         urls.append(sitemap_url(guide_path(g), by_lang, g["updated"]))
+    files[root / "landing" / "llms.txt"] = llms_txt(guides)
     # статьи, которых больше нет в guides/: их папки надо убрать
     orphans = []
     for lang in langs_present or LANGS:
@@ -462,6 +471,48 @@ def build(root):
                 if p not in files:
                     orphans.append(p)
     return files, urls, orphans
+
+
+LLMS_HEAD = """# Helper's Day
+
+> Helper's Day is a free web app for running a home together with a nanny, housekeeper, cook or other helper. \
+You write down once how things work in your home (meals from your own recipes, cleaning, the child's routine), \
+and every day your helper gets a clear plan for the day. You see what's done without asking.
+
+Facts (December 2026):
+
+- Free, no ads. Works in the browser on phone and desktop; the helper installs nothing and joins with an invite link.
+- 10 interface languages: English, Spanish, Arabic, Indonesian, Russian, Filipino, Ukrainian, Nepali, Sinhala, Greek. \
+Each person picks their own; a Translate link shows a task or recipe in their language.
+- Routines: repeating tasks on chosen weekdays or every few days, at an exact time, in a time range or any time that day; \
+types Food, Cleaning, Child, Pets, Other; important tasks are marked; each task can carry a comment for the helper.
+- Cleaning tasks can list what's included (up to 15 items); the helper ticks each one off and the admin sees progress.
+- Meals: each meal says what it includes (for example soup and a main); dishes are picked from the family's own recipes \
+so they don't repeat while others are available; a dish can be replaced for one day. Recipes have ingredients per \
+serving, steps and a video link; up to 50 recipes can be uploaded from a spreadsheet or added through an AI assistant.
+- Shopping list from the meal plan for 1 to 7 days, with amounts added up and spices in a separate "check at home" list.
+- Helper's days off, vacations and public holidays (42 countries); for each task that day the admin chooses: \
+do it, give it to someone else, move it or skip it.
+- Roles: admins set up the home, members add tasks, helpers see their day and tick off what's done.
+- Not included: family calendar or calendar sync, pay or expense tracking.
+
+Best for: families with a nanny, housekeeper, cook or a grandparent who helps; also families sharing chores at home.
+
+- App: https://www.helperday.app/app/
+- Website: https://www.helperday.app/ (Russian: https://www.helperday.app/ru/)
+- Support: support@helperday.app
+"""
+
+
+def llms_txt(guides):
+    """llms.txt — краткая справка о приложении и гайдах для ИИ-ассистентов (llmstxt.org)."""
+    out = [LLMS_HEAD]
+    for lang, head in (("en", "Guides (English)"), ("ru", "Guides (Russian)")):
+        out.append(f"\n## {head}\n")
+        for g in guides:
+            if g["lang"] == lang:
+                out.append(f"- [{g['title']}]({SITE}{guide_path(g)}): {g['description']}")
+    return "\n".join(out) + "\n"
 
 
 def sitemap_url(path, by_lang, lastmod=None):

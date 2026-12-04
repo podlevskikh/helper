@@ -130,7 +130,7 @@ func TestGuides(t *testing.T) {
 					t.Errorf("%s: Article %q на %s", p, g.Headline, g.InLanguage)
 				}
 			case "FAQPage":
-				if len(g.MainEntity) < 3 || len(g.MainEntity) > 5 {
+				if len(g.MainEntity) < 3 || len(g.MainEntity) > 8 {
 					t.Errorf("%s: вопросов %d", p, len(g.MainEntity))
 				}
 				for _, q := range g.MainEntity {

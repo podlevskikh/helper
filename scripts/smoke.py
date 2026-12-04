@@ -129,7 +129,7 @@ for path, lang in zip(SITE_PATHS, SITE_LANGS):
     check(f"PUB-02 лендинг {path}", s == 200 and (h.get("Content-Type") or "").startswith("text/html")
           and f'<html lang="{lang}"' in html and f'href="/app/?lang={lang}"' in html and "/app/site-icon.png?v=2" in html
           and all(f'href="/app/{p}/{lang}"' in html for p in ("privacy", "terms", "support")), f"({s})")
-for path in ["/robots.txt", "/sitemap.xml"]:
+for path in ["/robots.txt", "/sitemap.xml", "/llms.txt"]:
     s, _, _ = call("GET", path)
     expect(f"PUB-02 {path}", s, 200)
 s, _, h = call("GET", "/favicon.ico")
@@ -193,7 +193,7 @@ for path in guide_paths:
     check(f"SITE-GUIDES {path}", s == 200 and f'<link rel="canonical" href="https://www.helperday.app{path}">' in html
           and 'hreflang="x-default"' in html and '"BreadcrumbList"' in html
           and (not article or '"Article"' in html and '"FAQPage"' in html), f"({s})")
-for path in SITE_PATHS + ["/robots.txt", "/sitemap.xml"]:
+for path in SITE_PATHS + ["/robots.txt", "/sitemap.xml", "/llms.txt"]:
     s, _, _ = call("HEAD", path)
     expect(f"PUB-13 HEAD {path}", s, 200)
 for accept, want in [("text/html", "text/html"), ("application/json", "text/plain")]:

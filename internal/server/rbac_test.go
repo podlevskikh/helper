@@ -44,6 +44,7 @@ var routePolicy = map[string]policy{
 	"GET /": pub(), "HEAD /": pub(), "GET /en": pub(), "GET /en/": pub(), "GET /site/*path": pub(), "HEAD /site/*path": pub(),
 	"GET /robots.txt": pub(), "GET /sitemap.xml": pub(), "GET /favicon.ico": pub(), // лендинг
 	"HEAD /en": pub(), "HEAD /en/": pub(), "HEAD /robots.txt": pub(), "HEAD /sitemap.xml": pub(),
+	"GET /llms.txt": pub(), "HEAD /llms.txt": pub(), // справка для ИИ-ассистентов
 	"GET /yandex_845a191336ad7b04.html": pub(), "HEAD /yandex_845a191336ad7b04.html": pub(), // подтверждение прав в Яндекс Вебмастере
 	"GET /admin2/": pub(), "GET /helper2/": pub(), "GET /admin/": pub(), "GET /helper/": pub(),
 	"GET /static/*filepath": pub(), "HEAD /static/*filepath": pub(), "GET /static2/*filepath": pub(), "HEAD /static2/*filepath": pub(),
