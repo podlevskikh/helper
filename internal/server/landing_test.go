@@ -52,6 +52,11 @@ func TestLandingPages(t *testing.T) {
 				t.Errorf("%s: «Helper's Day» в документе ведёт не на %s", link, home) // LEGAL-03: туда и обратно — один язык
 			}
 		}
+		// Иллюстрация в первом экране описана на языке страницы; маскот и повтор ниже — украшение, alt пустой.
+		alts := regexp.MustCompile(`<img src="/site/illustration\.jpg" alt="([^"]*)"`).FindAllStringSubmatch(body, -1)
+		if len(alts) != 2 || len([]rune(alts[0][1])) < 20 || alts[1][1] != "" || !strings.Contains(body, `<img src="/site/mascot.png" alt=""`) {
+			t.Errorf("%s: описания картинок %v", path, alts)
+		}
 		if rtl := strings.Contains(body, ` dir="rtl"`); rtl != (l == "ar") {
 			t.Errorf("%s: справа налево %v", path, rtl)
 		}
