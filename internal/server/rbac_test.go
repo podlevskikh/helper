@@ -60,7 +60,7 @@ var routePolicy = map[string]policy{
 	"GET /.well-known/apple-app-site-association": pub(), // универсальные ссылки iOS
 	"GET /.well-known/change-password":            pub(), // «Сменить пароль» в менеджерах паролей → «Забыли пароль?»
 	"GET /.well-known/oauth-authorization-server": pub(), "POST /oauth/register": pub(), "GET /oauth/authorize": pub(),
-	"POST /oauth/token": pub(), "GET /oauth/requests/:id": authOnly(), "POST /oauth/requests/:id/decision": authOnly(), "POST /oauth/requests/:id/release": authOnly(),
+	"POST /oauth/token": pub(), "POST /oauth/revoke": pub(), "GET /oauth/requests/:id": authOnly(), "POST /oauth/requests/:id/decision": authOnly(), "POST /oauth/requests/:id/release": authOnly(),
 	"GET /me/connections": authOnly(), "DELETE /me/connections/:id": authOnly(), "PUT /me/connections/:id/rights": authOnly(),
 	"POST /mcp": authOnly(), "GET /mcp": authOnly(), "DELETE /mcp": authOnly(), "POST /me/client-errors": authOnly(), "POST /me/feedback": authOnly(),
 	// дом

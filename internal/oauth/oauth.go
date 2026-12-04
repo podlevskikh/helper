@@ -108,6 +108,7 @@ func (s *Server) Register(router *gin.Engine, authMw gin.HandlerFunc, registerLi
 	router.POST("/oauth/register", registerLimit, s.register)
 	router.GET("/oauth/authorize", authorizeLimit, s.authorize)
 	router.POST("/oauth/token", tokenLimit, s.token)
+	router.POST("/oauth/revoke", tokenLimit, s.revoke)
 	router.GET("/oauth/requests/:id", authMw, s.getRequest)
 	router.POST("/oauth/requests/:id/decision", authMw, s.decide)
 	router.POST("/oauth/requests/:id/release", authMw, s.release)
@@ -129,10 +130,12 @@ func (s *Server) protectedResource(c *gin.Context) {
 func (s *Server) serverMetadata(c *gin.Context) {
 	iss := Issuer(c.Request)
 	c.JSON(http.StatusOK, gin.H{
-		"issuer":                                         iss,
-		"authorization_endpoint":                         iss + "/oauth/authorize",
-		"token_endpoint":                                 iss + "/oauth/token",
-		"registration_endpoint":                          iss + "/oauth/register",
+		"issuer":                 iss,
+		"authorization_endpoint": iss + "/oauth/authorize",
+		"token_endpoint":         iss + "/oauth/token",
+		"registration_endpoint":  iss + "/oauth/register",
+		"revocation_endpoint":    iss + "/oauth/revoke",
+		"revocation_endpoint_auth_methods_supported":     []string{"none"},
 		"response_types_supported":                       []string{"code"},
 		"grant_types_supported":                          []string{"authorization_code", "refresh_token"},
 		"code_challenge_methods_supported":               []string{"S256"},
@@ -589,6 +592,32 @@ func (s *Server) token(c *gin.Context) {
 	default:
 		tokenErr(c, "unsupported_grant_type", "authorization_code or refresh_token")
 	}
+}
+
+// revoke — отзыв токена (RFC 7009): ИИ-приложение сообщает, что его отключили у себя.
+// Любой токен подключения — доступа или обновления — закрывает всё подключение: в «Подключениях» оно пропадает.
+// Ответ всегда 200, даже на неизвестный токен (RFC 7009, 2.2): по ответу не понять, был ли такой токен.
+func (s *Server) revoke(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxBody)
+	if err := c.Request.ParseForm(); err != nil {
+		tokenErr(c, "invalid_request", "form expected")
+		return
+	}
+	f := c.Request.PostForm
+	if repeated(f) || f.Get("token") == "" {
+		tokenErr(c, "invalid_request", "token expected")
+		return
+	}
+	var t models.OAuthToken
+	if s.DB.Where("token_hash = ?", hash(f.Get("token"))).First(&t).Error == nil {
+		var g models.OAuthGrant
+		// Чужому приложению чужое подключение не закрыть: client_id, если прислан, должен совпасть.
+		if s.DB.First(&g, t.GrantID).Error == nil && (f.Get("client_id") == "" || f.Get("client_id") == g.ClientID) {
+			s.revokeGrant(g.ID)
+		}
+	}
+	c.Header("Cache-Control", "no-store")
+	c.Status(http.StatusOK)
 }
 
 // activeGrant — подключение не отозвано, и у человека в доме всё ещё есть manage_recipes.
