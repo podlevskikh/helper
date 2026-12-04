@@ -142,6 +142,7 @@ POST /admin/api/tasks/:id/swap/undo
 POST /admin/api/tasks/:id/zones
 POST /admin/api/zones
 POST /auth/apple/callback
+POST /auth/attribution
 POST /auth/code
 POST /auth/code/verify
 POST /auth/email

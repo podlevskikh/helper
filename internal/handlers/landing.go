@@ -111,6 +111,9 @@ func landingPage(root string) gin.HandlerFunc {
 				rememberSiteLang(c, l) // открыли страницу на языке — это выбор, / дальше ведёт сюда же
 			}
 			if body, err := os.ReadFile(file); err == nil {
+				if lang, page, ok := landingPageKind(clean); ok {
+					countLandingView(c, lang, page)
+				}
 				c.Data(http.StatusOK, "text/html; charset=utf-8", body)
 				return
 			}
@@ -150,8 +153,25 @@ func siteHome(root string) gin.HandlerFunc {
 			c.Redirect(http.StatusFound, (&url.URL{Path: "/" + lang + "/", RawQuery: withoutLang(c.Request.URL.RawQuery)}).String())
 			return
 		}
+		countLandingView(c, "en", "home")
 		c.File(filepath.Join(root, "index.html"))
 	}
+}
+
+// landingPageKind — что за страница сайта для подсчёта заходов: главная на языке или гайд. ok=false — не считаем.
+func landingPageKind(clean string) (lang, page string, ok bool) {
+	parts := strings.Split(strings.Trim(clean, "/"), "/")
+	lang = "en"
+	if isSiteLang(parts[0]) {
+		lang, parts = parts[0], parts[1:]
+	}
+	switch {
+	case len(parts) == 0:
+		return lang, "home", true
+	case parts[0] == "guides":
+		return lang, "guide", true
+	}
+	return "", "", false
 }
 
 // rememberSiteLang — выбранный язык сайта на год: настройка, не слежка (без неё / вернул бы на язык браузера).

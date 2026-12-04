@@ -44,8 +44,17 @@ type User struct {
 	// EmailVerifiedAt — когда человек доказал, что почта его (ссылка из письма, код, Apple, Google).
 	// Пусто — почту при регистрации никто не проверял: по ней одной аккаунт не связываем.
 	EmailVerifiedAt *time.Time `json:"-"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	// Метка рекламы, по которой человек пришёл и зарегистрировался (первое касание, utm_*): пишется один раз
+	// в первые сутки аккаунта (POST /auth/attribution), живёт, пока жив аккаунт (политика: «Сайт и реклама»).
+	FirstTouchSource   string `gorm:"type:varchar(64);not null;default:''" json:"-"`
+	FirstTouchMedium   string `gorm:"type:varchar(64);not null;default:''" json:"-"`
+	FirstTouchCampaign string `gorm:"type:varchar(64);not null;default:''" json:"-"`
+	FirstTouchContent  string `gorm:"type:varchar(64);not null;default:''" json:"-"`
+	// IsInternal — свой аккаунт (владелица, семья, демо-дом для App Review, тестовые): из метрик исключаем.
+	// Ставится вручную SQL-запросом (scripts/metrics/README.md).
+	IsInternal bool      `gorm:"not null;default:false" json:"-"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 // Organization — арендатор. Корень изоляции данных (organization_id во всех доменных моделях).
