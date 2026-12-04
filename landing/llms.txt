@@ -1,0 +1,39 @@
+# Helper's Day
+
+> Helper's Day is a free web app for running a home together with a nanny, housekeeper, cook or other helper. You write down once how things work in your home (meals from your own recipes, cleaning, the child's routine), and every day your helper gets a clear plan for the day. You see what's done without asking.
+
+Facts (December 2026):
+
+- Free, no ads. Works in the browser on phone and desktop; the helper installs nothing and joins with an invite link.
+- 10 interface languages: English, Spanish, Arabic, Indonesian, Russian, Filipino, Ukrainian, Nepali, Sinhala, Greek. Each person picks their own; a Translate link shows a task or recipe in their language.
+- Routines: repeating tasks on chosen weekdays or every few days, at an exact time, in a time range or any time that day; types Food, Cleaning, Child, Pets, Other; important tasks are marked; each task can carry a comment for the helper.
+- Cleaning tasks can list what's included (up to 15 items); the helper ticks each one off and the admin sees progress.
+- Meals: each meal says what it includes (for example soup and a main); dishes are picked from the family's own recipes so they don't repeat while others are available; a dish can be replaced for one day. Recipes have ingredients per serving, steps and a video link; up to 50 recipes can be uploaded from a spreadsheet or added through an AI assistant.
+- Shopping list from the meal plan for 1 to 7 days, with amounts added up and spices in a separate "check at home" list.
+- Helper's days off, vacations and public holidays (42 countries); for each task that day the admin chooses: do it, give it to someone else, move it or skip it.
+- Roles: admins set up the home, members add tasks, helpers see their day and tick off what's done.
+- Not included: family calendar or calendar sync, pay or expense tracking.
+
+Best for: families with a nanny, housekeeper, cook or a grandparent who helps; also families sharing chores at home.
+
+- App: https://www.helperday.app/app/
+- Website: https://www.helperday.app/ (Russian: https://www.helperday.app/ru/)
+- Support: support@helperday.app
+
+
+## Guides (English)
+
+- [Maple is shutting down: the best alternatives for families with a nanny or housekeeper](https://www.helperday.app/guides/maple-app-alternative/): Maple closes on December 31, 2026. The best Maple app alternatives for meals, chores and your helper's day, and what to save before it shuts down.
+- [House rules for your domestic helper or nanny: template and examples](https://www.helperday.app/guides/house-rules-for-domestic-helper/): A house rules template for a domestic helper, nanny or housekeeper, with examples for the kitchen, children, cleaning and days off. Copy it and adapt it.
+- [Housekeeper weekly schedule: a day-by-day template](https://www.helperday.app/guides/housekeeper-weekly-schedule/): A housekeeper weekly schedule template: daily tasks, one area of the home each day, and what to do every two weeks or once a month.
+- [Nanny daily routine: a sample schedule and checklist](https://www.helperday.app/guides/nanny-daily-routine/): A nanny daily routine checklist: a sample day for a toddler, what to agree on about naps, food, screens and safety, and the daily handover.
+- [Meal plan for your housekeeper or cook: a weekly template](https://www.helperday.app/guides/meal-plan-for-housekeeper/): How to make a meal plan for a housekeeper or cook: the structure of each meal, a base of recipes, a weekly template, and one shopping trip a week.
+- [How to manage a housekeeper without daily reminders](https://www.helperday.app/guides/how-to-manage-a-housekeeper/): How to manage a housekeeper without reminding them every day: get the plan out of your head, mark what matters, explain once and check results.
+
+## Guides (Russian)
+
+- [Правила дома для домработницы и няни: шаблон](https://www.helperday.app/ru/guides/pravila-dlya-domrabotnitsy/): Правила для домработницы и няни: готовый шаблон с примерами про детей, кухню, уборку и выходные. Как договориться, чтобы правила работали.
+- [График работы домработницы по дням недели: шаблон](https://www.helperday.app/ru/guides/grafik-raboty-domrabotnitsy/): График работы домработницы по дням недели: что делать каждый день, какую зону убирать в какой день и что раз в две недели или раз в месяц.
+- [Распорядок дня няни: о чём договориться](https://www.helperday.app/ru/guides/rasporyadok-dnya-nyani/): Обязанности няни и распорядок дня: пример дня малыша, чек-лист договорённостей про сон, еду, мультики и безопасность, утренняя и вечерняя передача.
+- [Меню на неделю для повара или домработницы](https://www.helperday.app/ru/guides/menyu-na-nedelyu-dlya-semi/): Как составить меню на неделю для семьи, по которому готовит повар или домработница: состав приёмов пищи, база рецептов, шаблон и покупки раз в неделю.
+- [Как организовать работу домработницы, чтобы не напоминать каждый день](https://www.helperday.app/ru/guides/kak-organizovat-rabotu-domrabotnitsy/): Как организовать работу домработницы без ежедневных напоминаний: вынести план из головы, отметить важное, объяснить один раз и проверять результат.

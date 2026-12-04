@@ -62,7 +62,8 @@ func RegisterLanding(router *gin.Engine, dir string) bool {
 	}
 
 	// yandex_….html — подтверждение прав в Яндекс Вебмастере (DNS-запись не подходит: www — CNAME). Не удалять.
-	for _, f := range []string{"robots.txt", "sitemap.xml", "yandex_845a191336ad7b04.html"} {
+	// llms.txt — справка о приложении и гайдах для ИИ-ассистентов (собирает scripts/landing/guides.py).
+	for _, f := range []string{"robots.txt", "sitemap.xml", "llms.txt", "yandex_845a191336ad7b04.html"} {
 		router.GET("/"+f, page(f))
 		router.HEAD("/"+f, page(f))
 	}

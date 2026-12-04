@@ -129,7 +129,7 @@ for path, lang in zip(SITE_PATHS, SITE_LANGS):
     check(f"PUB-02 лендинг {path}", s == 200 and (h.get("Content-Type") or "").startswith("text/html")
           and f'<html lang="{lang}"' in html and f'href="/app/?lang={lang}"' in html and "/app/site-icon.png?v=2" in html
           and all(f'href="/app/{p}/{lang}"' in html for p in ("privacy", "terms", "support")), f"({s})")
-for path in ["/robots.txt", "/sitemap.xml"]:
+for path in ["/robots.txt", "/sitemap.xml", "/llms.txt"]:
     s, _, _ = call("GET", path)
     expect(f"PUB-02 {path}", s, 200)
 s, _, h = call("GET", "/favicon.ico")
@@ -178,7 +178,22 @@ for path, want in [("/app/", "noindex"), ("/app/login", "noindex"), ("/app/priva
     # документ без языка может вести на свою языковую версию (302) — запрета на индексацию нет и там
     check(f"PUB-12 индексация {path}", s in ((200,) if want else (200, 302)) and h.get("X-Robots-Tag") == want, f"({s} {h.get('X-Robots-Tag')})")
 # PUB-13: HEAD у страниц и файлов для поиска; 404 — браузеру страницей, приложению текстом
-for path in SITE_PATHS + ["/robots.txt", "/sitemap.xml"]:
+# PUB-20: метки рекламы (utm_*) из адреса переносятся скриптом в ссылки на приложение — скрипт на месте
+for path in SITE_PATHS:
+    s, html, _ = page(path)
+    check(f"PUB-20 {path} — utm_* в ссылки на приложение", s == 200 and "'utm_source','utm_medium','utm_campaign'" in html
+          and 'a[href^="/app/?"]' in html, f"({s})")
+# SITE-GUIDES: гайды из sitemap открываются, у каждого canonical на себя, hreflang и разметка Article/FAQPage
+_, smap, _ = page("/sitemap.xml")
+guide_paths = [u.replace("https://www.helperday.app", "") for u in re.findall(r"<loc>(https://www\.helperday\.app/(?:ru/)?guides/[^<]*)</loc>", smap)]
+check("SITE-GUIDES гайды в sitemap", "/guides/" in guide_paths and "/ru/guides/" in guide_paths, f"({len(guide_paths)})")
+for path in guide_paths:
+    s, html, _ = page(path)
+    article = not path.endswith("/guides/")
+    check(f"SITE-GUIDES {path}", s == 200 and f'<link rel="canonical" href="https://www.helperday.app{path}">' in html
+          and 'hreflang="x-default"' in html and '"BreadcrumbList"' in html
+          and (not article or '"Article"' in html and '"FAQPage"' in html), f"({s})")
+for path in SITE_PATHS + ["/robots.txt", "/sitemap.xml", "/llms.txt"]:
     s, _, _ = call("HEAD", path)
     expect(f"PUB-13 HEAD {path}", s, 200)
 for accept, want in [("text/html", "text/html"), ("application/json", "text/plain")]:
