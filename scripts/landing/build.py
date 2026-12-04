@@ -104,8 +104,18 @@ def hreflang():
     return "\n".join(links)
 
 
-def ldjson(code, description):
+# Блок «Вопросы» на странице: (вопрос, ответ). Разметка FAQPage повторяет его слово в слово — так требует поиск.
+FAQ = [("s82", "s83"), ("s84", "s85"), ("s86", "s87"), ("s88", "s89")]
+
+
+def plain(fragment):
+    """Текст строки без разметки: &nbsp; и другие сущности — символами, теги — прочь."""
+    return html.unescape(re.sub(r"<[^>]+>", "", fragment))
+
+
+def ldjson(code, strings):
     url = SITE + path_of(code)
+    description = strings["s02"]
     data = {"@context": "https://schema.org", "@graph": [
         {"@type": "Organization", "@id": f"{SITE}/#organization", "name": "Helper's Day", "url": f"{SITE}/",
          "logo": f"{SITE}/app/site-icon.png", "email": "support@helperday.app"},
@@ -115,6 +125,9 @@ def ldjson(code, description):
          "description": html.unescape(description), "image": og_image(code),
          "applicationCategory": "LifestyleApplication", "operatingSystem": "Any",
          "browserRequirements": "Requires JavaScript", "inLanguage": code, "publisher": {"@id": f"{SITE}/#organization"}},
+        {"@type": "FAQPage", "@id": f"{url}#faq", "url": url, "inLanguage": code,
+         "mainEntity": [{"@type": "Question", "name": plain(strings[q]),
+                         "acceptedAnswer": {"@type": "Answer", "text": plain(strings[a])}} for q, a in FAQ]},
     ]}
     return json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
 
@@ -143,7 +156,7 @@ def render(code, og_locale, direction, strings):
         "hreflang": hreflang(),
         "og_image": og_image(code),
         "og_locale": og_locale,
-        "ldjson": ldjson(code, strings["s02"]),
+        "ldjson": ldjson(code, strings),
         "switcher": switcher(code, strings["language"]),
         "extra_css": CSS + "\n",
         "script": SCRIPT,

@@ -167,6 +167,12 @@ for path in SITE_PATHS:
     s, html, h = page(path)
     check(f"PUB-12 {path} — разметка для поиска", s == 200 and "application/ld+json" in html
           and 'hreflang="x-default" href="https://www.helperday.app/"' in html and not h.get("X-Robots-Tag"), f"({s})")
+    ld = re.search(r'(?s)<script type="application/ld\+json">(.*?)</script>', html)
+    try:
+        faq = [g for g in json.loads(ld.group(1))["@graph"] if g.get("@type") == "FAQPage"] if ld else []
+    except ValueError:
+        faq = []
+    check(f"PUB-12 {path} — FAQPage", len(faq) == 1 and len(faq[0].get("mainEntity", [])) == 4, f"({len(faq)})")
 for path, want in [("/app/", "noindex"), ("/app/login", "noindex"), ("/app/privacy", None), ("/app/support", None)]:
     s, _, h = page(path)
     # документ без языка может вести на свою языковую версию (302) — запрета на индексацию нет и там

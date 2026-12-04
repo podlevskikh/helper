@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"html"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -141,6 +142,54 @@ func TestSEO(t *testing.T) {
 		m := ld.FindStringSubmatch(body)
 		if m == nil || !json.Valid([]byte(m[1])) {
 			t.Errorf("%s: нет разметки schema.org или это не JSON", path)
+		}
+	}
+
+	// FAQPage на каждом языке: те же 4 вопроса и ответа, что видны на странице (поиск сверяет разметку с текстом).
+	tags := regexp.MustCompile(`(?s)<script.*?</script>|<style.*?</style>|<[^>]+>`)
+	for _, l := range siteLangs {
+		path := sitePath(l)
+		body := get(path).Body.String()
+		var data struct {
+			Graph []struct {
+				Type       string `json:"@type"`
+				InLanguage any    `json:"inLanguage"`
+				MainEntity []struct {
+					Type   string `json:"@type"`
+					Name   string `json:"name"`
+					Answer struct {
+						Text string `json:"text"`
+					} `json:"acceptedAnswer"`
+				} `json:"mainEntity"`
+			} `json:"@graph"`
+		}
+		m := ld.FindStringSubmatch(body)
+		if m == nil || json.Unmarshal([]byte(m[1]), &data) != nil {
+			t.Fatalf("%s: разметка schema.org не читается", path)
+		}
+		visible := html.UnescapeString(tags.ReplaceAllString(body, " "))
+		faqs := 0
+		for _, g := range data.Graph {
+			if g.Type != "FAQPage" {
+				continue
+			}
+			faqs++
+			if g.InLanguage != l || len(g.MainEntity) != 4 {
+				t.Errorf("%s: FAQPage на %v, вопросов %d", path, g.InLanguage, len(g.MainEntity))
+			}
+			for _, q := range g.MainEntity {
+				if q.Type != "Question" || q.Name == "" || q.Answer.Text == "" {
+					t.Errorf("%s: пустой вопрос в FAQPage %+v", path, q)
+				}
+				for _, s := range []string{q.Name, q.Answer.Text} {
+					if !strings.Contains(visible, s) {
+						t.Errorf("%s: в FAQPage текст, которого нет на странице: %q", path, s)
+					}
+				}
+			}
+		}
+		if faqs != 1 {
+			t.Errorf("%s: FAQPage %d раз", path, faqs)
 		}
 	}
 
