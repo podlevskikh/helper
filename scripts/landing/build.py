@@ -174,7 +174,7 @@ def render(code, og_locale, direction, strings):
         "ldjson": ldjson(code, strings),
         "switcher": switcher(code, strings["language"]),
         "extra_css": CSS + "\n",
-        "script": SCRIPT,
+        "script": SCRIPT + guides.UTM_SCRIPT,
     }
     values["guides_nav"], values["guides_footer"] = guides_links(code)
     for k, v in strings.items():

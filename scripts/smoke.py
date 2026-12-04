@@ -178,6 +178,11 @@ for path, want in [("/app/", "noindex"), ("/app/login", "noindex"), ("/app/priva
     # документ без языка может вести на свою языковую версию (302) — запрета на индексацию нет и там
     check(f"PUB-12 индексация {path}", s in ((200,) if want else (200, 302)) and h.get("X-Robots-Tag") == want, f"({s} {h.get('X-Robots-Tag')})")
 # PUB-13: HEAD у страниц и файлов для поиска; 404 — браузеру страницей, приложению текстом
+# PUB-20: метки рекламы (utm_*) из адреса переносятся скриптом в ссылки на приложение — скрипт на месте
+for path in SITE_PATHS:
+    s, html, _ = page(path)
+    check(f"PUB-20 {path} — utm_* в ссылки на приложение", s == 200 and "'utm_source','utm_medium','utm_campaign'" in html
+          and 'a[href^="/app/?"]' in html, f"({s})")
 # SITE-GUIDES: гайды из sitemap открываются, у каждого canonical на себя, hreflang и разметка Article/FAQPage
 _, smap, _ = page("/sitemap.xml")
 guide_paths = [u.replace("https://www.helperday.app", "") for u in re.findall(r"<loc>(https://www\.helperday\.app/(?:ru/)?guides/[^<]*)</loc>", smap)]

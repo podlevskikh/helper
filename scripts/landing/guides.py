@@ -53,6 +53,16 @@ UI = {
     },
 }
 OG_LOCALE = {"en": "en_US", "ru": "ru_RU"}
+
+# Метки рекламы (utm_*) из адреса страницы — в ссылки на приложение (/app/?lang=…), чтобы не терялись на первом
+# клике. Без cookie и без сторонних скриптов: только переписывает href. Общий для лендинга (build.py) и гайдов.
+UTM_SCRIPT = (
+    "<script>(function(){var q=new URLSearchParams(location.search),p=[];"
+    "['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].forEach(function(k){var v=q.get(k);"
+    "if(v)p.push(k+'='+encodeURIComponent(v))});if(!p.length)return;"
+    "document.querySelectorAll('a[href^=\"/app/?\"]').forEach(function(a){a.setAttribute('href',a.getAttribute('href')+'&'+p.join('&'))})"
+    "})()</script>\n"
+)
 REQUIRED = ("id", "lang", "slug", "title", "seo_title", "description", "keyword", "card", "published", "updated")
 
 
@@ -339,7 +349,7 @@ def page(tpl, lang, values):
         "lang": lang, "og_locale": OG_LOCALE[lang], "home_href": ui["home_href"], "nav": ui["nav"],
         "guides": ui["guides"], "guides_href": index_path(lang), "open_app": ui["open_app"], "app_href": app_href(lang),
         "docs": ui["docs"], "privacy": ui["privacy"], "terms": ui["terms"], "support": ui["support"],
-        "cta_title": ui["cta_title"], "cta_text": ui["cta_text"], "try": ui["try"],
+        "cta_title": ui["cta_title"], "cta_text": ui["cta_text"], "try": ui["try"], "script": UTM_SCRIPT,
     }
     base.update(values)
 

@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -421,5 +422,42 @@ func TestSiteLanguageChoice(t *testing.T) {
 				t.Errorf("/%s/ [%s]: %d %s", l, al, w.Code, w.Header().Get("Location"))
 			}
 		}
+	}
+}
+
+// PUB-20: метки рекламы (utm_*) не теряются на первом клике — на каждой странице сайта скрипт дописывает их
+// к ссылкам в приложение. Ссылки в приложение — только вида /app/?lang=…, иначе дописанное через & сломается.
+func TestLandingKeepsUTM(t *testing.T) {
+	t.Chdir("../..")
+	app := regexp.MustCompile(`href="(/app/\?[^"]*)"`)
+	err := filepath.WalkDir("landing", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.Name() != "index.html" {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		body := string(b)
+		if !strings.Contains(body, `['utm_source','utm_medium','utm_campaign','utm_content','utm_term']`) ||
+			!strings.Contains(body, `a[href^="/app/?"]`) {
+			t.Errorf("%s: нет скрипта, который переносит utm_* в ссылки на приложение", p)
+		}
+		links := app.FindAllStringSubmatch(body, -1)
+		if len(links) == 0 {
+			t.Errorf("%s: нет ссылки в приложение", p)
+		}
+		for _, l := range links {
+			if !regexp.MustCompile(`^/app/\?lang=[a-z]+$`).MatchString(l[1]) {
+				t.Errorf("%s: ссылка в приложение %q", p, l[1])
+			}
+		}
+		if strings.Contains(body, "document.cookie") {
+			t.Errorf("%s: cookie на странице сайта", p)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
