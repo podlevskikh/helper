@@ -151,7 +151,8 @@ RTL = [
 
 
 # Ссылка на гайды (scripts/landing/guides.py) — на языках, где они есть: в шапке и в подвале.
-GUIDES_LINK = {"en": ("/guides/", "Guides"), "ru": ("/ru/guides/", "Гайды")}
+GUIDES_LINK = {"en": ("/guides/", "Guides"), "ru": ("/ru/guides/", "Гайды"), "fil": ("/fil/guides/", "Mga gabay"),
+               "id": ("/id/guides/", "Panduan"), "ne": ("/ne/guides/", "गाइडहरू")}
 
 
 def guides_links(code):

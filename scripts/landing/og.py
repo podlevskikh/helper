@@ -7,8 +7,11 @@
 Нужны Pillow и шрифт Nunito из node_modules фронта (../helper или HELPER_FRONT). Картинки кладутся в репозиторий,
 сборка сайта их только находит (scripts/landing/guides.py, og_image).
 """
+import html
 import os
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -20,7 +23,18 @@ ROOT = Path(__file__).resolve().parents[2]
 FRONT = Path(os.environ.get("HELPER_FRONT", Path.home() / "Documents" / "helper"))
 FONTS = FRONT / "node_modules" / "@expo-google-fonts" / "nunito"
 OUT = ROOT / "landing" / "site" / "guides"
-LABEL = {"en": "GUIDE", "ru": "ГАЙД"}
+LABEL = {"en": "GUIDE", "ru": "ГАЙД", "fil": "GABAY", "id": "PANDUAN", "ne": "गाइड"}
+# Деванагари Pillow без libraqm собирает неправильно (огласовки не на месте), поэтому подпись и заголовок
+# непальской картинки рисует Chromium из Playwright фронта (node_modules/playwright) поверх остального.
+SHAPED = {"ne"}
+SHOT_JS = """
+const { chromium } = require(process.argv[2]);
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 820, height: 470 } });
+  await p.goto('file://' + process.argv[3]); await p.evaluate(() => document.fonts.ready);
+  await p.locator('#box').screenshot({ path: process.argv[4], omitBackground: true }); await b.close();
+})();
+"""
 
 W, H = 1200, 630
 MAROON, CREAM, GOLD, SAND = (101, 19, 42), (250, 236, 210), (213, 178, 114), (234, 211, 166)
@@ -52,7 +66,19 @@ def draw(g, path):
     ImageDraw.Draw(mask).ellipse((0, 0, 519, 519), fill=150)
     im.paste(ill, (W - 420, (H - 520) // 2), mask)
     d = ImageDraw.Draw(im)
+    if g["lang"] in SHAPED:
+        im.paste(*shaped_head(g))
+    else:
+        head(d, g)
 
+    icon = Image.open(ROOT / "webapp" / "site-icon.png").convert("RGBA").resize((56, 56))
+    im.paste(icon, (72, H - 64 - 56), icon)
+    d.text((72 + 56 + 16, H - 64 - 28), "Helper's Day · helperday.app", font=font("bold", 28), fill=SAND, anchor="lm")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    im.save(path, "JPEG", quality=86, optimize=True, progressive=True)
+
+
+def head(d, g):
     lab = font("bold", 24)
     tw = d.textlength(LABEL[g["lang"]], font=lab)
     d.rounded_rectangle((72, 64, 72 + tw + 40, 64 + 46), radius=23, fill=GOLD)
@@ -68,11 +94,25 @@ def draw(g, path):
         d.text((72, y), ln, font=f, fill=CREAM)
         y += int(size * 1.14)
 
-    icon = Image.open(ROOT / "webapp" / "site-icon.png").convert("RGBA").resize((56, 56))
-    im.paste(icon, (72, H - 64 - 56), icon)
-    d.text((72 + 56 + 16, H - 64 - 28), "Helper's Day · helperday.app", font=font("bold", 28), fill=SAND, anchor="lm")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    im.save(path, "JPEG", quality=86, optimize=True, progressive=True)
+
+def shaped_head(g):
+    """Подпись и заголовок, набранные браузером: (картинка с прозрачным фоном, позиция, маска)."""
+    page = f"""<!doctype html><meta charset="utf-8"><style>
+body{{margin:0;background:transparent;font-family:'Kohinoor Devanagari','Noto Sans Devanagari',sans-serif}}
+#box{{width:760px;padding:0}}
+.lab{{display:inline-block;background:rgb{GOLD};color:#3A0E1C;font-weight:700;font-size:24px;line-height:46px;
+padding:0 20px;border-radius:23px}}
+h1{{margin:32px 0 0;color:rgb{CREAM};font-weight:700;font-size:56px;line-height:1.28;width:740px}}
+</style><div id="box"><span class="lab">{html.escape(LABEL[g["lang"]])}</span><h1>{html.escape(g["title"])}</h1></div>"""
+    with tempfile.TemporaryDirectory() as tmp:
+        src, png = Path(tmp) / "head.html", Path(tmp) / "head.png"
+        src.write_text(page, encoding="utf-8")
+        js = Path(tmp) / "shot.js"
+        js.write_text(SHOT_JS, encoding="utf-8")
+        subprocess.run(["node", str(js), str(FRONT / "node_modules" / "playwright"), str(src), str(png)], check=True)
+        shot = Image.open(png).convert("RGBA")
+        shot.load()
+    return shot, (72, 64), shot
 
 
 def main():

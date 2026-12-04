@@ -29,6 +29,11 @@ Best for: families with a nanny, housekeeper, cook or a grandparent who helps; a
 - [Nanny daily routine: a sample schedule and checklist](https://www.helperday.app/guides/nanny-daily-routine/): A nanny daily routine checklist: a sample day for a toddler, what to agree on about naps, food, screens and safety, and the daily handover.
 - [Meal plan for your housekeeper or cook: a weekly template](https://www.helperday.app/guides/meal-plan-for-housekeeper/): How to make a meal plan for a housekeeper or cook: the structure of each meal, a base of recipes, a weekly template, and one shopping trip a week.
 - [How to manage a housekeeper without daily reminders](https://www.helperday.app/guides/how-to-manage-a-housekeeper/): How to manage a housekeeper without reminding them every day: get the plan out of your head, mark what matters, explain once and check results.
+- [Know your day in advance: Helper's Day for nannies and housekeepers](https://www.helperday.app/guides/app-for-nannies-and-housekeepers/): Helper's Day shows a nanny, housekeeper or cook the whole day ahead: tasks with times, recipes, shopping list and days off, in your language. Free.
+
+## Guides (Indonesian)
+
+- [Tahu rencana hari Anda lebih awal: aplikasi untuk asisten rumah tangga](https://www.helperday.app/id/guides/aplikasi-untuk-asisten-rumah-tangga/): Helper's Day menunjukkan rencana hari kepada asisten rumah tangga, pengasuh anak, dan juru masak: tugas dan jamnya, resep, daftar belanja, hari libur. Gratis.
 
 ## Guides (Russian)
 
@@ -37,3 +42,12 @@ Best for: families with a nanny, housekeeper, cook or a grandparent who helps; a
 - [Распорядок дня няни: о чём договориться](https://www.helperday.app/ru/guides/rasporyadok-dnya-nyani/): Обязанности няни и распорядок дня: пример дня малыша, чек-лист договорённостей про сон, еду, мультики и безопасность, утренняя и вечерняя передача.
 - [Меню на неделю для повара или домработницы](https://www.helperday.app/ru/guides/menyu-na-nedelyu-dlya-semi/): Как составить меню на неделю для семьи, по которому готовит повар или домработница: состав приёмов пищи, база рецептов, шаблон и покупки раз в неделю.
 - [Как организовать работу домработницы, чтобы не напоминать каждый день](https://www.helperday.app/ru/guides/kak-organizovat-rabotu-domrabotnitsy/): Как организовать работу домработницы без ежедневных напоминаний: вынести план из головы, отметить важное, объяснить один раз и проверять результат.
+- [Знать свой день заранее: Helper's Day для няни и домработницы](https://www.helperday.app/ru/guides/prilozhenie-dlya-nyani-i-domrabotnitsy/): Helper's Day показывает няне, домработнице или повару весь день заранее: задачи со временем, рецепты, покупки и выходные, на вашем языке. Бесплатно.
+
+## Guides (Filipino)
+
+- [Alamin nang maaga ang buong araw: Helper's Day, app para sa mga helper](https://www.helperday.app/fil/guides/app-para-sa-mga-helper/): Libreng app para sa mga helper: nanny, housekeeper o cook. Makikita nang maaga ang gawain at oras, recipe, bibilhin at day off, sa wika ninyo.
+
+## Guides (Nepali)
+
+- [आफ्नो दिन पहिल्यै थाहा पाउनुहोस्: न्यानी र घरेलु सहयोगीका लागि Helper's Day](https://www.helperday.app/ne/guides/gharelu-sahayogi-ko-lagi-app/): Helper's Day ले न्यानी, घरको काम गर्ने सहयोगी वा कुकलाई पूरै दिन पहिल्यै देखाउँछ: समयसहित काम, रेसिपी, किनमेल सूची र बिदा, आफ्नै भाषामा। निःशुल्क।

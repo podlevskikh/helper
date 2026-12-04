@@ -14,14 +14,15 @@ from pathlib import Path
 
 SRC = Path(__file__).resolve().parent / "guides"
 SITE = "https://www.helperday.app"
-LANGS = ("en", "ru")  # порядок в hreflang и sitemap; x-default — английская
+LANGS = ("en", "id", "ru", "fil", "ne")  # порядок в hreflang и sitemap (как на лендинге); x-default — английская
+LANG_NAME = {"en": "English", "id": "Bahasa Indonesia", "ru": "Русский", "fil": "Filipino", "ne": "नेपाली"}
 
 UI = {
     "en": {
         "home": "Home", "home_href": "/?lang=en", "guides": "Guides", "nav": "Sections",
         "open_app": "Open the app", "try": "Try it free", "do_in_app": "Do this in the app",
         "short": "Short answer", "faq": "Questions", "related": "Read next", "breadcrumbs": "Breadcrumbs",
-        "updated": "Updated", "min": "min read", "other_lang": "Русский", "docs": "Documents",
+        "updated": "Updated", "min": "min read", "docs": "Documents",
         "privacy": "Privacy", "terms": "Terms", "support": "Support",
         "cta_title": "Write it down once. Your helper takes it from there.",
         "cta_text": "Helper's Day turns your routines, recipes and cleaning into a plan for each day. "
@@ -33,12 +34,13 @@ UI = {
         "index_desc": "Templates and checklists for families with a nanny, housekeeper or cook: house rules, "
                       "weekly cleaning schedule, meal plan and the nanny’s daily routine.",
         "months": "January February March April May June July August September October November December".split(),
+        "date": "{m} {d}, {y}", "also": "Also in",
     },
     "ru": {
         "home": "Главная", "home_href": "/ru/", "guides": "Гайды", "nav": "Разделы",
         "open_app": "Открыть приложение", "try": "Попробовать бесплатно", "do_in_app": "Сделать это в приложении",
         "short": "Коротко", "faq": "Частые вопросы", "related": "Читайте также", "breadcrumbs": "Навигация",
-        "updated": "Обновлено", "min": "мин чтения", "other_lang": "English", "docs": "Документы",
+        "updated": "Обновлено", "min": "мин чтения", "docs": "Документы",
         "privacy": "Конфиденциальность", "terms": "Условия", "support": "Поддержка",
         "cta_title": "Запишите один раз, а помощник дальше сам",
         "cta_text": "Helper's Day собирает распорядок, рецепты и уборку в план на каждый день. "
@@ -50,9 +52,66 @@ UI = {
         "index_desc": "Шаблоны и чек-листы для семей с няней, домработницей или поваром: правила дома, "
                       "график уборки по дням, меню на неделю и распорядок дня няни.",
         "months": "января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split(),
+        "date": "{d} {m} {y}", "also": "Есть на языках",
+    },
+    # Языки помощниц (Филиппины, Индонезия, Непал): гайды здесь в первую очередь для них самих.
+    "fil": {
+        "home": "Home", "home_href": "/fil/", "guides": "Mga gabay", "nav": "Mga seksyon",
+        "open_app": "Buksan ang app", "try": "Subukan nang libre", "do_in_app": "Gawin ito sa app",
+        "short": "Sa madaling salita", "faq": "Mga tanong", "related": "Basahin din", "breadcrumbs": "Nabigasyon",
+        "updated": "Na-update", "min": "minutong basa", "docs": "Mga dokumento",
+        "privacy": "Privacy", "terms": "Terms", "support": "Support",
+        "cta_title": "Makikita ng buong team ng bahay ang plano ng bawat araw",
+        "cta_text": "Pinagsasama ng Helper's Day ang mga gawain, recipe at paglilinis sa isang plano para sa bawat araw. "
+                    "Libre ito, at walang kailangang i-install.",
+        "index_title": "Mga gabay para sa mga helper at pamilya | Helper's Day",
+        "index_h1": "Mga gabay para sa mga helper at pamilya",
+        "index_lead": "Mga praktikal na gabay para sa trabaho sa bahay: ang plano ng araw, mga day off, "
+                      "at kung paano magsimula sa Helper's Day.",
+        "index_desc": "Mga praktikal na gabay para sa mga helper at pamilya: malinaw na plano ng araw, mga day off "
+                      "at kung paano magsimula sa Helper's Day.",
+        "months": "Enero Pebrero Marso Abril Mayo Hunyo Hulyo Agosto Setyembre Oktubre Nobyembre Disyembre".split(),
+        "date": "{m} {d}, {y}", "also": "Basahin sa ibang wika",
+    },
+    "id": {
+        "home": "Beranda", "home_href": "/id/", "guides": "Panduan", "nav": "Bagian",
+        "open_app": "Buka aplikasi", "try": "Coba gratis", "do_in_app": "Lakukan ini di aplikasi",
+        "short": "Singkatnya", "faq": "Pertanyaan umum", "related": "Baca juga", "breadcrumbs": "Navigasi",
+        "updated": "Diperbarui", "min": "menit baca", "docs": "Dokumen",
+        "privacy": "Privasi", "terms": "Ketentuan", "support": "Bantuan",
+        "cta_title": "Seluruh tim rumah bisa melihat rencana setiap hari",
+        "cta_text": "Helper's Day menyusun tugas, resep, dan bersih-bersih menjadi rencana untuk setiap hari. "
+                    "Gratis, dan tidak perlu memasang apa pun.",
+        "index_title": "Panduan untuk asisten dan keluarga | Helper's Day",
+        "index_h1": "Panduan untuk asisten rumah tangga dan keluarga",
+        "index_lead": "Panduan praktis untuk bekerja di rumah: rencana hari ini, hari libur, "
+                      "dan cara mulai memakai Helper's Day.",
+        "index_desc": "Panduan praktis untuk asisten rumah tangga dan keluarga: rencana harian yang jelas, hari libur, "
+                      "dan cara mulai memakai Helper's Day.",
+        "months": "Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember".split(),
+        "date": "{d} {m} {y}", "also": "Baca dalam bahasa lain",
+    },
+    "ne": {
+        "home": "मुख्य पेज", "home_href": "/ne/", "guides": "गाइडहरू", "nav": "खण्डहरू",
+        "open_app": "एप खोल्नुहोस्", "try": "निःशुल्क प्रयोग गर्नुहोस्", "do_in_app": "एपमा यो गर्नुहोस्",
+        "short": "छोटकरीमा", "faq": "धेरै सोधिने प्रश्न", "related": "यो पनि पढ्नुहोस्", "breadcrumbs": "नेभिगेसन",
+        "updated": "अपडेट गरिएको", "min": "मिनेट पढ्ने", "docs": "कागजात",
+        "privacy": "गोपनीयता", "terms": "सर्त", "support": "सहायता",
+        "cta_title": "घरको पूरै टोलीले हरेक दिनको योजना देख्छ",
+        "cta_text": "Helper's Day ले काम, रेसिपी र सरसफाइलाई हरेक दिनको योजनामा मिलाउँछ। "
+                    "यो निःशुल्क छ, र केही पनि इन्स्टल गर्नु पर्दैन।",
+        "index_title": "सहयोगी र परिवारका लागि गाइडहरू | Helper's Day",
+        "index_h1": "सहयोगी र परिवारका लागि गाइडहरू",
+        "index_lead": "घरको कामका लागि काम लाग्ने गाइड: दिनको योजना, बिदा, र Helper's Day कसरी सुरु गर्ने।",
+        "index_desc": "सहयोगी र परिवारका लागि काम लाग्ने गाइड: दिनको स्पष्ट योजना, बिदा, र Helper's Day "
+                      "कसरी सुरु गर्ने।",
+        "months": "जनवरी फेब्रुअरी मार्च अप्रिल मे जुन जुलाई अगस्ट सेप्टेम्बर अक्टोबर नोभेम्बर डिसेम्बर".split(),
+        "date": "{m} {d}, {y}", "also": "अन्य भाषामा",
     },
 }
-OG_LOCALE = {"en": "en_US", "ru": "ru_RU"}
+OG_LOCALE = {"en": "en_US", "ru": "ru_RU", "fil": "tl_PH", "id": "id_ID", "ne": "ne_NP"}
+# \w в Python не считает буквами огласовки деванагари (ा ि े ्): без них слова рвутся
+WORD = r"[\w\u0900-\u097F]+"
 
 # Метки рекламы (utm_*) из адреса страницы — в ссылки на приложение (/app/?lang=…), чтобы не терялись на первом
 # клике. Без cookie и без сторонних скриптов: только переписывает href. Общий для лендинга (build.py) и гайдов.
@@ -128,7 +187,7 @@ def plain(fragment):
 
 
 def anchor(text):
-    s = re.sub(r"[^\w\s-]", "", plain(text).lower(), flags=re.U).strip()
+    s = re.sub(r"[^\w\u0900-\u097F\s-]", "", plain(text).lower(), flags=re.U).strip()
     return re.sub(r"[\s_]+", "-", s)[:60].strip("-")
 
 
@@ -302,7 +361,7 @@ def load():
 def fmt_date(d, lang):
     d = datetime.date.fromisoformat(d)
     month = UI[lang]["months"][d.month - 1]
-    return f"{month} {d.day}, {d.year}" if lang == "en" else f"{d.day} {month} {d.year}"
+    return UI[lang]["date"].format(m=month, d=d.day, y=d.year)
 
 
 def og_image(g):
@@ -368,27 +427,43 @@ def page(tpl, lang, values):
     return re.sub(r"\{\{([a-z_0-9]+)\}\}", sub, tpl)
 
 
-def lang_link(lang, other):
-    if not other:
+def other_lang(lang, by_lang):
+    """Язык для ссылки в шапке: с английского — на русский (или первый другой), с остальных — на английский."""
+    others = [l for l in LANGS if l in by_lang and l != lang]
+    if not others:
+        return None
+    prefer = "ru" if lang == "en" else "en"
+    return prefer if prefer in others else others[0]
+
+
+def lang_link(lang, by_lang):
+    o = other_lang(lang, by_lang)
+    if not o:
         return ""
-    o = other["lang"]
-    return (f'<a href="{guide_path(other) if "slug" in other else other["path"]}" hreflang="{o}" lang="{o}" '
-            f'class="tap wide-only" style="color: #FAECD2; text-decoration: none">{UI[lang]["other_lang"]}</a>')
+    return (f'<a href="{by_lang[o]}" hreflang="{o}" lang="{o}" '
+            f'class="tap wide-only" style="color: #FAECD2; text-decoration: none">{LANG_NAME[o]}</a>')
+
+
+def also_in(lang, by_lang):
+    """Строка «Есть на языках: …» — когда версий больше двух (статью пересылают подруге на её языке)."""
+    others = [l for l in LANGS if l in by_lang and l != lang]
+    if len(others) < 2:
+        return ""
+    links = " · ".join(f'<a href="{by_lang[l]}" hreflang="{l}" lang="{l}">{LANG_NAME[l]}</a>' for l in others)
+    return f' · {UI[lang]["also"]}: {links}'
 
 
 def card(g):
-    words = len(re.findall(r"\w+", plain(g["html"])))
+    words = len(re.findall(WORD, plain(g["html"])))
     mins = max(1, round(words / 200))
     return (f'<a class="card" href="{guide_path(g)}"><span class="h">{html.escape(g["title"])}</span>'
             f'<span class="t">{html.escape(g["card"])}</span><span class="m">{mins} {UI[g["lang"]]["min"]}</span></a>')
 
 
-def render_guide(tpl, g, pair, guides):
+def render_guide(tpl, g, versions, guides):
     lang, ui = g["lang"], UI[g["lang"]]
     url = SITE + guide_path(g)
-    by_lang = {g["lang"]: guide_path(g)}
-    if pair:
-        by_lang[pair["lang"]] = guide_path(pair)
+    by_lang = {x["lang"]: guide_path(x) for x in versions}
     items = [(ui["home"], ui["home_href"]), (ui["guides"], index_path(lang)), (g["title"], guide_path(g))]
     same = [x for x in guides if x["lang"] == lang and x["id"] != g["id"]]
     rel = [x for r in g["related"] for x in same if x["id"] == r] or same
@@ -414,8 +489,12 @@ def render_guide(tpl, g, pair, guides):
         "title": html.escape(g["seo_title"]), "description": html.escape(g["description"]), "url": url,
         "hreflang": alternates(by_lang), "og_type": "article", "og_title": html.escape(g["title"]),
         "og_image": image, "ldjson": ld(data), "crumbs": crumbs_html(lang, items), "h1": html.escape(g["title"]),
-        "meta": f'{ui["updated"]} <time datetime="{g["updated"]}">{fmt_date(g["updated"], lang)}</time>',
-        "lang_link": lang_link(lang, pair), "body": g["html"], "related": related,
+        "meta": f'{ui["updated"]} <time datetime="{g["updated"]}">{fmt_date(g["updated"], lang)}</time>'
+                + also_in(lang, by_lang),
+        "lang_link": lang_link(lang, by_lang), "body": g["html"], "related": related,
+        # своя финальная плашка у статьи (например, для помощниц, а не для семьи)
+        "cta_title": html.escape(g.get("cta_title") or ui["cta_title"], quote=False),
+        "cta_text": html.escape(g.get("cta_text") or ui["cta_text"], quote=False),
     })
 
 
@@ -429,14 +508,13 @@ def render_index(tpl, lang, guides, langs_present):
              "description": ui["index_desc"], "publisher": {"@id": f"{SITE}/#organization"},
              "hasPart": [{"@type": "Article", "@id": f"{SITE}{guide_path(g)}#article", "headline": g["title"],
                           "url": SITE + guide_path(g)} for g in mine]}]
-    other = next((l for l in langs_present if l != lang), None)
     return page(tpl, lang, {
         "title": ui["index_title"], "description": ui["index_desc"], "url": url,
         "hreflang": alternates({l: index_path(l) for l in langs_present}), "og_type": "website",
         "og_title": ui["index_h1"], "og_image": f"{SITE}/site/og.jpg" if lang == "ru" else f"{SITE}/site/og-en.jpg",
         "ldjson": ld(data), "crumbs": crumbs_html(lang, items), "h1": ui["index_h1"],
         "meta": html.escape(ui["index_lead"]),
-        "lang_link": lang_link(lang, {"lang": other, "path": index_path(other)} if other else None),
+        "lang_link": lang_link(lang, {l: index_path(l) for l in langs_present}),
         "body": '<div class="cards list">' + "".join(card(g) for g in mine) + "</div>", "related": "",
     })
 
@@ -455,11 +533,9 @@ def build(root):
         files[root / "landing" / index_path(lang).strip("/") / "index.html"] = render_index(tpl, lang, guides, langs_present)
         urls.append(sitemap_url(index_path(lang), {l: index_path(l) for l in langs_present}))
     for g in guides:
-        pair = next((x for x in guides if x["id"] == g["id"] and x["lang"] != g["lang"]), None)
-        files[root / "landing" / guide_path(g).strip("/") / "index.html"] = render_guide(tpl, g, pair, guides)
-        by_lang = {g["lang"]: guide_path(g)}
-        if pair:
-            by_lang[pair["lang"]] = guide_path(pair)
+        versions = [x for x in guides if x["id"] == g["id"]]
+        files[root / "landing" / guide_path(g).strip("/") / "index.html"] = render_guide(tpl, g, versions, guides)
+        by_lang = {x["lang"]: guide_path(x) for x in versions}
         urls.append(sitemap_url(guide_path(g), by_lang, g["updated"]))
     files[root / "landing" / "llms.txt"] = llms_txt(guides)
     # статьи, которых больше нет в guides/: их папки надо убрать
@@ -507,8 +583,11 @@ Best for: families with a nanny, housekeeper, cook or a grandparent who helps; a
 def llms_txt(guides):
     """llms.txt — краткая справка о приложении и гайдах для ИИ-ассистентов (llmstxt.org)."""
     out = [LLMS_HEAD]
-    for lang, head in (("en", "Guides (English)"), ("ru", "Guides (Russian)")):
-        out.append(f"\n## {head}\n")
+    names = {"en": "English", "id": "Indonesian", "ru": "Russian", "fil": "Filipino", "ne": "Nepali"}
+    for lang in LANGS:
+        if not any(g["lang"] == lang for g in guides):
+            continue
+        out.append(f"\n## Guides ({names[lang]})\n")
         for g in guides:
             if g["lang"] == lang:
                 out.append(f"- [{g['title']}]({SITE}{guide_path(g)}): {g['description']}")
