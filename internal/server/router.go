@@ -234,6 +234,9 @@ func NewRouter(d Deps) *gin.Engine {
 	router.GET("/me/day-history", authMw, staffCalHandler.MyHistory)
 
 	// События онбординга для метрик, без личных данных (internal/handlers/events.go).
+	// Метка рекламы (utm_*) в только что созданный аккаунт (internal/handlers/attribution.go).
+	router.POST("/auth/attribution", authMw, middleware.RateLimit(middleware.RateLimitOptions{Max: 10, Per: 15 * time.Minute, ByUser: true}),
+		handlers.PostAttribution(db))
 	router.POST("/events", authMw, middleware.RateLimit(middleware.RateLimitOptions{Max: 30, Per: 15 * time.Minute, ByUser: true}),
 		middleware.RateLimit(middleware.RateLimitOptions{Max: 3000, Per: time.Hour, Global: true}), handlers.PostEvents(db))
 
@@ -526,6 +529,7 @@ func NewRouter(d Deps) *gin.Engine {
 	// Главная: лендинг (landing/), без него — редирект в приложение
 	router.GET("/.well-known/apple-app-site-association", handlers.AppleAppSiteAssociation)
 	router.GET("/.well-known/change-password", changePassword)
+	handlers.LandingViewRecorder = db // заходы на лендинг — событие landing_viewed
 	if !handlers.RegisterLanding(router, "./landing") {
 		router.GET("/", func(c *gin.Context) {
 			if hasWebApp {

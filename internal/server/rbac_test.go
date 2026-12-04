@@ -68,7 +68,7 @@ var routePolicy = map[string]policy{
 	// дом
 	"POST /orgs": authOnly(), "PATCH /orgs/:orgId": org(settings),
 	"POST /orgs/:orgId/invites": org(team), "GET /orgs/:orgId/members": org(schedule),
-	"POST /orgs/:orgId/plan": org(recipes), "POST /events": authOnly(), // онбординг: manage_routines + manage_recipes; события без личных данных
+	"POST /orgs/:orgId/plan": org(recipes), "POST /events": authOnly(), "POST /auth/attribution": authOnly(), // онбординг: manage_routines + manage_recipes; события без личных данных
 	"PATCH /orgs/:orgId/members/:userId": org(team), "DELETE /orgs/:orgId/members/:userId": org(team),
 	"POST /orgs/:orgId/leave": org(all), "POST /orgs/:orgId/transfer-ownership": org(ownerOnly),
 	"GET /orgs/:orgId/invites": org(team), "GET /orgs/:orgId/invites/history": org(team), "DELETE /orgs/:orgId/invites/:id": org(team), "PATCH /orgs/:orgId/invites/:id": org(team),

@@ -46,7 +46,7 @@ var eventValues = map[string]map[string]bool{
 	"day_saved.method":      set("apple", "google", "email", "code", "password", "retry"),
 	"invite_sent.role":      set("admin", "manager", "helper"),
 	"push_offer.answer":     set("yes", "no", "never"),
-	"heard_from.answer":     set("friends", "app_store", "web", "ai", "other"),
+	"heard_from.answer":     set("friends", "instagram_facebook", "app_store", "web", "ai", "other", "skipped"), // skipped — закрыли крестиком (до 04.12.2026 это было other)
 	"week7.answer":          set("much", "little", "not_yet"),
 }
 
