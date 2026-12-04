@@ -47,6 +47,8 @@ func TestLandingPages(t *testing.T) {
 				t.Errorf("%s: нет ссылки %s", path, link)
 			} else if w := get(link); w.Code != http.StatusOK {
 				t.Errorf("%s: %s отвечает %d", path, link, w.Code)
+			} else if home := map[bool]string{true: "/?lang=en", false: path}[l == "en"]; !strings.Contains(w.Body.String(), `<a class="home" href="`+home+`">`) {
+				t.Errorf("%s: «Helper's Day» в документе ведёт не на %s", link, home) // LEGAL-03: туда и обратно — один язык
 			}
 		}
 		if rtl := strings.Contains(body, ` dir="rtl"`); rtl != (l == "ar") {

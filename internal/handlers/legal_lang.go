@@ -12,7 +12,8 @@ import (
 
 // Политика, условия и поддержка — отдельная страница на каждый язык: /app/privacy/es (webapp/privacy/es.html).
 // Адрес без языка (/app/privacy) стоит в App Store, Google и старых сборках: он ведёт на язык из ?lang=
-// (его передаёт приложение), иначе на язык браузера, иначе на английский.
+// (его передаёт приложение — язык приложения), иначе на язык, выбранный на сайте (кука site_lang, как у главной),
+// иначе на язык браузера, иначе на английский.
 
 var legalDocs = map[string]bool{"privacy": true, "terms": true, "support": true, "mcp": true}
 
@@ -25,7 +26,11 @@ func legalRedirect(root string, c *gin.Context) string {
 	if !legalDocs[doc] {
 		return ""
 	}
-	for _, l := range append(legalLangs(c.Query("lang")), legalLangs(c.GetHeader("Accept-Language"))...) {
+	langs := legalLangs(c.Query("lang"))
+	if v, err := c.Cookie(siteLangCookie); err == nil && isSiteLang(v) {
+		langs = append(langs, v)
+	}
+	for _, l := range append(langs, legalLangs(c.GetHeader("Accept-Language"))...) {
 		if isRegularFile(filepath.Join(root, doc, l+".html")) {
 			return WebAppPrefix + "/" + doc + "/" + l
 		}
@@ -73,6 +78,6 @@ func legalLangs(header string) []string {
 
 func sendToLanguage(c *gin.Context, url string) {
 	c.Header("Cache-Control", "no-cache")
-	c.Header("Vary", "Accept-Language")
+	c.Header("Vary", "Accept-Language, Cookie")
 	c.Redirect(http.StatusFound, url)
 }

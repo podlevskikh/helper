@@ -218,7 +218,9 @@ for doc in ["privacy", "terms", "support"]:
     for l in LEGAL_LANGS:
         s, html, _ = page(f"/app/{doc}/{l}")
         want = [f'<html lang="{l}" dir="{"rtl" if l == "ar" else "ltr"}">', "Helper's Day", 'href="mailto:support@helperday.app"',
-                f'rel="canonical" href="https://www.helperday.app/app/{doc}/{l}"', f'href="../terms/{l}"', f'href="../{doc}/ar"']
+                f'rel="canonical" href="https://www.helperday.app/app/{doc}/{l}"', f'href="../terms/{l}"', f'href="../{doc}/ar"',
+                # LEGAL-03: «Helper's Day» ведёт на главную того же языка (английская — явным выбором)
+                '<a class="home" href="' + ("/?lang=en" if l == "en" else f"/{l}/") + '">']
         if s != 200 or any(w not in html for w in want) or html.count('rel="alternate"') != 11 or "{{" in html or "Helper Day" in html \
                 or re.search(r'mailto:[^"]*\.(?=")', html):
             bad.append(l)
@@ -226,9 +228,14 @@ for doc in ["privacy", "terms", "support"]:
                 or re.findall(r'<li><a id="([a-z]+)"', html) != LEGAL_LANGS:
             bad.append(f"{l}: порядок языков")
     check(f"LEGAL-04 /app/{doc} на {len(LEGAL_LANGS)} языках", not bad, f"({bad})")
-    for q, accept, want in [("", "el-GR,el;q=0.9", "el"), ("?lang=ar", "ru", "ar"), ("", "de", "en"), ("", None, "en")]:
-        s, _, h = call("GET", f"/app/{doc}{q}", headers={"Accept-Language": accept} if accept else None)
-        check(f"LEGAL-03 /app/{doc}{q} [{accept}] → {want}", s == 302 and (h.get("Location") or "").endswith(f"/app/{doc}/{want}"), f"({s} {h.get('Location')})")
+    # язык приложения (?lang=) → выбранный на сайте (кука site_lang, как у главной) → браузера → английский
+    for q, accept, cookie, want in [("", "el-GR,el;q=0.9", None, "el"), ("?lang=ar", "ru", None, "ar"), ("", "de", None, "en"),
+                                    ("", None, None, "en"), ("", "ru", "es", "es"), ("", "ru", "en", "en"), ("?lang=ar", "ru", "es", "ar")]:
+        hdr = {"Accept-Language": accept} if accept else {}
+        if cookie:
+            hdr["Cookie"] = f"site_lang={cookie}"
+        s, _, h = call("GET", f"/app/{doc}{q}", headers=hdr)
+        check(f"LEGAL-03 /app/{doc}{q} [{accept}{', на сайте ' + cookie if cookie else ''}] → {want}", s == 302 and (h.get("Location") or "").endswith(f"/app/{doc}/{want}"), f"({s} {h.get('Location')})")
 # PUB-09: шрифты веба загружаются заранее (preload в /app/) и кешируются навсегда, как и JS со CSS.
 s, html, _ = page("/app/")
 fonts = sorted(set(re.findall(r'<link rel="preload" href="(/app/fonts/[^"]+\.woff2)"', html)))

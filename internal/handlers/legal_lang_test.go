@@ -4,12 +4,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
 )
 
-// LEGAL-03: адрес документа без языка ведёт на язык приложения (?lang=), браузера, иначе на английский;
+// LEGAL-03: адрес документа без языка ведёт на язык приложения (?lang=), выбранный на сайте (кука site_lang),
+// браузера, иначе на английский;
 // сборка без страниц по языкам открывается по-старому.
 func TestLegalLanguage(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -35,6 +37,12 @@ func TestLegalLanguage(t *testing.T) {
 		if accept != "" {
 			req.Header.Set("Accept-Language", accept)
 		}
+		if lang, ok := strings.CutPrefix(path, "cookie:"); ok { // "cookie:<язык>:<адрес>"
+			lang, p, _ := strings.Cut(lang, ":")
+			req = httptest.NewRequest("GET", p, nil)
+			req.Header.Set("Accept-Language", accept)
+			req.Header.Set("Cookie", "site_lang="+lang)
+		}
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, req)
 		return w.Code, w.Header().Get("Location"), w.Body.String()
@@ -52,6 +60,11 @@ func TestLegalLanguage(t *testing.T) {
 		{"/app/privacy?lang=zz", "ru", "/app/privacy/ru"},      // незнакомый — как без него
 		{"/app/privacy?lang=../../x", "ru", "/app/privacy/ru"}, // не путь
 		{"/app/privacy?lang=%2e%2e", "", "/app/privacy/en"},
+		{"cookie:es:/app/privacy", "ru", "/app/privacy/es"},         // выбор на сайте важнее языка браузера
+		{"cookie:en:/app/privacy", "ru", "/app/privacy/en"},         // в том числе английский
+		{"cookie:es:/app/privacy?lang=ar", "ru", "/app/privacy/ar"}, // язык приложения важнее всего
+		{"cookie:../x:/app/privacy", "ru", "/app/privacy/ru"},       // кука не наша — как без неё
+		{"cookie:uk:/app/privacy", "ru", "/app/privacy/ru"},         // выбран язык, а страницы на нём нет
 	} {
 		code, loc, _ := get(c.path, c.accept)
 		if code != 302 || loc != c.want {
@@ -70,7 +83,7 @@ func TestLegalLanguage(t *testing.T) {
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, httptest.NewRequest("HEAD", "/app/privacy", nil))
 		return w
-	}(); w.Code != 302 || w.Header().Get("Vary") != "Accept-Language" || w.Header().Get("Cache-Control") != "no-cache" {
+	}(); w.Code != 302 || w.Header().Get("Vary") != "Accept-Language, Cookie" || w.Header().Get("Cache-Control") != "no-cache" {
 		t.Errorf("HEAD: %d %v", w.Code, w.Header())
 	}
 }
