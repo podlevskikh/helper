@@ -74,8 +74,13 @@ type oauthClient struct {
 
 func (e *env) registerClient() oauthClient {
 	e.t.Helper()
+	return e.registerClientVia("https://claude.ai/api/mcp/auth_callback")
+}
+
+func (e *env) registerClientVia(redirect string) oauthClient {
+	e.t.Helper()
 	w := e.do(req{method: "POST", path: "/oauth/register", body: map[string]any{
-		"redirect_uris": []string{"https://claude.ai/api/mcp/auth_callback"}, "client_name": "Claude", "token_endpoint_auth_method": "none"}})
+		"redirect_uris": []string{redirect}, "client_name": "Claude", "token_endpoint_auth_method": "none"}})
 	e.expect("регистрация клиента", w, 201)
 	return oauthClient{id: e.json(w)["client_id"].(string), verifier: strings.Repeat("v", 20) + uniq() + strings.Repeat("x", 30)}
 }
@@ -391,5 +396,71 @@ func TestMCPConnector(t *testing.T) {
 	access4, _ := e.connect(o, o.Org)
 	if txt, _ := e.tool(access4, "find_recipes", map[string]any{"query": "%"}); strings.Contains(txt, "Борщ") {
 		t.Fatalf("«%%» в поиске нашёл всё: %s", txt)
+	}
+}
+
+// MCP-56: ИИ-приложение отключили у себя (Claude → «Отключить») — оно отзывает токен (RFC 7009),
+// подключение закрывается и пропадает из «Подключений»; повторное подключение — одно, а не два.
+func TestMCPRevoke(t *testing.T) {
+	e := newEnv(t, 1400)
+	o := e.owner("mcprevoke")
+	other := e.owner("mcprevokeOther")
+
+	w := e.do(req{method: "GET", path: "/.well-known/oauth-authorization-server"})
+	if !strings.HasSuffix(fmt.Sprint(e.json(w)["revocation_endpoint"]), "/oauth/revoke") {
+		t.Fatalf("revocation_endpoint в метаданных: %v", e.json(w))
+	}
+	connections := func(a acct) int {
+		return len(e.jsonList(e.do(req{method: "GET", path: "/me/connections", token: a.Token})))
+	}
+
+	// Отзыв токена обновления закрывает всё подключение.
+	access, refresh := e.connect(o, o.Org)
+	if code, _ := e.form("/oauth/revoke", url.Values{"token": {refresh}, "token_type_hint": {"refresh_token"}}); code != 200 {
+		t.Fatalf("отзыв: %d", code)
+	}
+	if code, _, _ := e.mcpCall(access, "tools/list", map[string]any{}); code != 401 {
+		t.Fatalf("после отзыва токен доступа работает: %d", code)
+	}
+	if code, m := e.form("/oauth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refresh}, "resource": {mcpURL}}); code == 200 {
+		t.Fatalf("после отзыва токен обновления работает: %v", m)
+	}
+	if n := connections(o); n != 0 {
+		t.Fatalf("после отзыва в «Подключениях» %d", n)
+	}
+
+	// Отзыв токена доступа — тоже; повтор и неизвестный токен — 200 без ошибки.
+	access2, _ := e.connect(o, o.Org)
+	e.form("/oauth/revoke", url.Values{"token": {access2}})
+	if code, _, _ := e.mcpCall(access2, "tools/list", map[string]any{}); code != 401 {
+		t.Fatalf("после отзыва токена доступа он работает: %d", code)
+	}
+	if code, _ := e.form("/oauth/revoke", url.Values{"token": {access2}}); code != 200 {
+		t.Fatalf("повторный отзыв: %d", code)
+	}
+	if code, _ := e.form("/oauth/revoke", url.Values{"token": {"hd_rt_unknown"}}); code != 200 {
+		t.Fatalf("неизвестный токен: %d", code)
+	}
+	if code, _ := e.form("/oauth/revoke", url.Values{}); code != 400 {
+		t.Fatalf("без токена: %d", code)
+	}
+
+	// Чужое приложение (другой client_id) чужое подключение не закрывает.
+	access3, refresh3 := e.connect(other, other.Org)
+	stranger := e.registerClient()
+	e.form("/oauth/revoke", url.Values{"token": {refresh3}, "client_id": {stranger.id}})
+	if _, isErr := e.tool(access3, "list_dish_types", nil); isErr {
+		t.Fatalf("чужой client_id отключил подключение")
+	}
+	if n := connections(other); n != 1 {
+		t.Fatalf("у другого дома подключений %d", n)
+	}
+
+	// Отключили и подключили снова — в «Подключениях» одно.
+	_, refresh4 := e.connect(o, o.Org)
+	e.form("/oauth/revoke", url.Values{"token": {refresh4}})
+	e.connect(o, o.Org)
+	if n := connections(o); n != 1 {
+		t.Fatalf("после переподключения подключений %d", n)
 	}
 }

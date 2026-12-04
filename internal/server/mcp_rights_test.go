@@ -18,8 +18,21 @@ const allRights = "tasks,kitchen,shopping,team"
 // consent — экран согласия: что попросило приложение (scope) и что включил человек (nil — экран прежней версии).
 func (e *env) consent(a acct, org uint, scope string, rights []string) (status int, access string, rightsShown []any) {
 	e.t.Helper()
-	c := e.registerClient()
-	q := url.Values{"response_type": {"code"}, "client_id": {c.id}, "redirect_uri": {"https://claude.ai/api/mcp/auth_callback"},
+	return e.consentVia(claudeRedirect, a, org, scope, rights)
+}
+
+const (
+	claudeRedirect  = "https://claude.ai/api/mcp/auth_callback"
+	chatgptRedirect = "https://chatgpt.com/connector_platform_oauth_redirect"
+	grokRedirect    = "https://grok.com/connectors-oauth-exchange-code/"
+)
+
+// consentVia — то же через другое приложение: одно приложение у человека в доме подключено один раз (MCP-57),
+// второе одновременное подключение с другими правами — это другое приложение.
+func (e *env) consentVia(redirect string, a acct, org uint, scope string, rights []string) (status int, access string, rightsShown []any) {
+	e.t.Helper()
+	c := e.registerClientVia(redirect)
+	q := url.Values{"response_type": {"code"}, "client_id": {c.id}, "redirect_uri": {redirect},
 		"code_challenge": {challenge(c.verifier)}, "code_challenge_method": {"S256"}, "state": {"st-1"}, "resource": {mcpURL}}
 	if scope != "" {
 		q.Set("scope", scope)
@@ -41,7 +54,7 @@ func (e *env) consent(a acct, org uint, scope string, rights []string) (status i
 	}
 	red, _ := url.Parse(e.json(w)["redirect"].(string))
 	code, m := e.form("/oauth/token", url.Values{"grant_type": {"authorization_code"}, "code": {red.Query().Get("code")},
-		"redirect_uri": {"https://claude.ai/api/mcp/auth_callback"}, "client_id": {c.id}, "code_verifier": {c.verifier}, "resource": {mcpURL}})
+		"redirect_uri": {redirect}, "client_id": {c.id}, "code_verifier": {c.verifier}, "resource": {mcpURL}})
 	if code != 200 {
 		e.t.Fatalf("обмен кода: %d %v", code, m)
 	}
@@ -90,7 +103,7 @@ func TestMCPRights(t *testing.T) {
 			t.Fatalf("согласие на %v: %d", r, s)
 		}
 	}
-	_, legacy, _ := e.consent(o, o.Org, "recipes offline_access", nil)
+	_, legacy, _ := e.consentVia(grokRedirect, o, o.Org, "recipes offline_access", nil)
 	if n := e.toolNames(legacy); len(n) != 9 || n["get_home"] {
 		t.Fatalf("прежнее подключение: %v", n)
 	}
@@ -130,7 +143,7 @@ func TestMCPRights(t *testing.T) {
 	}
 
 	// Только покупки: рецептов нет, о доме — есть; спросили рецепт — понятный отказ.
-	_, shop, _ := e.consent(o, o.Org, "", []string{"shopping"})
+	_, shop, _ := e.consentVia(chatgptRedirect, o, o.Org, "", []string{"shopping"})
 	if n := e.toolNames(shop); n["find_recipes"] || !n["get_home"] {
 		t.Fatalf("только покупки: %v", n)
 	}
@@ -147,17 +160,19 @@ func TestMCPRights(t *testing.T) {
 
 	// «Подключения»: включить и выключить, действует сразу, без нового токена.
 	cs := e.connections(o)
+	// Одно приложение — одно подключение (MCP-57): прежнее — Grok, только покупки — ChatGPT, остальное — последний Claude.
 	var id, legacyID float64
-	var recipesOnly []float64 // от новых к старым; самое первое — из проверки выключенных прав, legacy — второе
 	for _, x := range cs {
-		if fmt.Sprint(x["rights"]) == "[shopping]" && id == 0 {
+		switch x["client_name"] {
+		case "ChatGPT":
 			id = x["id"].(float64)
-		}
-		if fmt.Sprint(x["rights"]) == "[recipes]" {
-			recipesOnly = append(recipesOnly, x["id"].(float64))
+		case "Grok":
+			legacyID = x["id"].(float64)
 		}
 	}
-	legacyID = recipesOnly[len(recipesOnly)-2]
+	if id == 0 || legacyID == 0 || len(cs) != 3 {
+		t.Fatalf("подключения: %v", cs)
+	}
 	put := func(a acct, id float64, rights any) int {
 		return e.do(req{method: "PUT", path: fmt.Sprintf("/me/connections/%.0f/rights", id), token: a.Token, body: map[string]any{"rights": rights}}).Code
 	}
@@ -256,7 +271,7 @@ func TestMCPLimits(t *testing.T) {
 	if _, isErr := e.tool(tok, "find_recipes", nil); isErr {
 		t.Fatal("чтение при исчерпанных изменениях")
 	}
-	_, tok2, _ := e.consent(o, o.Org, "", nil)
+	_, tok2, _ := e.consentVia(chatgptRedirect, o, o.Org, "", nil)
 	if txt, _ := e.tool(tok2, "undo_recipe_import", map[string]any{"import_id": 999999}); code(txt) == "rate_limited" {
 		t.Fatal("у другого подключения свой счёт")
 	}

@@ -154,7 +154,7 @@ func TestMCPShopping(t *testing.T) {
 	if c != "" || m["status"] != "needs_confirmation" || token == "" || len(m["will_remove"].([]any)) != 6 || len(e.shopRows(tok)) != 7 {
 		t.Fatalf("первый шаг: %s %v", c, m)
 	}
-	_, tok2, _ := e.consent(s.o, s.o.Org, "", []string{"shopping"})
+	_, tok2, _ := e.consentVia(chatgptRedirect, s.o, s.o.Org, "", []string{"shopping"})
 	for _, x := range []struct {
 		who, token string
 		items      any
@@ -206,7 +206,7 @@ func TestMCPShopping(t *testing.T) {
 		t.Fatalf("блюда с правом на меню: %s", txt)
 	}
 	// Без права — ни одного действия.
-	_, kitchen, _ := e.consent(s.o, s.o.Org, "", []string{"kitchen"})
+	_, kitchen, _ := e.consentVia(grokRedirect, s.o, s.o.Org, "", []string{"kitchen"})
 	for _, name := range []string{"get_shopping_list", "get_menu_products", "add_shopping_items", "edit_shopping_item", "remove_shopping_items", "add_menu_to_shopping"} {
 		if _, c := e.toolJSON(kitchen, name, map[string]any{}); c != "no_access" {
 			t.Fatalf("%s без права: %s", name, c)

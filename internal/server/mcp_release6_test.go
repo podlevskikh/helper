@@ -112,7 +112,7 @@ func TestMCPTwice(t *testing.T) {
 		t.Fatalf("передать: %v", m)
 	}
 	// Без права на меню названия блюда в «Достать» нет, и по нему не найти.
-	_, only, _ := s.consent(s.o, s.o.Org, "", []string{"tasks"})
+	_, only, _ := s.consentVia(chatgptRedirect, s.o, s.o.Org, "", []string{"tasks"})
 	if txt, _ := s.tool(only, "get_day", map[string]any{"date": "2026-11-19"}); strings.Contains(txt, "Говядина") || !strings.Contains(txt, "thaw") {
 		t.Fatalf("без меню: %s", txt)
 	}
@@ -240,7 +240,7 @@ func TestMCPRelease6Review(t *testing.T) {
 	s := newTwice(t, "mcpR6")
 	t.Setenv("MCP_RIGHTS", allRights)
 	_, tok, _ := s.consent(s.o, s.o.Org, "", []string{"kitchen", "tasks"})
-	_, only, _ := s.consent(s.o, s.o.Org, "", []string{"tasks"})
+	_, only, _ := s.consentVia(chatgptRedirect, s.o, s.o.Org, "", []string{"tasks"})
 	x := &mcpHome{env: s.env, o: s.o, h: s.h, tok: tok}
 	y := &mcpHome{env: s.env, o: s.o, h: s.h, tok: only}
 	beef, soup, fish, pie := s.recipe("Говядина", "Говядина — 200 г"), s.recipe("Суп", "Овощи — 50 г"), s.recipe("Рыба", "Рыба — 100 г"), s.recipe("Пирог", "Мука — 100 г")

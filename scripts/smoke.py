@@ -288,6 +288,16 @@ check("MCP-01 метаданные ресурса /mcp", s == 200 and (js or {})
 s, js, _ = call("GET", "/.well-known/oauth-authorization-server")
 check("MCP-01 метаданные OAuth: регистрация, PKCE S256", s == 200 and (js or {}).get("registration_endpoint", "").endswith("/oauth/register")
       and (js or {}).get("code_challenge_methods_supported") == ["S256"], f"({s} {js})")
+check("MCP-56 метаданные OAuth: отзыв токена (RFC 7009)", (js or {}).get("revocation_endpoint", "").endswith("/oauth/revoke"),
+      f"({(js or {}).get('revocation_endpoint')})")
+_rq = urllib.request.Request(BASE + "/oauth/revoke", data=b"token=hd_rt_smoke_unknown", method="POST")
+_rq.add_header("Content-Type", "application/x-www-form-urlencoded")
+try:
+    with opener.open(_rq, timeout=20) as _r:
+        _rs = _r.status
+except urllib.error.HTTPError as _e:
+    _rs = _e.code
+expect("MCP-56 отзыв неизвестного токена → 200", _rs, 200)
 s, _, h = call("POST", "/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, headers={"Accept": "application/json, text/event-stream"})
 check("MCP-01 /mcp без токена → 401 с resource_metadata", s == 401 and "resource_metadata=" in (h.get("WWW-Authenticate") or ""),
       f"({s} {h.get('WWW-Authenticate')})")

@@ -161,6 +161,10 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 			Update("revoked_at", now).Error; err != nil {
 			return err
 		}
+		// ИИ-приложения тоже: их мог подключить тот, кто знал старый пароль (MCP-58).
+		if err := models.RevokeAllOAuthGrants(tx, user.ID); err != nil {
+			return err
+		}
 		// Остальные входы кончились — и уведомления там. Этот продолжается новым входом: отпечатки прежних его
 		// токенов (после выхода без сети их помнит телефон) закончить его не смогут. Его устройство переезжает.
 		next, err := auth.NewSessionID()
