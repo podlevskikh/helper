@@ -102,6 +102,7 @@ GET /static/*filepath
 GET /static2/*filepath
 GET /system/sealing-key
 GET /version
+GET /yandex_845a191336ad7b04.html
 HEAD /
 HEAD /app/*path
 HEAD /en
@@ -111,6 +112,7 @@ HEAD /site/*path
 HEAD /sitemap.xml
 HEAD /static/*filepath
 HEAD /static2/*filepath
+HEAD /yandex_845a191336ad7b04.html
 PATCH /admin/api/routines/:id/active
 PATCH /auth/me
 PATCH /helper/api/shopping-lists/:id/items/:itemId
