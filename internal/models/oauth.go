@@ -92,3 +92,18 @@ func RevokeOAuthGrants(tx *gorm.DB, userID, orgID uint) error {
 	return tx.Model(&OAuthToken{}).Where("revoked_at IS NULL AND grant_id IN (?)", grants.Session(&gorm.Session{}).Select("id")).
 		Update("revoked_at", now).Error
 }
+
+// RevokeAllOAuthGrants — закрыть все подключения ИИ-приложений человека во всех домах
+// (смена или сброс пароля, защита аккаунта): их мог подключить тот, кто знал старый пароль.
+func RevokeAllOAuthGrants(tx *gorm.DB, userID uint) error {
+	var orgs []uint
+	if err := tx.Model(&OAuthGrant{}).Where("user_id = ? AND revoked_at IS NULL", userID).Distinct().Pluck("org_id", &orgs).Error; err != nil {
+		return err
+	}
+	for _, org := range orgs {
+		if err := RevokeOAuthGrants(tx, userID, org); err != nil {
+			return err
+		}
+	}
+	return nil
+}

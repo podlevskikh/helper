@@ -432,14 +432,8 @@ func shutOut(tx *gorm.DB, userID uint) error {
 	if err := tx.Model(&models.PasswordReset{}).Where("user_id = ? AND used_at IS NULL", userID).Update("used_at", now).Error; err != nil {
 		return err
 	}
-	var orgs []uint
-	if err := tx.Model(&models.OAuthGrant{}).Where("user_id = ? AND revoked_at IS NULL", userID).Distinct().Pluck("org_id", &orgs).Error; err != nil {
+	if err := models.RevokeAllOAuthGrants(tx, userID); err != nil {
 		return err
-	}
-	for _, org := range orgs {
-		if err := models.RevokeOAuthGrants(tx, userID, org); err != nil {
-			return err
-		}
 	}
 	if err := dropTickets(tx, "user_id = ?", userID); err != nil {
 		return err

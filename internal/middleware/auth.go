@@ -12,6 +12,9 @@ import (
 const (
 	ContextKeyUserID    = "user_id"
 	ContextKeySessionID = "session_id"
+	// ContextKeyTokenVersion — версия токенов, с которой пришёл вход: решения, которые переживут запрос
+	// (согласие на подключение ИИ-приложения), сверяют её ещё раз под замком пользователя.
+	ContextKeyTokenVersion = "token_version"
 )
 
 // TokenVersionLookup — текущая версия токенов пользователя (ok=false — пользователя нет).
@@ -46,6 +49,7 @@ func Auth() gin.HandlerFunc {
 		}
 		c.Set(ContextKeyUserID, claims.UserID)
 		c.Set(ContextKeySessionID, claims.SessionID)
+		c.Set(ContextKeyTokenVersion, claims.TokenVersion)
 		c.Next()
 	}
 }

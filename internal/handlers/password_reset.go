@@ -136,6 +136,10 @@ func (h *AuthHandler) ResetPassword(c *gin.Context) {
 		if err := tx.Model(&models.RefreshToken{}).Where("user_id = ? AND revoked_at IS NULL", reset.UserID).Update("revoked_at", now).Error; err != nil {
 			return err
 		}
+		// ИИ-приложения тоже: их мог подключить тот, кто знал старый пароль (MCP-58).
+		if err := models.RevokeAllOAuthGrants(tx, reset.UserID); err != nil {
+			return err
+		}
 		if err := dropOtherDevices(tx, reset.UserID, ""); err != nil {
 			return err
 		}

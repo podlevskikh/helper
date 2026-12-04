@@ -155,7 +155,8 @@ func NewRouter(d Deps) *gin.Engine {
 	oauthServer.Register(router, authMw,
 		middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: time.Hour}),        // регистрация клиента: у облачных приложений один адрес на всех
 		middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute}), // начало входа
-		middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute, OnlyFailures: true}))
+		middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute, OnlyFailures: true}),
+		middleware.RateLimit(middleware.RateLimitOptions{Max: 120, Per: 15 * time.Minute})) // отзыв токена: отвечает 200 на всё, считаем все запросы
 	mcpHandler := gin.WrapH(mcpserver.Handler(db, oauthServer, router))
 	router.POST("/mcp", mcpHandler)
 	// Адрес открыли в браузере — страница с инструкцией (web_trust.go), если она есть в веб-сборке.

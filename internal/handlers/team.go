@@ -156,6 +156,19 @@ func (h *TeamHandler) UpdateMember(c *gin.Context) {
 			if res.RowsAffected != 1 {
 				return errTeamChanged
 			}
+			// Без права вести рецепты подключение ИИ-приложения не работает; отзываем в той же транзакции,
+			// чтобы не ожило при новом повышении, даже если отзыв не удался бы отдельно.
+			if _, changed := updates["role"]; changed {
+				var m models.Membership
+				if err := tx.First(&m, t.ID).Error; err != nil {
+					return err
+				}
+				if !middleware.Can(&m, middleware.CapManageRecipes) {
+					if err := models.RevokeOAuthGrants(tx, t.UserID, t.OrganizationID); err != nil {
+						return err
+					}
+				}
+			}
 			if !changes || now.Role == role {
 				return nil
 			}
@@ -182,10 +195,6 @@ func (h *TeamHandler) UpdateMember(c *gin.Context) {
 		taskDayOff(h.db, t.OrganizationID, me.UserID, today, today.AddDate(1, 0, 0))
 	}
 	h.db.First(t, t.ID)
-	if _, changed := updates["role"]; changed && !middleware.Can(t, middleware.CapManageRecipes) {
-		// Без права вести рецепты подключение к Claude не работает; отзываем, чтобы не ожило при новом повышении.
-		_ = models.RevokeOAuthGrants(h.db, t.UserID, t.OrganizationID)
-	}
 	var u models.User
 	h.db.First(&u, t.UserID)
 	c.JSON(http.StatusOK, memberView(*t, u))

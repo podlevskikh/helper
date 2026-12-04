@@ -74,8 +74,13 @@ type oauthClient struct {
 
 func (e *env) registerClient() oauthClient {
 	e.t.Helper()
+	return e.registerClientVia("https://claude.ai/api/mcp/auth_callback")
+}
+
+func (e *env) registerClientVia(redirect string) oauthClient {
+	e.t.Helper()
 	w := e.do(req{method: "POST", path: "/oauth/register", body: map[string]any{
-		"redirect_uris": []string{"https://claude.ai/api/mcp/auth_callback"}, "client_name": "Claude", "token_endpoint_auth_method": "none"}})
+		"redirect_uris": []string{redirect}, "client_name": "Claude", "token_endpoint_auth_method": "none"}})
 	e.expect("регистрация клиента", w, 201)
 	return oauthClient{id: e.json(w)["client_id"].(string), verifier: strings.Repeat("v", 20) + uniq() + strings.Repeat("x", 30)}
 }

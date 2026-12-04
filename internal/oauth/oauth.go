@@ -101,14 +101,14 @@ func isLoopbackHost(hostport string) bool {
 }
 
 // Register вешает маршруты OAuth на роутер. authMw — вход в приложение (для экрана согласия и «Подключений»).
-func (s *Server) Register(router *gin.Engine, authMw gin.HandlerFunc, registerLimit, authorizeLimit, tokenLimit gin.HandlerFunc) {
+func (s *Server) Register(router *gin.Engine, authMw gin.HandlerFunc, registerLimit, authorizeLimit, tokenLimit, revokeLimit gin.HandlerFunc) {
 	router.GET("/.well-known/oauth-protected-resource", s.protectedResource)
 	router.GET("/.well-known/oauth-protected-resource/mcp", s.protectedResource)
 	router.GET("/.well-known/oauth-authorization-server", s.serverMetadata)
 	router.POST("/oauth/register", registerLimit, s.register)
 	router.GET("/oauth/authorize", authorizeLimit, s.authorize)
 	router.POST("/oauth/token", tokenLimit, s.token)
-	router.POST("/oauth/revoke", tokenLimit, s.revoke)
+	router.POST("/oauth/revoke", revokeLimit, s.revoke)
 	router.GET("/oauth/requests/:id", authMw, s.getRequest)
 	router.POST("/oauth/requests/:id/decision", authMw, s.decide)
 	router.POST("/oauth/requests/:id/release", authMw, s.release)
@@ -550,6 +550,17 @@ func (s *Server) decide(c *gin.Context) {
 		if now.Status != models.MembershipActive || !middleware.Can(&now, middleware.CapManageRecipes) {
 			return errors.New("no longer allowed")
 		}
+		// Пароль могли сменить, пока человек думал: ждём и сверяем версию входа. Иначе подключение, одобренное
+		// старым входом в ту же секунду, пережило бы смену пароля (MCP-58). Порядок замков: дом, затем человек.
+		if tv, ok := c.Get(middleware.ContextKeyTokenVersion); ok {
+			var ver int
+			if err := tx.Raw("SELECT token_version FROM users WHERE id = ? FOR SHARE", uid).Scan(&ver).Error; err != nil {
+				return err
+			}
+			if v, _ := tv.(int); v != ver {
+				return errors.New("session ended")
+			}
+		}
 		g := models.OAuthGrant{ClientID: req.ClientID, ClientName: name, UserID: uid, OrgID: in.OrgID, Scope: scope, Resource: req.Resource}
 		if err := tx.Create(&g).Error; err != nil {
 			return err
@@ -608,11 +619,18 @@ func (s *Server) revoke(c *gin.Context) {
 		tokenErr(c, "invalid_request", "token expected")
 		return
 	}
+	// Закрывает только живой токен: истёкший или уже обменянный (старый токен обновления) подключение не трогает —
+	// иначе его закрыл бы любой, у кого остался давний токен. Приложения у нас публичные (без секрета):
+	// доказательство — сам токен; client_id необязателен, но если прислан чужой — отказ (RFC 7009, 2.1).
 	var t models.OAuthToken
-	if s.DB.Where("token_hash = ?", hash(f.Get("token"))).First(&t).Error == nil {
+	now := time.Now()
+	if s.DB.Where("token_hash = ? AND revoked_at IS NULL AND expires_at > ? AND used_at IS NULL", hash(f.Get("token")), now).First(&t).Error == nil {
 		var g models.OAuthGrant
-		// Чужому приложению чужое подключение не закрыть: client_id, если прислан, должен совпасть.
-		if s.DB.First(&g, t.GrantID).Error == nil && (f.Get("client_id") == "" || f.Get("client_id") == g.ClientID) {
+		if s.DB.First(&g, t.GrantID).Error == nil {
+			if cid := f.Get("client_id"); cid != "" && cid != g.ClientID {
+				tokenErr(c, "invalid_client", "token was issued to another client")
+				return
+			}
 			s.revokeGrant(g.ID)
 		}
 	}
@@ -674,9 +692,18 @@ func (s *Server) exchangeCode(c *gin.Context, f url.Values) {
 		return
 	}
 	// Подключили то же самое ещё раз — действует новый выбор: прежнее, возможно более широкое, подключение закрываем.
+	// «То же самое» — то же приложение (имя по адресу возврата, подделать нельзя), а не тот же client_id:
+	// Claude, ChatGPT, Grok регистрируются заново при каждом подключении, а при «Отключить» у себя нам не сообщают —
+	// без этого прежнее подключение жило бы до 60 дней рядом с новым (MCP-57).
+	// Программы на компьютере (localhost) — по client_id: на двух компьютерах это два разных подключения.
 	var old []uint
-	s.DB.Model(&models.OAuthGrant{}).Where("client_id = ? AND user_id = ? AND org_id = ? AND id < ? AND revoked_at IS NULL",
-		g.ClientID, g.UserID, g.OrgID, g.ID).Pluck("id", &old)
+	q := s.DB.Model(&models.OAuthGrant{}).Where("user_id = ? AND org_id = ? AND id < ? AND revoked_at IS NULL", g.UserID, g.OrgID, g.ID)
+	if g.ClientName == LocalClientName {
+		q = q.Where("client_id = ?", g.ClientID)
+	} else {
+		q = q.Where("(client_id = ? OR client_name = ?)", g.ClientID, g.ClientName)
+	}
+	q.Pluck("id", &old)
 	for _, id := range old {
 		s.revokeGrant(id)
 	}
@@ -703,73 +730,131 @@ func (s *Server) announce(r *http.Request, g models.OAuthGrant, more bool) {
 }
 
 func (s *Server) refresh(c *gin.Context, f url.Values) {
-	var t models.OAuthToken
-	if s.DB.Where("token_hash = ? AND kind = ?", hash(f.Get("refresh_token")), models.OAuthRefresh).First(&t).Error != nil {
+	var t0 models.OAuthToken
+	if s.DB.Where("token_hash = ? AND kind = ?", hash(f.Get("refresh_token")), models.OAuthRefresh).First(&t0).Error != nil {
 		tokenErr(c, "invalid_grant", "unknown refresh token")
 		return
 	}
-	now := time.Now()
-	if t.UsedAt != nil {
-		// Повтор сразу после обмена (ответ потерялся) — ещё одна пара, один раз; позже — утечка: отзываем подключение.
-		if now.Sub(*t.UsedAt) <= RefreshGrace && t.RevokedAt == nil {
-			if res := s.DB.Model(&models.OAuthToken{}).Where("id = ? AND revoked_at IS NULL", t.ID).Update("revoked_at", now); res.RowsAffected == 1 {
-				if g, ok := s.activeGrant(t.GrantID); ok {
-					s.issue(c, g)
-					return
-				}
-			}
+	var errCode, errDesc, access, refresh string
+	var granted *models.OAuthGrant
+	err := s.DB.Transaction(func(tx *gorm.DB) error {
+		// Обмены одного подключения идут по очереди: иначе повтор успевал между отметкой «обменян» и выдачей пары
+		// и оставлял две живые цепочки (MCP-59).
+		var g models.OAuthGrant
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&g, t0.GrantID).Error; err != nil {
+			errCode, errDesc = "invalid_grant", "access revoked"
+			return nil
 		}
-		s.revokeGrant(t.GrantID)
-		tokenErr(c, "invalid_grant", "refresh token already used")
-		return
+		var t models.OAuthToken
+		if err := tx.First(&t, t0.ID).Error; err != nil {
+			return err
+		}
+		now := time.Now()
+		fail := func(code, desc string, closeGrant bool) error {
+			errCode, errDesc = code, desc
+			if closeGrant {
+				return revokeGrantTx(tx, g.ID, now)
+			}
+			return nil
+		}
+		give := func() error {
+			if _, ok := s.activeGrant(g.ID); !ok {
+				return fail("invalid_grant", "access revoked", false)
+			}
+			var err error
+			access, refresh, err = issueTx(tx, g.ID, now)
+			granted = &g
+			return err
+		}
+		if t.UsedAt != nil {
+			// Повтор сразу после обмена (ответ потерялся) — ещё одна пара, один раз; позже — утечка: отзываем подключение.
+			// Цепочка остаётся одна: пару первого обмена закрываем — до приложения она, видимо, не дошла.
+			if now.Sub(*t.UsedAt) > RefreshGrace || t.RevokedAt != nil {
+				return fail("invalid_grant", "refresh token already used", true)
+			}
+			if cid := f.Get("client_id"); cid != "" && cid != g.ClientID {
+				return fail("invalid_grant", "client_id mismatch", true)
+			}
+			if !resourceOK(c.Request, f.Get("resource")) {
+				return fail("invalid_target", "unknown resource", false)
+			}
+			if err := tx.Model(&models.OAuthToken{}).Where("grant_id = ? AND (id = ? OR created_at >= ?) AND revoked_at IS NULL", g.ID, t.ID, *t.UsedAt).
+				Update("revoked_at", now).Error; err != nil {
+				return err
+			}
+			return give()
+		}
+		if t.RevokedAt != nil {
+			// Отозван, но не обменян: его пару закрыли при повторе — у кого он, тот не настоящее приложение
+			// (или подключение уже закрыто). Закрываем подключение: укравший не должен остаться единственным.
+			return fail("invalid_grant", "refresh token revoked", true)
+		}
+		if now.After(t.ExpiresAt) {
+			return fail("invalid_grant", "refresh token expired", false)
+		}
+		if err := tx.Model(&models.OAuthToken{}).Where("id = ?", t.ID).Update("used_at", now).Error; err != nil {
+			return err
+		}
+		if cid := f.Get("client_id"); cid != "" && cid != g.ClientID {
+			return fail("invalid_grant", "client_id mismatch", false)
+		}
+		if !resourceOK(c.Request, f.Get("resource")) {
+			return fail("invalid_target", "unknown resource", false)
+		}
+		return give()
+	})
+	switch {
+	case err != nil:
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "server_error"})
+	case errCode != "":
+		tokenErr(c, errCode, errDesc)
+	default:
+		s.respondTokens(c, granted, access, refresh)
 	}
-	if t.RevokedAt != nil || now.After(t.ExpiresAt) {
-		tokenErr(c, "invalid_grant", "refresh token expired")
-		return
-	}
-	if res := s.DB.Model(&models.OAuthToken{}).Where("id = ? AND used_at IS NULL", t.ID).Update("used_at", now); res.RowsAffected == 0 {
-		s.revokeGrant(t.GrantID)
-		tokenErr(c, "invalid_grant", "refresh token already used")
-		return
-	}
-	g, ok := s.activeGrant(t.GrantID)
-	if !ok {
-		tokenErr(c, "invalid_grant", "access revoked")
-		return
-	}
-	if cid := f.Get("client_id"); cid != "" && cid != g.ClientID {
-		tokenErr(c, "invalid_grant", "client_id mismatch")
-		return
-	}
-	if !resourceOK(c.Request, f.Get("resource")) {
-		tokenErr(c, "invalid_target", "unknown resource")
-		return
-	}
-	s.issue(c, g)
 }
 
 func (s *Server) issue(c *gin.Context, g *models.OAuthGrant) {
-	access, refresh := "hd_at_"+randomToken(32), "hd_rt_"+randomToken(32)
-	now := time.Now()
+	var access, refresh string
 	err := s.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(&models.OAuthToken{TokenHash: hash(access), Kind: models.OAuthAccess, GrantID: g.ID, ExpiresAt: now.Add(AccessTTL)}).Error; err != nil {
-			return err
-		}
-		return tx.Create(&models.OAuthToken{TokenHash: hash(refresh), Kind: models.OAuthRefresh, GrantID: g.ID, ExpiresAt: now.Add(RefreshTTL)}).Error
+		var err error
+		access, refresh, err = issueTx(tx, g.ID, time.Now())
+		return err
 	})
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "server_error"})
 		return
 	}
+	s.respondTokens(c, g, access, refresh)
+}
+
+// issueTx — новая пара токенов подключения.
+func issueTx(tx *gorm.DB, grantID uint, now time.Time) (access, refresh string, err error) {
+	access, refresh = "hd_at_"+randomToken(32), "hd_rt_"+randomToken(32)
+	if err = tx.Create(&models.OAuthToken{TokenHash: hash(access), Kind: models.OAuthAccess, GrantID: grantID, ExpiresAt: now.Add(AccessTTL)}).Error; err != nil {
+		return "", "", err
+	}
+	if err = tx.Create(&models.OAuthToken{TokenHash: hash(refresh), Kind: models.OAuthRefresh, GrantID: grantID, ExpiresAt: now.Add(RefreshTTL)}).Error; err != nil {
+		return "", "", err
+	}
+	return access, refresh, nil
+}
+
+func (s *Server) respondTokens(c *gin.Context, g *models.OAuthGrant, access, refresh string) {
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, gin.H{"access_token": access, "token_type": "Bearer", "expires_in": int(AccessTTL.Seconds()),
 		"refresh_token": refresh, "scope": withOffline(s.rightsOf(*g), g.Scope)})
 }
 
 func (s *Server) revokeGrant(id uint) {
-	now := time.Now()
-	s.DB.Model(&models.OAuthGrant{}).Where("id = ? AND revoked_at IS NULL", id).Update("revoked_at", now)
-	s.DB.Model(&models.OAuthToken{}).Where("grant_id = ? AND revoked_at IS NULL", id).Update("revoked_at", now)
+	_ = revokeGrantTx(s.DB, id, time.Now())
+}
+
+// revokeGrantTx — закрыть подключение и все его токены (в транзакции, которая держит замок подключения).
+func revokeGrantTx(tx *gorm.DB, id uint, now time.Time) error {
+	if err := tx.Model(&models.OAuthGrant{}).Where("id = ? AND revoked_at IS NULL", id).Update("revoked_at", now).Error; err != nil {
+		return err
+	}
+	return tx.Model(&models.OAuthToken{}).Where("grant_id = ? AND revoked_at IS NULL", id).Update("revoked_at", now).Error
 }
 
 // Access — кто стоит за токеном доступа на /mcp.
