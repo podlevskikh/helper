@@ -118,6 +118,7 @@ func Initialize(databaseURL string) error {
 		// Онбординг: сохранённые планы (повтор по draft_id) и события без личных данных
 		&models.OnboardingPlan{},
 		&models.AppEvent{},
+		&models.ToolSubscriber{}, // почта с анкеты /tool, только с согласием
 		// Коннектор для Claude (OAuth)
 		&models.OAuthClient{},
 		&models.OAuthRequest{},

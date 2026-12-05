@@ -86,6 +86,13 @@ func RegisterLanding(router *gin.Engine, dir string) bool {
 		}
 		c.File(p)
 	}
+	// Анкета: короткий адрес с листа и QR ведёт на язык человека (handlers/tool.go).
+	if isRegularFile(filepath.Join(root, "tool", "index.html")) {
+		for _, p := range []string{"/tool", "/tool/"} {
+			router.GET(p, toolHome(root))
+			router.HEAD(p, toolHome(root))
+		}
+	}
 	router.GET("/site/*path", serveAsset)
 	router.HEAD("/site/*path", serveAsset)
 	router.NoRoute(landingPage(root))
@@ -170,6 +177,8 @@ func landingPageKind(clean string) (lang, page string, ok bool) {
 		return lang, "home", true
 	case parts[0] == "guides":
 		return lang, "guide", true
+	case parts[0] == "tool":
+		return lang, "tool", true
 	}
 	return "", "", false
 }

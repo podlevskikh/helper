@@ -381,6 +381,10 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 			return tx.Model(&models.EmailCode{}).Where("LOWER(email) = LOWER(?)", u.Email).
 				Updates(map[string]any{"email": codeLimitKey(u.Email), "expires_at": time.Now()}).Error
 		},
+		func() error {
+			// Подписка с анкеты /tool на ту же почту: удалили аккаунт — писем тоже не будет.
+			return tx.Where("email = (SELECT LOWER(email) FROM users WHERE id = ?)", userID).Delete(&models.ToolSubscriber{}).Error
+		},
 		func() error { return tx.Delete(&models.User{}, userID).Error },
 	}
 	for _, step := range steps {

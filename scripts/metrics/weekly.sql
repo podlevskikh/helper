@@ -21,11 +21,25 @@ SELECT to_char(date_trunc('week', e.created_at), 'YYYY-MM-DD') AS week,
        COALESCE(e.props::jsonb ->> 'source', '(нет метки)') AS source,
        e.props::jsonb ->> 'campaign' AS campaign,
        count(*) FILTER (WHERE e.props::jsonb ->> 'page' = 'home') AS home_views,
-       count(*) FILTER (WHERE e.props::jsonb ->> 'page' = 'guide') AS guide_views
+       count(*) FILTER (WHERE e.props::jsonb ->> 'page' = 'guide') AS guide_views,
+       count(*) FILTER (WHERE e.props::jsonb ->> 'page' = 'tool') AS tool_views
 FROM app_events e
 WHERE e.name = 'landing_viewed' AND e.created_at >= date_trunc('week', now()) - interval '7 weeks'
 GROUP BY 1, 2, 3
 ORDER BY 1 DESC, home_views DESC;
+
+\echo '== 2b. Анкета /tool: начали, PDF, печать, ссылка, в приложение (tool_clicked) =='
+SELECT to_char(date_trunc('week', created_at), 'YYYY-MM-DD') AS week,
+       props::jsonb ->> 'lang' AS lang,
+       count(*) FILTER (WHERE props::jsonb ->> 'event' = 'start') AS started,
+       count(*) FILTER (WHERE props::jsonb ->> 'event' = 'pdf') AS pdf,
+       count(*) FILTER (WHERE props::jsonb ->> 'event' = 'print') AS printed,
+       count(*) FILTER (WHERE props::jsonb ->> 'event' = 'send') AS sent,
+       count(*) FILTER (WHERE props::jsonb ->> 'event' IN ('plan', 'app')) AS to_app
+FROM app_events
+WHERE name = 'tool_clicked' AND created_at >= date_trunc('week', now()) - interval '7 weeks'
+GROUP BY 1, 2
+ORDER BY 1 DESC, started DESC;
 
 \echo '== 3. «Откуда вы о нас узнали?» по неделям =='
 SELECT to_char(date_trunc('week', created_at), 'YYYY-MM-DD') AS week,

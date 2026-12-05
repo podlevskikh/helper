@@ -10,6 +10,7 @@
 Английская страница на /, остальные на /<язык>/. Порядок языков — LOCALES фронта (src/i18n/locales.ts).
 Какой язык открыть на / — решает сервер (internal/handlers/landing.go, siteLangs).
 Гайды (/guides/, /ru/guides/) собираются тем же запуском из scripts/landing/guides/*.md — см. guides.py и guides/README.md.
+Анкета «Договорённости и первая неделя» (/tool/, /<язык>/tool/) — тоже, из scripts/landing/tool/*.json — см. tool.py.
 """
 import html
 import json
@@ -18,6 +19,7 @@ import sys
 from pathlib import Path
 
 import guides
+import tool
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = Path(__file__).resolve().parent
@@ -203,7 +205,7 @@ def sitemap(current, guide_urls):
         alts += f'<xhtml:link rel="alternate" hreflang="x-default" href="{SITE}/"/>'
         landing.append(f"  <url><loc>{SITE}{path_of(code)}</loc>{alts}</url>")
     codes = "|".join(c for c, _, _, _ in LANGS)
-    lines = [l for l in current.split("\n") if not re.match(rf"  <url><loc>{re.escape(SITE)}/(({codes})/)?(guides/.*)?</loc>", l)]
+    lines = [l for l in current.split("\n") if not re.match(rf"  <url><loc>{re.escape(SITE)}/(({codes})/)?(guides/.*|tool/)?</loc>", l)]
     i = next(n for n, l in enumerate(lines) if l.startswith("  <url>"))
     end = lines.index("</urlset>")
     return "\n".join(lines[:i] + landing + lines[i:end] + guide_urls + lines[end:])
@@ -213,6 +215,7 @@ def main():
     check = "--check" in sys.argv
     en = json.loads((SRC / "strings" / "en.json").read_text(encoding="utf-8"))
     files = {}
+    site_strings = {}
     for code, _, og_locale, direction in LANGS:
         src = SRC / "strings" / f"{code}.json"
         if not src.exists():
@@ -222,12 +225,17 @@ def main():
         strings = json.loads(src.read_text(encoding="utf-8"))
         if list(strings) != list(en):
             sys.exit(f"{code}.json: ключи не как в en.json")
+        site_strings[code] = strings
         target = ROOT / "landing" / ("index.html" if code == "en" else f"{code}/index.html")
         files[target] = render(code, og_locale, direction, strings)
     guide_files, guide_urls, orphans = guides.build(ROOT)
     files.update(guide_files)
+    tool_langs = [l for l in LANGS if l[0] in site_strings and
+                  ("--partial" not in sys.argv or (SRC / "tool" / f"{l[0]}.json").exists())]
+    tool_files, tool_urls = tool.build(ROOT, tool_langs, site_strings)
+    files.update(tool_files)
     sm = ROOT / "landing" / "sitemap.xml"
-    files[sm] = sitemap(sm.read_text(encoding="utf-8"), guide_urls)
+    files[sm] = sitemap(sm.read_text(encoding="utf-8"), guide_urls + tool_urls)
 
     stale = [p for p, body in files.items() if not p.exists() or p.read_text(encoding="utf-8") != body]
     if check:

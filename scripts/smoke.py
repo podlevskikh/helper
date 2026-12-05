@@ -194,6 +194,21 @@ for path in guide_paths:
     check(f"SITE-GUIDES {path}", s == 200 and f'<link rel="canonical" href="https://www.helperday.app{path}">' in html
           and 'hreflang="x-default"' in html and '"BreadcrumbList"' in html
           and (not article or '"Article"' in html and '"FAQPage"' in html), f"({s})")
+# TOOL-01/02/30: анкета helperday.app/tool на всех языках; /tool ведёт на язык человека с метками;
+# подписка без галочки согласия не принимается (письмо не уходит — на проде безопасно).
+TOOL_PATHS = ["/tool/" if l == "en" else f"/{l}/tool/" for l in SITE_LANGS]
+for path, lang in zip(TOOL_PATHS, SITE_LANGS):
+    s, html, _ = page(path)
+    check(f"TOOL-01 анкета {path}", s == 200 and f'<html lang="{lang}"' in html and "/site/tool/tool.js?v=" in html
+          and f'<link rel="canonical" href="https://www.helperday.app{path}">' in html, f"({s})")
+s, _, h = call("GET", "/tool?utm_source=sheet&utm_medium=qr", headers={"Accept-Language": "ru-RU,ru"})
+check("TOOL-02 /tool → язык человека с метками", s == 302 and h.get("Location") == "/ru/tool/?utm_source=sheet&utm_medium=qr"
+      or (".up.railway.app" in BASE and s == 301), f"({s} {h.get('Location')})")
+s, js, _ = call("POST", "/tool/subscribe", {"email": "smoke@example.com", "lang": "en"})
+check("TOOL-30 подписка без согласия — 400", s == 400 and (js or {}).get("code") == "no_consent", f"({s} {js})")
+if LOCAL:
+    s, _, _ = call("POST", "/tool/event", {"event": "start", "lang": "en"}, headers={"User-Agent": "Mozilla/5.0 smoke"})
+    expect("TOOL-03 счётчик анкеты", s, 204)
 for path in SITE_PATHS + ["/robots.txt", "/sitemap.xml", "/llms.txt"]:
     s, _, _ = call("HEAD", path)
     expect(f"PUB-13 HEAD {path}", s, 200)

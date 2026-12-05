@@ -132,6 +132,7 @@ func main() {
 				case <-ticker.C:
 					handlers.RunAuthJobs(db, socialLogin)
 					handlers.RunRetention(db)
+					handlers.RunToolMail(db)
 					calendar.CloseAll(db)
 					// Копии задач, которые могла поставить версия без блокировки дня (во время выкатки).
 					if _, err := database.DedupeRoutineTasks(db, time.Now().AddDate(0, 0, -2)); err != nil {

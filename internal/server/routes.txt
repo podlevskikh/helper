@@ -102,6 +102,10 @@ GET /sitemap.xml
 GET /static/*filepath
 GET /static2/*filepath
 GET /system/sealing-key
+GET /tool
+GET /tool/
+GET /tool/confirm
+GET /tool/unsubscribe
 GET /version
 GET /yandex_845a191336ad7b04.html
 HEAD /
@@ -114,6 +118,8 @@ HEAD /site/*path
 HEAD /sitemap.xml
 HEAD /static/*filepath
 HEAD /static2/*filepath
+HEAD /tool
+HEAD /tool/
 HEAD /yandex_845a191336ad7b04.html
 PATCH /admin/api/routines/:id/active
 PATCH /auth/me
@@ -203,6 +209,9 @@ POST /orgs/:orgId/notification-prefs/test
 POST /orgs/:orgId/plan
 POST /orgs/:orgId/task-categories
 POST /orgs/:orgId/transfer-ownership
+POST /tool/event
+POST /tool/subscribe
+POST /tool/unsubscribe
 PUT /admin/api/childcare/:id
 PUT /admin/api/dish-types/:id
 PUT /admin/api/mealtimes/:id
