@@ -67,9 +67,9 @@ func TestRenderRuEn(t *testing.T) {
 		{KindLeft, "en", Params{Count: 2, Items: []string{"Walk", "Iron"}}, "2 tasks left today", "“Walk”, “Iron”"},
 		{KindMemberJoined, "en", Params{Name: "Boris", Leads: true}, "Invite accepted", "Boris is on your team now"},
 		{KindMemberJoined, "ru", Params{Name: "Борис", Leads: true}, "Приглашение принято", "Борис уже в команде"},
-		// Первая задача без времени и языки со старым переводом — как раньше.
+		// Первая задача без времени; украинский — как русский (без тире, NOTIF-47).
 		{KindMorning, "en", Params{Name: "Maria", Count: 2, Title: "Iron"}, "Good morning, Maria", "You have 2 tasks today. First: “Iron”"},
-		{KindMorning, "uk", Params{Name: "Марія", Count: 1, Title: "Сніданок", FirstTime: "08:00"}, "Доброго ранку, Марія", "Сьогодні 1 завдання. Перше — «Сніданок» о 08:00"},
+		{KindMorning, "uk", Params{Name: "Марія", Count: 1, Title: "Сніданок", FirstTime: "08:00"}, "Доброго ранку, Марія", "Сьогодні 1 завдання. Перше о 08:00: «Сніданок»"},
 		{KindTaskMoved, "ru", Params{Title: "Обед", Actor: "Анна", Day: "today"}, "Обед: в течение дня", "Анна: новое время"},
 		{KindTaskMoved, "ru", Params{Title: "Обед", Time: "14:00", Actor: "Анна", Day: "today"}, "Обед: теперь в 14:00", "Анна: новое время"},
 	}
@@ -390,6 +390,18 @@ func TestStartAtReady(t *testing.T) {
 		for _, k := range []string{"thaw.title", "thaw.note", "thaw.push_title", "thaw.push_body"} {
 			if catalogs[l][k] == "" || strings.Contains(catalogs[l][k], "—") {
 				t.Errorf("%s %s: %q", l, k, catalogs[l][k])
+			}
+		}
+	}
+}
+
+// NOTIF-47: ни в одном пуше ни на одном языке нет длинного тире (голос бренда, docs/brand/voice.md фронта).
+// Регрессия 05.12.2026: «{task} — завтра в {time}» и другие в 8 языках.
+func TestPushTextsNoLongDash(t *testing.T) {
+	for l, cat := range catalogs {
+		for k, v := range cat {
+			if strings.Contains(v, "—") {
+				t.Errorf("%s %s: длинное тире: %q", l, k, v)
 			}
 		}
 	}
