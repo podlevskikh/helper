@@ -130,12 +130,19 @@ func TestRoutineSplitKeepsTodaySoup(t *testing.T) {
 			if got := x.soupOn(lunchDay, "Обед в выходные"); got != was {
 				t.Fatalf("сегодняшний суп: был «%s», стал «%s»", x.rec[was], x.rec[got])
 			}
+			var rows []models.RecipeChange
+			x.e.db.Where("organization_id = ? AND task_date = ? AND task_title = ?", x.hm.o.Org, lunchDay, "Обед в выходные").
+				Order("id").Find(&rows)
 			var why []string
-			x.e.db.Model(&models.RecipeChange{}).Where("organization_id = ? AND task_date = ? AND task_title = ?",
-				x.hm.o.Org, lunchDay, "Обед в выходные").Order("id").Pluck("reason", &why)
+			for _, r := range rows {
+				why = append(why, r.Reason)
+			}
 			want := "carry_over"
 			if newFirst {
 				want = "auto_pick,handover" // завели раньше — сначала подбор, потом суп перешёл от убранного обеда
+				if len(rows) == 1 && rows[0].NewName == x.rec[was] {
+					want = "auto_pick" // подбор сам выбрал тот же суп — передавать нечего
+				}
 			}
 			if strings.Join(why, ",") != want {
 				t.Errorf("журнал обеда в выходные: %v, ждали %s", why, want)
