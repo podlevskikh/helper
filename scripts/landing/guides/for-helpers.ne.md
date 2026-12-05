@@ -11,6 +11,7 @@ queries: nepali helper app, nepali housemaid app, gharelu sahayogi app, sahayogi
 card: सहयोगीका लागि: समय, रेसिपी र बिदासहित पूरै दिन पहिल्यै हेर्नुहोस्, आफ्नै भाषामा। कसरी सुरु गर्ने र काम गर्ने परिवारलाई कसरी सुझाउने।
 published: 2026-12-04
 updated: 2026-12-04
+related: house-rules, no-reminders, nanny-routine
 cta_title: दिन सुरु हुनुअघि नै आफ्नो दिन हेर्नुहोस्
 cta_text: तपाईं काम गर्ने परिवारले तपाईंलाई लिंक पठाउनुहुन्छ। फोनको ब्राउजरमा लिंक खोल्नुहोस्, आफ्नो भाषा छान्नुहोस्, अनि आजका काम त्यहीँ देखिन्छन्।
 no_price: yes

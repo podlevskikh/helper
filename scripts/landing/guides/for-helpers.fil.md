@@ -11,6 +11,7 @@ queries: app para sa domestic helper, app para sa nanny at housekeeper, schedule
 card: Para sa mga helper: makikita nang maaga ang buong araw, may oras, recipe at mga day off ninyo, sa sarili ninyong wika. Paano magsimula at paano ito imungkahi sa pamilya.
 published: 2026-12-04
 updated: 2026-12-04
+related: house-rules, no-reminders, nanny-routine
 cta_title: Tingnan ang araw ninyo bago pa ito magsimula
 cta_text: Ipapadala sa inyo ng pamilyang pinagtatrabahuhan ninyo ang link. Buksan ito sa browser ng phone, piliin ang wika ninyo, at nandoon na ang mga gawain ninyo ngayon.
 no_price: yes

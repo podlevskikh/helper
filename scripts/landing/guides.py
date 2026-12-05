@@ -94,7 +94,9 @@ def inline(text, lang):
         attrs = ' rel="noopener" target="_blank"' if ext else ""
         return f'<a href="{html.escape(url)}"{attrs}>{label}</a>'
 
-    return re.sub(r"\x00(\d+)\x00", put_link, text)
+    text = re.sub(r"\x00(\d+)\x00", put_link, text)
+    # название не разрывается переносом и не путает порядок слов в арабском (bdi)
+    return text.replace("Helper's Day", '<bdi class="brand">Helper\'s Day</bdi>')
 
 
 def plain(fragment):

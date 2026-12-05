@@ -64,7 +64,7 @@ func TestGuides(t *testing.T) {
 		if parts := strings.SplitN(strings.TrimPrefix(p, "/"), "/", 2); parts[0] != "guides" {
 			lang = parts[0]
 		}
-		for _, want := range []string{`<html lang="` + lang + `">`, `<link rel="canonical" href="` + site + p + `">`,
+		for _, want := range []string{`<html lang="` + lang + `"`, `<link rel="canonical" href="` + site + p + `">`,
 			`href="/app/?lang=` + lang + `"`, `class="crumbs"`, `<meta property="og:image" content="` + site + `/site/`} {
 			if !strings.Contains(body, want) {
 				t.Errorf("%s: нет %s", p, want)
@@ -120,7 +120,9 @@ func TestGuides(t *testing.T) {
 			t.Errorf("%s: разметка schema.org не читается", p)
 			continue
 		}
-		visible := strings.Join(strings.Fields(html.UnescapeString(tags.ReplaceAllString(body, " "))), " ")
+		// строчные теги (название в <bdi>, жирный, ссылки) убираем без пробела, остальные — через пробел
+		inlineTags := regexp.MustCompile(`</?(bdi|strong|em|a)\b[^>]*>`)
+		visible := strings.Join(strings.Fields(html.UnescapeString(tags.ReplaceAllString(inlineTags.ReplaceAllString(body, ""), " "))), " ")
 		types := map[string]int{}
 		for _, g := range data.Graph {
 			types[g.Type]++

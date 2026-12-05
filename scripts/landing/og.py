@@ -107,7 +107,7 @@ body{{margin:0;background:transparent;font-family:Nunito,'Kohinoor Devanagari','
 .lab{{display:inline-block;background:rgb{GOLD};color:#3A0E1C;font-weight:700;font-size:24px;line-height:46px;
 padding:0 20px;border-radius:23px}}
 h1{{margin:32px 0 0;color:rgb{CREAM};font-weight:{900 if g['lang'] == 'el' else 700};font-size:{52 if g['lang'] == 'el' else 50 if g['lang'] == 'si' else 56}px;line-height:1.3;width:740px}}
-</style><div id="box"><span class="lab">{html.escape(LABEL[g["lang"]])}</span><h1>{html.escape(g["title"])}</h1></div>"""
+</style><div id="box"><span class="lab">{html.escape(LABEL[g["lang"]])}</span><h1>{html.escape(g["title"]).replace("Helper&#x27;s Day", "<bdi style=\"white-space:nowrap\">Helper&#x27;s Day</bdi>")}</h1></div>"""
     with tempfile.TemporaryDirectory() as tmp:
         src, png = Path(tmp) / "head.html", Path(tmp) / "head.png"
         src.write_text(page, encoding="utf-8")

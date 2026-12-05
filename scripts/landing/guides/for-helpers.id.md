@@ -11,6 +11,7 @@ queries: aplikasi untuk ART, aplikasi untuk baby sitter, aplikasi daftar tugas h
 card: Untuk asisten rumah tangga: lihat rencana seharian lengkap dengan jam, resep, dan hari libur, dalam bahasa Anda. Cara mulai dan cara menyarankannya ke keluarga.
 published: 2026-12-04
 updated: 2026-12-04
+related: house-rules, no-reminders, nanny-routine
 cta_title: Lihat rencana hari Anda sebelum mulai bekerja
 cta_text: Keluarga tempat Anda bekerja akan mengirimkan tautannya. Buka tautan itu di browser ponsel, pilih bahasa Anda, dan tugas hari ini langsung terlihat.
 no_price: yes
