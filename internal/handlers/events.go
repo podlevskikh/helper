@@ -52,6 +52,7 @@ var eventFields = map[string]map[string]string{
 // serverEvents — события, которые пишет только сервер: клиент их прислать не может (в eventFields их нет).
 var serverEvents = map[string]bool{
 	"landing_viewed":     true, // заход на лендинг (attribution.go)
+	"tool_clicked":       true, // анкета helperday.app/tool: start | pdf | print | send | plan | app, lang (tool.go)
 	"signup_completed":   true, // новый аккаунт: path owner | invite, method password | code | apple | google
 	"extra_home_created": true, // второй и следующие дома
 	"invite_opened":      true, // приглашение открыли (первый раз): role, via
@@ -272,12 +273,6 @@ func optID(id uint) *uint {
 		return nil
 	}
 	return &id
-}
-
-// recordEvent — событие сервера без запроса и без человека (время — до дня).
-func recordEvent(db *gorm.DB, name string, props map[string]any, platform string) {
-	_ = platform
-	trackEvent(db, eventWho{day: true}, name, props)
 }
 
 // PostEvents — POST /events {events: [{name, ...}], platform} (вошедший). 204 — разобрали: неизвестные события

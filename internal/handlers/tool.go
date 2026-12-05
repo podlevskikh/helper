@@ -72,7 +72,8 @@ func ToolEvent(db *gorm.DB) gin.HandlerFunc {
 			if !isSiteLang(req.Lang) {
 				req.Lang = "en"
 			}
-			go recordEvent(db, "tool_clicked", map[string]any{"event": req.Event, "lang": req.Lang}, "web")
+			com := eventCommon(c, nil, 0) // до go: контекст запроса gin переиспользует
+			go trackEvent(db, eventWho{day: true, common: &com}, "tool_clicked", map[string]any{"event": req.Event, "lang": req.Lang})
 		}
 		c.Status(http.StatusNoContent)
 	}
