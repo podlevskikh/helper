@@ -135,6 +135,7 @@ func main() {
 					handlers.RunAuthJobs(db, socialLogin)
 					handlers.RunRetention(db)
 					handlers.RunHomeDaySummaries(db) // ночная сводка дома (метрики, план аналитики §2)
+					handlers.RunToolMail(db)
 					calendar.CloseAll(db)
 					// Копии задач, которые могла поставить версия без блокировки дня (во время выкатки).
 					if _, err := database.DedupeRoutineTasks(db, time.Now().AddDate(0, 0, -2)); err != nil {

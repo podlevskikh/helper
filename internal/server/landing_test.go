@@ -334,6 +334,9 @@ func TestSiteLanguageOrder(t *testing.T) {
 			want = append(want, "/app/"+doc+"/"+l)
 		}
 	}
+	for _, l := range siteLangs { // анкета /tool — TestToolPages
+		want = append(want, toolPath(l))
+	}
 	if strings.Join(locs, " ") != strings.Join(want, " ") {
 		t.Errorf("sitemap: порядок страниц %v", locs)
 	}
@@ -433,6 +436,9 @@ func TestLandingKeepsUTM(t *testing.T) {
 	err := filepath.WalkDir("landing", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.Name() != "index.html" {
 			return err
+		}
+		if filepath.Base(filepath.Dir(p)) == "tool" {
+			return nil // анкета несёт метки в приложение сама (tool.js) — TestToolPages
 		}
 		b, err := os.ReadFile(p)
 		if err != nil {

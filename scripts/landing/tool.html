@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="{{lang}}"{{dir_attr}}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{url}}">
+{{hreflang}}
+<link rel="icon" type="image/png" href="/app/site-icon.png?v=2">
+<link rel="apple-touch-icon" href="/app/site-touch-icon.png?v=2">
+<meta name="theme-color" content="#65132A">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Helper's Day">
+<meta property="og:title" content="{{og_title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{url}}">
+<meta property="og:image" content="{{og_image}}">
+<meta property="og:locale" content="{{og_locale}}">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{{ldjson}}</script>
+<style>
+@font-face{font-family:Nunito;font-style:normal;font-weight:400;font-display:swap;src:url(/site/fonts/nunito-400regular.d254cccf4c09a5d13e57.woff2) format('woff2')}
+@font-face{font-family:Nunito;font-style:normal;font-weight:700;font-display:swap;src:url(/site/fonts/nunito-700bold.60a44d0f40e3ba0f0a4d.woff2) format('woff2')}
+@font-face{font-family:Nunito;font-style:normal;font-weight:800;font-display:swap;src:url(/site/fonts/nunito-800extrabold.5c37979032b404408c86.woff2) format('woff2')}
+@font-face{font-family:Nunito;font-style:normal;font-weight:900;font-display:swap;src:url(/site/fonts/nunito-900black.8e4d3b47af53a851c9df.woff) format('woff')}
+</style>
+<link rel="stylesheet" href="/site/tool/tool.css?v={{css_v}}">
+</head>
+<body>
+<div class="top"><div class="in">
+  <a class="brand" href="{{home}}"><img src="/app/site-icon.png?v=2" alt="" width="36" height="36">Helper's Day</a>
+  <details class="langs"><summary aria-label="{{lang_label}}">{{lang_name}}</summary><ul>{{switcher}}</ul></details>
+</div></div>
+<main>
+  <section id="intro">
+    <div>
+      <p class="badge">{{badge}}</p>
+      <h1>{{h1}}</h1>
+      <p class="lead">{{lead}}</p>
+      <button type="button" class="btn start" data-start>{{start}}</button>
+      <p class="hint">{{privacy}}</p>
+      <noscript><p class="err">{{noscript}}</p></noscript>
+    </div>
+    <div class="side">
+      <div class="mini" aria-hidden="true"><b></b><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <h2>{{what_title}}</h2>
+      <ul><li>{{what_1}}</li><li>{{what_2}}</li><li>{{what_3}}</li></ul>
+      <h2>{{langs_title}}</h2>
+      <p>{{langs_list}}. {{langs_text}}</p>
+      <h2>{{who_title}}</h2>
+      <p>{{who_text}}</p>
+      <button type="button" class="btn ghost" data-start>{{start2}}</button>
+    </div>
+  </section>
+  <div id="tool" hidden aria-live="polite"></div>
+</main>
+<div id="print" aria-hidden="true"></div>
+<script>window.TOOL_UI={{ui_json}};</script>
+<script src="/site/tool/tool-sheet.js?v={{sheet_v}}"></script>
+<script src="/site/tool/tool.js?v={{js_v}}"></script>
+<script>document.addEventListener('click',function(e){var d=document.querySelector('details.langs[open]');if(d&&!d.contains(e.target))d.removeAttribute('open')})</script>
+</body>
+</html>

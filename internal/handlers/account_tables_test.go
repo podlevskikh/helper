@@ -86,6 +86,7 @@ var personTables = map[string]string{
 	"user_identities":       "user_id = @user",
 	"auth_tickets":          "user_id = @user OR email = @email",
 	"email_codes":           "email = @email",
+	"tool_subscribers":      "email = @email", // подписка с анкеты /tool на ту же почту
 	"staff_day_overrides":   "user_id = @user",
 	"staff_days":            "user_id = @user",
 	"staff_day_events":      "user_id = @user",
@@ -520,6 +521,7 @@ func mkPersonal(t *testing.T, db *gorm.DB, p person, home uint) {
 	create(&models.UserIdentity{UserID: p.ID, Provider: "apple", Subject: "sub-" + p.mark, Email: p.Email, ClientID: "app", RefreshTokenEnc: "enc-" + u})
 	create(&models.AuthTicket{TokenHash: "a-" + u, Kind: models.TicketLink, UserID: p.ID, Email: p.Email, Name: p.Name, ExpiresAt: soon})
 	create(&models.EmailCode{RequestHash: "q-" + u, Email: p.Email, Purpose: models.CodeSignin, CodeHash: "x", ExpiresAt: soon})
+	create(&models.ToolSubscriber{Email: strings.ToLower(p.Email), Lang: "en", Token: "t-" + u})
 	d := models.PushDevice{UserID: p.ID, Token: "ExponentPushToken[" + u + "]", DeviceName: "iPhone " + p.mark, LastSeenAt: time.Now()}
 	create(&d)
 	create(&models.PushTicket{TicketID: "d-" + u, DeviceID: d.ID})

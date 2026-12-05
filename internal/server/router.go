@@ -242,6 +242,15 @@ func NewRouter(d Deps) *gin.Engine {
 		middleware.RateLimit(middleware.RateLimitOptions{Max: 3000, Per: time.Hour, Global: true}), handlers.PostEvents(db))
 
 	// Ещё один свой дом («Мои дома»): без дома в заголовке, вошедший становится в нём основным админом.
+	// Анкета helperday.app/tool: счётчик нажатий без людей и подписка на письмо через неделю (двойное согласие).
+	router.POST("/tool/event", middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute}),
+		middleware.RateLimit(middleware.RateLimitOptions{Max: 3000, Per: time.Hour, Global: true}), handlers.ToolEvent(db))
+	router.POST("/tool/subscribe", middleware.RateLimit(middleware.RateLimitOptions{Max: 5, Per: 15 * time.Minute}),
+		middleware.RateLimit(middleware.RateLimitOptions{Max: 300, Per: time.Hour, Global: true}), handlers.ToolSubscribe(db))
+	router.GET("/tool/confirm", middleware.RateLimit(middleware.RateLimitOptions{Max: 30, Per: 15 * time.Minute}), handlers.ToolConfirm(db))
+	router.GET("/tool/unsubscribe", middleware.RateLimit(middleware.RateLimitOptions{Max: 30, Per: 15 * time.Minute}), handlers.ToolUnsubscribe(db))
+	router.POST("/tool/unsubscribe", middleware.RateLimit(middleware.RateLimitOptions{Max: 30, Per: 15 * time.Minute}), handlers.ToolUnsubscribe(db))
+
 	router.POST("/orgs", authMw, middleware.RateLimit(middleware.RateLimitOptions{Max: 20, Per: time.Hour}), authHandler.CreateHome)
 
 	// Org routes (auth + org context required)
