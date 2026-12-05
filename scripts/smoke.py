@@ -767,7 +767,7 @@ try:
         tokO, orgO, {"X-App-Platform": "ios", "X-App-Version": "1.0.0"})
     expect("ANL-01 ANL-02 события этапа 2 с общими свойствами", s, 204)
     s, _, _ = call("POST", "/events", {"events": [
-        {"name": "usage_summary", "days": 1, "recipe_opened": 1, "items_added": 2},
+        {"name": "usage_summary", "days": 1, "recipe_opened": 1, "items_added": 2, "early_check_tapped": 1},
         {"name": "support_opened", "place": "settings"}, {"name": "history_exported", "people": 1}]},
         tokO, orgO, {"X-App-Platform": "ios", "X-App-Version": "1.0.0",
                      "X-App-Device": "build=1&osv=18.2&model=iPhone15%2C2&tz=UTC&screen=393x852&dlang=en-US"})
