@@ -19,6 +19,7 @@ import (
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/recipelog"
 )
 
 // Days — на сколько дней вперёд собираем задачи (как планировщик).
@@ -359,6 +360,7 @@ func fillEmptyDishes(db *gorm.DB, schedule *models.DailySchedule, date time.Time
 		Where("NOT EXISTS (SELECT 1 FROM meal_pins mp WHERE mp.task_id = st.id)").
 		Where("NOT EXISTS (SELECT 1 FROM meal_swaps ms WHERE ms.task_id = st.id)").
 		Where("NOT EXISTS (SELECT 1 FROM batches b WHERE b.cook_task_id = st.id OR b.eat_task_id = st.id)").
+		Where("(? OR "+notEmptied+")", day(date).After(clock.OrgToday(db, schedule.OrganizationID))).
 		Order("task_dishes.task_id, task_dishes.position").Scan(&empty)
 	touched := map[uint]models.Routine{}
 	before := map[uint]string{} // подпись, как её поставили при создании: названия блюд, что уже были
@@ -385,6 +387,9 @@ func fillEmptyDishes(db *gorm.DB, schedule *models.DailySchedule, date time.Time
 			continue
 		}
 		err := db.Transaction(func(tx *gorm.DB) error {
+			if err := recipelog.Tag(tx, recipelog.CauseDayBuild, recipelog.ReasonFillEmpty); err != nil {
+				return err
+			}
 			res := tx.Model(&models.TaskDish{}).Where("id = ? AND recipe_id IS NULL", e.ID).Update("recipe_id", rec.ID)
 			if res.Error != nil || res.RowsAffected == 0 {
 				return res.Error
@@ -457,6 +462,7 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 			task.Checklist = string(raw)
 		}
 		var dishes []models.TaskDish
+		carry := map[int]bool{} // блюда, где встал рецепт, стоявший до пересборки
 		if r.Kind == models.RoutineFood && len(r.Dishes) > 0 {
 			std := StandardServings(r.Dishes)
 			task.Servings = std
@@ -469,7 +475,13 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 				if d.Servings != std {
 					td.Servings = d.Servings
 				}
-				if rec := PickRecipe(tx, r, d, date, used); rec != nil {
+				rec := carried(tx, r, schedule.ID, date, d.DishTypeID, used)
+				if rec != nil {
+					carry[len(dishes)] = true
+				} else {
+					rec = PickRecipe(tx, r, d, date, used)
+				}
+				if rec != nil {
 					rid := rec.ID
 					td.RecipeID = &rid
 					used[rid] = true
@@ -493,6 +505,13 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 				return err
 			}
 			if dishes[i].RecipeID != nil {
+				reason := recipelog.ReasonAutoPick
+				if carry[i] {
+					reason = recipelog.ReasonCarryOver
+				}
+				if err := recipelog.Tag(tx, recipelog.CauseDayBuild, reason); err != nil {
+					return err
+				}
 				if err := tx.Exec("INSERT INTO meal_recipes (schedule_task_id, recipe_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
 					task.ID, *dishes[i].RecipeID).Error; err != nil {
 					return err
@@ -610,20 +629,21 @@ func ClearPinned(db *gorm.DB, orgID, routineID uint) error {
 // кроме тех, что поправили на день (порции, замена блюда, на два раза). Нужно после правки, паузы и удаления.
 func ClearFuture(db *gorm.DB, orgID, routineID uint) error {
 	today := clock.OrgToday(db, orgID)
-	return clearTasks(db, routineID, "ds.date >= ?", today)
+	return clearTasks(db, routineID, recipelog.CauseRoutineEdit, "ds.date >= ?", today)
 }
 
 // ClearAfter — как ClearFuture, но со следующего после date дня.
 func ClearAfter(db *gorm.DB, routineID uint, date time.Time) error {
-	return clearTasks(db, routineID, "ds.date > ?", day(date))
+	return clearTasks(db, routineID, recipelog.CauseDayOff, "ds.date > ?", day(date))
 }
 
 // ClearDay убирает невыполненную задачу регулярной задачи в один день (после решения на день).
 func ClearDay(db *gorm.DB, routineID uint, date time.Time) error {
-	return clearTasks(db, routineID, "ds.date = ?", day(date))
+	return clearTasks(db, routineID, recipelog.CauseDayOff, "ds.date = ?", day(date))
 }
 
-func clearTasks(db *gorm.DB, routineID uint, cond string, arg any) error {
+// Блюда убранных задач журнал помнит (reason rebuild): задача, что встанет на их место, возьмёт те же рецепты (carried).
+func clearTasks(db *gorm.DB, routineID uint, cause, cond string, arg any) error {
 	var ids []uint
 	db.Model(&models.ScheduleTask{}).
 		Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
@@ -638,6 +658,9 @@ func clearTasks(db *gorm.DB, routineID uint, cond string, arg any) error {
 		return nil
 	}
 	return db.Transaction(func(tx *gorm.DB) error {
+		if err := recipelog.Tag(tx, cause, recipelog.ReasonRebuild); err != nil {
+			return err
+		}
 		for _, q := range []string{
 			"DELETE FROM meal_recipes WHERE schedule_task_id IN ?",
 			"DELETE FROM task_dishes WHERE task_id IN ?",
@@ -682,6 +705,9 @@ func stashIDs(db *gorm.DB, ids []uint) (string, error) {
 	}
 	kept := map[string]json.RawMessage{}
 	err := db.Transaction(func(tx *gorm.DB) error {
+		if err := recipelog.Tag(tx, recipelog.CauseDayOff, recipelog.ReasonStash); err != nil {
+			return err
+		}
 		for _, t := range stashTables {
 			var raw string
 			if err := tx.Raw("SELECT COALESCE(json_agg(row_to_json(t))::text, '[]') FROM "+t.table+" t WHERE t."+t.key+" IN ?", ids).
@@ -715,6 +741,9 @@ func Unstash(db *gorm.DB, kept string) error {
 		return err
 	}
 	return db.Transaction(func(tx *gorm.DB) error {
+		if err := recipelog.Tag(tx, recipelog.CauseDayOff, recipelog.ReasonUnstash); err != nil {
+			return err
+		}
 		for _, t := range stashTables {
 			raw, ok := rows[t.table]
 			if !ok {

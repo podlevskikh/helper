@@ -13,8 +13,10 @@ import (
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/recipelog"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -229,4 +231,9 @@ func ref(e *toolError) *mcp.CallToolResult { return errResult(*e) }
 
 func bad(format string) *mcp.CallToolResult {
 	return errResult(toolError{Code: "bad_input", Message: format})
+}
+
+// rdb — база от имени человека w через ИИ-приложение: журнал рецептов подпишет изменения «mcp».
+func (s *srv) rdb(w *who, cause string) *gorm.DB {
+	return recipelog.DB(s.db, recipelog.Actor{Kind: recipelog.ActorMCP, UserID: w.userID, Cause: cause})
 }

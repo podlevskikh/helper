@@ -6,6 +6,7 @@ import (
 
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/recipeimport"
+	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/routines"
 
 	"gorm.io/gorm"
@@ -44,6 +45,9 @@ func ImportCSV(db *gorm.DB, orgID uint, who Actor, data []byte) (*CSVResult, *Er
 	res := &CSVResult{Recipes: []IDName{}, BadRows: []CSVRow{}, Existing: []CSVRow{}}
 	var failed *Error
 	txErr := db.Transaction(func(tx *gorm.DB) error {
+		if err := recipelog.Tag(tx, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeAdd); err != nil {
+			return err
+		}
 		// Два нажатия подряд не задвоят рецепты: вторая загрузка ждёт первую и видит её рецепты.
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").First(&models.Organization{}, orgID).Error; err != nil {
 			return err

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/recipelog"
 
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/driver/postgres"
@@ -115,6 +116,7 @@ func Initialize(databaseURL string) error {
 		&models.TaskDish{},
 		&models.Batch{},        // на два раза: отложенные части блюд
 		&models.RecipeImport{}, // загрузка рецептов списком
+		&models.RecipeChange{}, // журнал блюд в задачах дня (пишет триггер, recipelog.Install)
 		// Онбординг: сохранённые планы (повтор по draft_id) и события без личных данных
 		&models.OnboardingPlan{},
 		&models.AppEvent{},
@@ -132,6 +134,11 @@ func Initialize(databaseURL string) error {
 	)
 
 	if err != nil {
+		return err
+	}
+
+	// Журнал блюд в задачах дня: триггер на meal_recipes.
+	if err := recipelog.Install(DB); err != nil {
 		return err
 	}
 

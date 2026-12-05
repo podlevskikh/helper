@@ -20,6 +20,7 @@ import (
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/notify"
+	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/routines"
 )
 
@@ -216,25 +217,27 @@ func (h *AdminHandler) loadRoutine(c *gin.Context) (*models.Routine, bool) {
 	return &r, true
 }
 
-// refreshRoutine — после правки: будущие невыполненные задачи — заново по новым правилам.
-func (h *AdminHandler) refreshRoutine(orgID, routineID uint) {
+// refreshRoutine — после правки: будущие невыполненные задачи — заново по новым правилам. db несёт, кто правит
+// (журнал рецептов). Рецепты при этом не выбираются заново: пересобранная задача берёт те же (RT-68, routines/keep.go).
+func (h *AdminHandler) refreshRoutine(db *gorm.DB, orgID, routineID uint) {
 	// Еда на два раза, которой по новым правилам в этот день нет, — партия отменяется; остальные держатся.
 	var r models.Routine
-	if h.db.First(&r, routineID).Error == nil {
+	if db.First(&r, routineID).Error == nil {
 		// Правка уже сохранена; не отменилось — эти дни останутся как были (ClearFuture их не трогает).
-		if err := batches.CancelRoutine(h.db, orgID, routineID, func(t models.ScheduleTask, date time.Time) bool {
+		if err := batches.CancelRoutine(db, orgID, routineID, func(t models.ScheduleTask, date time.Time) bool {
 			return !routines.Stands(r, date, t.Time)
 		}); err != nil {
 			log.Printf("batches: routine %d: %v", routineID, err)
 		}
 	}
-	routines.DropStash(h.db, routineID)
+	routines.DropStash(db, routineID)
 	var active int64
-	if h.db.Model(&models.Routine{}).Where("id = ? AND active = ?", routineID, true).Count(&active); active == 0 {
-		_ = routines.Unpin(h.db, orgID, routineID, false) // пауза: поставленные руками дни тоже уходят
+	if db.Model(&models.Routine{}).Where("id = ? AND active = ?", routineID, true).Count(&active); active == 0 {
+		_ = routines.Unpin(db, orgID, routineID, false) // пауза: поставленные руками дни тоже уходят
 	}
-	_ = routines.ClearFuture(h.db, orgID, routineID)
-	routines.EnsureDays(h.db, orgID, routines.Days)
+	_ = routines.ClearFuture(db, orgID, routineID)
+	routines.EnsureDays(db, orgID, routines.Days)
+	routines.Handover(db, orgID)
 }
 
 func saveParts(tx *gorm.DB, id uint, dishes []models.RoutineDish, items []models.RoutineChecklistItem) error {
@@ -302,7 +305,7 @@ func (h *AdminHandler) CreateRoutine(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	routines.EnsureDays(h.db, r.OrganizationID, routines.Days)
+	routines.EnsureDays(h.rdb(c, recipelog.CauseRoutineCreate), r.OrganizationID, routines.Days)
 	c.Params = append(c.Params, gin.Param{Key: "id", Value: strconv.FormatUint(uint64(r.ID), 10)})
 	if out, ok := h.loadRoutine(c); ok {
 		c.JSON(http.StatusCreated, out)
@@ -339,7 +342,7 @@ func (h *AdminHandler) UpdateRoutine(c *gin.Context) {
 		h.db.Model(&models.ScheduleTask{}).Where("routine_id = ? AND completed = ? AND assignee_label <> ''", r.ID, false).
 			Update("assignee_label", "")
 	}
-	h.refreshRoutine(r.OrganizationID, r.ID)
+	h.refreshRoutine(h.rdb(c, recipelog.CauseRoutineEdit), r.OrganizationID, r.ID)
 	if was != r.AssignedToUserID {
 		routines.AssignPinned(h.db, *r, was)
 	}
@@ -365,7 +368,11 @@ func (h *AdminHandler) SetRoutineActive(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	h.refreshRoutine(r.OrganizationID, r.ID)
+	cause := recipelog.CauseRoutineEdit
+	if !*in.Active {
+		cause = recipelog.CauseRoutinePause
+	}
+	h.refreshRoutine(h.rdb(c, cause), r.OrganizationID, r.ID)
 	r.Active = *in.Active
 	c.JSON(http.StatusOK, r)
 }
@@ -380,8 +387,9 @@ func (h *AdminHandler) DeleteRoutine(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	_ = routines.ClearFuture(h.db, r.OrganizationID, r.ID)
-	_ = routines.ClearPinned(h.db, r.OrganizationID, r.ID)
+	db := h.rdb(c, recipelog.CauseRoutineDelete)
+	_ = routines.ClearFuture(db, r.OrganizationID, r.ID)
+	_ = routines.ClearPinned(db, r.OrganizationID, r.ID)
 	err := h.db.Transaction(func(tx *gorm.DB) error {
 		for _, m := range []any{&models.RoutineDish{}, &models.RoutineChecklistItem{}, &models.RoutineSkip{}, &models.RoutineDayDecision{}} {
 			if err := tx.Where("routine_id = ?", r.ID).Delete(m).Error; err != nil {
@@ -394,6 +402,7 @@ func (h *AdminHandler) DeleteRoutine(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	routines.Handover(db, r.OrganizationID) // обед заменили новым: сегодняшнее блюдо — ему
 	c.JSON(http.StatusOK, gin.H{"message": "Routine deleted"})
 }
 
@@ -717,7 +726,8 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 	everyN := r.RepeatKind == models.RepeatEveryN
 	stays := in.Action == models.DecisionMe || in.Action == models.DecisionUser
 	anchorMoved := false
-	err := h.db.Transaction(func(tx *gorm.DB) error {
+	db := h.rdb(c, recipelog.CauseDayOff)
+	err := db.Transaction(func(tx *gorm.DB) error {
 		// «Не делать» — до слепка задачи: вернётся она уже со своим блюдом, а партия «на два раза» отменена.
 		// Не отменилась — нет и решения: иначе в слепке осталось бы чужое блюдо.
 		if in.Action == models.DecisionSkip {
@@ -781,10 +791,10 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 	}
 	if anchorMoved {
 		// Следующие дни собираем заново; сам день решения — нет: там та же задача (или её слепок).
-		_ = routines.ClearAfter(h.db, r.ID, date)
+		_ = routines.ClearAfter(db, r.ID, date)
 	}
 	if stays {
-		if err := routines.Unstash(h.db, dec.Kept); err != nil {
+		if err := routines.Unstash(db, dec.Kept); err != nil {
 			log.Printf("routines: unstash routine %d, %s: %v", r.ID, day10(date), err)
 		}
 		if dec.ID != 0 && dec.Kept != "" {
@@ -796,7 +806,7 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 			continue
 		}
 		if s, err := models.EnsureDailySchedule(h.db, orgID, *d, false); err == nil {
-			routines.MaterializeDay(h.db, orgID, &s, *d)
+			routines.MaterializeDay(db, orgID, &s, *d)
 		}
 	}
 	if stays {
@@ -809,7 +819,7 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 			return
 		}
 	}
-	routines.EnsureDays(h.db, orgID, routines.Days)
+	routines.EnsureDays(db, orgID, routines.Days)
 	c.JSON(http.StatusOK, gin.H{"routine_id": r.ID, "date": day10(date), "action": in.Action,
 		"user_id": dec.UserID, "target_date": dec.TargetDate})
 }

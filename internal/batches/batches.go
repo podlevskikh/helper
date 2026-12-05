@@ -16,6 +16,7 @@ import (
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/menu"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/routines"
 	"podlevskikh/awesomeProject/internal/shopping"
 )
@@ -143,6 +144,7 @@ func MoveLegacyDish(tx *gorm.DB, task *models.ScheduleTask) error {
 	if len(task.Recipes) > 0 || task.Recipe == nil {
 		return nil
 	}
+	defer recipelog.Scope(tx, recipelog.ReasonSilent)() // то же блюдо, другим способом: в журнал не пишем
 	if err := addDish(tx, task.ID, task.Recipe.ID); err != nil {
 		return err
 	}
@@ -485,6 +487,7 @@ func Set(tx *gorm.DB, org, taskID, recipe, eatID uint, actor *uint) error {
 
 // place ставит блюдо из пакета на место s второй еды.
 func place(tx *gorm.DB, eat *models.ScheduleTask, s slot, rec models.Recipe, b *models.Batch) error {
+	defer recipelog.Scope(tx, recipelog.ReasonCookTwice)()
 	switch {
 	case s.recipe == rec.ID: // то же блюдо стояло и само
 		if err := MoveLegacyDish(tx, eat); err != nil {
@@ -552,6 +555,7 @@ func cancel(tx *gorm.DB, b *models.Batch) error {
 
 // restore возвращает во вторую еду то, что там стояло.
 func restore(tx *gorm.DB, eat *models.ScheduleTask, b *models.Batch) error {
+	defer recipelog.Scope(tx, recipelog.ReasonCookCancel)()
 	var row models.TaskDish
 	hasRow := tx.Where("task_id = ? AND batch_id = ?", eat.ID, b.ID).First(&row).Error == nil
 	if b.PrevRecipeID != nil && *b.PrevRecipeID == b.RecipeID {

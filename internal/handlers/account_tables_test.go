@@ -61,6 +61,7 @@ var homeTables = map[string]string{
 	"routine_day_decisions":   "routine_id IN (SELECT id FROM routines WHERE organization_id = @org)",
 	"task_dishes":             "task_id IN (SELECT id FROM schedule_tasks WHERE organization_id = @org)",
 	"recipe_imports":          "organization_id = @org",
+	"recipe_changes":          "organization_id = @org",
 	"onboarding_plans":        "organization_id = @org",
 	"o_auth_codes":            "org_id = @org",
 	"o_auth_grants":           "org_id = @org",
@@ -95,6 +96,7 @@ var personTables = map[string]string{
 	"o_auth_grants":         "user_id = @user",
 	"o_auth_tokens":         "grant_id IN (SELECT id FROM o_auth_grants WHERE user_id = @user)",
 	"recipe_imports":        "user_id = @user",
+	"recipe_changes":        "actor_user_id = @user",
 	"mcp_ops":               "user_id = @user",
 	"routine_day_decisions": "user_id = @user",
 	"shopping_trips":        "user_id = @user",
@@ -528,6 +530,7 @@ func authored(t *testing.T, db *gorm.DB, home uint, p, owner person) {
 		"UPDATE recipes SET updated_by_id = @user, updated_by_name = @name WHERE organization_id = @org",
 		"UPDATE recipe_imports SET user_id = @user, user_name = @name WHERE organization_id = @org",
 		"UPDATE meal_swaps SET created_by_user_id = @user WHERE organization_id = @org",
+		"UPDATE recipe_changes SET actor_user_id = @user WHERE organization_id = @org", // строки пишет триггер на рецепты дома
 		"UPDATE staff_day_overrides SET created_by = @user WHERE organization_id = @org",
 		"UPDATE staff_day_events SET created_by = @user WHERE organization_id = @org",
 		"UPDATE routines SET created_by = @user, assigned_to_user_id = @user WHERE organization_id = @org",

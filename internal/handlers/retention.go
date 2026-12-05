@@ -38,6 +38,8 @@ func RunRetention(db *gorm.DB) {
 		{"apple_revocations", db.Where("created_at < ?", old), &models.AppleRevocation{}},
 		// События онбординга (без людей и домов): для метрик хватает года.
 		{"app_events", db.Where("created_at < ?", time.Now().AddDate(-1, 0, 0)), &models.AppEvent{}},
+		// Журнал рецептов (кто и почему сменил блюдо): год, как события; с домом уходит весь (deleteOrganization).
+		{"recipe_changes", db.Where("created_at < ?", time.Now().AddDate(-1, 0, 0)), &models.RecipeChange{}},
 	} {
 		if err := s.q.Delete(s.m).Error; err != nil {
 			log.Printf("retention: %s: %v", s.what, err)

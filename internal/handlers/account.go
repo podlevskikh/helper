@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/recipelog"
 )
 
 // DeleteMe — DELETE /auth/me {password | reauth, homes?: [{org_id, successor_id | delete}]}: удалить свой аккаунт навсегда
@@ -401,6 +402,7 @@ func forgetAuthor(tx *gorm.DB, userID uint) error {
 		"UPDATE recipes SET updated_by_id = NULL, updated_by_name = '' WHERE updated_by_id = ?",
 		"UPDATE recipe_imports SET user_id = 0, user_name = '' WHERE user_id = ?",
 		"UPDATE meal_swaps SET created_by_user_id = NULL WHERE created_by_user_id = ?",
+		"UPDATE recipe_changes SET actor_user_id = NULL WHERE actor_user_id = ?",
 		"UPDATE batches SET created_by_user_id = NULL WHERE created_by_user_id = ?",
 		"UPDATE batches SET thaw_user_id = NULL WHERE thaw_user_id = ?",
 		"UPDATE staff_day_overrides SET created_by = 0 WHERE created_by = ?",
@@ -475,6 +477,10 @@ func dropOAuth(tx *gorm.DB, where string, args ...any) error {
 // (без этого тест падает). Порядок важен: сначала связи и дочерние
 // таблицы, потом то, на что они ссылаются (задачи → рецепты, зоны, категории).
 func deleteOrganization(tx *gorm.DB, orgID uint) error {
+	// Дом уходит весь — журнал рецептов о его удалении не пишем (и сам журнал удаляется ниже).
+	if err := recipelog.TagAs(tx, recipelog.Actor{Kind: recipelog.ActorSystem}, recipelog.ReasonSilent); err != nil {
+		return err
+	}
 	inOrg := func(model any) *gorm.DB {
 		return tx.Model(model).Select("id").Where("organization_id = ?", orgID)
 	}
@@ -556,6 +562,7 @@ func deleteOrganization(tx *gorm.DB, orgID uint) error {
 		&models.Settings{},
 		&models.InviteEvent{},
 		&models.Invite{},
+		&models.RecipeChange{},
 		&models.Membership{},
 	}
 	for _, m := range scoped {

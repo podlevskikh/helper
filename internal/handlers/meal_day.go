@@ -11,6 +11,7 @@ import (
 	"podlevskikh/awesomeProject/internal/menu"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/shopping"
 )
 
@@ -177,7 +178,7 @@ func (h *AdminHandler) SwapTaskRecipe(c *gin.Context) {
 		return
 	}
 	uid := currentUserID(c)
-	err := h.db.Transaction(func(tx *gorm.DB) error {
+	err := h.tagged(c, recipelog.CauseMenu, recipelog.ReasonSwap, func(tx *gorm.DB) error {
 		if err := batches.Lock(tx, task.OrganizationID); err != nil {
 			return err
 		}
@@ -253,7 +254,7 @@ func (h *AdminHandler) UndoTaskSwap(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Original recipe not found", "code": "original_gone"})
 		return
 	}
-	err := h.db.Transaction(func(tx *gorm.DB) error {
+	err := h.tagged(c, recipelog.CauseMenu, recipelog.ReasonSwapUndo, func(tx *gorm.DB) error {
 		if err := batches.Lock(tx, task.OrganizationID); err != nil {
 			return err
 		}

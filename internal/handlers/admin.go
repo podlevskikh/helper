@@ -15,6 +15,7 @@ import (
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/recipeimport"
+	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/recipestore"
 	"podlevskikh/awesomeProject/internal/routines"
 
@@ -108,7 +109,9 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	}
 
 	// Create the recipe first
-	if err := h.db.Create(&recipe).Error; err != nil {
+	if err := h.tagged(c, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeAdd, func(tx *gorm.DB) error {
+		return tx.Create(&recipe).Error
+	}); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -128,7 +131,7 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	}
 
 	// Новый рецепт сразу встаёт в уже заведённые дни, где у блюда этого типа рецепта нет.
-	routines.FillRecipes(h.db, recipe.OrganizationID)
+	routines.FillRecipes(h.rdb(c, recipelog.CauseRecipeEdit), recipe.OrganizationID)
 
 	// Reload recipe with associations
 	h.db.Preload("MealTimes").First(&recipe, recipe.ID)
@@ -220,7 +223,9 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 		recipe.UpdatedByName = editor.Name
 	}
 
-	if err := h.db.Save(&recipe).Error; err != nil {
+	if err := h.tagged(c, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeEdit, func(tx *gorm.DB) error {
+		return tx.Save(&recipe).Error
+	}); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -242,7 +247,7 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 	}
 
 	// Тип блюда или «готовим сейчас» поменялись — рецепт встаёт в дни, где блюда этого типа без рецепта.
-	routines.FillRecipes(h.db, recipe.OrganizationID)
+	routines.FillRecipes(h.rdb(c, recipelog.CauseRecipeEdit), recipe.OrganizationID)
 
 	// Reload recipe with associations
 	h.db.Preload("MealTimes").First(&recipe, recipe.ID)
@@ -258,7 +263,7 @@ func (h *AdminHandler) DeleteRecipe(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Recipe not found"})
 		return
 	}
-	if err := h.db.Transaction(func(tx *gorm.DB) error { return recipestore.Delete(tx, recipe) }); err != nil {
+	if err := h.tagged(c, recipelog.CauseRecipeDelete, recipelog.ReasonRecipeGone, func(tx *gorm.DB) error { return recipestore.Delete(tx, recipe) }); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -821,7 +826,9 @@ func (h *AdminHandler) replaceRecipes(c *gin.Context, task *models.ScheduleTask,
 			return false
 		}
 	}
-	if err := h.db.Model(task).Association("Recipes").Replace(recipes); err != nil {
+	if err := h.tagged(c, recipelog.CauseMenu, recipelog.ReasonDishesSet, func(tx *gorm.DB) error {
+		return tx.Model(task).Association("Recipes").Replace(recipes)
+	}); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update recipes"})
 		return false
 	}
@@ -887,7 +894,7 @@ func (h *AdminHandler) AddRecipeToTask(c *gin.Context) {
 	}
 
 	// Add recipe to task using Association; список покупок подстраивается сам.
-	if err := h.db.Transaction(func(tx *gorm.DB) error {
+	if err := h.tagged(c, recipelog.CauseMenu, recipelog.ReasonDishAdd, func(tx *gorm.DB) error {
 		if err := batches.Lock(tx, task.OrganizationID); err != nil {
 			return err
 		}
@@ -932,7 +939,7 @@ func (h *AdminHandler) RemoveRecipeFromTask(c *gin.Context) {
 	}
 
 	// Remove recipe from task; список покупок подстраивается сам.
-	if err := h.db.Transaction(func(tx *gorm.DB) error {
+	if err := h.tagged(c, recipelog.CauseMenu, recipelog.ReasonDishRemove, func(tx *gorm.DB) error {
 		if err := batches.Lock(tx, task.OrganizationID); err != nil {
 			return err
 		}
@@ -1120,7 +1127,7 @@ func (h *AdminHandler) DeleteCustomTask(c *gin.Context) {
 		return
 	}
 	// Всё вместе и под блокировкой: параллельное «не делаем» не оставит слепок, из которого удалённая вернулась бы.
-	err := h.db.Transaction(func(tx *gorm.DB) error {
+	err := h.tagged(c, recipelog.CauseTask, recipelog.ReasonTaskGone, func(tx *gorm.DB) error {
 		cur, err := routines.LockOneOff(tx, task.OrganizationID, task.ID)
 		if err != nil {
 			return err

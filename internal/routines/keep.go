@@ -1,0 +1,142 @@
+package routines
+
+import (
+	"log"
+	"strings"
+	"time"
+
+	"gorm.io/gorm"
+
+	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/recipelog"
+)
+
+// Рецепт, который уже показан, сам не меняется (RT-68, 05.12.2026: «в обед был cabbage soup, а потом рецепт
+// поменялся»). Правка повторяющейся задачи убирает её невыполненные дни с сегодняшнего и ставит заново — раньше
+// при этом рецепт выбирался заново, наугад. Теперь:
+//   - carried: задача, вставшая на место убранной (та же повторяющаяся или новая вместо неё), берёт те же рецепты;
+//   - Handover: приём пищи на сегодня убрали, а вместо него уже стоит новый (обед разделили на будни и выходные,
+//     новую задачу завели раньше, чем поправили старую), — сегодняшнее блюдо переходит к нему;
+//   - пустое блюдо сегодняшнего дня, которое опустело не само (рецепт удалили, блюдо убрали), не заполняется
+//     наугад (notEmptiedToday).
+// Всё это видно в журнале (models.RecipeChange): reason carry_over, handover.
+
+// keepWindow — сколько помним блюда убранных задач (пересборка и новая задача — обычно в одну минуту).
+const keepWindow = "24 hours"
+
+// carried — рецепт типа dishType, который стоял в этот день в задаче, убранной пересборкой, и сейчас нигде в дне
+// не стоит. Сначала — своей повторяющейся задачи, потом последней убранной.
+func carried(tx *gorm.DB, r models.Routine, scheduleID uint, date time.Time, dishType uint, used map[uint]bool) *models.Recipe {
+	var ids []uint
+	tx.Raw(`SELECT rc.old_recipe_id FROM recipe_changes rc
+		JOIN recipes r ON r.id = rc.old_recipe_id
+		WHERE rc.organization_id = ? AND rc.task_date = ? AND rc.action = 'removed' AND rc.reason = ?
+		  AND rc.created_at > now() - interval '`+keepWindow+`'
+		  AND r.organization_id = ? AND r.is_active = true AND r.dish_type_id = ?
+		  AND NOT EXISTS (SELECT 1 FROM meal_recipes mr JOIN schedule_tasks st ON st.id = mr.schedule_task_id
+		                  WHERE st.schedule_id = ? AND mr.recipe_id = r.id)
+		ORDER BY COALESCE(rc.routine_id = ?, false) DESC, rc.id DESC`,
+		r.OrganizationID, day(date).Format("2006-01-02"), recipelog.ReasonRebuild,
+		r.OrganizationID, dishType, scheduleID, r.ID).Scan(&ids)
+	for _, id := range ids {
+		if used[id] {
+			continue
+		}
+		var rec models.Recipe
+		if tx.First(&rec, id).Error == nil {
+			return &rec
+		}
+	}
+	return nil
+}
+
+// notEmptied — условие для заполнения пустых блюд в сегодняшнем и прошлых днях: только у задач, где рецепт ещё никто
+// не убирал (рецептов этого типа не было, когда день заводился). Опустевшее (удалили рецепт, убрали блюдо) ждёт
+// человека. st — задача дня.
+const notEmptied = `NOT EXISTS (SELECT 1 FROM recipe_changes rc WHERE rc.task_id = st.id AND rc.action IN ('removed', 'replaced'))`
+
+// dishNames — подпись приёма пищи из названий блюд («Борщ · Котлеты»).
+func dishNames(db *gorm.DB, taskID uint) string {
+	var ns []string
+	db.Model(&models.TaskDish{}).Select("recipes.name").
+		Joins("JOIN recipes ON recipes.id = task_dishes.recipe_id").
+		Where("task_dishes.task_id = ?", taskID).Order("task_dishes.position").Pluck("recipes.name", &ns)
+	return strings.Join(ns, " · ")
+}
+
+// Handover — после правки или удаления повторяющейся задачи: блюда сегодняшних приёмов пищи, которые ушли вместе
+// с задачей и ни во что не вернулись, переходят к задаче, что встала вместо убранной, — того же типа блюда, из
+// повторяющейся задачи, заведённой позже убранной задачи дня. Её блюдо должно быть выбрано само (не руками,
+// не заменой, не «на два раза»), и передаём одно блюдо на задачу. Действующее лицо — из контекста db.
+func Handover(db *gorm.DB, orgID uint) {
+	today := clock.OrgToday(db, orgID).Format("2006-01-02")
+	var gone []struct {
+		OldRecipeID   uint
+		DishTypeID    uint
+		RoutineID     *uint
+		TaskCreatedAt time.Time
+	}
+	db.Raw(`SELECT rc.old_recipe_id, rc.dish_type_id, rc.routine_id, rc.task_created_at FROM recipe_changes rc
+		WHERE rc.organization_id = ? AND rc.task_date = ? AND rc.action = 'removed' AND rc.reason = ?
+		  AND rc.created_at > now() - interval '`+keepWindow+`'
+		  AND rc.dish_type_id IS NOT NULL AND rc.task_created_at IS NOT NULL AND rc.old_recipe_id IS NOT NULL
+		  AND EXISTS (SELECT 1 FROM recipes r WHERE r.id = rc.old_recipe_id AND r.is_active = true)
+		  AND NOT EXISTS (SELECT 1 FROM meal_recipes mr JOIN schedule_tasks st ON st.id = mr.schedule_task_id
+		                  JOIN daily_schedules ds ON ds.id = st.schedule_id
+		                  WHERE ds.organization_id = rc.organization_id AND ds.date = rc.task_date AND mr.recipe_id = rc.old_recipe_id)
+		ORDER BY rc.id DESC`, orgID, today, recipelog.ReasonRebuild).Scan(&gone)
+	for _, g := range gone {
+		var to struct {
+			DishID   uint
+			TaskID   uint
+			RecipeID uint
+		}
+		err := db.Raw(`SELECT td.id AS dish_id, td.task_id, td.recipe_id FROM task_dishes td
+			JOIN schedule_tasks st ON st.id = td.task_id
+			JOIN daily_schedules ds ON ds.id = st.schedule_id
+			JOIN routines ro ON ro.id = st.routine_id
+			WHERE ds.organization_id = ? AND ds.date = ? AND st.completed = false
+			  AND td.dish_type_id = ? AND td.recipe_id IS NOT NULL AND td.recipe_id <> ? AND td.batch_id IS NULL
+			  AND st.routine_id IS DISTINCT FROM ? AND ro.created_at > ?
+			  AND NOT EXISTS (SELECT 1 FROM meal_pins mp WHERE mp.task_id = st.id)
+			  AND NOT EXISTS (SELECT 1 FROM meal_swaps ms WHERE ms.task_id = st.id)
+			  AND NOT EXISTS (SELECT 1 FROM batches b WHERE b.cook_task_id = st.id OR b.eat_task_id = st.id)
+			  AND NOT EXISTS (SELECT 1 FROM recipe_changes x WHERE x.task_id = st.id
+			                  AND (x.reason = ? OR (x.new_recipe_id = td.recipe_id AND x.reason NOT IN ?)))
+			ORDER BY ro.created_at DESC, td.position LIMIT 1`,
+			orgID, today, g.DishTypeID, g.OldRecipeID, g.RoutineID, g.TaskCreatedAt,
+			recipelog.ReasonHandover, recipelog.ReasonHandover,
+			[]string{recipelog.ReasonAutoPick, recipelog.ReasonFillEmpty, recipelog.ReasonCarryOver}).Scan(&to).Error
+		if err != nil || to.DishID == 0 {
+			continue
+		}
+		err = db.Transaction(func(tx *gorm.DB) error {
+			if err := recipelog.Tag(tx, recipelog.CauseRoutineEdit, recipelog.ReasonHandover); err != nil {
+				return err
+			}
+			before := dishNames(tx, to.TaskID)
+			res := tx.Model(&models.TaskDish{}).Where("id = ? AND recipe_id = ?", to.DishID, to.RecipeID).Update("recipe_id", g.OldRecipeID)
+			if res.Error != nil || res.RowsAffected == 0 {
+				return res.Error
+			}
+			for _, q := range []struct {
+				sql  string
+				args []any
+			}{
+				{"DELETE FROM meal_recipes WHERE schedule_task_id = ? AND recipe_id = ?", []any{to.TaskID, to.RecipeID}},
+				{"INSERT INTO meal_recipes (schedule_task_id, recipe_id) VALUES (?, ?) ON CONFLICT DO NOTHING", []any{to.TaskID, g.OldRecipeID}},
+				{"UPDATE schedule_tasks SET recipe_id = ? WHERE id = ? AND recipe_id = ?", []any{g.OldRecipeID, to.TaskID, to.RecipeID}},
+				{"UPDATE schedule_tasks SET description = ? WHERE id = ? AND description = ?", []any{dishNames(tx, to.TaskID), to.TaskID, before}},
+			} {
+				if err := tx.Exec(q.sql, q.args...).Error; err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			log.Printf("routines: handover to task %d: %v", to.TaskID, err)
+		}
+	}
+}
