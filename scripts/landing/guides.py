@@ -57,13 +57,13 @@ UI = {
     # Языки помощниц (Филиппины, Индонезия, Непал): гайды здесь в первую очередь для них самих.
     "fil": {
         "home": "Home", "home_href": "/fil/", "guides": "Mga gabay", "nav": "Mga seksyon",
-        "open_app": "Buksan ang app", "try": "Subukan nang libre", "do_in_app": "Gawin ito sa app",
+        "open_app": "Buksan ang app", "try": "Buksan ang Helper's Day", "do_in_app": "Gawin ito sa app",
         "short": "Sa madaling salita", "faq": "Mga tanong", "related": "Basahin din", "breadcrumbs": "Nabigasyon",
         "updated": "Na-update", "min": "minutong basa", "docs": "Mga dokumento",
         "privacy": "Privacy", "terms": "Terms", "support": "Support",
         "cta_title": "Makikita ng buong team ng bahay ang plano ng bawat araw",
         "cta_text": "Pinagsasama ng Helper's Day ang mga gawain, recipe at paglilinis sa isang plano para sa bawat araw. "
-                    "Libre ito, at walang kailangang i-install.",
+                    "Walang kailangang i-install.",
         "index_title": "Mga gabay para sa mga helper at pamilya | Helper's Day",
         "index_h1": "Mga gabay para sa mga helper at pamilya",
         "index_lead": "Mga praktikal na gabay para sa trabaho sa bahay: ang plano ng araw, mga day off, "
@@ -75,13 +75,13 @@ UI = {
     },
     "id": {
         "home": "Beranda", "home_href": "/id/", "guides": "Panduan", "nav": "Bagian",
-        "open_app": "Buka aplikasi", "try": "Coba gratis", "do_in_app": "Lakukan ini di aplikasi",
+        "open_app": "Buka aplikasi", "try": "Buka Helper's Day", "do_in_app": "Lakukan ini di aplikasi",
         "short": "Singkatnya", "faq": "Pertanyaan umum", "related": "Baca juga", "breadcrumbs": "Navigasi",
         "updated": "Diperbarui", "min": "menit baca", "docs": "Dokumen",
         "privacy": "Privasi", "terms": "Ketentuan", "support": "Bantuan",
         "cta_title": "Seluruh tim rumah bisa melihat rencana setiap hari",
         "cta_text": "Helper's Day menyusun tugas, resep, dan bersih-bersih menjadi rencana untuk setiap hari. "
-                    "Gratis, dan tidak perlu memasang apa pun.",
+                    "Tidak perlu memasang apa pun.",
         "index_title": "Panduan untuk asisten dan keluarga | Helper's Day",
         "index_h1": "Panduan untuk asisten rumah tangga dan keluarga",
         "index_lead": "Panduan praktis untuk bekerja di rumah: rencana hari ini, hari libur, "
@@ -93,13 +93,13 @@ UI = {
     },
     "ne": {
         "home": "मुख्य पेज", "home_href": "/ne/", "guides": "गाइडहरू", "nav": "खण्डहरू",
-        "open_app": "एप खोल्नुहोस्", "try": "निःशुल्क प्रयोग गर्नुहोस्", "do_in_app": "एपमा यो गर्नुहोस्",
+        "open_app": "एप खोल्नुहोस्", "try": "Helper's Day खोल्नुहोस्", "do_in_app": "एपमा यो गर्नुहोस्",
         "short": "छोटकरीमा", "faq": "धेरै सोधिने प्रश्न", "related": "यो पनि पढ्नुहोस्", "breadcrumbs": "नेभिगेसन",
         "updated": "अपडेट गरिएको", "min": "मिनेट पढ्ने", "docs": "कागजात",
         "privacy": "गोपनीयता", "terms": "सर्त", "support": "सहायता",
         "cta_title": "घरको पूरै टोलीले हरेक दिनको योजना देख्छ",
         "cta_text": "Helper's Day ले काम, रेसिपी र सरसफाइलाई हरेक दिनको योजनामा मिलाउँछ। "
-                    "यो निःशुल्क छ, र केही पनि इन्स्टल गर्नु पर्दैन।",
+                    "केही पनि इन्स्टल गर्नु पर्दैन।",
         "index_title": "सहयोगी र परिवारका लागि गाइडहरू | Helper's Day",
         "index_h1": "सहयोगी र परिवारका लागि गाइडहरू",
         "index_lead": "घरको कामका लागि काम लाग्ने गाइड: दिनको योजना, बिदा, र Helper's Day कसरी सुरु गर्ने।",
@@ -475,7 +475,8 @@ def render_guide(tpl, g, versions, guides):
          "image": image, "inLanguage": lang, "datePublished": g["published"], "dateModified": g["updated"],
          "author": {"@id": f"{SITE}/#organization"}, "publisher": {"@id": f"{SITE}/#organization"},
          "mainEntityOfPage": url, "keywords": ", ".join([g["keyword"]] + g["queries"]),
-         "about": APP},
+         # no_price: yes — без цены в разметке (решение владелицы 05.12.2026: про деньги пишем как можно меньше)
+         "about": {k: v for k, v in APP.items() if k != "offers"} if g.get("no_price") == "yes" else APP},
         crumbs_ld(url, items),
     ]
     if g["faq"]:
@@ -495,6 +496,7 @@ def render_guide(tpl, g, versions, guides):
         # своя финальная плашка у статьи (например, для помощниц, а не для семьи)
         "cta_title": html.escape(g.get("cta_title") or ui["cta_title"], quote=False),
         "cta_text": html.escape(g.get("cta_text") or ui["cta_text"], quote=False),
+        "try": html.escape(g.get("cta_button") or ui["try"], quote=False),
     })
 
 

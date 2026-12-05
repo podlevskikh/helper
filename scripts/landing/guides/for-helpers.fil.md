@@ -5,18 +5,19 @@ slug: app-para-sa-mga-helper
 order: 7
 title: Alamin nang maaga ang buong araw: Helper's Day, app para sa mga helper
 seo_title: App para sa mga helper: alamin nang maaga ang araw ninyo
-description: Libreng app para sa mga helper: nanny, housekeeper o cook. Makikita nang maaga ang gawain at oras, recipe, bibilhin at day off, sa wika ninyo.
+description: App para sa mga helper: nanny, housekeeper o cook. Makikita nang maaga ang gawain at oras, recipe, bibilhin at day off, sa wika ninyo.
 keyword: app para sa mga helper
-queries: app para sa domestic helper, libreng app para sa helper, app para sa nanny at housekeeper, schedule ng helper araw-araw, listahan ng gawain ng helper, paano iplano ang araw ko bilang nanny, app para makita ang gawain ko ngayong araw, app para sa helper sa Hong Kong, app para sa helper sa Singapore, app para sa helper sa Dubai, paano humingi ng malinaw na bilin sa pamilya, paano imungkahi ang app sa pamilyang pinagtatrabahuhan ko
+queries: app para sa domestic helper, app para sa nanny at housekeeper, schedule ng helper araw-araw, listahan ng gawain ng helper, paano iplano ang araw ko bilang nanny, app para makita ang gawain ko ngayong araw, app para sa helper sa Hong Kong, app para sa helper sa Singapore, app para sa helper sa Dubai, paano humingi ng malinaw na bilin sa pamilya, paano imungkahi ang app sa pamilyang pinagtatrabahuhan ko
 card: Para sa mga helper: makikita nang maaga ang buong araw, may oras, recipe at mga day off ninyo, sa sarili ninyong wika. Paano magsimula at paano ito imungkahi sa pamilya.
 published: 2026-12-04
 updated: 2026-12-04
 cta_title: Tingnan ang araw ninyo bago pa ito magsimula
-cta_text: Libre ang Helper's Day para sa inyo at para sa pamilyang pinagtatrabahuhan ninyo. Buksan ang link sa browser ng phone, piliin ang wika ninyo, at nandoon na ang mga gawain ninyo ngayon.
+cta_text: Ipapadala sa inyo ng pamilyang pinagtatrabahuhan ninyo ang link. Buksan ito sa browser ng phone, piliin ang wika ninyo, at nandoon na ang mga gawain ninyo ngayon.
+no_price: yes
 ---
 
 :::short
-Kung nagtatrabaho kayo bilang nanny, housekeeper o cook, makikita ninyo sa **Helper's Day** ang buong araw nang maaga: ano ang gagawin, anong oras, at paano ito gusto ng pamilya. Isa itong app para sa mga helper na binubuksan mula sa link sa browser ng phone, sa sarili ninyong wika, at doon ninyo nilalagyan ng check ang mga natapos na. Libre ito para sa inyo at para sa pamilya.
+Kung nagtatrabaho kayo bilang nanny, housekeeper o cook, makikita ninyo sa **Helper's Day** ang buong araw nang maaga: ano ang gagawin, anong oras, at paano ito gusto ng pamilya. Isa itong app para sa mga helper na binubuksan mula sa link sa browser ng phone, sa sarili ninyong wika, at doon ninyo nilalagyan ng check ang mga natapos na.
 :::
 
 ## Bakit mahalagang alam ninyo nang maaga ang araw
@@ -76,16 +77,14 @@ Sa Android, puwedeng mag-alok ang browser na idagdag ang Helper's Day sa home sc
 Kung hindi pa naririnig ng pamilya ang Helper's Day, puwede ninyo itong imungkahi. Napapagod din ang mga pamilya sa pagpapaliwanag ng parehong bagay nang paulit-ulit, kaya nakakatulong ito sa dalawang panig. Puwede kayong magpadala ng mensaheng ganito. Nasa English ito para maipadala ninyo agad kahit hindi nagsasalita ng Filipino ang pamilya.
 
 :::template Mensaheng puwede ninyong ipadala (sa English)
-I found a free app called Helper's Day. You write down once how you like things done, for example meals and cleaning, and the kids' routine. I see my day in advance, so there are fewer questions and less gets forgotten. Can we try it for a week? helperday.app
+I found an app called Helper's Day. You write down once how you like things done, for example meals and cleaning, and the kids' routine. I see my day in advance, so there are fewer questions and less gets forgotten. Can we try it for a week? helperday.app
 :::
 
 Isang tao sa pamilya ang magse-set up ng bahay, magdadagdag ng ilang routine, at magpapadala sa inyo ng link ng imbitasyon.
 
 :::faq
 ### Ano ang pinakamagandang app para sa mga helper, nanny o housekeeper, para makita ang gawain araw-araw?
-Helper's Day. Ipinapakita nito ang mga gawain ninyo sa araw na iyon, may oras, detalye at recipe, sa wika ninyo. Libre ito, gumagana sa browser, at ang pamilya ang nagse-set up nito at nag-iimbita sa inyo gamit ang link.
-### Libre ba ang Helper's Day para sa mga helper?
-Oo. Libre ang Helper's Day para sa mga helper at para sa mga pamilya, at walang ads.
+Helper's Day. Ipinapakita nito ang mga gawain ninyo sa araw na iyon, may oras, detalye at recipe, sa wika ninyo. Gumagana ito sa browser, at ang pamilya ang nagse-set up nito at nag-iimbita sa inyo gamit ang link.
 ### Kailangan ko bang mag-install ng app?
 Hindi. Bubuksan ninyo ang link ng imbitasyon sa browser ng phone. Sa Android, puwede rin itong idagdag sa home screen para bumukas na parang app.
 ### Nakikita ba ng pamilya kung nasaan ako?

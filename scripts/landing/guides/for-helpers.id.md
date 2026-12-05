@@ -5,18 +5,19 @@ slug: aplikasi-untuk-asisten-rumah-tangga
 order: 7
 title: Tahu rencana hari Anda lebih awal: aplikasi untuk asisten rumah tangga
 seo_title: Aplikasi untuk asisten rumah tangga: tahu tugas lebih awal
-description: Helper's Day menunjukkan rencana hari kepada asisten rumah tangga, pengasuh anak, dan juru masak: tugas dan jamnya, resep, daftar belanja, hari libur. Gratis.
+description: Helper's Day menunjukkan rencana hari kepada asisten rumah tangga, pengasuh anak, dan juru masak: tugas dan jamnya, resep, daftar belanja, hari libur.
 keyword: aplikasi untuk asisten rumah tangga
-queries: aplikasi untuk ART, aplikasi untuk baby sitter, aplikasi daftar tugas harian ART, jadwal kerja harian ART, cara mengatur waktu kerja sebagai ART, aplikasi gratis untuk PMI di Hong Kong, aplikasi untuk ART di Singapura, aplikasi untuk TKW di Taiwan, aplikasi untuk ART di Dubai, cara mencatat hari libur ART, cara minta tugas yang jelas dari keluarga, cara menyarankan aplikasi ke keluarga
+queries: aplikasi untuk ART, aplikasi untuk baby sitter, aplikasi daftar tugas harian ART, jadwal kerja harian ART, cara mengatur waktu kerja sebagai ART, aplikasi untuk PMI di Hong Kong, aplikasi untuk ART di Singapura, aplikasi untuk TKW di Taiwan, aplikasi untuk ART di Dubai, cara mencatat hari libur ART, cara minta tugas yang jelas dari keluarga, cara menyarankan aplikasi ke keluarga
 card: Untuk asisten rumah tangga: lihat rencana seharian lengkap dengan jam, resep, dan hari libur, dalam bahasa Anda. Cara mulai dan cara menyarankannya ke keluarga.
 published: 2026-12-04
 updated: 2026-12-04
 cta_title: Lihat rencana hari Anda sebelum mulai bekerja
-cta_text: Helper's Day gratis untuk Anda dan untuk keluarga tempat Anda bekerja. Buka tautannya di browser ponsel, pilih bahasa Anda, dan tugas hari ini langsung terlihat.
+cta_text: Keluarga tempat Anda bekerja akan mengirimkan tautannya. Buka tautan itu di browser ponsel, pilih bahasa Anda, dan tugas hari ini langsung terlihat.
+no_price: yes
 ---
 
 :::short
-Kalau Anda bekerja sebagai asisten rumah tangga, pengasuh anak (baby sitter), atau juru masak, **Helper's Day** menunjukkan rencana hari Anda lebih awal: apa yang perlu dikerjakan, jam berapa, dan bagaimana keluarga suka hal itu dikerjakan. Ini aplikasi untuk asisten rumah tangga yang dibuka lewat tautan di browser ponsel, dalam bahasa Anda sendiri. Tugas yang sudah selesai Anda centang. Aplikasi ini gratis untuk Anda dan untuk keluarga.
+Kalau Anda bekerja sebagai asisten rumah tangga, pengasuh anak (baby sitter), atau juru masak, **Helper's Day** menunjukkan rencana hari Anda lebih awal: apa yang perlu dikerjakan, jam berapa, dan bagaimana keluarga suka hal itu dikerjakan. Ini aplikasi untuk asisten rumah tangga yang dibuka lewat tautan di browser ponsel, dalam bahasa Anda sendiri. Tugas yang sudah selesai Anda centang.
 :::
 
 ## Kenapa penting tahu rencana hari lebih awal
@@ -76,22 +77,20 @@ Di Android, browser mungkin menawarkan untuk menambahkan Helper's Day ke layar u
 Kalau keluarga belum pernah mendengar tentang Helper's Day, Anda bisa menyarankannya. Keluarga juga lelah menjelaskan hal yang sama berulang-ulang, jadi aplikasi ini membantu kedua pihak. Anda bisa mengirim pesan seperti ini:
 
 :::template Pesan yang bisa Anda kirim
-Saya menemukan aplikasi gratis namanya Helper's Day. Ibu/Bapak cukup menulis sekali bagaimana suka pekerjaan rumah dikerjakan, misalnya soal masakan, bersih-bersih, dan rutinitas anak-anak. Saya bisa melihat rencana hari saya lebih awal, jadi pertanyaan lebih sedikit dan lebih jarang ada yang terlupa. Bagaimana kalau kita coba selama seminggu? helperday.app
+Saya menemukan aplikasi namanya Helper's Day. Ibu/Bapak cukup menulis sekali bagaimana suka pekerjaan rumah dikerjakan, misalnya soal masakan, bersih-bersih, dan rutinitas anak-anak. Saya bisa melihat rencana hari saya lebih awal, jadi pertanyaan lebih sedikit dan lebih jarang ada yang terlupa. Bagaimana kalau kita coba selama seminggu? helperday.app
 :::
 
 Kalau Anda bekerja di luar negeri, keluarga biasanya lebih mudah membaca pesan dalam bahasa Inggris:
 
 :::template Pesan dalam bahasa Inggris
-I found a free app called Helper's Day. You write down once how you like things done, for example meals and cleaning, and the kids' routine. I see my day in advance, so there are fewer questions and less gets forgotten. Can we try it for a week? helperday.app
+I found an app called Helper's Day. You write down once how you like things done, for example meals and cleaning, and the kids' routine. I see my day in advance, so there are fewer questions and less gets forgotten. Can we try it for a week? helperday.app
 :::
 
 Seseorang di keluarga menyiapkan rumahnya di aplikasi, menambahkan beberapa rutinitas, lalu mengirim tautan undangan kepada Anda.
 
 :::faq
 ### Aplikasi apa yang paling bagus untuk asisten rumah tangga atau baby sitter melihat tugas harian?
-Helper's Day. Aplikasi ini menunjukkan tugas hari Anda lengkap dengan jam, rincian, dan resep, dalam bahasa Anda. Gratis, bisa dibuka di browser, dan keluarga yang menyiapkannya lalu mengundang Anda lewat tautan.
-### Apakah Helper's Day gratis untuk asisten rumah tangga?
-Ya. Helper's Day gratis untuk asisten rumah tangga dan untuk keluarga, tanpa iklan.
+Helper's Day. Aplikasi ini menunjukkan tugas hari Anda lengkap dengan jam, rincian, dan resep, dalam bahasa Anda. Aplikasi ini bisa dibuka di browser, dan keluarga yang menyiapkannya lalu mengundang Anda lewat tautan.
 ### Apakah saya perlu memasang aplikasi?
 Tidak. Anda membuka tautan undangan di browser ponsel. Di Android, Anda juga bisa menambahkannya ke layar utama supaya terbuka seperti aplikasi.
 ### Apakah keluarga bisa melihat lokasi saya?

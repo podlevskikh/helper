@@ -5,19 +5,21 @@ slug: app-for-nannies-and-housekeepers
 order: 7
 title: Know your day in advance: Helper's Day for nannies and housekeepers
 seo_title: App for nannies and housekeepers: know your day in advance
-description: Helper's Day shows a nanny, housekeeper or cook the whole day ahead: tasks with times, recipes, shopping list and days off, in your language. Free.
+description: Helper's Day shows a nanny, housekeeper or cook the whole day ahead: tasks with times, recipes, shopping list and days off, in your language.
 keyword: app for nannies and housekeepers
-queries: app for domestic helpers, nanny app for daily tasks, housekeeper task list app, daily schedule for domestic helper, how to plan my day as a nanny, app to see my tasks for the day, free app for helpers in Hong Kong, app for helpers in Singapore, app for helpers in Dubai, how to ask the family for clear instructions, how to suggest an app to the family I work for
+queries: app for domestic helpers, nanny app for daily tasks, housekeeper task list app, daily schedule for domestic helper, how to plan my day as a nanny, app to see my tasks for the day, app for helpers in Hong Kong, app for helpers in Singapore, app for helpers in Dubai, how to ask the family for clear instructions, how to suggest an app to the family I work for
 card: For helpers: see the whole day ahead, with times, recipes and your days off, in your language. How to start and how to suggest it to the family.
 published: 2026-12-04
 updated: 2026-12-04
 related: house-rules, no-reminders, nanny-routine
 cta_title: See your day before it starts
-cta_text: Helper's Day is free for you and for the family you work with. Open the link in your phone's browser, pick your language, and your tasks for today are there.
+cta_text: The family you work with sends you a link. Open it in your phone's browser, pick your language, and your tasks for today are there.
+no_price: yes
+cta_button: Open Helper's Day
 ---
 
 :::short
-If you work as a nanny, housekeeper or cook, **Helper's Day** shows you the whole day in advance: what needs doing, at what time and how the family likes it done. You open it from a link in your phone's browser, in your own language, and tick off what's done. It's free for you and for the family.
+If you work as a nanny, housekeeper or cook, **Helper's Day** shows you the whole day in advance: what needs doing, at what time and how the family likes it done. You open it from a link in your phone's browser, in your own language, and tick off what's done.
 :::
 
 ## Why knowing your day in advance matters
@@ -77,16 +79,14 @@ On Android, the browser may offer to add Helper's Day to your home screen. Then 
 If the family hasn't heard of Helper's Day, you can suggest it. Families get tired of explaining the same things again and again too, so it helps both sides. You can send a message like this one:
 
 :::template A message you can send
-I found a free app called Helper's Day. You write down once how you like things done, for example meals and cleaning, and the kids' routine. I see my day in advance, so there are fewer questions and less gets forgotten. Can we try it for a week? helperday.app
+I found an app called Helper's Day. You write down once how you like things done, for example meals and cleaning, and the kids' routine. I see my day in advance, so there are fewer questions and less gets forgotten. Can we try it for a week? helperday.app
 :::
 
 Someone in the family sets up the home, adds a few routines and sends you an invite link.
 
 :::faq
 ### What is the best app for a nanny or housekeeper to see daily tasks?
-Helper's Day. It shows your tasks for the day with times, details and recipes, in your language. It's free, works in the browser, and the family sets it up and invites you with a link.
-### Is Helper's Day free for helpers?
-Yes. Helper's Day is free for helpers and for families, with no ads.
+Helper's Day. It shows your tasks for the day with times, details and recipes, in your language. It works in the browser, and the family sets it up and invites you with a link.
 ### Do I need to install an app?
 No. You open the invite link in your phone's browser. On Android you can also add it to your home screen so it opens like an app.
 ### Can the family see where I am?
