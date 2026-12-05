@@ -26,7 +26,8 @@ import (
 const keepWindow = "24 hours"
 
 // carried — рецепт типа dishType, который стоял в этот день в задаче, убранной пересборкой, и сейчас нигде в дне
-// не стоит. Сначала — своей повторяющейся задачи, потом последней убранной.
+// не стоит. Сначала — своей повторяющейся задачи, потом последней убранной; внутри задачи — в порядке блюд
+// (два супа на 1 и 2 порции не меняются местами: смоук RT-68 на выкатке 11).
 func carried(tx *gorm.DB, r models.Routine, scheduleID uint, date time.Time, dishType uint, used map[uint]bool) *models.Recipe {
 	var ids []uint
 	tx.Raw(`SELECT rc.old_recipe_id FROM recipe_changes rc
@@ -36,7 +37,7 @@ func carried(tx *gorm.DB, r models.Routine, scheduleID uint, date time.Time, dis
 		  AND r.organization_id = ? AND r.is_active = true AND r.dish_type_id = ?
 		  AND NOT EXISTS (SELECT 1 FROM meal_recipes mr JOIN schedule_tasks st ON st.id = mr.schedule_task_id
 		                  WHERE st.schedule_id = ? AND mr.recipe_id = r.id)
-		ORDER BY COALESCE(rc.routine_id = ?, false) DESC, rc.id DESC`,
+		ORDER BY COALESCE(rc.routine_id = ?, false) DESC, rc.task_id DESC, rc.id`,
 		r.OrganizationID, day(date).Format("2006-01-02"), recipelog.ReasonRebuild,
 		r.OrganizationID, dishType, scheduleID, r.ID).Scan(&ids)
 	for _, id := range ids {

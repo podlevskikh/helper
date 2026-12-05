@@ -109,6 +109,42 @@ func TestRoutineEditKeepsTodayRecipe(t *testing.T) {
 	}
 }
 
+// Два блюда одного типа (суп на 1 и на 2 порции): после правки каждый рецепт остаётся на своём месте, порции не
+// меняются местами (смоук RT-68 на выкатке 11 поймал перестановку [A, B] → [B, A]).
+func TestRoutineEditKeepsDishOrder(t *testing.T) {
+	x := newSoupHome(t, "rtorder")
+	all := []int{1, 2, 3, 4, 5, 6, 7}
+	two := func(s1, s2 int) map[string]any {
+		b := x.lunch("Обед", all, s1)
+		b["dishes"] = []map[string]any{{"dish_type_id": x.soup, "servings": s1}, {"dish_type_id": x.soup, "servings": s2}}
+		return b
+	}
+	ids := func() []float64 {
+		task := findTask(x.e.dayTasks(x.hm.o, lunchDay), "Обед")
+		if task == nil {
+			return nil
+		}
+		dishes, _ := task["dishes"].([]any)
+		var out []float64
+		for _, d := range dishes {
+			id, _ := d.(map[string]any)["recipe_id"].(float64)
+			out = append(out, id)
+		}
+		return out
+	}
+	id := x.e.routine(x.hm.o, two(1, 2))
+	was := ids()
+	if len(was) != 2 || was[0] <= 0 || was[1] <= 0 || was[0] == was[1] {
+		t.Fatalf("обед из двух супов: %v", was)
+	}
+	for i := 0; i < 3; i++ {
+		x.put(id, two(1, 2))
+		if got := ids(); len(got) != 2 || got[0] != was[0] || got[1] != was[1] {
+			t.Fatalf("правка %d: %v → %v", i+1, was, got)
+		}
+	}
+}
+
 // Обед на все дни делят на «в будни» и «в выходные». Сегодня суббота: сегодняшний суп остаётся, в каком бы
 // порядке ни правили — сначала старую задачу или сначала завели новую.
 func TestRoutineSplitKeepsTodaySoup(t *testing.T) {
