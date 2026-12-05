@@ -19,6 +19,6 @@ func AppConnected(db *gorm.DB, orgID, userID, grantID uint, app, rights string) 
 		}
 		Enqueue(db, Item{OrgID: orgID, UserID: m.UserID, Kind: KindAppConnected,
 			DedupKey: fmt.Sprintf("app-connected:%d:%d:%s:%s", grantID, m.UserID, rights, Now().UTC().Format("2006-01-02")),
-			Params:   Params{Name: MemberName(db, orgID, userID), Title: app}, URL: "/members"})
+			Params:   Params{Name: MemberName(db, orgID, userID), Title: app}, URL: "/connections"}) // там его видно и можно отключить (L5)
 	}
 }

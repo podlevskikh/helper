@@ -27,7 +27,8 @@ type OAuthRequest struct {
 	CodeChallenge string    `gorm:"not null" json:"-"`
 	Scope         string    `json:"scope"`
 	Resource      string    `gorm:"type:text" json:"-"`
-	UserID        *uint     `json:"-"` // кто открыл запрос — после этого чужой не примет решение
+	UserID        *uint     `json:"-"`                                    // кто открыл запрос — после этого чужой не примет решение
+	BrowserHash   string    `gorm:"size:64;not null;default:''" json:"-"` // хеш метки браузера, где подключение начали (M3)
 	ExpiresAt     time.Time `json:"expires_at"`
 	CreatedAt     time.Time `json:"-"`
 }

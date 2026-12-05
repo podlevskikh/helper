@@ -366,12 +366,15 @@ func (s *Server) authorize(c *gin.Context) {
 	}
 	now := time.Now()
 	s.cleanup(now)
+	mark := browserMark(c)
 	req := models.OAuthRequest{ID: randomToken(24), ClientID: cl.ClientID, RedirectURI: redirect, State: state,
-		CodeChallenge: q.Get("code_challenge"), Scope: scope, Resource: MCPURL(c.Request), ExpiresAt: now.Add(RequestTTL)}
+		CodeChallenge: q.Get("code_challenge"), Scope: scope, Resource: MCPURL(c.Request), BrowserHash: hash(mark),
+		ExpiresAt: now.Add(RequestTTL)}
 	if err := s.DB.Create(&req).Error; err != nil {
 		back("server_error", "try again")
 		return
 	}
+	setBrowserMark(c, mark)
 	c.Redirect(http.StatusFound, consentURL(c.Request)+"?req="+url.QueryEscape(req.ID))
 }
 
@@ -407,12 +410,48 @@ func (g *gate) allow(now time.Time) bool {
 
 var cleanupGate = &gate{}
 
+// Метка браузера (M3, найдено при проверке безопасности 04.12.2026): запрос на доступ принимает только тот браузер,
+// в котором подключение начали. Иначе чужая ссылка на согласие, присланная человеку, подключила бы его дом
+// к ИИ-аккаунту того, кто её прислал. Метка — случайная, в cookie только для /oauth/ (и /oauth/authorize: второе подключение в том же браузере
+// не перебивает первое), в базе — её хеш.
+const browserCookie = "hd_oauth_browser"
+
+var browserMarkRe = regexp.MustCompile(`^[A-Za-z0-9_-]{32}$`)
+
+// browserMark — метка этого браузера: прежняя, если есть (несколько подключений подряд в одном браузере), иначе новая.
+func browserMark(c *gin.Context) string {
+	if v, err := c.Cookie(browserCookie); err == nil && browserMarkRe.MatchString(v) {
+		return v
+	}
+	return randomToken(24)
+}
+
+func setBrowserMark(c *gin.Context, mark string) {
+	secure := c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https"
+	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetCookie(browserCookie, mark, int(RequestTTL/time.Second), "/oauth/", "", secure, true)
+}
+
+// sameBrowser — запрос открыт в том браузере, где его начали. Запросы без метки (созданные до неё) — как раньше.
+func sameBrowser(c *gin.Context, req *models.OAuthRequest) bool {
+	if req.BrowserHash == "" {
+		return true
+	}
+	v, err := c.Cookie(browserCookie)
+	return err == nil && subtle.ConstantTimeCompare([]byte(hash(v)), []byte(req.BrowserHash)) == 1
+}
+
 // pending — запрос на доступ, который открыл этот человек (или ещё никто).
 func (s *Server) pending(c *gin.Context) (*models.OAuthRequest, uint, bool) {
 	uid := c.GetUint(middleware.ContextKeyUserID)
 	var req models.OAuthRequest
 	if err := s.DB.Where("id = ? AND expires_at > ?", c.Param("id"), time.Now()).First(&req).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "request not found or expired", "code": "expired"})
+		return nil, 0, false
+	}
+	// Чужой браузер запрос не берёт и не видит: ни дома, ни права, ни почты вошедшего.
+	if !sameBrowser(c, &req) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "this connection was started in another browser", "code": "other_browser"})
 		return nil, 0, false
 	}
 	if req.UserID != nil && *req.UserID != uid {
@@ -896,10 +935,26 @@ func (s *Server) Verify(r *http.Request, token string) (*Access, error) {
 
 // ── Подключения ─────────────────────────────────────────────────────────────
 
+// ownedHomes — дома, где человек — владелица (главный админ). Там она видит и отключает подключения всех (L5).
+func (s *Server) ownedHomes(uid uint) []uint {
+	var ids []uint
+	s.DB.Model(&models.Membership{}).Where("user_id = ? AND status = ? AND role = ?", uid, models.MembershipActive, models.RoleOwner).
+		Pluck("organization_id", &ids)
+	return ids
+}
+
+// listConnections — свои подключения, а владелице — ещё и подключения других в её домах (mine=false, by — кто подключил).
+// Права чужого подключения она не меняет (setRights — только своё), но отключить может.
 func (s *Server) listConnections(c *gin.Context) {
 	uid := c.GetUint(middleware.ContextKeyUserID)
 	var gs []models.OAuthGrant
-	s.DB.Where("user_id = ? AND revoked_at IS NULL", uid).Order("created_at DESC").Find(&gs)
+	q := s.DB.Where("revoked_at IS NULL")
+	if owned := s.ownedHomes(uid); len(owned) > 0 {
+		q = q.Where("user_id = ? OR org_id IN ?", uid, owned)
+	} else {
+		q = q.Where("user_id = ?", uid)
+	}
+	q.Order("created_at DESC").Find(&gs)
 	out := []gin.H{}
 	for _, g := range gs {
 		if _, ok := s.activeGrant(g.ID); !ok {
@@ -914,16 +969,29 @@ func (s *Server) listConnections(c *gin.Context) {
 		}
 		var org models.Organization
 		s.DB.Select("id", "name").First(&org, g.OrgID)
-		out = append(out, gin.H{"id": g.ID, "client_name": g.ClientName, "local": g.ClientName == LocalClientName || g.ClientName == "Claude Code (localhost)", "org_id": g.OrgID, "org_name": org.Name,
-			"scope": g.Scope, "rights": s.rightsOf(g), "offered": Offered(), "created_at": g.CreatedAt, "last_used_at": g.LastUsedAt})
+		item := gin.H{"id": g.ID, "client_name": g.ClientName, "local": g.ClientName == LocalClientName || g.ClientName == "Claude Code (localhost)", "org_id": g.OrgID, "org_name": org.Name,
+			"scope": g.Scope, "rights": s.rightsOf(g), "offered": Offered(), "created_at": g.CreatedAt, "last_used_at": g.LastUsedAt,
+			"mine": g.UserID == uid}
+		if g.UserID != uid {
+			item["by"] = notify.MemberName(s.DB, g.OrgID, g.UserID)
+		}
+		out = append(out, item)
 	}
 	c.JSON(http.StatusOK, out)
 }
 
+// revokeConnection — «Отключить»: своё подключение или (владелица) подключение любого в её доме.
 func (s *Server) revokeConnection(c *gin.Context) {
 	uid := c.GetUint(middleware.ContextKeyUserID)
 	var g models.OAuthGrant
-	if s.DB.Where("id = ? AND user_id = ? AND revoked_at IS NULL", middleware.ID(c, "id"), uid).First(&g).Error != nil {
+	found := s.DB.Where("id = ? AND revoked_at IS NULL", middleware.ID(c, "id")).First(&g).Error == nil
+	if found && g.UserID != uid {
+		found = false
+		for _, id := range s.ownedHomes(uid) {
+			found = found || id == g.OrgID
+		}
+	}
+	if !found {
 		c.JSON(http.StatusNotFound, gin.H{"error": "connection not found"})
 		return
 	}
