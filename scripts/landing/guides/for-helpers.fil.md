@@ -50,6 +50,8 @@ Sa opisina, ipinapakita ng mga tao ang trabaho nila. May report na naipapadala, 
 
 Sa Helper's Day, lumalabas na tapos ang bawat gawaing nilagyan ninyo ng check. Nakikita ng pamilya na malinis na ang banyo at nakapagtanghalian na ang mga bata, at hindi na nila kailangang tumawag o mag-text para magtanong. Mas kaunti ang mga mensaheng "Nagawa na ba?", at makikita sa araw ninyo kung ano talaga ang nagawa ninyo.
 
+At masarap din sa pakiramdam. Isa-isa ninyong nilalagyan ng check ang mga gawain, at sa pagtatapos ng araw, tapos na ang buong listahan.
+
 ## Ang oras at mga day off ninyo
 
 Itinatago rin ng Helper's Day ang mga araw ng trabaho ninyo. Sa **Kasaysayan ng aking mga araw**, makikita ninyo kung kailan kayo may pasok at kailan wala: mga araw na may pasok, day off, bakasyon at holiday, buwan-buwan. Ito ang mga araw na napagkasunduan ninyo ng pamilya. Galing ang mga ito sa schedule, at walang check-in.

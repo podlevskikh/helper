@@ -52,6 +52,8 @@ In an office, people show their work. A report is sent, a project is finished, a
 
 In Helper's Day, every task you tick off shows as done. The family sees that the bathroom is clean and the kids had lunch, and doesn't need to call or text you to ask. You get fewer "did you do it?" messages, and your day shows what you actually did.
 
+And it simply feels good. You tick off one task after another, and at the end of the day the whole list is done.
+
 ## Your time and your days off
 
 Helper's Day keeps your working days too. In **My day history** you see when you worked and when you were off: working days, days off, vacation and public holidays, month by month. These are the days you agreed with the family. They're from the schedule, and there are no check-ins.

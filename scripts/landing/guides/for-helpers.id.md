@@ -50,6 +50,8 @@ Di kantor, orang menunjukkan hasil kerjanya. Laporan dikirim, proyek selesai, da
 
 Di Helper's Day, setiap tugas yang Anda centang tercatat sebagai selesai. Keluarga tahu kamar mandi sudah bersih dan anak-anak sudah makan siang, tanpa perlu menelepon atau mengirim pesan untuk bertanya. Pesan "sudah dikerjakan belum?" jadi lebih jarang, dan hari Anda menunjukkan apa yang benar-benar Anda kerjakan.
 
+Dan rasanya juga menyenangkan. Anda mencentang tugas satu per satu, dan di akhir hari seluruh daftar sudah selesai.
+
 ## Waktu kerja dan hari libur Anda
 
 Helper's Day juga menyimpan catatan hari kerja Anda. Di **Riwayat hari saya** Anda melihat kapan Anda bekerja dan kapan libur: hari kerja, libur, cuti, dan hari libur nasional, per bulan. Ini adalah hari-hari yang sudah Anda sepakati dengan keluarga. Catatannya berasal dari jadwal, dan Anda tidak perlu absen.
