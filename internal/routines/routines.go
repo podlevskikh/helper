@@ -427,6 +427,12 @@ func categoryFor(db *gorm.DB, r models.Routine) *uint {
 			return r.TaskCategoryID
 		}
 	}
+	// Питомцы — своя системная категория с лапой (тип задачи остаётся custom: на нём ничего не завязано).
+	if r.Kind == models.RoutinePet {
+		if id := models.EnsurePetCategory(db, r.OrganizationID); id != nil {
+			return id
+		}
+	}
 	var cat models.TaskCategory
 	if db.Where("organization_id = ? AND system_key = ?", r.OrganizationID, TaskType(r.Kind)).First(&cat).Error == nil {
 		return &cat.ID

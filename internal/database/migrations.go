@@ -88,6 +88,9 @@ func dataMigrations(st migrationsState) []dataMigration {
 		{id: "2026-11-day-history-start", run: startDayHistory},
 		// Разовые, поставленные на выходной помощника до обновления: выбраны намеренно — не переходят.
 		{id: "2026-12-oneoff-rest-kept", run: keepDeliberateOneOffs},
+		// Задачи регулярных про питомцев — в категорию «Питомцы» с лапой (были «Другое», выглядели как разовые).
+		// Только те, что стоят в «Другом» или без категории: выбранную руками категорию не трогаем.
+		{id: "2026-12-pet-category", run: petCategory},
 	}
 }
 
@@ -342,3 +345,27 @@ func dropStalePersonalData(tx *gorm.DB) error {
 }
 
 const orphanRoutines = "SELECT r.id FROM routines r WHERE NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = r.organization_id)"
+
+// petCategory — дома с регулярными задачами про питомцев получают категорию «Питомцы», их задачи переходят в неё.
+func petCategory(tx *gorm.DB) error {
+	var orgIDs []uint
+	if err := tx.Raw(`SELECT DISTINCT organization_id FROM routines WHERE kind = ?`, models.RoutinePet).Scan(&orgIDs).Error; err != nil {
+		return err
+	}
+	for _, org := range orgIDs {
+		cat := models.EnsurePetCategory(tx, org)
+		if cat == nil {
+			continue // «Питомцами» назвали другую системную категорию — задачи остаются, где были
+		}
+		if err := tx.Exec(`UPDATE schedule_tasks t SET task_category_id = ?
+			FROM routines r
+			WHERE t.routine_id = r.id AND r.kind = ? AND r.organization_id = ? AND t.organization_id = r.organization_id
+			  AND r.task_category_id IS NULL
+			  AND (t.task_category_id IS NULL OR t.task_category_id IN
+			       (SELECT id FROM task_categories WHERE organization_id = ? AND system_key = 'custom'))`,
+			*cat, models.RoutinePet, org, org).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
