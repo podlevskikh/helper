@@ -14,104 +14,19 @@ from pathlib import Path
 
 SRC = Path(__file__).resolve().parent / "guides"
 SITE = "https://www.helperday.app"
-LANGS = ("en", "id", "ru", "fil", "ne")  # порядок в hreflang и sitemap (как на лендинге); x-default — английская
-LANG_NAME = {"en": "English", "id": "Bahasa Indonesia", "ru": "Русский", "fil": "Filipino", "ne": "नेपाली"}
+# все 10 языков сайта, порядок как на лендинге (hreflang, sitemap); x-default — английская
+LANGS = ("en", "es", "ar", "id", "ru", "fil", "uk", "ne", "si", "el")
+LANG_NAME = {"en": "English", "es": "Español", "ar": "العربية", "id": "Bahasa Indonesia", "ru": "Русский",
+             "fil": "Filipino", "uk": "Українська", "ne": "नेपाली", "si": "සිංහල", "el": "Ελληνικά"}
 
-UI = {
-    "en": {
-        "home": "Home", "home_href": "/?lang=en", "guides": "Guides", "nav": "Sections",
-        "open_app": "Open the app", "try": "Try it free", "do_in_app": "Do this in the app",
-        "short": "Short answer", "faq": "Questions", "related": "Read next", "breadcrumbs": "Breadcrumbs",
-        "updated": "Updated", "min": "min read", "docs": "Documents",
-        "privacy": "Privacy", "terms": "Terms", "support": "Support",
-        "cta_title": "Write it down once. Your helper takes it from there.",
-        "cta_text": "Helper's Day turns your routines, recipes and cleaning into a plan for each day. "
-                    "It’s free, and your helper doesn’t need to install anything.",
-        "index_title": "Guides for running a home with a helper | Helper's Day",
-        "index_h1": "Guides for running a home with a helper",
-        "index_lead": "Practical templates and checklists for families with a nanny, housekeeper or cook: "
-                      "house rules, weekly schedules, meal plans and daily routines.",
-        "index_desc": "Templates and checklists for families with a nanny, housekeeper or cook: house rules, "
-                      "weekly cleaning schedule, meal plan and the nanny’s daily routine.",
-        "months": "January February March April May June July August September October November December".split(),
-        "date": "{m} {d}, {y}", "also": "Also in",
-    },
-    "ru": {
-        "home": "Главная", "home_href": "/ru/", "guides": "Гайды", "nav": "Разделы",
-        "open_app": "Открыть приложение", "try": "Попробовать бесплатно", "do_in_app": "Сделать это в приложении",
-        "short": "Коротко", "faq": "Частые вопросы", "related": "Читайте также", "breadcrumbs": "Навигация",
-        "updated": "Обновлено", "min": "мин чтения", "docs": "Документы",
-        "privacy": "Конфиденциальность", "terms": "Условия", "support": "Поддержка",
-        "cta_title": "Запишите один раз, а помощник дальше сам",
-        "cta_text": "Helper's Day собирает распорядок, рецепты и уборку в план на каждый день. "
-                    "Это бесплатно, а помощнику ничего не нужно устанавливать.",
-        "index_title": "Гайды: как вести дом с помощником | Helper's Day",
-        "index_h1": "Гайды: как вести дом с помощником",
-        "index_lead": "Шаблоны и чек-листы для семей с няней, домработницей или поваром: договорённости, "
-                      "график уборки, меню на неделю и распорядок дня.",
-        "index_desc": "Шаблоны и чек-листы для семей с няней, домработницей или поваром: правила дома, "
-                      "график уборки по дням, меню на неделю и распорядок дня няни.",
-        "months": "января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split(),
-        "date": "{d} {m} {y}", "also": "Есть на языках",
-    },
-    # Языки помощниц (Филиппины, Индонезия, Непал): гайды здесь в первую очередь для них самих.
-    "fil": {
-        "home": "Home", "home_href": "/fil/", "guides": "Mga gabay", "nav": "Mga seksyon",
-        "open_app": "Buksan ang app", "try": "Buksan ang Helper's Day", "do_in_app": "Gawin ito sa app",
-        "short": "Sa madaling salita", "faq": "Mga tanong", "related": "Basahin din", "breadcrumbs": "Nabigasyon",
-        "updated": "Na-update", "min": "minutong basa", "docs": "Mga dokumento",
-        "privacy": "Privacy", "terms": "Terms", "support": "Support",
-        "cta_title": "Makikita ng buong team ng bahay ang plano ng bawat araw",
-        "cta_text": "Pinagsasama ng Helper's Day ang mga gawain, recipe at paglilinis sa isang plano para sa bawat araw. "
-                    "Walang kailangang i-install.",
-        "index_title": "Mga gabay para sa mga helper at pamilya | Helper's Day",
-        "index_h1": "Mga gabay para sa mga helper at pamilya",
-        "index_lead": "Mga praktikal na gabay para sa trabaho sa bahay: ang plano ng araw, mga day off, "
-                      "at kung paano magsimula sa Helper's Day.",
-        "index_desc": "Mga praktikal na gabay para sa mga helper at pamilya: malinaw na plano ng araw, mga day off "
-                      "at kung paano magsimula sa Helper's Day.",
-        "months": "Enero Pebrero Marso Abril Mayo Hunyo Hulyo Agosto Setyembre Oktubre Nobyembre Disyembre".split(),
-        "date": "{m} {d}, {y}", "also": "Basahin sa ibang wika",
-    },
-    "id": {
-        "home": "Beranda", "home_href": "/id/", "guides": "Panduan", "nav": "Bagian",
-        "open_app": "Buka aplikasi", "try": "Buka Helper's Day", "do_in_app": "Lakukan ini di aplikasi",
-        "short": "Singkatnya", "faq": "Pertanyaan umum", "related": "Baca juga", "breadcrumbs": "Navigasi",
-        "updated": "Diperbarui", "min": "menit baca", "docs": "Dokumen",
-        "privacy": "Privasi", "terms": "Ketentuan", "support": "Bantuan",
-        "cta_title": "Seluruh tim rumah bisa melihat rencana setiap hari",
-        "cta_text": "Helper's Day menyusun tugas, resep, dan bersih-bersih menjadi rencana untuk setiap hari. "
-                    "Tidak perlu memasang apa pun.",
-        "index_title": "Panduan untuk asisten dan keluarga | Helper's Day",
-        "index_h1": "Panduan untuk asisten rumah tangga dan keluarga",
-        "index_lead": "Panduan praktis untuk bekerja di rumah: rencana hari ini, hari libur, "
-                      "dan cara mulai memakai Helper's Day.",
-        "index_desc": "Panduan praktis untuk asisten rumah tangga dan keluarga: rencana harian yang jelas, hari libur, "
-                      "dan cara mulai memakai Helper's Day.",
-        "months": "Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember".split(),
-        "date": "{d} {m} {y}", "also": "Baca dalam bahasa lain",
-    },
-    "ne": {
-        "home": "मुख्य पेज", "home_href": "/ne/", "guides": "गाइडहरू", "nav": "खण्डहरू",
-        "open_app": "एप खोल्नुहोस्", "try": "Helper's Day खोल्नुहोस्", "do_in_app": "एपमा यो गर्नुहोस्",
-        "short": "छोटकरीमा", "faq": "धेरै सोधिने प्रश्न", "related": "यो पनि पढ्नुहोस्", "breadcrumbs": "नेभिगेसन",
-        "updated": "अपडेट गरिएको", "min": "मिनेट पढ्ने", "docs": "कागजात",
-        "privacy": "गोपनीयता", "terms": "सर्त", "support": "सहायता",
-        "cta_title": "घरको पूरै टोलीले हरेक दिनको योजना देख्छ",
-        "cta_text": "Helper's Day ले काम, रेसिपी र सरसफाइलाई हरेक दिनको योजनामा मिलाउँछ। "
-                    "केही पनि इन्स्टल गर्नु पर्दैन।",
-        "index_title": "सहयोगी र परिवारका लागि गाइडहरू | Helper's Day",
-        "index_h1": "सहयोगी र परिवारका लागि गाइडहरू",
-        "index_lead": "घरको कामका लागि काम लाग्ने गाइड: दिनको योजना, बिदा, र Helper's Day कसरी सुरु गर्ने।",
-        "index_desc": "सहयोगी र परिवारका लागि काम लाग्ने गाइड: दिनको स्पष्ट योजना, बिदा, र Helper's Day "
-                      "कसरी सुरु गर्ने।",
-        "months": "जनवरी फेब्रुअरी मार्च अप्रिल मे जुन जुलाई अगस्ट सेप्टेम्बर अक्टोबर नोभेम्बर डिसेम्बर".split(),
-        "date": "{m} {d}, {y}", "also": "अन्य भाषामा",
-    },
-}
-OG_LOCALE = {"en": "en_US", "ru": "ru_RU", "fil": "tl_PH", "id": "id_ID", "ne": "ne_NP"}
-# \w в Python не считает буквами огласовки деванагари (ा ि े ्): без них слова рвутся
-WORD = r"[\w\u0900-\u097F]+"
+# Строки страниц гайдов по языкам: guides/ui/<язык>.json (кавычки языка — поле quotes, дата — date)
+UI = {l: json.loads((SRC / "ui" / f"{l}.json").read_text(encoding="utf-8")) for l in LANGS}
+DIR = {"ar": "rtl"}
+OG_LOCALE = {"en": "en_US", "es": "es_ES", "ar": "ar_AR", "id": "id_ID", "ru": "ru_RU", "fil": "tl_PH", "uk": "uk_UA",
+             "ne": "ne_NP", "si": "si_LK", "el": "el_GR"}
+# \w в Python не считает буквами огласовки деванагари, сингальского и арабского: без них слова рвутся
+MARKS = "\u0900-\u097F\u0D80-\u0DFF\u064B-\u065F\u0670\u200C\u200D"
+WORD = rf"[\w{MARKS}]+"
 
 # Метки рекламы (utm_*) из адреса страницы — в ссылки на приложение (/app/?lang=…), чтобы не терялись на первом
 # клике. Без cookie и без сторонних скриптов: только переписывает href. Общий для лендинга (build.py) и гайдов.
@@ -148,7 +63,7 @@ def smart_quotes(text, lang):
     """Прямые кавычки → кавычки языка, апостроф → ’ (как на лендинге)."""
     text = text.replace("Helper's Day", "\x01")  # название пишется с прямым апострофом, как на лендинге
     text = re.sub(r"(?<=\w)'|'(?=\w)", "’", text)
-    opn, cls = ("«", "»") if lang == "ru" else ("“", "”")
+    opn, cls = UI[lang]["quotes"]
     out, open_ = [], False
     for ch in text:
         if ch == '"':
@@ -187,7 +102,7 @@ def plain(fragment):
 
 
 def anchor(text):
-    s = re.sub(r"[^\w\u0900-\u097F\s-]", "", plain(text).lower(), flags=re.U).strip()
+    s = re.sub(rf"[^\w{MARKS}\s-]", "", plain(text).lower(), flags=re.U).strip()
     return re.sub(r"[\s_]+", "-", s)[:60].strip("-")
 
 
@@ -412,7 +327,7 @@ def crumbs_html(lang, items):
 def page(tpl, lang, values):
     ui = UI[lang]
     base = {
-        "lang": lang, "og_locale": OG_LOCALE[lang], "home_href": ui["home_href"], "nav": ui["nav"],
+        "lang": lang, "dir_attr": ' dir="rtl"' if DIR.get(lang) == "rtl" else "", "og_locale": OG_LOCALE[lang], "home_href": ui["home_href"], "nav": ui["nav"],
         "guides": ui["guides"], "guides_href": index_path(lang), "open_app": ui["open_app"], "app_href": app_href(lang),
         "docs": ui["docs"], "privacy": ui["privacy"], "terms": ui["terms"], "support": ui["support"],
         "cta_title": ui["cta_title"], "cta_text": ui["cta_text"], "try": ui["try"], "script": UTM_SCRIPT,
@@ -585,7 +500,8 @@ Best for: families with a nanny, housekeeper, cook or a grandparent who helps; a
 def llms_txt(guides):
     """llms.txt — краткая справка о приложении и гайдах для ИИ-ассистентов (llmstxt.org)."""
     out = [LLMS_HEAD]
-    names = {"en": "English", "id": "Indonesian", "ru": "Russian", "fil": "Filipino", "ne": "Nepali"}
+    names = {"en": "English", "es": "Spanish", "ar": "Arabic", "id": "Indonesian", "ru": "Russian", "fil": "Filipino",
+             "uk": "Ukrainian", "ne": "Nepali", "si": "Sinhala", "el": "Greek"}
     for lang in LANGS:
         if not any(g["lang"] == lang for g in guides):
             continue

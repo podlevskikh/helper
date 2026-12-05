@@ -23,10 +23,11 @@ ROOT = Path(__file__).resolve().parents[2]
 FRONT = Path(os.environ.get("HELPER_FRONT", Path.home() / "Documents" / "helper"))
 FONTS = FRONT / "node_modules" / "@expo-google-fonts" / "nunito"
 OUT = ROOT / "landing" / "site" / "guides"
-LABEL = {"en": "GUIDE", "ru": "ГАЙД", "fil": "GABAY", "id": "PANDUAN", "ne": "गाइड"}
+LABEL = {"en": "GUIDE", "ru": "ГАЙД", "fil": "GABAY", "id": "PANDUAN", "ne": "गाइड", "uk": "ГАЙД", "es": "GUÍA",
+         "el": "ΟΔΗΓΟΣ", "ar": "دليل", "si": "මාර්ගෝපදේශය"}
 # Деванагари Pillow без libraqm собирает неправильно (огласовки не на месте), поэтому подпись и заголовок
 # непальской картинки рисует Chromium из Playwright фронта (node_modules/playwright) поверх остального.
-SHAPED = {"ne"}
+SHAPED = {"ne", "si", "ar", "el"}  # в Nunito нет греческого: греческий тоже через браузер
 SHOT_JS = """
 const { chromium } = require(process.argv[2]);
 (async () => {
@@ -98,11 +99,14 @@ def head(d, g):
 def shaped_head(g):
     """Подпись и заголовок, набранные браузером: (картинка с прозрачным фоном, позиция, маска)."""
     page = f"""<!doctype html><meta charset="utf-8"><style>
-body{{margin:0;background:transparent;font-family:'Kohinoor Devanagari','Noto Sans Devanagari',sans-serif}}
-#box{{width:760px;padding:0}}
+@font-face{{font-family:Nunito;font-weight:900;src:url('file://{FONTS}/900Black/Nunito_900Black.ttf')}}
+@font-face{{font-family:Nunito;font-weight:700;src:url('file://{FONTS}/800ExtraBold/Nunito_800ExtraBold.ttf')}}
+body{{margin:0;background:transparent;font-family:Nunito,'Kohinoor Devanagari','Sinhala Sangam MN','SF Arabic','Geeza Pro',
+'Helvetica Neue',sans-serif}}
+#box{{width:760px;padding:0;direction:{'rtl' if g['lang'] == 'ar' else 'ltr'}}}
 .lab{{display:inline-block;background:rgb{GOLD};color:#3A0E1C;font-weight:700;font-size:24px;line-height:46px;
 padding:0 20px;border-radius:23px}}
-h1{{margin:32px 0 0;color:rgb{CREAM};font-weight:700;font-size:56px;line-height:1.28;width:740px}}
+h1{{margin:32px 0 0;color:rgb{CREAM};font-weight:{900 if g['lang'] == 'el' else 700};font-size:{52 if g['lang'] == 'el' else 50 if g['lang'] == 'si' else 56}px;line-height:1.3;width:740px}}
 </style><div id="box"><span class="lab">{html.escape(LABEL[g["lang"]])}</span><h1>{html.escape(g["title"])}</h1></div>"""
     with tempfile.TemporaryDirectory() as tmp:
         src, png = Path(tmp) / "head.html", Path(tmp) / "head.png"

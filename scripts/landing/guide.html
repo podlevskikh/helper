@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{lang}}">
+<html lang="{{lang}}"{{dir_attr}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -32,6 +32,8 @@ a{color:#65132A}a:hover{color:#3A0E1C}
 a:focus-visible{outline:3px solid #D5B272;outline-offset:3px;border-radius:8px}
 .tap{display:inline-flex;align-items:center;min-height:44px}
 @media (max-width:640px){.wide-only{display:none !important}}
+/* письма с высокими знаками: больше воздуха между строками */
+:lang(si) .article,:lang(ne) .article,:lang(ar) .article{line-height:1.85}:lang(si) h1,:lang(ne) h1,:lang(ar) h1,:lang(si) .article h2,:lang(ne) .article h2,:lang(ar) .article h2{line-height:1.35}
 .crumbs ol{list-style:none;margin:0 0 18px;padding:0;display:flex;flex-wrap:wrap;gap:4px 8px;font-size:14px;font-weight:700;color:#EAD3A6}
 .crumbs li+li::before{content:"›";margin-inline-end:8px;color:rgba(250,236,210,0.5)}
 .crumbs a{color:#EAD3A6;text-decoration:none}.crumbs a:hover{color:#FAECD2;text-decoration:underline}

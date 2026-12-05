@@ -186,7 +186,7 @@ for path in SITE_PATHS:
           and 'a[href^="/app/?"]' in html, f"({s})")
 # SITE-GUIDES: гайды из sitemap открываются, у каждого canonical на себя, hreflang и разметка Article/FAQPage
 _, smap, _ = page("/sitemap.xml")
-guide_paths = [u.replace("https://www.helperday.app", "") for u in re.findall(r"<loc>(https://www\.helperday\.app/(?:(?:ru|fil|id|ne)/)?guides/[^<]*)</loc>", smap)]
+guide_paths = [u.replace("https://www.helperday.app", "") for u in re.findall(r"<loc>(https://www\.helperday\.app/(?:[a-z]{2,3}/)?guides/[^<]*)</loc>", smap)]
 check("SITE-GUIDES гайды в sitemap", "/guides/" in guide_paths and "/ru/guides/" in guide_paths, f"({len(guide_paths)})")
 for path in guide_paths:
     s, html, _ = page(path)
