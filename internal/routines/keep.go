@@ -106,9 +106,12 @@ func Handover(db *gorm.DB, orgID uint) {
 			                  AND (x.reason = ? OR (x.new_recipe_id = td.recipe_id AND x.reason NOT IN ?)))
 			ORDER BY ro.created_at DESC, td.position LIMIT 1`,
 			orgID, today, g.DishTypeID, g.OldRecipeID, g.RoutineID, g.TaskCreatedAt,
-			recipelog.ReasonHandover, recipelog.ReasonHandover,
-			[]string{recipelog.ReasonAutoPick, recipelog.ReasonFillEmpty, recipelog.ReasonCarryOver}).Scan(&to).Error
-		if err != nil || to.DishID == 0 {
+			recipelog.ReasonHandover, []string{recipelog.ReasonAutoPick, recipelog.ReasonFillEmpty, recipelog.ReasonCarryOver}).Scan(&to).Error
+		if err != nil {
+			log.Printf("routines: handover in org %d: %v", orgID, err)
+			continue
+		}
+		if to.DishID == 0 {
 			continue
 		}
 		err = db.Transaction(func(tx *gorm.DB) error {
