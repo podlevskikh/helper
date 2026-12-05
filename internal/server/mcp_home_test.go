@@ -439,9 +439,16 @@ func TestMCPMenu(t *testing.T) {
 	if _, ok := x.shopRows(shop)["Котлеты-продукт"]; !ok {
 		t.Fatalf("покупки: %v", x.shopRows(shop))
 	}
+	// Сама подстройка не добавляет (SHOP-48). Обед сегодня распорядок подбирает сам — там может стоять и каша.
+	kasha := func() string { return fmt.Sprint(x.shopRows(shop)["Каша-продукт"].raw["quantity"]) }
+	before := kasha()
 	x.ok("set_menu", map[string]any{"meals": []any{plan(1, ids[5]), plan(2, ids[5])}})
-	if _, ok := x.shopRows(shop)["Каша-продукт"]; !ok {
-		t.Fatalf("покупки не подстроились: %v", x.shopRows(shop))
+	if got := kasha(); got != before {
+		t.Fatalf("покупки добавились сами: %s → %s", before, got)
+	}
+	x.toolJSON(shop, "add_menu_to_shopping", map[string]any{"days": 3, "request_id": "m2"})
+	if got := kasha(); got == before || got == "<nil>" {
+		t.Fatalf("новое блюдо не взялось из меню: %s → %s", before, got)
 	}
 	// Чужой дом, сделанный приём пищи, не еда.
 	_, otherTok, _ := x.consent(foreign, foreign.Org, "", []string{"kitchen"})

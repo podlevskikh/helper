@@ -187,6 +187,11 @@ func TestTwiceBasics(t *testing.T) {
 	if b := s.batch(wed.ID); b["role"] != "eat" || b["place"] != "freezer" || b["cook_date"] != "2026-11-16" || b["eat_date"] != "2026-11-18" {
 		t.Errorf("среда: %v", b)
 	}
+	// Сам список не докупает (SHOP-48): курица среды ушла, вторая говядина ждёт «Взять из меню».
+	if got := list(); got != sortedList("Говядина 400 г; Рыба 200 г; Овощи 150 г") {
+		t.Errorf("до кнопки: %s", got)
+	}
+	s.collect(s.o, 5)
 	doubled := sortedList("Говядина 800 г; Рыба 200 г; Овощи 150 г")
 	if list() != doubled {
 		t.Errorf("покупки на два раза: %s", list())
@@ -225,6 +230,7 @@ func TestTwiceBasics(t *testing.T) {
 	s.want2("среда ×3", mon.ID, "5=2+3 planned")
 	s.servings(mon.ID, 1)
 	s.want2("понедельник ×1", mon.ID, "4=1+3 planned")
+	s.collect(s.o, 5)
 	if it := s.item("Говядина"); it["quantity"] != "800 г" {
 		t.Errorf("говядина на 4 порции: %v", it["quantity"])
 	}
@@ -239,6 +245,7 @@ func TestTwiceBasics(t *testing.T) {
 	if b := s.batch(fri.ID); b["place"] != "freezer" {
 		t.Errorf("пятница: %v", b)
 	}
+	s.collect(s.o, 5)
 	if got := list(); got != sortedList("Говядина 1 кг; Курица 300 г; Рыба 200 г") {
 		t.Errorf("покупки: %s", got)
 	}
@@ -246,6 +253,7 @@ func TestTwiceBasics(t *testing.T) {
 	s.cancel(s.batch(fri.ID)["id"])
 	s.want2("отменили", mon.ID, "нет")
 	s.wantDishes("пятница снова своя", fri.ID, "Суп")
+	s.collect(s.o, 5)
 	if list() != base || fmt.Sprint(s.ok(s.o, "GET", "", nil, 200)["pantry"]) != pantry {
 		t.Errorf("после отмены: %s", list())
 	}
@@ -256,7 +264,7 @@ func TestTwiceBasics(t *testing.T) {
 
 func sortedList(s string) string { return sorted(strings.Split(s, "; ")) }
 
-// TWICE-02: готовое в дне, который соберут в покупки потом; вернули прежнее — продукты дописались.
+// TWICE-02: готовое в дне, который соберут в покупки потом; вернули прежнее — продукты дописываются по «Взять из меню».
 func TestTwiceCollectLater(t *testing.T) {
 	s := newTwice(t, "later")
 	beef := s.recipe("Говядина", "Говядина — 200 г")
@@ -270,17 +278,21 @@ func TestTwiceCollectLater(t *testing.T) {
 		t.Errorf("у готового ничего не проверяем: %s", p)
 	}
 	s.cancel(s.batch(mon.ID)["id"])
+	s.collect(s.o, 3)
 	if got := sortedList(s.list(s.o)); got != sortedList("Говядина 400 г; Курица 300 г") {
 		t.Errorf("после отмены: %s", got)
 	}
 	// То же блюдо стоит в среду и само: готовое на его месте, продукты второго раза уходят в первый.
 	s.swap(wed.ID, chicken, beef)
+	s.collect(s.o, 3)
 	s.want("говядина два дня", "Говядина 800 г")
 	s.set(mon.ID, beef, wed.ID)
+	s.collect(s.o, 3)
 	s.want("всё в первый день", "Говядина 800 г")
 	s.want2("среда", wed.ID, "4=2+2 planned")
 	s.cancel(s.batch(mon.ID)["id"])
 	s.wantDishes("среда", wed.ID, "Говядина")
+	s.collect(s.o, 3)
 	s.want("снова по отдельности", "Говядина 800 г")
 }
 
@@ -298,6 +310,7 @@ func TestTwiceSwapAndRemove(t *testing.T) {
 	s.swap(mon.ID, beef, fish)
 	s.wantDishes("заменили первое", wed.ID, "Курица")
 	s.want2("заменили первое", wed.ID, "нет")
+	s.collect(s.o, 3)
 	if got := sortedList(s.list(s.o)); got != sortedList("Рыба 200 г; Курица 300 г") {
 		t.Errorf("заменили первое: %s", got)
 	}
@@ -310,6 +323,7 @@ func TestTwiceSwapAndRemove(t *testing.T) {
 	if sw := objs(s.task(wed.ID)["swaps"]); len(sw) != 1 || sw[0]["original_name"] != "Курица" {
 		t.Errorf("исходное блюдо среды: %v", sw)
 	}
+	s.collect(s.o, 3)
 	s.want("заменили второе", sortedItems(s, "Говядина 400 г; Рыба 200 г"))
 	s.must("POST", fmt.Sprintf("/tasks/%d/swap/undo", wed.ID), map[string]any{"recipe_id": fish})
 	s.wantDishes("вернули", wed.ID, "Курица")
@@ -414,6 +428,7 @@ func TestTwiceCooked(t *testing.T) {
 	s.wantDishes("лежит готовое", wed.ID, "Говядина")
 	s.cancel(s.batch(wed.ID)["id"])
 	s.wantDishes("отменили второе", wed.ID, "Курица")
+	s.collect(s.o, 3)
 	if it := s.item("Курица"); it == nil || it["quantity"] != "750 г" {
 		t.Errorf("продукты прежнего на 5 порций: %v", it)
 	}
@@ -467,6 +482,7 @@ func TestTwiceNotCooked(t *testing.T) {
 		t.Fatalf("помощник: не готовили: %v", r)
 	}
 	s.wantDishes("вернулось", wed.ID, "Курица")
+	s.collect(s.o, 4)
 	if it := s.item("Курица"); it == nil || it["quantity"] != "600 г" {
 		t.Errorf("продукты вернулись: %v", it)
 	}
