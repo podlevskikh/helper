@@ -597,6 +597,19 @@ try:
     expect("TWICE-05 отмена", s, 200)
     check("TWICE-05 второй день — прежнее блюдо", ((smoke_lunch(5).get("dishes") or [{}])[0]).get("recipe_id") == was)
 
+    # RT-65: «другие дни» — завтра своё время и свои порции, остальные дни как были
+    wd = (date.fromisoformat(today) + timedelta(days=1)).isoweekday()
+    s, _, _ = call("PUT", f"/admin/api/routines/{rid}", {"kind": "food", "title": "Smoke обед", "repeat_kind": "weekdays",
+                                                       "weekdays": [1, 2, 3, 4, 5, 6, 7], "start_date": today, "time_mode": "exact",
+                                                       "times": ["13:30"], "assigned_to_user_id": uidH,
+                                                       "dishes": [{"dish_type_id": soup, "servings": 1}, {"dish_type_id": soup, "servings": 2}],
+                                                       "day_groups": [{"weekdays": [wd], "times": ["14:00"], "servings": [3, 3]}]}, tokA, orgA)
+    expect("RT-65 другие дни: своё время и порции", s, 200)
+    t1, t2 = smoke_lunch(1), smoke_lunch(2)
+    check("RT-65 завтра — своё время и порции, послезавтра — обычные",
+          t1.get("time") == "14:00" and [d.get("servings") for d in t1.get("dishes") or []] == [3, 3]
+          and t2.get("time") == "13:30" and [d.get("servings") for d in t2.get("dishes") or []] == [1, 2], f"({t1} {t2})")
+
     s, _, _ = call("POST", "/admin/api/routines", {"kind": "other", "title": "нельзя", "repeat_kind": "every_n", "every_n": 2,
                                                    "time_mode": "any", "assigned_to_user_id": uidH}, tokH, orgA)
     expect("RT-08 помощник не меняет «Ритм дома»", s, 403)
