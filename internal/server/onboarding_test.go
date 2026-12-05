@@ -359,3 +359,74 @@ func TestOnboardingEventsAndFeedback(t *testing.T) {
 		t.Errorf("письмо: %q %q %s", m.Subject, m.ReplyTo, m.Text)
 	}
 }
+
+// TOOL-20…22: анкета helperday.app/tool — комментарий к задаче, «раз в 2 недели», разовые задачи первой недели на том,
+// кто сохраняет; без повторяющихся задач план с разовыми тоже сохраняется; неверные значения — 400.
+func TestOnboardingPlanFromTool(t *testing.T) {
+	e := newEnv(t, 1000)
+	o := e.owner("tool")
+	today, tomorrow := planDates(e, o)
+	body := planBody("d-"+uniq(), today, tomorrow)
+	tasks := body["tasks"].([]map[string]any)
+	tasks[1]["description"] = "  У нас в семье аллергия на орехи. Пожалуйста, проверяйте состав продуктов.  "
+	tasks = append(tasks, map[string]any{"key": "zone_fridge", "title": "Холодильник", "kind": "clean", "time_mode": "any",
+		"every_n": 14, "start_date": tomorrow, "person_key": nanny})
+	body["tasks"] = tasks
+	body["one_offs"] = []map[string]any{
+		{"date": tomorrow, "title": "Как у нас заведено", "description": "Мы бережём личное друг друга."},
+		{"date": tomorrow, "title": "Знакомство с домом: где что лежит."},
+	}
+	code, res := e.postPlan(o, body)
+	if code != 201 {
+		t.Fatalf("план: %d %v", code, res)
+	}
+	if offs, _ := res["one_offs"].([]any); len(offs) != 2 {
+		t.Errorf("разовые в ответе: %v", res["one_offs"])
+	}
+	var lunch, fridge models.Routine
+	e.db.Where("organization_id = ? AND title = ?", o.Org, "Обед").First(&lunch)
+	e.db.Where("organization_id = ? AND title = ?", o.Org, "Холодильник").First(&fridge)
+	if lunch.Description != "У нас в семье аллергия на орехи. Пожалуйста, проверяйте состав продуктов." {
+		t.Errorf("комментарий: %q", lunch.Description)
+	}
+	if fridge.RepeatKind != models.RepeatEveryN || fridge.EveryN != 14 || fridge.Weekdays != "" || fridge.AssigneeKey != nanny {
+		t.Errorf("раз в 2 недели: %+v", fridge)
+	}
+	ts := e.dayTasks(o, tomorrow)
+	rules := findTask(ts, "Как у нас заведено")
+	if rules == nil || rules["description"] != "Мы бережём личное друг друга." || uintOf(rules["assigned_to_user_id"]) != o.UserID {
+		t.Errorf("разовая задача: %v", rules)
+	}
+	if findTask(ts, "Холодильник") == nil || findTask(e.dayTasks(o, today), "Холодильник") != nil {
+		t.Errorf("холодильник должен начаться завтра")
+	}
+
+	// Только разовые — тоже план.
+	only := map[string]any{"draft_id": "d-" + uniq(), "people": []any{}, "tasks": []any{},
+		"one_offs": []map[string]any{{"date": today, "title": "Обсудить договорённости"}}}
+	if code, res := e.postPlan(o, only); code != 201 {
+		t.Errorf("только разовые: %d %v", code, res)
+	}
+
+	bad := func(name string, mut func(b map[string]any), want string) {
+		t.Helper()
+		b := planBody("d-"+uniq(), today, tomorrow)
+		mut(b)
+		if code, m := e.postPlan(o, b); code != 400 || m["code"] != want {
+			t.Errorf("%s: %d %v, ждали %s", name, code, m, want)
+		}
+	}
+	task0 := func(b map[string]any) map[string]any { return b["tasks"].([]map[string]any)[0] }
+	bad("every_n 1", func(b map[string]any) { task0(b)["every_n"] = 1 }, "bad_every_n")
+	bad("every_n 61", func(b map[string]any) { task0(b)["every_n"] = 61 }, "bad_every_n")
+	bad("длинный комментарий", func(b map[string]any) { task0(b)["description"] = strings.Repeat("я", 2001) }, "bad_description")
+	bad("разовая без названия", func(b map[string]any) { b["one_offs"] = []map[string]any{{"date": today, "title": " "}} }, "bad_title")
+	bad("разовая в прошлом", func(b map[string]any) { b["one_offs"] = []map[string]any{{"date": "2020-01-01", "title": "x"}} }, "bad_date")
+	bad("разовых больше 10", func(b map[string]any) {
+		var many []map[string]any
+		for i := 0; i < 11; i++ {
+			many = append(many, map[string]any{"date": today, "title": "x"})
+		}
+		b["one_offs"] = many
+	}, "bad_one_offs")
+}

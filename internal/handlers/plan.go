@@ -22,6 +22,9 @@ import (
 // Онбординг, волна 1: день, собранный до аккаунта, сохраняется в дом одним запросом (PRD §7 фронта,
 // docs/work/onboarding/PRD.md). Каждая задача — регулярная задача «Ритма дома» на том, кто сохраняет;
 // задача для человека, которого ещё нет, — с его меткой: вступит по приглашению с той же меткой — заберёт (joinHome).
+// Анкета helperday.app/tool (docs/work/rules-tool/PRD.md фронта) шлёт тот же запрос и сверх него: комментарий к задаче
+// (договорённости), повтор «раз в N дней» (уборка раз в 2 недели) и разовые задачи первой недели (one_offs) на том,
+// кто сохраняет.
 
 var (
 	draftIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -33,6 +36,8 @@ const (
 	maxPlanPeople = 12
 	maxPlanTasks  = 40
 	maxPlanLabel  = 40
+	maxPlanOneOff = 10
+	maxPlanDesc   = 2000
 )
 
 type planPerson struct {
@@ -50,12 +55,30 @@ type planTask struct {
 	Weekdays  []int    `json:"weekdays"`
 	StartDate string   `json:"start_date"`
 	PersonKey *string  `json:"person_key"`
+	// Комментарий к задаче (анкета: договорённости), до 2000 знаков. Пусто — нет.
+	Description string `json:"description"`
+	// 2…60 — «каждые N дней» от start_date, weekdays тогда не нужны; 0 — по дням недели.
+	EveryN int `json:"every_n"`
+}
+
+// planOneOff — разовая задача на день (первая неделя из анкеты), на том, кто сохраняет.
+type planOneOff struct {
+	Date        string `json:"date"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
 }
 
 type planRequest struct {
 	DraftID string       `json:"draft_id"`
 	People  []planPerson `json:"people"`
 	Tasks   []planTask   `json:"tasks"`
+	OneOffs []planOneOff `json:"one_offs"`
+}
+
+type planOneOffView struct {
+	ID    uint   `json:"id"`
+	Date  string `json:"date"`
+	Title string `json:"title"`
 }
 
 type planRoutineView struct {
@@ -78,6 +101,7 @@ type planResult struct {
 	Routines  []planRoutineView  `json:"routines"`
 	DishTypes []planDishTypeView `json:"dish_types"`
 	People    []planPerson       `json:"people"`
+	OneOffs   []planOneOffView   `json:"one_offs"`
 }
 
 // mealTypeNames — типы блюд для еды из заготовки, на языке интерфейса (как «Breakfast», «Lunch», «Dinner» в словарях фронта).
@@ -122,15 +146,29 @@ func validPlanTask(c *gin.Context, t planTask, today time.Time, labels map[strin
 		bad(c, "bad_title", "title is required, up to 120 characters")
 		return false
 	}
-	days := routines.SortedWeekdays(t.Weekdays)
-	if days == "" {
-		bad(c, "bad_weekdays", "choose at least one weekday (1 = Mon … 7 = Sun)")
+	desc := strings.TrimSpace(t.Description)
+	if utf8.RuneCountInString(desc) > maxPlanDesc || !utf8.ValidString(desc) {
+		bad(c, "bad_description", "description: up to 2000 characters")
 		return false
 	}
-	for _, d := range t.Weekdays {
-		if d < 1 || d > 7 {
-			bad(c, "bad_weekdays", "weekdays: 1 = Mon … 7 = Sun")
+	repeat, days, everyN := models.RepeatWeekdays, "", 1
+	if t.EveryN != 0 {
+		if t.EveryN < 2 || t.EveryN > 60 {
+			bad(c, "bad_every_n", "every_n: 2..60, or 0 for weekdays")
 			return false
+		}
+		repeat, everyN = models.RepeatEveryN, t.EveryN
+	} else {
+		days = routines.SortedWeekdays(t.Weekdays)
+		if days == "" {
+			bad(c, "bad_weekdays", "choose at least one weekday (1 = Mon … 7 = Sun)")
+			return false
+		}
+		for _, d := range t.Weekdays {
+			if d < 1 || d > 7 {
+				bad(c, "bad_weekdays", "weekdays: 1 = Mon … 7 = Sun")
+				return false
+			}
 		}
 	}
 	d, err := time.Parse("2006-01-02", t.StartDate)
@@ -181,8 +219,8 @@ func validPlanTask(c *gin.Context, t planTask, today time.Time, labels map[strin
 		key, label = *t.PersonKey, l
 	}
 	*r = models.Routine{
-		Kind: t.Kind, Title: title, Active: true,
-		RepeatKind: models.RepeatWeekdays, Weekdays: days, EveryN: 1, StartDate: start, AnchorDate: start,
+		Kind: t.Kind, Title: title, Description: desc, Active: true,
+		RepeatKind: repeat, Weekdays: days, EveryN: everyN, StartDate: start, AnchorDate: start,
 		TimeMode: mode, Times: string(raw), AssigneeKey: key, AssigneeLabel: label,
 	}
 	return true
@@ -235,11 +273,39 @@ func (h *AdminHandler) SavePlan(c *gin.Context) {
 		labels[p.Key] = label
 		people = append(people, planPerson{Key: p.Key, Role: p.Role, Label: label})
 	}
-	if len(req.Tasks) < 1 || len(req.Tasks) > maxPlanTasks {
+	// Без повторяющихся задач можно, если есть разовые (анкета: человек снял всё, кроме первой недели).
+	if len(req.Tasks) > maxPlanTasks || (len(req.Tasks) < 1 && len(req.OneOffs) < 1) {
 		bad(c, "bad_tasks", "tasks: 1..40")
 		return
 	}
+	if len(req.OneOffs) > maxPlanOneOff {
+		bad(c, "bad_one_offs", "one_offs: up to 10")
+		return
+	}
 	today := clock.OrgToday(h.db, orgID)
+	oneOffs := make([]models.ScheduleTask, len(req.OneOffs))
+	oneOffDays := make([]time.Time, len(req.OneOffs))
+	for i, o := range req.OneOffs {
+		title := strings.Join(strings.Fields(o.Title), " ")
+		desc := strings.TrimSpace(o.Description)
+		d, err := time.Parse("2006-01-02", o.Date)
+		day := clock.Day(d)
+		switch {
+		case title == "" || utf8.RuneCountInString(title) > 120 || !utf8.ValidString(title):
+			bad(c, "bad_title", "one_offs: title is required, up to 120 characters")
+			return
+		case utf8.RuneCountInString(desc) > maxPlanDesc || !utf8.ValidString(desc):
+			bad(c, "bad_description", "one_offs: description up to 2000 characters")
+			return
+		case err != nil || day.Before(today.AddDate(0, 0, -1)) || day.After(today.AddDate(0, 0, 60)):
+			bad(c, "bad_date", "one_offs: date YYYY-MM-DD, from yesterday to two months ahead")
+			return
+		}
+		author := m.UserID
+		oneOffs[i] = models.ScheduleTask{OrganizationID: orgID, TaskType: "custom", Title: title, Description: desc,
+			AssignedToUserID: &author, CreatedBy: &author}
+		oneOffDays[i] = day
+	}
 	built := make([]models.Routine, len(req.Tasks))
 	for i, t := range req.Tasks {
 		if !validPlanTask(c, t, today, labels, &built[i]) {
@@ -253,7 +319,8 @@ func (h *AdminHandler) SavePlan(c *gin.Context) {
 		return
 	}
 
-	res := planResult{DraftID: req.DraftID, Created: true, Routines: []planRoutineView{}, DishTypes: []planDishTypeView{}, People: people}
+	res := planResult{DraftID: req.DraftID, Created: true, Routines: []planRoutineView{}, DishTypes: []planDishTypeView{}, People: people,
+		OneOffs: []planOneOffView{}}
 	err := h.db.Transaction(func(tx *gorm.DB) error {
 		if err := lockHome(tx, orgID); err != nil {
 			return err
@@ -286,7 +353,19 @@ func (h *AdminHandler) SavePlan(c *gin.Context) {
 			res.Routines = append(res.Routines, planRoutineView{ID: r.ID, Key: req.Tasks[i].Key, Title: r.Title,
 				AssignedToUserID: r.AssignedToUserID, AssigneeKey: r.AssigneeKey, AssigneeLabel: r.AssigneeLabel})
 		}
-		saved, _ := json.Marshal(planResult{DraftID: res.DraftID, Created: false, Routines: res.Routines, DishTypes: res.DishTypes, People: res.People})
+		for i := range oneOffs {
+			day, err := models.EnsureDailySchedule(tx, orgID, oneOffDays[i], false)
+			if err != nil {
+				return err
+			}
+			oneOffs[i].ScheduleID = day.ID
+			if err := tx.Create(&oneOffs[i]).Error; err != nil {
+				return err
+			}
+			res.OneOffs = append(res.OneOffs, planOneOffView{ID: oneOffs[i].ID, Date: oneOffDays[i].Format("2006-01-02"), Title: oneOffs[i].Title})
+		}
+		saved, _ := json.Marshal(planResult{DraftID: res.DraftID, Created: false, Routines: res.Routines, DishTypes: res.DishTypes,
+			People: res.People, OneOffs: res.OneOffs})
 		return tx.Create(&models.OnboardingPlan{OrganizationID: orgID, DraftID: req.DraftID, Result: string(saved)}).Error
 	})
 	if errors.Is(err, errPlanSaved) {
