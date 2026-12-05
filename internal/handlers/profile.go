@@ -58,6 +58,7 @@ func (h *AuthHandler) UpdateMe(c *gin.Context) {
 		Name         *string `json:"name"`
 		Locale       *string `json:"locale"`
 		AnalyticsOff *bool   `json:"analytics_off"`
+		PolicySeen   *string `json:"policy_seen"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -81,6 +82,16 @@ func (h *AuthHandler) UpdateMe(c *gin.Context) {
 	}
 	if body.AnalyticsOff != nil {
 		updates["analytics_off"] = *body.AnalyticsOff
+	}
+	if body.PolicySeen != nil {
+		if _, err := time.Parse("2006-01-02", *body.PolicySeen); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "policy_seen must be YYYY-MM-DD"})
+			return
+		}
+		// Только вперёд: старое устройство со старой датой не возвращает уже прочитанное сообщение.
+		if *body.PolicySeen > user.PolicySeen {
+			updates["policy_seen"] = *body.PolicySeen
+		}
 	}
 	before := user.Locale
 	if len(updates) > 0 {

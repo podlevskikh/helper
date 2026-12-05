@@ -54,9 +54,12 @@ type User struct {
 	// Ставится вручную SQL-запросом (scripts/metrics/README.md).
 	IsInternal bool `gorm:"not null;default:false" json:"-"`
 	// AnalyticsOff — человек выключил «Помогать улучшать приложение» (Настройки): его событий не пишем и наружу не шлём.
-	AnalyticsOff bool      `gorm:"not null;default:false" json:"analytics_off"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	AnalyticsOff bool `gorm:"not null;default:false" json:"analytics_off"`
+	// PolicySeen — дата (ГГГГ-ММ-ДД) последней политики, о которой человек прочитал сообщение «Мы обновили политику»
+	// (PolicyNotice во фронте). В аккаунте, а не на устройстве: отметил на телефоне — в браузере не спрашиваем снова.
+	PolicySeen string    `gorm:"type:varchar(10);not null;default:''" json:"policy_seen"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 // Organization — арендатор. Корень изоляции данных (organization_id во всех доменных моделях).
