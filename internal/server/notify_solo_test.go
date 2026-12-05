@@ -97,9 +97,9 @@ func TestSoloTwo(t *testing.T) {
 	boris := h.join("manager", "Борис")
 	h.join("admin", "Вера") // на ней задач нет — ей ничего
 	h.expect("вступили",
-		"member_joined Анна /members | Приглашение принято | manager push уже в команде",
-		"member_joined Анна /members | Приглашение принято | admin push уже в команде",
-		"member_joined Борис /members | Приглашение принято | admin push уже в команде")
+		"member_joined Анна /person | Приглашение принято | manager push уже в команде",
+		"member_joined Анна /person | Приглашение принято | admin push уже в команде",
+		"member_joined Борис /person | Приглашение принято | admin push уже в команде")
 	h.task(h.o, soloSun, "Машина", "18:00", "normal", boris.UserID)
 	h.expect("поставили другому", "task_new Борис /task | Анна: новая задача на завтра | Машина · 18:00")
 	mine := h.task(h.o, soloSun, "Посылка", "15:00", "normal", 0)
@@ -181,7 +181,7 @@ func TestSoloAndHelperHomes(t *testing.T) {
 	_, inv := h.e.invite(h.o, map[string]string{"role": "helper"})
 	h.e.expect("вступить", h.e.do(req{method: "POST", path: fmt.Sprintf("/invites/%v/join", inv["token"]), token: own.o.Token}), 200)
 	h.names[own.o.UserID] = "Борис"
-	h.expect("вступил помощник", "member_joined Анна /members | Приглашение принято | Борис уже в команде, можно добавлять задачи")
+	h.expect("вступил помощник", "member_joined Анна /person | Приглашение принято | Борис уже в команде, можно добавлять задачи")
 	h.at(soloSat + "T05:00")
 	h.task(h.o, soloSun, "У Анны", "10:00", "normal", 0)
 	own.task(own.o, soloSun, "Своё", "11:00", "normal", 0)

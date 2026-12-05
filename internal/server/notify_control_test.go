@@ -147,5 +147,5 @@ func TestPushHomeWithHelperUnchanged(t *testing.T) {
 		"day_digest Анна /home | Мария: сделано 1 из 3 | Не сделано: «Забрать посылку», «Цветы»",
 		"day_off_tomorrow Анна /day-off | Мария: завтра выходной | На вас 1 задача: Цветы")
 	h.join("helper", "Петя")
-	h.expect("вступил помощник", "member_joined Анна /members | Приглашение принято | helper push уже в команде, можно добавлять задачи")
+	h.expect("вступил помощник", "member_joined Анна /person | Приглашение принято | helper push уже в команде, можно добавлять задачи")
 }

@@ -141,6 +141,7 @@ func (h *StaffCalendarHandler) UpdateSettings(c *gin.Context) {
 			return
 		}
 		upd["days_off"] = calendar.FormatDaysOff(*in.DaysOff)
+		upd["days_off_set_at"] = time.Now() // выходные выбрали явно (даже те же): шаг напоминания сделан
 	}
 	if in.HolidayCountry != nil {
 		code := strings.ToUpper(strings.TrimSpace(*in.HolidayCountry))

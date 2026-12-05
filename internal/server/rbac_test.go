@@ -77,7 +77,7 @@ var routePolicy = map[string]policy{
 	"GET /orgs/:orgId/invites": org(team), "GET /orgs/:orgId/invites/history": org(team), "DELETE /orgs/:orgId/invites/:id": org(team), "PATCH /orgs/:orgId/invites/:id": org(team),
 	"POST /auth/password/reset/check":                    pub(),
 	"GET /orgs/:orgId/calendar":                          org(all),
-	"GET /orgs/:orgId/members/:userId/schedule-settings": org(team), "PATCH /orgs/:orgId/members/:userId/schedule-settings": org(team),
+	"GET /orgs/:orgId/members/:userId/schedule-settings": org(team), "PATCH /orgs/:orgId/members/:userId/schedule-settings": org(team), "POST /orgs/:orgId/members/:userId/day-setup/hide": org(team),
 	"GET /orgs/:orgId/members/:userId/day-overrides": org(team), "POST /orgs/:orgId/members/:userId/day-overrides": org(team),
 	"DELETE /orgs/:orgId/members/:userId/day-overrides/:id": org(team), "PATCH /orgs/:orgId/members/:userId/day-overrides/:id": org(team),
 	// Свою — все, чужую — админы: проверяет обработчик, TestDayHistoryAccess. Матрица спрашивает историю помощника.

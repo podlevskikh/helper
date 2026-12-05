@@ -478,10 +478,20 @@ try:
     uidH = ((js or {}).get("user") or {}).get("id")
     if tokH:
         created["h"] = (tokH, PW)
+    # Новый помощник: сервер напоминает настроить его день — выходные и повторяющиеся задачи (TEAM-SETUP).
+    def setup_of():
+        s, js, _ = call("GET", f"/orgs/{orgA}/members", token=tokA, org=orgA)
+        return s, next((m for m in js or [] if m.get("user_id") == uidH), {}).get("setup")
+    s, st = setup_of()
+    check("TEAM-SETUP-02 новый помощник: настроить день 0 из 2", s == 200 and st == {"days_off": False, "routines": False, "done": 0, "total": 2, "hidden": False}, f"({s} {st})")
+    s, _, _ = call("POST", f"/orgs/{orgA}/members/{uidH}/day-setup/hide", {}, tokA, orgA)
+    expect("TEAM-SETUP-03 крестик на «Доме»", s, 204)
     # По умолчанию у помощника выходной в воскресенье и праздники Кипра — в такой день его список и еда дома пусты.
     # Смоук не должен зависеть от дня недели: снимаем выходные (CAL-кейсы проверяют их отдельно).
     s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{uidH}/schedule-settings", {"days_off": [], "holiday_country": "-"}, tokA, orgA)
     expect("CAL-04 помощник без выходных (смоук в любой день)", s, 200)
+    s, st = setup_of()
+    check("TEAM-SETUP-03 выходные сохранили — 1 из 2, карточка закрыта", s == 200 and (st or {}).get("days_off") is True and (st or {}).get("done") == 1 and (st or {}).get("hidden") is True, f"({s} {st})")
     switches("NOTIF-42 переключатели: ведёт дом с помощником", tokA, orgA, ["digest", "important"], False)
     switches("NOTIF-42 переключатели: помощник", tokH, orgA, ["morning", "remind", "changes", "bought"], False)
     s, js, _ = call("GET", f"/orgs/{orgA}/members/{uidH}/day-history", None, tokA, orgA)

@@ -278,6 +278,7 @@ func NewRouter(d Deps) *gin.Engine {
 		orgsGroup.GET("/:orgId/calendar", staffCalHandler.GetCalendar)
 		orgsGroup.GET("/:orgId/members/:userId/schedule-settings", manageTeam, staffCalHandler.GetSettings)
 		orgsGroup.PATCH("/:orgId/members/:userId/schedule-settings", manageTeam, staffCalHandler.UpdateSettings)
+		orgsGroup.POST("/:orgId/members/:userId/day-setup/hide", manageTeam, staffCalHandler.HideDaySetup)
 		orgsGroup.GET("/:orgId/members/:userId/day-overrides", manageTeam, staffCalHandler.ListOverrides)
 		orgsGroup.POST("/:orgId/members/:userId/day-overrides", manageTeam, staffCalHandler.CreateOverride)
 		orgsGroup.DELETE("/:orgId/members/:userId/day-overrides/:id", manageTeam, staffCalHandler.DeleteOverride)

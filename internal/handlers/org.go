@@ -40,6 +40,10 @@ type MemberView struct {
 	DaysOff             []int  `json:"days_off"`
 	HolidayCountry      string `json:"holiday_country"`
 	VacationDaysPerYear int    `json:"vacation_days_per_year"`
+	// Что осталось настроить новому помощнику (day_setup.go); нет — напоминать не о чем.
+	Setup *DaySetup `json:"setup,omitempty"`
+	// Повторяющиеся задачи человека — строка «Распорядок» на его карточке (помощник и участник).
+	Routines *MemberRoutines `json:"routines,omitempty"`
 }
 
 // GetMembers возвращает всех участников организации.
@@ -80,8 +84,30 @@ func (h *OrgHandler) GetMembers(c *gin.Context) {
 	// Формируем ответ
 	result := make([]MemberView, 0, len(memberships))
 	full := middleware.Can(m, middleware.CapManageTeam)
+	var routinesBy map[uint]*MemberRoutines
+	if full {
+		var err error
+		if routinesBy, err = memberRoutines(h.db, orgID); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+	}
 	for _, mb := range memberships {
 		v := memberView(mb, userMap[mb.UserID])
+		if full {
+			r := routinesBy[mb.UserID]
+			n := 0
+			if r != nil {
+				n = r.Count
+			}
+			v.Setup = daySetupFor(mb, n)
+			if mb.Role == models.RoleHelper || mb.Role == models.RoleManager {
+				if r == nil {
+					r = &MemberRoutines{Titles: []string{}}
+				}
+				v.Routines = r
+			}
+		}
 		if !full { // модератор: только кто есть кто — без почты, приглашений и настроек выходных
 			v = MemberView{ID: v.ID, UserID: v.UserID, OrganizationID: v.OrganizationID, Role: v.Role, Status: v.Status,
 				Name: v.Name, DisplayName: v.DisplayName, AccountName: v.AccountName, AvatarURL: v.AvatarURL, CreatedAt: v.CreatedAt,
