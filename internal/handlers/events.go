@@ -46,7 +46,7 @@ var eventFields = map[string]map[string]string{
 	"history_exported": {"people": "n"},
 	"support_opened":   {"place": "k"},
 	"usage_summary": {"days": "n", "recipe_opened": "n", "recipe_from_task": "n", "menu_opened": "n",
-		"shopping_opened": "n", "items_added": "n", "history_opened": "n"},
+		"shopping_opened": "n", "items_added": "n", "history_opened": "n", "rated_in_day": "n", "rated_on_card": "n"},
 }
 
 // serverEvents — события, которые пишет только сервер: клиент их прислать не может (в eventFields их нет).

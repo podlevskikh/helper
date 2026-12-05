@@ -218,6 +218,7 @@ PUT /admin/api/childcare/:id
 PUT /admin/api/dish-types/:id
 PUT /admin/api/mealtimes/:id
 PUT /admin/api/recipes/:id
+PUT /admin/api/recipes/:id/rating
 PUT /admin/api/routines/:id
 PUT /admin/api/routines/:id/day-decision
 PUT /admin/api/tasks/:id

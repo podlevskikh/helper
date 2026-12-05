@@ -784,6 +784,11 @@ try:
     s, js, _ = call("POST", "/admin/api/recipes", {"name": "Smoke Овсянка", "ingredients": "", "family_member": "all",
                                                     "is_active": True, "servings": 1, "dish_type_id": dtB}, tokO, orgO)
     expect("SHOP-33 рецепт завтрака", s, 201)
+    oat = (js or {}).get("id")
+    s, js, _ = call("PUT", f"/admin/api/recipes/{oat}/rating", {"rating": 4}, tokO, orgO)
+    check("REC-14 оценка одним касанием", s == 200 and (js or {}).get("rating") == 4, f"({s} {js})")
+    s, js, _ = call("PUT", f"/admin/api/recipes/{oat}/rating", {"rating": 6}, tokO, orgO)
+    check("REC-14 оценка больше 5 — 400", s == 400 and (js or {}).get("code") == "bad_rating", f"({s} {js})")
     s, js, _ = call("GET", menuO, token=tokO, org=orgO)
     day = next((d for d in (js or {}).get("days", []) if d.get("date") == later), {})
     check("SHOP-33 рецепт встал в заведённый день", any("Smoke Овсянка" in m.get("dishes", []) for m in day.get("meals", [])), f"({day})")

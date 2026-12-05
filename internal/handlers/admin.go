@@ -101,6 +101,9 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "kcal must be 0–5000", "code": "bad_kcal"})
 		return
 	}
+	if !validRating(c, recipe.Rating) {
+		return
+	}
 	if !h.validDishType(c, recipe.DishTypeID) {
 		return
 	}
@@ -193,7 +196,6 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 	recipe.Instructions = input.Instructions
 	recipe.Tags = input.Tags
 	recipe.VideoURL = input.VideoURL
-	recipe.Rating = input.Rating
 	recipe.PrepTime = input.PrepTime
 	recipe.CookTime = input.CookTime
 	recipe.Servings = input.Servings
@@ -201,7 +203,13 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 	// Для кого блюдо, фото, «готовим сейчас» и приёмы пищи влияют на меню — только с CapManageRecipes.
 	m := middleware.MustMembership(c)
 	canManage := middleware.Can(m, middleware.CapManageRecipes)
+	// Оценка — «как нам понравилось»: одна на рецепт, ставит тот, кто ведёт дом (docs/work/recipe-rating). Помощник шлёт
+	// старую оценку из формы — её молча оставляем как была.
 	if canManage {
+		if !validRating(c, input.Rating) {
+			return
+		}
+		recipe.Rating = input.Rating
 		recipe.FamilyMember = input.FamilyMember
 		recipe.ImageURL = input.ImageURL
 		recipe.IsActive = input.IsActive
@@ -253,6 +261,41 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 	h.db.Preload("MealTimes").First(&recipe, recipe.ID)
 
 	c.JSON(http.StatusOK, recipe)
+}
+
+// validRating — оценка рецепта: целые 0–5 звёзд, 0 — без оценки. Иначе — 400 bad_rating.
+func validRating(c *gin.Context, r float64) bool {
+	if r < 0 || r > 5 || r != float64(int(r)) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "rating must be a whole number 0–5", "code": "bad_rating"})
+		return false
+	}
+	return true
+}
+
+// SetRecipeRating — поставить оценку одним касанием: после еды в дне или в карточке рецепта (docs/work/recipe-rating).
+// Только оценка: текст, меню и журнал блюд не трогаем. Права — CapManageRecipes (оценка одна, её ставит тот, кто ведёт дом).
+func (h *AdminHandler) SetRecipeRating(c *gin.Context) {
+	id := middleware.ID(c, "id")
+	var input struct {
+		Rating *float64 `json:"rating"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil || input.Rating == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "rating is required", "code": "bad_rating"})
+		return
+	}
+	if !validRating(c, *input.Rating) {
+		return
+	}
+	res := h.orgDB(c).Model(&models.Recipe{}).Where("id = ?", id).UpdateColumn("rating", *input.Rating)
+	if res.Error != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": res.Error.Error()})
+		return
+	}
+	if res.RowsAffected == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Recipe not found"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"id": id, "rating": *input.Rating})
 }
 
 func (h *AdminHandler) DeleteRecipe(c *gin.Context) {

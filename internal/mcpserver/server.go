@@ -330,6 +330,8 @@ type findInput struct {
 	DishTypeID uint   `json:"dish_type_id,omitempty" jsonschema:"only recipes of this dish type (id from list_dish_types)"`
 	CookingNow *bool  `json:"cooking_now,omitempty" jsonschema:"true — only recipes in the menu rotation (cooking now), false — only those turned off; omit — both"`
 	NoKcal     bool   `json:"no_kcal,omitempty" jsonschema:"only recipes without calories (kcal 0)"`
+	MaxRating  int    `json:"max_rating,omitempty" jsonschema:"only recipes the family rated this many stars or fewer (1–5); unrated recipes (rating 0) are not included"`
+	Unrated    bool   `json:"unrated,omitempty" jsonschema:"only recipes the family hasn't rated yet (rating 0)"`
 	Offset     int    `json:"offset,omitempty" jsonschema:"skip this many results: if you got 200, call again with offset 200 for the next ones"`
 }
 
@@ -476,7 +478,7 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 		})
 
 	tool(reg, recipeRights, &mcp.Tool{Name: "find_recipes", Annotations: readOnly("Find recipes"),
-		Description: "Find the home's recipes by name or ingredient, dish type, cooking now and missing calories (up to 200 per call, more with offset). Use it before adding recipes to avoid duplicates. kcal — per serving, 0 if unknown."},
+		Description: "Find the home's recipes by name or ingredient, dish type, cooking now, missing calories and the family's rating (up to 200 per call, more with offset). Use it before adding recipes to avoid duplicates. kcal — per serving, 0 if unknown. rating — how much the family liked the dish, 1–5 stars, 0 — not rated yet; it is set in the app only."},
 		func(w *who, in findInput) *mcp.CallToolResult {
 			if in.Offset < 0 {
 				return errResult(toolError{Code: "bad_input", Message: "offset can't be negative"})
@@ -491,6 +493,15 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 			if in.NoKcal {
 				q = q.Where("kcal = 0")
 			}
+			if in.MaxRating < 0 || in.MaxRating > 5 {
+				return errResult(toolError{Code: "bad_input", Message: "max_rating must be 1–5"})
+			}
+			if in.MaxRating > 0 {
+				q = q.Where("rating > 0 AND rating <= ?", in.MaxRating)
+			}
+			if in.Unrated {
+				q = q.Where("rating = 0")
+			}
 			if t := strings.TrimSpace(in.Query); t != "" {
 				esc := strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(strings.ToLower(t))
 				like := "%" + esc + "%"
@@ -504,7 +515,8 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 			out := make([]map[string]any, 0, len(rs))
 			for _, r := range rs {
 				out = append(out, map[string]any{"id": r.ID, "name": r.Name, "dish_type": typeName(types, r.DishTypeID),
-					"cooking_now": r.IsActive, "servings": r.Servings, "kcal": r.Kcal, "minutes": r.PrepTime + r.CookTime})
+					"cooking_now": r.IsActive, "servings": r.Servings, "kcal": r.Kcal, "minutes": r.PrepTime + r.CookTime,
+					"rating": int(r.Rating)})
 			}
 			return jsonResult(out)
 		})
@@ -644,7 +656,7 @@ func recipeView(r models.Recipe, types map[uint]string) map[string]any {
 	return map[string]any{"id": r.ID, "name": r.Name, "description": r.Description, "dish_type": typeName(types, r.DishTypeID),
 		"dish_type_id": r.DishTypeID, "servings": r.Servings, "kcal": r.Kcal, "ingredients": ings, "instructions": r.Instructions,
 		"prep_time": r.PrepTime, "cook_time": r.CookTime, "tags": tags, "video_url": r.VideoURL, "source_url": r.SourceURL,
-		"cooking_now": r.IsActive, "version": recipeVersion(r), "updated_at": r.UpdatedAt.Format(time.RFC3339)}
+		"cooking_now": r.IsActive, "rating": int(r.Rating), "version": recipeVersion(r), "updated_at": r.UpdatedAt.Format(time.RFC3339)}
 }
 
 var template = fmt.Sprintf(`Recipe text format for preview_recipe_import / import_recipes (up to %d recipes, %d KB):
