@@ -685,7 +685,9 @@ func joinHome(tx *gorm.DB, invite *models.Invite, userID uint) (joined bool, err
 		// Выходной и страна праздников по умолчанию — по часовому поясу дома (Залив: пятница и праздники страны).
 		var org models.Organization
 		tx.Select("timezone").First(&org, invite.OrganizationID)
+		now := time.Now()
 		err = tx.Create(&models.Membership{
+			DaySetupFrom:   &now, // новый человек: напоминаем настроить его день (day_setup.go)
 			UserID:         userID,
 			OrganizationID: invite.OrganizationID,
 			Role:           invite.Role,
@@ -700,9 +702,10 @@ func joinHome(tx *gorm.DB, invite *models.Invite, userID uint) (joined bool, err
 	}
 	// Выходные, выбранные в приглашении (онбординг). UpdateColumn: Create подставил бы значение по умолчанию вместо
 	// пустой строки, а updated_at решает, пустит ли ссылка убранного человека.
+	// Выбрали их в приглашении — шаг «Выходные» в напоминании уже сделан.
 	if invite.DaysOff != nil {
 		if err := tx.Model(&models.Membership{}).Where("user_id = ? AND organization_id = ?", userID, invite.OrganizationID).
-			UpdateColumn("days_off", *invite.DaysOff).Error; err != nil {
+			UpdateColumns(map[string]any{"days_off": *invite.DaysOff, "days_off_set_at": time.Now()}).Error; err != nil {
 			return false, err
 		}
 	}

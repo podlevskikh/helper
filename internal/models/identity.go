@@ -92,8 +92,14 @@ type Membership struct {
 	WorkStartedOn *time.Time `gorm:"type:date" json:"work_started_on,omitempty"`
 	// HistoryFrom — с какого дня записываем дни без пропусков: вступил, вернулся, стал помощником.
 	HistoryFrom *time.Time `gorm:"type:date" json:"-"`
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
+	// Напоминание «настроить день нового помощника» (helper/docs/work/member-setup/PRD.md).
+	// DaySetupFrom — когда человек вступил по приглашению; nil — пришёл раньше этой функции, не напоминаем.
+	// DaysOffSetAt — выходные выбрали явно: в приглашении или на карточке. DaySetupHiddenAt — карточку на «Доме» закрыли.
+	DaySetupFrom     *time.Time `json:"-"`
+	DaysOffSetAt     *time.Time `json:"-"`
+	DaySetupHiddenAt *time.Time `json:"-"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
 }
 
 // Invite — приглашение в организацию (копируемая ссылка с токеном).

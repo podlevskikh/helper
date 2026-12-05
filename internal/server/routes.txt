@@ -199,6 +199,7 @@ POST /orgs
 POST /orgs/:orgId/invites
 POST /orgs/:orgId/leave
 POST /orgs/:orgId/members/:userId/day-overrides
+POST /orgs/:orgId/members/:userId/day-setup/hide
 POST /orgs/:orgId/notification-prefs/test
 POST /orgs/:orgId/plan
 POST /orgs/:orgId/task-categories

@@ -476,7 +476,7 @@ func MemberJoined(db *gorm.DB, orgID, userID uint) {
 	for _, uid := range without(employers(db, orgID), userID) {
 		Enqueue(db, Item{OrgID: orgID, UserID: uid, Kind: KindMemberJoined,
 			DedupKey: fmt.Sprintf("joined:%d:%d:%d", orgID, userID, uid),
-			Params:   Params{Name: name, Leads: leads}, URL: "/members"})
+			Params:   Params{Name: name, Leads: leads}, URL: fmt.Sprintf("/person?id=%d", userID)}) // сразу его карточка: там «Настроить день»
 	}
 }
 
