@@ -9,6 +9,7 @@ import (
 
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/recipelog"
 )
 
 // FillRecipes — рецепты в уже заведённые дни. Блюдо приёма пищи из «Ритма дома», у которого рецепта нет
@@ -31,6 +32,9 @@ type emptyDish struct {
 }
 
 func fillRecipes(tx *gorm.DB, orgID uint) error {
+	if err := recipelog.Tag(tx, recipelog.CauseRecipeEdit, recipelog.ReasonFillEmpty); err != nil {
+		return err
+	}
 	today := clock.OrgToday(tx, orgID)
 	var rows []emptyDish
 	if err := tx.Raw(`SELECT td.id AS dish_id, td.task_id, td.position, td.dish_type_id, st.routine_id, ds.date
@@ -41,7 +45,8 @@ func fillRecipes(tx *gorm.DB, orgID uint) error {
 		  AND ds.date >= ? AND td.recipe_id IS NULL AND td.batch_id IS NULL AND td.dish_type_id IS NOT NULL
 		  AND EXISTS (SELECT 1 FROM recipes r WHERE r.organization_id = st.organization_id
 		              AND r.dish_type_id = td.dish_type_id AND r.is_active = true)
-		ORDER BY ds.date, st.time, st.id, td.position`, orgID, today).Scan(&rows).Error; err != nil {
+		  AND (ds.date > ? OR `+notEmptied+`)
+		ORDER BY ds.date, st.time, st.id, td.position`, orgID, today, today).Scan(&rows).Error; err != nil {
 		return err
 	}
 	if len(rows) == 0 {

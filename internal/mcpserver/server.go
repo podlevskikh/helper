@@ -23,6 +23,7 @@ import (
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/oauth"
 	"podlevskikh/awesomeProject/internal/recipeimport"
+	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/recipestore"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
@@ -554,7 +555,7 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 				}
 				ii.Decisions = recipestore.DefaultDecisions(p)
 			}
-			r, e := recipestore.SaveImport(s.db, w.orgID, recipestore.Actor{UserID: w.userID, Name: w.name}, ii, recipestore.SourceMCP)
+			r, e := recipestore.SaveImport(s.rdb(w, recipelog.CauseRecipeEdit), w.orgID, recipestore.Actor{UserID: w.userID, Name: w.name}, ii, recipestore.SourceMCP)
 			if e != nil {
 				return storeErr(e)
 			}
@@ -564,7 +565,7 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 	tool(reg, recipeRights, &mcp.Tool{Name: "undo_recipe_import", Annotations: writes("Undo a recipe import", true),
 		Description: "Delete the recipes created by an import (within 24 hours). Recipes that the import replaced stay as they are now."},
 		func(w *who, in undoInput) *mcp.CallToolResult {
-			deleted, replaced, e := recipestore.UndoImport(s.db, w.orgID, in.ImportID)
+			deleted, replaced, e := recipestore.UndoImport(s.rdb(w, recipelog.CauseRecipeEdit), w.orgID, in.ImportID)
 			if e != nil {
 				return storeErr(e)
 			}
@@ -574,7 +575,7 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 	tool(reg, recipeRights, &mcp.Tool{Name: "update_recipe", Annotations: writes("Edit a recipe", true),
 		Description: "Edit one recipe of the home. Only the fields you pass change; ingredients and instructions replace the whole list/text. Read it with get_recipe first and tell the user what you will change."},
 		func(w *who, in updateInput) *mcp.CallToolResult {
-			r, e := recipestore.Update(s.db, w.orgID, in.ID, recipestore.Actor{UserID: w.userID, Name: w.name}, in.patch())
+			r, e := recipestore.Update(s.rdb(w, recipelog.CauseRecipeEdit), w.orgID, in.ID, recipestore.Actor{UserID: w.userID, Name: w.name}, in.patch())
 			if e != nil {
 				return storeErr(e)
 			}
@@ -588,7 +589,7 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 			for _, x := range in.Recipes {
 				patches = append(patches, recipestore.BulkPatch{ID: x.ID, Patch: x.patch()})
 			}
-			rs, e := recipestore.UpdateMany(s.db, w.orgID, recipestore.Actor{UserID: w.userID, Name: w.name}, patches)
+			rs, e := recipestore.UpdateMany(s.rdb(w, recipelog.CauseRecipeEdit), w.orgID, recipestore.Actor{UserID: w.userID, Name: w.name}, patches)
 			if e != nil {
 				return storeErr(e)
 			}

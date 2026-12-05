@@ -13,6 +13,7 @@ import (
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/oauth"
+	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/scheduler"
 	"podlevskikh/awesomeProject/internal/social"
 
@@ -394,6 +395,8 @@ func NewRouter(d Deps) *gin.Engine {
 			api.PATCH("/routines/:id/active", middleware.Require(middleware.CapManageRoutines), adminHandler.SetRoutineActive)
 			api.DELETE("/routines/:id", middleware.Require(middleware.CapManageRoutines), adminHandler.DeleteRoutine)
 			api.PUT("/routines/:id/day-decision", middleware.Require(middleware.CapManageSchedule), adminHandler.SetRoutineDayDecision)
+			// Журнал рецептов: кто и почему сменил блюдо в задаче или рецепт (RT-69).
+			api.GET("/recipe-changes", middleware.Require(middleware.CapManageRoutines), adminHandler.GetRecipeChanges)
 			api.GET("/dish-types", adminHandler.GetDishTypes)
 			api.POST("/dish-types", middleware.Require(middleware.CapManageRecipes), adminHandler.CreateDishType)
 			api.PUT("/dish-types/:id", middleware.Require(middleware.CapManageRecipes), adminHandler.UpdateDishType)
@@ -421,11 +424,19 @@ func NewRouter(d Deps) *gin.Engine {
 
 				// Delete in correct order, but KEEP custom tasks (task_type = 'custom')
 				// 1. Delete meal_recipes for non-custom tasks
-				if err := db.Exec(`DELETE FROM meal_recipes WHERE schedule_task_id IN (
+				if err := db.Transaction(func(tx *gorm.DB) error {
+					uid, _ := c.Get(middleware.ContextKeyUserID)
+					id, _ := uid.(uint)
+					if err := recipelog.TagAs(tx, recipelog.Actor{Kind: recipelog.ActorUser, UserID: id, Cause: recipelog.CauseRegenerate},
+						recipelog.ReasonRegenerate); err != nil {
+						return err
+					}
+					return tx.Exec(`DELETE FROM meal_recipes WHERE schedule_task_id IN (
 					SELECT st.id FROM schedule_tasks st
 					JOIN daily_schedules ds ON ds.id = st.schedule_id
 					WHERE ds.organization_id = ? AND ds.date >= ? AND ds.date < ? AND st.task_type != 'custom'
-				)`, orgID, today, endDate).Error; err != nil {
+				)`, orgID, today, endDate).Error
+				}); err != nil {
 					log.Printf("Warning: Failed to delete meal_recipes: %v", err)
 				}
 

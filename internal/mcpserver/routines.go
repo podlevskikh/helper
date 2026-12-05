@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/routines"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -322,7 +323,7 @@ func (s *srv) addRoutineTools(reg *registry) {
 			if e != nil {
 				return ref(e)
 			}
-			if in.Active != nil && !*in.Active && routines.ClearAll(s.db, w.orgID, r.ID) != nil { // пауза: и поправленные дни
+			if in.Active != nil && !*in.Active && routines.ClearAll(s.rdb(w, recipelog.CauseRoutinePause), w.orgID, r.ID) != nil { // пауза: и поправленные дни
 				return dbError()
 			}
 			if r, e = s.routine(w, in.ID); e != nil {
@@ -357,7 +358,7 @@ func (s *srv) addRoutineTools(reg *registry) {
 			if e := s.call(w, "DELETE", fmt.Sprintf("/admin/api/routines/%d", r.ID), nil, nil); e != nil {
 				return ref(e)
 			}
-			if routines.ClearAll(s.db, w.orgID, r.ID) != nil { // обещали убрать все будущие дни
+			if routines.ClearAll(s.rdb(w, recipelog.CauseRoutineDelete), w.orgID, r.ID) != nil { // обещали убрать все будущие дни
 				return dbError()
 			}
 			return jsonResult(map[string]any{"deleted": v.Title})

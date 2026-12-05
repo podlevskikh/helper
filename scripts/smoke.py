@@ -593,6 +593,23 @@ try:
     check("RT-01 в дне — обед из двух блюд с порциями и подобранными рецептами",
           s == 200 and [d.get("servings") for d in dishes] == [1, 2] and all(d.get("recipe_id") for d in dishes)
           and lunch.get("assigned_to_user_id") is not None, f"({s} {lunch})")
+    # RT-68: правка повторяющейся задачи (даже та же самая) пересобирает дни, но рецепты сегодняшнего обеда те же. RT-69: журнал рецептов — владелице, не помощнику.
+    s, js, _ = call("GET", "/helper/api/schedule/today", token=tokA, org=orgA)
+    before = [d.get("recipe_id") for d in (next((t for t in (js or {}).get("tasks", []) if t.get("title") == "Smoke обед"), {}).get("dishes") or [])]
+    s, _, _ = call("PUT", f"/admin/api/routines/{rid}", {"kind": "food", "title": "Smoke обед", "repeat_kind": "weekdays",
+                                                         "weekdays": [1, 2, 3, 4, 5, 6, 7], "start_date": today, "time_mode": "exact",
+                                                         "times": ["13:30"], "assigned_to_user_id": uidH,
+                                                         "dishes": [{"dish_type_id": soup, "servings": 1}, {"dish_type_id": soup, "servings": 2}]},
+                   tokA, orgA)
+    expect("RT-68 правка регулярной задачи", s, 200)
+    s, js, _ = call("GET", "/helper/api/schedule/today", token=tokA, org=orgA)
+    after = [d.get("recipe_id") for d in (next((t for t in (js or {}).get("tasks", []) if t.get("title") == "Smoke обед"), {}).get("dishes") or [])]
+    check("RT-68 сегодняшний обед — с теми же рецептами", before and after == before, f"({before} → {after})")
+    s, js, _ = call("GET", f"/admin/api/recipe-changes?date={today}", token=tokA, org=orgA)
+    reasons = {c.get("reason") for c in (js or {}).get("changes", [])}
+    check("RT-69 журнал рецептов: подбор и пересборка", s == 200 and {"auto_pick", "rebuild", "carry_over"} <= reasons, f"({s} {reasons})")
+    s, _, _ = call("GET", "/admin/api/recipe-changes", token=tokH, org=orgA)
+    expect("RT-69 помощнику журнал не отдаём", s, 403)
     # TWICE-01: блюдо на два раза — порции, «готовое» на другой день, отмена возвращает прежнее
     def smoke_lunch(n):
         _, d, _ = call("GET", f"/helper/api/schedule/date/{(date.fromisoformat(today) + timedelta(days=n)).isoformat()}", token=tokA, org=orgA)

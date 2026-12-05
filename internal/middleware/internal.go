@@ -1,6 +1,10 @@
 package middleware
 
-import "context"
+import (
+	"context"
+
+	"github.com/gin-gonic/gin"
+)
 
 // Внутренний вызов: ИИ-приложение (internal/mcpserver) меняет дом теми же обработчиками, что и само приложение, —
 // запросом внутри процесса, без сети. Кто действует, лежит в context.Context запроса: снаружи его не подставить
@@ -20,5 +24,11 @@ func internalActorFrom(ctx context.Context) (uint, bool) {
 // InternalCall — запрос пришёл из ИИ-приложения (MCP), а не из приложения или сайта: источник отметки «mcp».
 func InternalCall(ctx context.Context) bool {
 	_, ok := internalActorFrom(ctx)
+	return ok
+}
+
+// ViaMCP — запрос пришёл от ИИ-приложения (внутренний вызов), а не из самого приложения.
+func ViaMCP(c *gin.Context) bool {
+	_, ok := internalActorFrom(c.Request.Context())
 	return ok
 }

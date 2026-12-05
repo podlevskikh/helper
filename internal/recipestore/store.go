@@ -14,6 +14,7 @@ import (
 	"podlevskikh/awesomeProject/internal/batches"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/recipeimport"
+	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/routines"
 
 	"gorm.io/gorm"
@@ -298,6 +299,9 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 	var saved []IDName
 	errNothing := errors.New("nothing to save")
 	err := db.Transaction(func(tx *gorm.DB) error {
+		if err := recipelog.Tag(tx, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeAdd); err != nil {
+			return err
+		}
 		if err := tx.Create(&imp).Error; err != nil {
 			return err
 		}
@@ -400,6 +404,9 @@ func UndoImport(db *gorm.DB, orgID, importID uint) (deleted int, replaced int, e
 		return 0, 0, fail(http.StatusGone, "undo_expired", "undo window has passed")
 	}
 	err := db.Transaction(func(tx *gorm.DB) error {
+		if err := recipelog.Tag(tx, recipelog.CauseRecipeEdit, recipelog.ReasonImportUndo); err != nil {
+			return err
+		}
 		var recipes []models.Recipe
 		if err := tx.Where("organization_id = ? AND import_id = ?", imp.OrganizationID, imp.ID).Find(&recipes).Error; err != nil {
 			return err
@@ -493,7 +500,12 @@ func Update(db *gorm.DB, orgID, recipeID uint, who Actor, p Patch) (*models.Reci
 		return nil, e
 	}
 	r.UpdatedByID, r.UpdatedByName = &who.UserID, who.Name
-	if err := db.Omit("MealTimes").Save(&r).Error; err != nil {
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		if err := recipelog.Tag(tx, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeEdit); err != nil {
+			return err
+		}
+		return tx.Omit("MealTimes").Save(&r).Error
+	}); err != nil {
 		return nil, dbFail(err)
 	}
 	routines.FillRecipes(db, orgID)
@@ -534,6 +546,9 @@ func UpdateMany(db *gorm.DB, orgID uint, who Actor, list []BulkPatch) ([]models.
 	out := make([]models.Recipe, 0, len(list))
 	var failed *Error
 	err := db.Transaction(func(tx *gorm.DB) error {
+		if err := recipelog.Tag(tx, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeEdit); err != nil {
+			return err
+		}
 		var found []models.Recipe
 		if err := tx.Where("organization_id = ? AND id IN ?", orgID, ids).Find(&found).Error; err != nil {
 			return err

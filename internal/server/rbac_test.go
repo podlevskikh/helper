@@ -94,6 +94,7 @@ var routePolicy = map[string]policy{
 	"GET /admin/api/recipe-imports": org(recipes), "POST /admin/api/recipe-imports": org(recipes), "POST /admin/api/recipe-imports/csv": org(recipes), "DELETE /admin/api/recipe-imports/:id": org(recipes),
 	"GET /admin/api/recipes/:id/comments": org(all), "POST /admin/api/recipes/:id/comments": org(all),
 	"DELETE /admin/api/comments/:id": org(recipes),
+	"GET /admin/api/recipe-changes":  org(team), // журнал рецептов (RT-69): manage_routines
 	"GET /admin/api/mealtimes":       org(all), "GET /admin/api/mealtimes/:id": org(all),
 	"POST /admin/api/mealtimes": org(schedule), "PUT /admin/api/mealtimes/:id": org(schedule), "DELETE /admin/api/mealtimes/:id": org(schedule),
 	"GET /admin/api/zones": org(all), "GET /admin/api/zones/:id": org(all),

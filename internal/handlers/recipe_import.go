@@ -9,6 +9,7 @@ import (
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/recipeimport"
+	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/recipestore"
 
 	"github.com/gin-gonic/gin"
@@ -52,7 +53,7 @@ func (h *AdminHandler) ImportRecipes(c *gin.Context) {
 		c.JSON(http.StatusOK, p)
 		return
 	}
-	r, e := recipestore.SaveImport(h.db, h.orgID(c), h.actor(c), in, recipestore.SourceText)
+	r, e := recipestore.SaveImport(h.rdb(c, recipelog.CauseRecipeEdit), h.orgID(c), h.actor(c), in, recipestore.SourceText)
 	if e != nil {
 		storeError(c, e)
 		return
@@ -76,7 +77,7 @@ func (h *AdminHandler) ImportRecipesCSV(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "bad request", "code": "bad_file"})
 		return
 	}
-	r, e := recipestore.ImportCSV(h.db, h.orgID(c), h.actor(c), in.Data)
+	r, e := recipestore.ImportCSV(h.rdb(c, recipelog.CauseRecipeEdit), h.orgID(c), h.actor(c), in.Data)
 	if e != nil {
 		storeError(c, e)
 		return
@@ -114,7 +115,7 @@ func (h *AdminHandler) UndoRecipeImport(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Import not found"})
 		return
 	}
-	deleted, replaced, e := recipestore.UndoImport(h.db, h.orgID(c), uint(id))
+	deleted, replaced, e := recipestore.UndoImport(h.rdb(c, recipelog.CauseRecipeEdit), h.orgID(c), uint(id))
 	if e != nil {
 		storeError(c, e)
 		return

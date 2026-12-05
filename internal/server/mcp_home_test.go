@@ -364,6 +364,12 @@ func TestMCPMenu(t *testing.T) {
 	if m["dishes"].([]any)[0].(map[string]any)["instead_of"] == nil {
 		t.Fatalf("замена: %v", m)
 	}
+	// RT-69: в журнале рецептов замена — от ИИ-приложения от имени человека.
+	var rc models.RecipeChange
+	if x.env.db.Where("task_id = ? AND reason = 'swap'", uint(m["task_id"].(float64))).Last(&rc).Error != nil ||
+		rc.ActorKind != "mcp" || rc.ActorUserID == nil || *rc.ActorUserID != x.o.UserID || rc.Action != "replaced" {
+		t.Fatalf("замена ИИ-приложением в журнале: %+v", rc)
+	}
 	m = x.ok("undo_swap", map[string]any{"task_id": m["task_id"], "version": m["version"], "recipe_id": other})
 	if uint(m["dishes"].([]any)[0].(map[string]any)["recipe_id"].(float64)) != cur {
 		t.Fatalf("вернуть: %v", m)
