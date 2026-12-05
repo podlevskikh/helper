@@ -96,8 +96,9 @@ func TaskType(kind string) string {
 // slot — одно время задачи: начало и конец (для промежутка).
 type slot struct{ from, to string }
 
-func slots(r models.Routine) []slot {
-	ts := r.TimeList()
+// slots — времена задачи в эту дату (у «других дней» своё время).
+func slots(r models.Routine, date time.Time) []slot {
+	ts := r.TimesOn(date)
 	switch r.TimeMode {
 	case models.TimeExact:
 		out := []slot{}
@@ -272,7 +273,7 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 		db.Model(&models.MealPin{}).Select("task_id").Where("organization_id = ?", orgID)).Order("time, id").Find(&pins)
 	for _, r := range due {
 		at := map[string]bool{}
-		for _, s := range slots(r) {
+		for _, s := range slots(r, date) {
 			at[s.from] = true
 		}
 		for _, p := range pins {
@@ -309,7 +310,7 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 		if !ok {
 			continue
 		}
-		for _, s := range slots(r) {
+		for _, s := range slots(r, date) {
 			if have[slotKey(r.ID, s.from)] {
 				continue
 			}
@@ -458,12 +459,14 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 		}
 		var dishes []models.TaskDish
 		if r.Kind == models.RoutineFood && len(r.Dishes) > 0 {
-			std := StandardServings(r.Dishes)
+			// У «других дней» свои порции.
+			day := r.DishesOn(r.Dishes, date)
+			std := StandardServings(day)
 			task.Servings = std
 			task.Duration = 60
 			used := map[uint]bool{}
 			var names []string
-			for _, d := range r.Dishes {
+			for _, d := range day {
 				dt := d.DishTypeID
 				td := models.TaskDish{Position: d.Position, DishTypeID: &dt}
 				if d.Servings != std {
@@ -784,7 +787,7 @@ func Stands(r models.Routine, date time.Time, at string) bool {
 	if !r.Active || !DueByRule(r, date) {
 		return false
 	}
-	for _, s := range slots(r) {
+	for _, s := range slots(r, date) {
 		if s.from == at {
 			return true
 		}

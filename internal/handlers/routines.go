@@ -49,6 +49,8 @@ type routineInput struct {
 	AssignedToUserID uint               `json:"assigned_to_user_id"`
 	Dishes           []routineDishInput `json:"dishes"`
 	Checklist        []string           `json:"checklist"`
+	// «Другие дни»: нет поля (старое приложение, MCP) — прежние остаются, без дней, которых в задаче больше нет.
+	DayGroups *[]models.DayGroup `json:"day_groups"`
 }
 
 func bad(c *gin.Context, code, msg string) {
@@ -188,6 +190,11 @@ func (h *AdminHandler) buildRoutine(c *gin.Context, in routineInput, r *models.R
 			items = append(items, models.RoutineChecklistItem{Position: len(items) + 1, Text: t})
 		}
 	}
+	groups, ok := dayGroups(c, in, r, times, len(dishes))
+	if !ok {
+		return nil, nil, false
+	}
+	r.DayGroups = groups
 	repeatChanged := r.RepeatKind != in.RepeatKind || r.EveryN != max(1, in.EveryN) || !r.StartDate.Equal(start)
 	r.Kind, r.Title, r.Description, r.TaskCategoryID, r.Priority = in.Kind, title, desc, in.TaskCategoryID, prio
 	r.RepeatKind, r.StartDate = in.RepeatKind, start
@@ -203,6 +210,114 @@ func (h *AdminHandler) buildRoutine(c *gin.Context, in routineInput, r *models.R
 		r.Active = *in.Active
 	}
 	return dishes, items, true
+}
+
+// maxDayGroups — «других дней» у задачи не больше, чем дней в неделе без обычных.
+const maxDayGroups = 6
+
+// dayGroups проверяет «другие дни». Пришли — должны быть верными; не пришли — берём прежние и убираем то,
+// что после правки не подходит: дни, которых нет в задаче, время другого вида, порции лишних блюд.
+func dayGroups(c *gin.Context, in routineInput, r *models.Routine, times []string, dishes int) ([]models.DayGroup, bool) {
+	if in.RepeatKind != models.RepeatWeekdays {
+		return nil, true
+	}
+	days := map[int]bool{}
+	for _, d := range in.Weekdays {
+		days[d] = true
+	}
+	validTimes := func(ts []string) bool {
+		for _, t := range ts {
+			if !hhmm.MatchString(t) {
+				return false
+			}
+		}
+		switch in.TimeMode {
+		case models.TimeExact:
+			return len(ts) >= 1 && len(ts) <= 6
+		case models.TimeSpan:
+			return len(ts) == 2 && ts[0] < ts[1]
+		}
+		return len(ts) == 0
+	}
+	if in.DayGroups == nil {
+		var out []models.DayGroup
+		for _, g := range r.DayGroups {
+			var wd []int
+			for _, d := range g.Weekdays {
+				if days[d] {
+					wd = append(wd, d)
+				}
+			}
+			if len(wd) == 0 {
+				continue
+			}
+			g.Weekdays = wd
+			if !validTimes(g.Times) {
+				g.Times = append([]string{}, times...)
+			}
+			if in.Kind != models.RoutineFood {
+				g.Servings = nil
+			} else if len(g.Servings) > dishes {
+				g.Servings = g.Servings[:dishes]
+			}
+			out = append(out, g)
+		}
+		return out, true
+	}
+	if len(*in.DayGroups) > maxDayGroups {
+		bad(c, "bad_day_groups", "up to 6 day groups")
+		return nil, false
+	}
+	taken := map[int]bool{}
+	out := []models.DayGroup{}
+	for _, g := range *in.DayGroups {
+		var wd []int
+		for _, d := range g.Weekdays {
+			if !days[d] || taken[d] {
+				bad(c, "bad_day_groups", "day_groups: weekdays of the routine, each day in one group")
+				return nil, false
+			}
+			taken[d] = true
+			wd = append(wd, d)
+		}
+		if len(wd) == 0 {
+			bad(c, "bad_day_groups", "day_groups: each group needs a weekday")
+			return nil, false
+		}
+		sort.Ints(wd)
+		ts := []string{}
+		for _, t := range g.Times {
+			if t = strings.TrimSpace(t); t != "" {
+				ts = append(ts, t)
+			}
+		}
+		if in.TimeMode == models.TimeExact {
+			sort.Strings(ts)
+		}
+		if in.TimeMode == models.TimeAny || in.TimeMode == "" {
+			ts = []string{}
+		}
+		if !validTimes(ts) {
+			bad(c, "bad_day_groups", "day_groups: times like the routine's time_mode")
+			return nil, false
+		}
+		var sv []int
+		if in.Kind == models.RoutineFood {
+			if len(g.Servings) != dishes {
+				bad(c, "bad_day_groups", "day_groups: servings for each dish")
+				return nil, false
+			}
+			for _, n := range g.Servings {
+				if n < 1 || n > models.MaxMealServings {
+					bad(c, "bad_servings", "servings must be 1..20")
+					return nil, false
+				}
+			}
+			sv = g.Servings
+		}
+		out = append(out, models.DayGroup{Weekdays: wd, Times: ts, Servings: sv})
+	}
+	return out, true
 }
 
 func (h *AdminHandler) loadRoutine(c *gin.Context) (*models.Routine, bool) {
@@ -583,7 +698,7 @@ func (h *AdminHandler) GetRoutinesDayOff(c *gin.Context) {
 			continue
 		}
 		owner := routines.Owner(h.db, r)
-		it := dayOffItem{RoutineID: r.ID, Title: r.Title, Kind: r.Kind, TimeMode: r.TimeMode, Times: r.TimeList(),
+		it := dayOffItem{RoutineID: r.ID, Title: r.Title, Kind: r.Kind, TimeMode: r.TimeMode, Times: r.TimesOn(date),
 			AssigneeID: r.AssignedToUserID, Assignee: notify.MemberName(h.db, orgID, r.AssignedToUserID), Reason: st.Reason,
 			OwnerID: owner, Owner: notify.MemberName(h.db, orgID, owner),
 			Holiday: st.Holiday, Action: models.DecisionMe}

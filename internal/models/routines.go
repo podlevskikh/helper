@@ -65,6 +65,9 @@ type Routine struct {
 
 	TimeMode string `gorm:"type:varchar(8);not null;default:'any'" json:"time_mode"`
 	Times    string `gorm:"type:text" json:"times"` // JSON []string
+	// «Другие дни» (только «по дням недели»): в эти дни недели своё время и свои порции блюд.
+	// Weekdays — все дни задачи, вместе с этими; остальные дни идут по Times и порциям блюд.
+	DayGroups []DayGroup `gorm:"serializer:json;type:text" json:"day_groups"`
 
 	AssignedToUserID uint `gorm:"index;not null" json:"assigned_to_user_id"`
 	// Задача из онбординга для человека, которого ещё нет в доме: стоит на том, кто собирал день, с меткой.
@@ -85,6 +88,62 @@ func (r Routine) TimeList() []string {
 	var out []string
 	if r.Times != "" {
 		_ = json.Unmarshal([]byte(r.Times), &out)
+	}
+	return out
+}
+
+// DayGroup — «другие дни» задачи: дни недели (ISO, 1 = Пн), их время (как Times при том же TimeMode)
+// и порции блюд по номерам (только у еды; 0 — как у блюда).
+type DayGroup struct {
+	Weekdays []int    `json:"weekdays"`
+	Times    []string `json:"times"`
+	Servings []int    `json:"servings,omitempty"`
+}
+
+// isoWeekday — день недели по ISO: 1 = Пн … 7 = Вс.
+func isoWeekday(date time.Time) int {
+	if wd := int(date.Weekday()); wd != 0 {
+		return wd
+	}
+	return 7
+}
+
+// GroupOn — «другие дни», в которые попадает эта дата; nil — обычный день задачи.
+func (r Routine) GroupOn(date time.Time) *DayGroup {
+	if r.RepeatKind != RepeatWeekdays {
+		return nil
+	}
+	wd := isoWeekday(date)
+	for i := range r.DayGroups {
+		for _, d := range r.DayGroups[i].Weekdays {
+			if d == wd {
+				return &r.DayGroups[i]
+			}
+		}
+	}
+	return nil
+}
+
+// TimesOn — время задачи в эту дату: у «других дней» своё.
+func (r Routine) TimesOn(date time.Time) []string {
+	if g := r.GroupOn(date); g != nil && r.TimeMode != TimeAny {
+		return append([]string{}, g.Times...)
+	}
+	return r.TimeList()
+}
+
+// DishesOn — блюда задачи с порциями этой даты: у «других дней» свои.
+func (r Routine) DishesOn(dishes []RoutineDish, date time.Time) []RoutineDish {
+	g := r.GroupOn(date)
+	if g == nil {
+		return dishes
+	}
+	out := make([]RoutineDish, len(dishes))
+	copy(out, dishes)
+	for i := range out {
+		if p := out[i].Position - 1; p >= 0 && p < len(g.Servings) && g.Servings[p] > 0 {
+			out[i].Servings = g.Servings[p]
+		}
 	}
 	return out
 }
@@ -194,16 +253,42 @@ func fillRoutineDishes(db *gorm.DB, tasks []ScheduleTask, ids []uint, idx map[ui
 	}
 	if len(routineIDs) > 0 {
 		var rd []RoutineDish
-		db.Where("routine_id IN ?", routineIDs).Find(&rd)
+		db.Where("routine_id IN ?", routineIDs).Order("position").Find(&rd)
 		by := map[uint][]RoutineDish{}
 		for _, d := range rd {
 			by[d.RoutineID] = append(by[d.RoutineID], d)
 		}
+		// У «других дней» свои порции: «обычно» — по дню недели задачи дня.
+		var rs []Routine
+		db.Select("id", "repeat_kind", "day_groups").Where("id IN ? AND day_groups IS NOT NULL AND day_groups NOT IN ('', 'null', '[]')", routineIDs).Find(&rs)
+		grouped := map[uint]Routine{}
+		dates := map[uint]time.Time{}
+		if len(rs) > 0 {
+			for _, r := range rs {
+				grouped[r.ID] = r
+			}
+			sids := []uint{}
+			for _, id := range ids {
+				sids = append(sids, tasks[idx[id]].ScheduleID)
+			}
+			var ds []DailySchedule
+			db.Select("id", "date").Where("id IN ?", sids).Find(&ds)
+			for _, d := range ds {
+				dates[d.ID] = d.Date
+			}
+		}
 		for _, id := range ids {
 			t := &tasks[idx[id]]
-			if t.RoutineID != nil && len(by[*t.RoutineID]) > 0 {
-				t.UsualServings = StandardServings(by[*t.RoutineID])
+			if t.RoutineID == nil || len(by[*t.RoutineID]) == 0 {
+				continue
 			}
+			dishes := by[*t.RoutineID]
+			if r, ok := grouped[*t.RoutineID]; ok {
+				if d, ok := dates[t.ScheduleID]; ok {
+					dishes = r.DishesOn(dishes, d)
+				}
+			}
+			t.UsualServings = StandardServings(dishes)
 		}
 	}
 	var dishes []TaskDish

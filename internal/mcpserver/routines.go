@@ -37,7 +37,10 @@ type routineView struct {
 	Person    person        `json:"person"`
 	Dishes    []routineDish `json:"dishes,omitempty"`
 	Includes  []string      `json:"includes,omitempty"`
-	Version   string        `json:"version"`
+	// Дни недели, где у задачи своё время и свои порции блюд (по номерам блюд). Меняются только в приложении,
+	// правка задачи здесь их сохраняет.
+	OtherDays []models.DayGroup `json:"other_days,omitempty"`
+	Version   string            `json:"version"`
 }
 
 type routineFields struct {
@@ -109,6 +112,9 @@ func (s *srv) routineView(w *who, r models.Routine, types map[uint]string) routi
 	}
 	for _, c := range r.Checklist {
 		v.Includes = append(v.Includes, c.Text)
+	}
+	if r.RepeatKind == models.RepeatWeekdays {
+		v.OtherDays = r.DayGroups
 	}
 	v.Version = hashOf(v)[:12]
 	return v
