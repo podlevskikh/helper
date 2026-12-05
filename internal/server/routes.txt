@@ -37,6 +37,7 @@ GET /admin/api/childcare/:id
 GET /admin/api/dish-types
 GET /admin/api/mealtimes
 GET /admin/api/mealtimes/:id
+GET /admin/api/recipe-changes
 GET /admin/api/recipe-imports
 GET /admin/api/recipes
 GET /admin/api/recipes/:id
