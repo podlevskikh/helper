@@ -503,8 +503,11 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 	})
 }
 
-// PickRecipe — рецепт типа блюда по кругу без повторов: из тех, что не готовили для этого блюда этой
-// регулярной задачи за последние max(рецептов, 7) дней; прошли все — круг заново.
+// PickRecipe — рецепт типа блюда по кругу без повторов. Смотрим весь дом, а не одну регулярную задачу:
+// будничный и выходной обед или обед и ужин с одним типом блюда не должны дать одно и то же два дня подряд
+// или дважды за день. Свежие — рецепты этого типа, которых нет ни в одном приёме пищи дома в пределах
+// max(рецептов, 7) дней до и после даты (дни вперёд уже бывают заведены). Свежих нет — берём тот,
+// что ближе всего стоит дальше всех от даты.
 func PickRecipe(db *gorm.DB, r models.Routine, d models.RoutineDish, date time.Time, exclude map[uint]bool) *models.Recipe {
 	var recipes []models.Recipe
 	db.Where("organization_id = ? AND dish_type_id = ? AND is_active = ?", r.OrganizationID, d.DishTypeID, true).
@@ -525,36 +528,53 @@ func PickRecipe(db *gorm.DB, r models.Routine, d models.RoutineDish, date time.T
 	if lookback < 7 {
 		lookback = 7
 	}
-	var usedIDs []uint
-	db.Model(&models.TaskDish{}).
-		Joins("JOIN schedule_tasks st ON st.id = task_dishes.task_id").
-		Joins("JOIN daily_schedules ds ON ds.id = st.schedule_id").
-		Where("st.routine_id = ? AND task_dishes.position = ? AND task_dishes.recipe_id IS NOT NULL AND ds.date >= ? AND ds.date < ?",
-			r.ID, d.Position, date.AddDate(0, 0, -lookback), date).
-		Order("ds.date DESC").
-		Pluck("task_dishes.recipe_id", &usedIDs)
-	// recency: 0 — было последним, больше — давнее.
-	recency := map[uint]int{}
-	for i, id := range usedIDs {
-		if _, ok := recency[id]; !ok {
-			recency[id] = i
+	ids := make([]uint, len(pool))
+	for i, rec := range pool {
+		ids[i] = rec.ID
+	}
+	// Блюда задач (распорядок) и рецепты приёмов пищи (в том числе поставленных руками) — в окне вокруг даты.
+	var used []struct {
+		RecipeID uint
+		Date     time.Time
+	}
+	db.Raw(`SELECT td.recipe_id, ds.date FROM task_dishes td
+		JOIN schedule_tasks st ON st.id = td.task_id
+		JOIN daily_schedules ds ON ds.id = st.schedule_id
+		WHERE st.organization_id = ? AND td.recipe_id IN ? AND ds.date BETWEEN ? AND ?
+		UNION
+		SELECT mr.recipe_id, ds.date FROM meal_recipes mr
+		JOIN schedule_tasks st ON st.id = mr.schedule_task_id
+		JOIN daily_schedules ds ON ds.id = st.schedule_id
+		WHERE st.organization_id = ? AND mr.recipe_id IN ? AND ds.date BETWEEN ? AND ?`,
+		r.OrganizationID, ids, date.AddDate(0, 0, -lookback), date.AddDate(0, 0, lookback),
+		r.OrganizationID, ids, date.AddDate(0, 0, -lookback), date.AddDate(0, 0, lookback)).
+		Scan(&used)
+	// near: сколько дней от даты до ближайшего приёма пищи с этим рецептом (0 — в тот же день).
+	near := map[uint]int{}
+	for _, u := range used {
+		dist := daysBetween(day(u.Date), day(date))
+		if dist < 0 {
+			dist = -dist
+		}
+		if cur, ok := near[u.RecipeID]; !ok || dist < cur {
+			near[u.RecipeID] = dist
 		}
 	}
 	fresh := pool[:0:0]
 	for _, rec := range pool {
-		if _, ok := recency[rec.ID]; !ok {
+		if _, ok := near[rec.ID]; !ok {
 			fresh = append(fresh, rec)
 		}
 	}
 	if len(fresh) == 0 {
-		// Все были недавно — по кругу: то, что готовили давнее всех.
-		oldest := pool[0]
+		// Все были рядом — по кругу: тот, что стоит дальше всех от этой даты.
+		far := pool[0]
 		for _, rec := range pool[1:] {
-			if recency[rec.ID] > recency[oldest.ID] {
-				oldest = rec
+			if near[rec.ID] > near[far.ID] {
+				far = rec
 			}
 		}
-		return &oldest
+		return &far
 	}
 	chosen := fresh[rand.Intn(len(fresh))]
 	return &chosen
