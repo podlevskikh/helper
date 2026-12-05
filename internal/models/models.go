@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // Recipe represents a meal recipe
@@ -408,6 +409,38 @@ func (t *ScheduleTask) BeforeCreate(tx *gorm.DB) error {
 		Where("organization_id = ? AND system_key = ?", orgID, t.TaskType).
 		First(&cat).Error; err == nil {
 		t.TaskCategoryID = &cat.ID
+	}
+	return nil
+}
+
+// PetCategoryKey — системная категория «Питомцы» (05.12.2026): задачи регулярных про питомцев с иконкой лапы,
+// а не «Другое». Заводится в доме, когда в нём появляется первая такая задача, — домам без питомцев не нужна.
+const PetCategoryKey = "pet"
+
+// EnsurePetCategory — номер категории «Питомцы» дома; нет — заводит (своя категория с тем же названием становится
+// ею). Можно звать внутри транзакции: создаёт без ошибки при гонке (ON CONFLICT), поэтому транзакция не ломается.
+// Так назвали системную категорию другого вида («Другое» переименовали) — её не трогаем: nil, задача уйдёт в «Другое».
+func EnsurePetCategory(db *gorm.DB, orgID uint) *uint {
+	var cat TaskCategory
+	if db.Where("organization_id = ? AND system_key = ?", orgID, PetCategoryKey).First(&cat).Error == nil {
+		return &cat.ID
+	}
+	const name = "Питомцы"
+	if db.Where("organization_id = ? AND name = ?", orgID, name).First(&cat).Error == nil {
+		if cat.SystemKey != "" {
+			return nil
+		}
+		db.Model(&cat).Update("system_key", PetCategoryKey)
+		return &cat.ID
+	}
+	cat = TaskCategory{OrganizationID: orgID, Name: name, Icon: "paw", Color: "#B08968", IsDefault: true,
+		SystemKey: PetCategoryKey, SortOrder: 4, Priority: "normal"}
+	db.Clauses(clause.OnConflict{DoNothing: true}).Create(&cat)
+	if cat.ID != 0 {
+		return &cat.ID
+	}
+	if db.Where("organization_id = ? AND name = ? AND system_key = ?", orgID, name, PetCategoryKey).First(&cat).Error == nil {
+		return &cat.ID
 	}
 	return nil
 }

@@ -46,7 +46,9 @@ var eventFields = map[string]map[string]string{
 	"history_exported": {"people": "n"},
 	"support_opened":   {"place": "k"},
 	"usage_summary": {"days": "n", "recipe_opened": "n", "recipe_from_task": "n", "menu_opened": "n",
-		"shopping_opened": "n", "items_added": "n", "history_opened": "n", "rated_in_day": "n", "rated_on_card": "n"},
+		"shopping_opened": "n", "items_added": "n", "history_opened": "n", "rated_in_day": "n", "rated_on_card": "n",
+		// Нажали бледный кружок задачи будущего дня — пробуют отметить заранее (05.12.2026, ANL-19).
+		"early_check_tapped": "n"},
 }
 
 // serverEvents — события, которые пишет только сервер: клиент их прислать не может (в eventFields их нет).

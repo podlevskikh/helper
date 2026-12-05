@@ -90,3 +90,39 @@ func TestRoutineWithOrphanCategoryIsPlaced(t *testing.T) {
 		}
 	}
 }
+
+// RT-70: регулярная задача про питомцев — в категории «Питомцы» с лапой, а не в «Другом» (была похожа на разовую).
+// Категория заводится в доме один раз, при первой такой задаче; другие виды — как раньше.
+func TestRoutinePetCategory(t *testing.T) {
+	e := newEnv(t, 1000)
+	hm := rtSetup(e, "rtpet")
+	withNow(t, "2026-11-16T06:00:00Z") // понедельник
+	var n int64
+	e.db.Model(&models.TaskCategory{}).Where("organization_id = ? AND system_key = ?", hm.o.Org, models.PetCategoryKey).Count(&n)
+	if n != 0 {
+		t.Fatalf("дом без питомцев уже с категорией «Питомцы»")
+	}
+	for _, title := range []string{"Убрать лоток", "Сменить воду"} {
+		e.routine(hm.o, map[string]any{"kind": "pet", "title": title, "repeat_kind": "weekdays", "weekdays": []int{1, 2, 3, 4, 5, 6},
+			"time_mode": "any", "assigned_to_user_id": hm.h.UserID})
+	}
+	e.routine(hm.o, map[string]any{"kind": "other", "title": "Полить цветы", "repeat_kind": "weekdays", "weekdays": []int{1, 2, 3, 4, 5, 6},
+		"time_mode": "any", "assigned_to_user_id": hm.h.UserID})
+	tasks := e.dayTasks(hm.h, "2026-11-17")
+	for _, title := range []string{"Убрать лоток", "Сменить воду"} {
+		task := findTask(tasks, title)
+		c, _ := task["task_category"].(map[string]any)
+		if categoryName(task) != "Питомцы" || c["icon"] != "paw" || c["system_key"] != models.PetCategoryKey {
+			t.Errorf("%s: категория %v", title, c)
+		}
+	}
+	if got := categoryName(findTask(tasks, "Полить цветы")); got != "Другое" {
+		t.Errorf("«Полить цветы»: %q, ждали «Другое»", got)
+	}
+	e.db.Model(&models.TaskCategory{}).Where("organization_id = ? AND system_key = ?", hm.o.Org, models.PetCategoryKey).Count(&n)
+	if n != 1 {
+		t.Errorf("категорий «Питомцы»: %d", n)
+	}
+	path := fmt.Sprintf("/orgs/%d/task-categories/%d", hm.o.Org, *models.EnsurePetCategory(e.db, hm.o.Org))
+	e.expect("системную не удалить", e.do(req{method: "DELETE", path: path, token: hm.o.Token, org: hm.o.Org}), 403)
+}
