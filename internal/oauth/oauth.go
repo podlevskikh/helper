@@ -61,6 +61,9 @@ type Server struct {
 	announced map[string]time.Time
 }
 
+// Connected — подключили ИИ-приложение (метрика mcp_connected); ставит server.NewRouter. Вызывается после коммита.
+var Connected func(c *gin.Context, userID, orgID uint, clientName string)
+
 // New — сервер OAuth над базой.
 func New(db *gorm.DB) *Server { return &Server{DB: db} }
 
@@ -572,6 +575,9 @@ func (s *Server) decide(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "request not found or expired", "code": "expired"})
 		return
+	}
+	if Connected != nil {
+		Connected(c, uid, in.OrgID, name)
 	}
 	c.JSON(http.StatusOK, gin.H{"redirect": redirectWith(req.RedirectURI, url.Values{"code": {code}, "state": {req.State},
 		"iss": {Issuer(c.Request)}})})

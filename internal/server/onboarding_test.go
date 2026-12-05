@@ -344,8 +344,10 @@ func TestOnboardingEventsAndFeedback(t *testing.T) {
 	}
 	var worries models.AppEvent
 	e.db.Where("name = ?", "worries_answered").Order("id DESC").First(&worries)
-	if worries.Props != `{"main":null}` {
-		t.Errorf("worries_answered: %s", worries.Props)
+	var wp map[string]any
+	_ = json.Unmarshal([]byte(worries.Props), &wp)
+	if main, ok := wp["main"]; !ok || main != nil || wp["count"] != nil || wp["v"] != 3.0 {
+		t.Errorf("worries_answered: %s", worries.Props) // дробное число выброшено, общие свойства добавлены (ANL-01)
 	}
 	e.expect("не JSON", e.do(req{method: "POST", path: "/events", token: o.Token, body: "x"}), 400)
 	e.expect("без входа", e.do(req{method: "POST", path: "/events", body: map[string]any{"events": []any{}}}), 401)

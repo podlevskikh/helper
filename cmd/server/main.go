@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"podlevskikh/awesomeProject/internal/analytics"
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/database"
 	"podlevskikh/awesomeProject/internal/handlers"
@@ -77,6 +78,7 @@ func main() {
 	}
 
 	socialLogin := social.FromEnv() // вход через Apple и Google — если заданы переменные
+	analytics.Init()                // PostHog — только с POSTHOG_API_KEY (по умолчанию выключен)
 	router := server.NewRouter(server.Deps{DB: db, Sched: sched, Social: socialLogin, WebPush: webPush})
 
 	// Get port from environment or use default
@@ -132,6 +134,7 @@ func main() {
 				case <-ticker.C:
 					handlers.RunAuthJobs(db, socialLogin)
 					handlers.RunRetention(db)
+					handlers.RunHomeDaySummaries(db) // ночная сводка дома (метрики, план аналитики §2)
 					calendar.CloseAll(db)
 					// Копии задач, которые могла поставить версия без блокировки дня (во время выкатки).
 					if _, err := database.DedupeRoutineTasks(db, time.Now().AddDate(0, 0, -2)); err != nil {
@@ -164,6 +167,10 @@ func main() {
 	case <-time.After(5 * time.Second):
 		log.Println("shutdown: фоновые задачи не успели остановиться")
 	}
+	// Хвост событий PostHog и Meta: Railway гасит сервер на каждой выкатке.
+	analyticsCtx, analyticsCancel := context.WithTimeout(context.Background(), 8*time.Second)
+	analytics.Close(analyticsCtx)
+	analyticsCancel()
 	if !mail.Wait(10 * time.Second) {
 		log.Println("shutdown: не все письма успели уйти")
 	}

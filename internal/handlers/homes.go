@@ -81,6 +81,7 @@ func (h *AuthHandler) CreateHome(c *gin.Context) {
 		return
 	}
 	var org models.Organization
+	ownedBefore := int64(-1) // сколько домов было до нового; -1 — нового не завели (повтор нажатия)
 	err := h.db.Transaction(func(tx *gorm.DB) error {
 		// Сначала человек: аккаунт, который в эту секунду удаляют, нового дома не заведёт (lockUser есть и в DeleteAccount),
 		// а два запроса сразу не обойдут предел.
@@ -108,6 +109,7 @@ func (h *AuthHandler) CreateHome(c *gin.Context) {
 			return errTooManyHomes
 		}
 		org, err = createHome(tx, user.ID, name, body.Timezone)
+		ownedBefore = owned
 		return err
 	})
 	switch {
@@ -125,6 +127,9 @@ func (h *AuthHandler) CreateHome(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 		return
+	}
+	if ownedBefore >= 1 {
+		trackEvent(h.db, eventWho{c: c, home: org.ID, role: string(models.RoleOwner), day: true}, "extra_home_created", map[string]any{"homes": int(ownedBefore) + 1})
 	}
 	c.JSON(http.StatusCreated, gin.H{"organization_id": org.ID, "memberships": memberships})
 }

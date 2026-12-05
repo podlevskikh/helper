@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"podlevskikh/awesomeProject/internal/analytics"
 	"podlevskikh/awesomeProject/internal/auth"
 	"podlevskikh/awesomeProject/internal/mail"
 	"podlevskikh/awesomeProject/internal/middleware"
@@ -47,15 +48,16 @@ func (h *AuthHandler) currentUser(c *gin.Context) (*models.User, bool) {
 	return &user, true
 }
 
-// UpdateMe — PATCH /auth/me {name?, locale?}: имя и язык интерфейса.
+// UpdateMe — PATCH /auth/me {name?, locale?, analytics_off?}: имя, язык интерфейса и «Помогать улучшать приложение».
 func (h *AuthHandler) UpdateMe(c *gin.Context) {
 	user, ok := h.currentUser(c)
 	if !ok {
 		return
 	}
 	var body struct {
-		Name   *string `json:"name"`
-		Locale *string `json:"locale"`
+		Name         *string `json:"name"`
+		Locale       *string `json:"locale"`
+		AnalyticsOff *bool   `json:"analytics_off"`
 	}
 	if err := c.ShouldBindJSON(&body); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -77,6 +79,10 @@ func (h *AuthHandler) UpdateMe(c *gin.Context) {
 		}
 		updates["locale"] = *body.Locale
 	}
+	if body.AnalyticsOff != nil {
+		updates["analytics_off"] = *body.AnalyticsOff
+	}
+	before := user.Locale
 	if len(updates) > 0 {
 		err := h.db.Transaction(func(tx *gorm.DB) error {
 			if err := tx.Model(user).Updates(updates).Error; err != nil {
@@ -90,6 +96,12 @@ func (h *AuthHandler) UpdateMe(c *gin.Context) {
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 			return
+		}
+		if body.AnalyticsOff != nil && *body.AnalyticsOff {
+			analytics.Forget(user.ID) // выключил — из внешней витрины тоже уходим (своя app_events остаётся до удаления аккаунта)
+		}
+		if body.Locale != nil && *body.Locale != before {
+			languageChanged(h.db, c, user.ID, before, *body.Locale)
 		}
 	}
 	memberships, _ := h.loadMemberships(user.ID)

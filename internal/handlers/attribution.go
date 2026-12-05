@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"podlevskikh/awesomeProject/internal/analytics"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 )
@@ -41,7 +43,13 @@ type attributionRequest struct {
 	Medium   string `json:"utm_medium"`
 	Campaign string `json:"utm_campaign"`
 	Content  string `json:"utm_content"`
+	// Этап 4 (выключен): согласие на рекламные cookie с баннера сайта и метка клика Meta (fbclid). Без согласия
+	// fbclid не читаем. Conversions API — только при META_PIXEL_ID и META_CAPI_TOKEN (internal/analytics/meta.go).
+	AdsConsent bool   `json:"ads_consent"`
+	FBClid     string `json:"fbclid"`
 }
+
+var fbclidRe = regexp.MustCompile(`^[A-Za-z0-9_\-]{10,500}$`)
 
 // PostAttribution — POST /auth/attribution {utm_source, utm_medium, utm_campaign, utm_content} (вошедший).
 // Пишет метку в аккаунт, только если аккаунту меньше суток и метки ещё нет; без utm_source — ничего.
@@ -61,7 +69,7 @@ func PostAttribution(db *gorm.DB) gin.HandlerFunc {
 		}
 		userID, _ := c.Get(middleware.ContextKeyUserID)
 		// Условный UPDATE: повтор и гонка двух запросов не перепишут первую метку.
-		db.Model(&models.User{}).
+		res := db.Model(&models.User{}).
 			Where("id = ? AND first_touch_source = '' AND created_at > ?", userID, time.Now().Add(-attributionWindow)).
 			Updates(map[string]any{
 				"first_touch_source":   source,
@@ -69,8 +77,31 @@ func PostAttribution(db *gorm.DB) gin.HandlerFunc {
 				"first_touch_campaign": cleanUTM(req.Campaign),
 				"first_touch_content":  cleanUTM(req.Content),
 			})
+		if res.Error == nil && res.RowsAffected == 1 {
+			attributed(c, db, currentUserID(c), source, req)
+		}
 		c.Status(http.StatusNoContent)
 	}
+}
+
+// attributed — метка записана в новый аккаунт: в PostHog (если включён) — свойства первого касания у человека;
+// в Meta (если включён Conversions API и человек согласился на сайте) — CompleteRegistration. Всё после коммита.
+func attributed(c *gin.Context, db *gorm.DB, userID uint, source string, req attributionRequest) {
+	analytics.SetOnce(userID, map[string]any{"first_touch_source": source, "first_touch_medium": cleanUTM(req.Medium),
+		"first_touch_campaign": cleanUTM(req.Campaign), "first_touch_content": cleanUTM(req.Content)})
+	if !req.AdsConsent || !analytics.MetaEnabled() {
+		return
+	}
+	var u models.User
+	if db.Select("id", "email", "is_internal", "created_at").First(&u, userID).Error != nil || u.IsInternal {
+		return
+	}
+	fbc := ""
+	if fbclidRe.MatchString(req.FBClid) {
+		fbc = fmt.Sprintf("fb.1.%d.%s", u.CreatedAt.UnixMilli(), req.FBClid)
+	}
+	analytics.SendMetaRegistration(analytics.MetaRegistration{Email: u.Email, FBC: fbc, SourceURL: webOrigin(c) + "/app/",
+		UserAgent: c.GetHeader("User-Agent"), EventID: fmt.Sprintf("reg_%d", u.ID), Time: u.CreatedAt})
 }
 
 // Заходы на лендинг: событие landing_viewed в app_events (без человека, время — до дня), только для людей:
@@ -132,5 +163,6 @@ func countLandingView(c *gin.Context, lang, page string) {
 	if !ok || !landingViewAllowed(time.Now()) {
 		return
 	}
-	go recordEvent(db, "landing_viewed", props, "web")
+	com := eventCommon(c, nil, 0)
+	go trackEvent(db, eventWho{day: true, common: &com}, "landing_viewed", props)
 }

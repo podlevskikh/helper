@@ -379,6 +379,7 @@ func (h *HelperHandler) CompleteTask(c *gin.Context) {
 	}
 	batches.SyncNow(h.db, task.OrganizationID) // готовку на два раза отметили: вторая часть лежит
 	if !wasDone {
+		recordTaskMark(c, h.db, &task, true, date)
 		notify.TaskCompleted(h.db, currentUserID(c), &task)
 		firstDone(h.db, task.OrganizationID)
 	}
@@ -396,10 +397,14 @@ func (h *HelperHandler) UncompleteTask(c *gin.Context) {
 		return
 	}
 
+	wasDone := task.Completed
 	task.Completed = false
 	task.CompletedAt = nil
 	if !h.saveDone(c, &task) {
 		return
+	}
+	if wasDone {
+		recordTaskMark(c, h.db, &task, false, time.Time{})
 	}
 	batches.SyncNow(h.db, task.OrganizationID)
 

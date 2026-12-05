@@ -219,6 +219,7 @@ func (h *TeamHandler) RemoveMember(c *gin.Context) {
 	if !h.deactivate(c, t) {
 		return
 	}
+	helperRemoved(c, h.db, t, "disabled")
 	c.Status(http.StatusNoContent)
 }
 
@@ -246,6 +247,7 @@ func (h *TeamHandler) Leave(c *gin.Context) {
 	if !h.deactivate(c, me) {
 		return
 	}
+	helperRemoved(c, h.db, me, "left")
 	c.Status(http.StatusNoContent)
 }
 

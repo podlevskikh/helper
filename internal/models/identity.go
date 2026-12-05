@@ -52,9 +52,11 @@ type User struct {
 	FirstTouchContent  string `gorm:"type:varchar(64);not null;default:''" json:"-"`
 	// IsInternal — свой аккаунт (владелица, семья, демо-дом для App Review, тестовые): из метрик исключаем.
 	// Ставится вручную SQL-запросом (scripts/metrics/README.md).
-	IsInternal bool      `gorm:"not null;default:false" json:"-"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	IsInternal bool `gorm:"not null;default:false" json:"-"`
+	// AnalyticsOff — человек выключил «Помогать улучшать приложение» (Настройки): его событий не пишем и наружу не шлём.
+	AnalyticsOff bool      `gorm:"not null;default:false" json:"analytics_off"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 // Organization — арендатор. Корень изоляции данных (organization_id во всех доменных моделях).
@@ -111,7 +113,9 @@ type Invite struct {
 	// Ключ человека из плана онбординга («nanny»): вступив, он забирает несделанные задачи с этой меткой (Routine.AssigneeKey).
 	Label string `gorm:"type:varchar(32);not null;default:''" json:"label"`
 	// Выходные, выбранные в приглашении («6,7»; "" — без выходных); nil — по поясу дома.
-	DaysOff   *string   `gorm:"type:varchar(16)" json:"-"`
+	DaysOff *string `gorm:"type:varchar(16)" json:"-"`
+	// Как человек последний раз открыл приглашение (метрика join_method): link | paste | manual; "" — не открывал.
+	OpenedVia string    `gorm:"type:varchar(8);not null;default:''" json:"-"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }

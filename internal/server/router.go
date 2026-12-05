@@ -68,7 +68,7 @@ func NewRouter(d Deps) *gin.Engine {
 	appCORS := cors.New(cors.Config{
 		AllowOrigins:     webOrigins,
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "X-Org-Id", "X-App-Version", "X-App-Platform"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "X-Org-Id", "X-App-Version", "X-App-Platform", "X-App-PWA", "X-App-Device"},
 		ExposeHeaders:    []string{"Content-Length"},
 		AllowCredentials: true,
 	})
@@ -152,6 +152,7 @@ func NewRouter(d Deps) *gin.Engine {
 
 	// Подключение ИИ-приложений: OAuth (вход и согласие) и MCP-сервер /mcp (docs/work/recipes-mcp/PRD.md).
 	oauthServer := oauth.New(db)
+	oauth.Connected = handlers.MCPConnected(db)
 	oauthServer.Register(router, authMw,
 		middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: time.Hour}),        // регистрация клиента: у облачных приложений один адрес на всех
 		middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute}), // начало входа

@@ -5,16 +5,25 @@ import (
 	"log"
 	"net/http"
 	"regexp"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"podlevskikh/awesomeProject/internal/analytics"
+	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 )
 
-// События онбординга для метрик (PRD §9 фронта): «дом ожил» = first_done не позже 48 часов после сохранения дня.
-// Без личных данных: ни аккаунта, ни дома, ни свободного текста — только имя из списка, числа и короткие ключи.
+// События для метрик: план аналитики фронта (docs/work/analytics/plan.md, §4), список — docs/analytics/tracking-plan.md
+// фронта; scripts/check-analytics.mjs фронта сверяет его с eventFields и serverEvents ниже.
+// В app_events — имя из списка, числа, короткие ключи, общие свойства (os, client, pwa, app_version, lang, internal, v)
+// и устройство (build, os_version, device_model, browser, tz, screen, device_lang); с 05.12.2026 — с номером человека,
+// дома и ролью (решение владелицы: события нужно связывать). Свободного текста нет. Выключил человек «Помогать улучшать
+// приложение» (users.analytics_off) — его событий нет. Наружу (PostHog, этап 3) — только если задан ключ, после коммита,
+// с псевдонимами человека и дома (internal/analytics).
 
 const maxEventsPerRequest = 20
 
@@ -29,6 +38,31 @@ var eventFields = map[string]map[string]string{
 	"push_offer":         {"place": "k", "answer": "k"},
 	"heard_from":         {"answer": "k"},
 	"week7":              {"answer": "k"},
+	// Этап 2 (05.12.2026).
+	"push_permission_result": {"answer": "k", "offer_source": "k"},
+	"push_opened":            {"type": "k"},
+	"translate_used":         {"place": "k", "method": "k", "result": "k"},
+	// Ключевые действия (05.12.2026): редкие — поштучно, частые — сводкой usage_summary раз в день с устройства.
+	"history_exported": {"people": "n"},
+	"support_opened":   {"place": "k"},
+	"usage_summary": {"days": "n", "recipe_opened": "n", "recipe_from_task": "n", "menu_opened": "n",
+		"shopping_opened": "n", "items_added": "n", "history_opened": "n"},
+}
+
+// serverEvents — события, которые пишет только сервер: клиент их прислать не может (в eventFields их нет).
+var serverEvents = map[string]bool{
+	"landing_viewed":     true, // заход на лендинг (attribution.go)
+	"signup_completed":   true, // новый аккаунт: path owner | invite, method password | code | apple | google
+	"extra_home_created": true, // второй и следующие дома
+	"invite_opened":      true, // приглашение открыли (первый раз): role, via
+	"invite_joined":      true, // вступили по приглашению: role, join_method
+	"first_done":         true, // первая отметка в доме после онбординга
+	"home_day_summary":   true, // ночью: отметки дома за вчера по ролям и источникам
+	"helper_removed":     true, // помощник отключён (disabled) или ушёл сам (left)
+	"recipes_imported":   true, // импорт рецептов: count, kind text | csv, source app | web | mcp
+	"mcp_connected":      true, // подключили ИИ-приложение: app claude | chatgpt | … | other
+	"language_changed":   true, // сменили язык интерфейса: from, to
+	"time_off_set":       true, // выходной, отпуск или рабочий день в команде: kind, days, self
 }
 
 func set(v ...string) map[string]bool {
@@ -41,13 +75,18 @@ func set(v ...string) map[string]bool {
 
 // eventValues — что может стоять в поле (ключ «событие.поле»): свободный текст сюда не попадёт.
 var eventValues = map[string]map[string]bool{
-	"people_answered.roles": set("husband", "wife", "kids", "grandparent", "nanny", "housekeeper", "cook", "driver", "other"),
-	"worries_answered.main": set("cook", "explain", "buy", "who", "done"),
-	"day_saved.method":      set("apple", "google", "email", "code", "password", "retry"),
-	"invite_sent.role":      set("admin", "manager", "helper"),
-	"push_offer.answer":     set("yes", "no", "never"),
-	"heard_from.answer":     set("friends", "instagram_facebook", "app_store", "web", "ai", "other", "skipped"), // skipped — закрыли крестиком (до 04.12.2026 это было other)
-	"week7.answer":          set("much", "little", "not_yet"),
+	"people_answered.roles":         set("husband", "wife", "kids", "grandparent", "nanny", "housekeeper", "cook", "driver", "other"),
+	"worries_answered.main":         set("cook", "explain", "buy", "who", "done"),
+	"day_saved.method":              set("apple", "google", "email", "code", "password", "retry"),
+	"invite_sent.role":              set("admin", "manager", "helper"),
+	"push_offer.answer":             set("yes", "no", "never"),
+	"heard_from.answer":             set("friends", "instagram_facebook", "tiktok", "invited", "app_store", "web", "ai", "other", "skipped"), // skipped — закрыли крестиком (до 04.12.2026 это было other)
+	"push_permission_result.answer": set("granted", "denied"),
+	"translate_used.place":          set("task", "recipe", "shopping"),
+	"translate_used.method":         set("device", "browser", "google"),
+	"translate_used.result":         set("ok", "fail"),
+	"support_opened.place":          set("settings", "auth", "mcp"),
+	"week7.answer":                  set("much", "little", "not_yet"),
 }
 
 // invite_joined и first_done пишет сам сервер: в списке выше их нет, клиент их не пришлёт.
@@ -114,12 +153,131 @@ func eventPlatform(p string) string {
 // eventTime — время события с точностью до часа: по секундам событие можно было бы сопоставить с записью дома.
 func eventTime() time.Time { return time.Now().UTC().Truncate(time.Hour) }
 
-// recordEvent — записать событие; ошибка метрики не мешает делу (только в журнал). Время — до дня.
-func recordEvent(db *gorm.DB, name string, props map[string]any, platform string) {
-	raw, _ := json.Marshal(props)
-	if err := db.Create(&models.AppEvent{Name: name, Props: string(raw), Platform: platform, CreatedAt: eventTime().Truncate(24 * time.Hour)}).Error; err != nil {
-		log.Printf("events: %s: %v", name, err)
+var mobileUA = struct{ ios, android *regexp.Regexp }{regexp.MustCompile(`(?i)iphone|ipad|ipod`), regexp.MustCompile(`(?i)android`)}
+
+// eventCommon — общие свойства из запроса (план, §4). c == nil — событие сервера без запроса (ночная сводка).
+// userID — чей запрос (0 — без входа); свой ли аккаунт и язык берём из базы.
+func eventCommon(c *gin.Context, db *gorm.DB, userID uint) analytics.Common {
+	var com analytics.Common
+	if c != nil {
+		platform := strings.ToLower(strings.TrimSpace(c.GetHeader("X-App-Platform")))
+		switch {
+		case middleware.InternalCall(c.Request.Context()):
+			com.Client = "mcp"
+		case platform == "ios" || platform == "android":
+			com.Client, com.OS = "app", platform
+		default:
+			com.Client = "web"
+		}
+		if com.OS == "" && com.Client == "web" {
+			switch ua := c.GetHeader("User-Agent"); {
+			case mobileUA.ios.MatchString(ua):
+				com.OS = "ios"
+			case mobileUA.android.MatchString(ua):
+				com.OS = "android"
+			default:
+				com.OS = "desktop"
+			}
+		}
+		com.PWA = c.GetHeader("X-App-PWA") == "1"
+		eventDevice(&com, c.GetHeader("X-App-Device"), c.GetHeader("User-Agent"))
+		if v := strings.TrimSpace(c.GetHeader("X-App-Version")); eventVersionRe.MatchString(v) {
+			com.AppVersion = v
+		}
 	}
+	if userID != 0 && db != nil {
+		var u struct {
+			IsInternal   bool
+			Locale       string
+			AnalyticsOff bool
+		}
+		if db.Model(&models.User{}).Select("is_internal", "locale", "analytics_off").Where("id = ?", userID).Take(&u).Error == nil {
+			com.Internal, com.Lang, com.OptOut = u.IsInternal, u.Locale, u.AnalyticsOff
+		}
+	}
+	return com
+}
+
+var eventVersionRe = regexp.MustCompile(`^[0-9]{1,3}(\.[0-9]{1,4}){0,3}$`)
+
+// eventWho — кто и где: номер человека, дома и роль (в app_events — как есть, в PostHog — псевдонимы).
+type eventWho struct {
+	c      *gin.Context // запрос; nil — ночная задача
+	user   uint         // 0 — из запроса (вошедший) или без человека
+	home   uint
+	role   string
+	day    bool // время до дня, а не до часа: события сервера проще сопоставить с записью в базе
+	common *analytics.Common
+}
+
+// trackEvent — записать событие сервера в app_events и отдать витринам. Вызывать ПОСЛЕ коммита транзакции.
+// Ошибка метрики не мешает делу (только в журнал).
+func trackEvent(db *gorm.DB, w eventWho, name string, props map[string]any) {
+	if !serverEvents[name] {
+		log.Printf("events: %s нет в serverEvents — не пишем", name)
+		return
+	}
+	if w.user == 0 && w.c != nil {
+		w.user = currentUserID(w.c)
+	}
+	com := analytics.Common{}
+	if w.common != nil {
+		com = *w.common
+	} else {
+		com = eventCommon(w.c, db, w.user)
+	}
+	if com.OptOut {
+		return
+	}
+	if w.home == 0 && w.c != nil {
+		w.home, w.role = eventHome(w.c, db, w.user)
+	} else if w.home != 0 && w.role == "" && w.user != 0 {
+		w.role = homeRole(db, w.home, w.user)
+	}
+	at := eventTime()
+	if w.day {
+		at = at.Truncate(24 * time.Hour)
+	}
+	storeEvent(db, models.AppEvent{Name: name, Platform: eventPlatformOf(com), UserID: optID(w.user),
+		OrganizationID: optID(w.home), Role: w.role, CreatedAt: at}, props, com)
+	analytics.Forward(analytics.Event{Name: name, Props: props, Common: com, UserID: w.user, HomeID: w.home, Role: w.role, Time: time.Now()})
+}
+
+// eventPlatformOf — прежний столбец platform (ios | android | web | ""), для старых отчётов.
+func eventPlatformOf(com analytics.Common) string {
+	switch {
+	case com.Client == "app":
+		return com.OS
+	case com.Client == "web":
+		return "web"
+	}
+	return ""
+}
+
+func storeEvent(db *gorm.DB, row models.AppEvent, props map[string]any, com analytics.Common) {
+	all := com.Props()
+	for k, v := range props {
+		all[k] = v
+	}
+	raw, _ := json.Marshal(all)
+	row.Props = string(raw)
+	if err := db.Create(&row).Error; err != nil {
+		log.Printf("events: %s: %v", row.Name, err)
+	}
+}
+
+// optID — номер для необязательного столбца: 0 — NULL.
+func optID(id uint) *uint {
+	if id == 0 {
+		return nil
+	}
+	return &id
+}
+
+// recordEvent — событие сервера без запроса и без человека (время — до дня).
+func recordEvent(db *gorm.DB, name string, props map[string]any, platform string) {
+	_ = platform
+	trackEvent(db, eventWho{day: true}, name, props)
 }
 
 // PostEvents — POST /events {events: [{name, ...}], platform} (вошедший). 204 — разобрали: неизвестные события
@@ -136,7 +294,16 @@ func PostEvents(db *gorm.DB) gin.HandlerFunc {
 			return
 		}
 		platform := eventPlatform(req.Platform)
+		userID := currentUserID(c)
+		com := eventCommon(c, db, userID)
+		if com.OptOut {
+			// «Помогать улучшать приложение» выключено: ответ тот же, событий нет.
+			c.Status(http.StatusNoContent)
+			return
+		}
+		home, role := eventHome(c, db, userID)
 		rows := []models.AppEvent{}
+		out := []analytics.Event{}
 		for i, e := range req.Events {
 			if i == maxEventsPerRequest {
 				break
@@ -145,16 +312,43 @@ func PostEvents(db *gorm.DB) gin.HandlerFunc {
 			if !ok {
 				continue
 			}
-			raw, _ := json.Marshal(props)
-			rows = append(rows, models.AppEvent{Name: name, Props: string(raw), Platform: platform, CreatedAt: eventTime()})
+			all := com.Props()
+			for k, v := range props {
+				all[k] = v
+			}
+			raw, _ := json.Marshal(all)
+			rows = append(rows, models.AppEvent{Name: name, Props: string(raw), Platform: platform, UserID: optID(userID),
+				OrganizationID: optID(home), Role: role, CreatedAt: eventTime()})
+			out = append(out, analytics.Event{Name: name, Props: props, Common: com, UserID: userID, HomeID: home, Role: role, Time: time.Now()})
 		}
 		if len(rows) > 0 {
 			if err := db.Create(&rows).Error; err != nil {
 				log.Printf("events: %v", err)
+				return
+			}
+			for _, e := range out {
+				analytics.Forward(e)
 			}
 		}
 		c.Status(http.StatusNoContent)
 	}
+}
+
+// eventHome — дом и роль из X-Org-Id (маршрут /events не привязан к дому): только дом, где человек состоит.
+func eventHome(c *gin.Context, db *gorm.DB, userID uint) (uint, string) {
+	if c == nil || userID == 0 {
+		return 0, ""
+	}
+	org, err := strconv.ParseUint(c.GetHeader("X-Org-Id"), 10, 32)
+	if err != nil {
+		return 0, ""
+	}
+	var m models.Membership
+	if db.Select("organization_id", "role").Where("user_id = ? AND organization_id = ? AND status = ?",
+		userID, uint(org), models.MembershipActive).Take(&m).Error != nil {
+		return 0, ""
+	}
+	return m.OrganizationID, string(m.Role)
 }
 
 // firstDone — первая отметка задачи в доме после сохранения дня из онбординга: событие first_done, один раз на дом.
@@ -168,5 +362,94 @@ func firstDone(db *gorm.DB, orgID uint) {
 	if res.Error != nil || len(saved) == 0 {
 		return
 	}
-	recordEvent(db, "first_done", map[string]any{"hours_from_save": int(now.Sub(saved[0]).Hours())}, "")
+	trackEvent(db, eventWho{home: orgID, day: true}, "first_done", map[string]any{"hours_from_save": int(now.Sub(saved[0]).Hours())})
+}
+
+// signupCompleted — новый аккаунт (после коммита): path owner | invite, method password | code | apple | google.
+// Метка рекламы приходит следом (POST /auth/attribution) и живёт в аккаунте: отчёт по рекламе берёт её из users.
+func signupCompleted(c *gin.Context, db *gorm.DB, userID, homeID uint, path, method string) {
+	role := string(models.RoleOwner)
+	if path == "invite" {
+		role = ""
+	}
+	trackEvent(db, eventWho{c: c, user: userID, home: homeID, role: role, day: true}, "signup_completed",
+		map[string]any{"path": path, "method": method})
+}
+
+func signupMethod(provider string) string {
+	switch provider {
+	case "apple", "google":
+		return provider
+	case providerEmail:
+		return "code"
+	}
+	return "password"
+}
+
+// joinMethod — как человек дошёл до приглашения (invites.opened_via): link — открыл ссылку, paste — вставил
+// ссылку в приложение, manual — ввёл код. Пусто — не знаем (открыл до 05.12.2026 или старое приложение).
+func joinMethod(via string) string {
+	switch via {
+	case "link", "paste", "manual":
+		return via
+	}
+	return "unknown"
+}
+
+// recipesImported — загрузили рецепты списком или таблицей: count, kind (text | csv), source (app | web | mcp).
+func recipesImported(c *gin.Context, db *gorm.DB, orgID uint, created int, kind string) {
+	if created <= 0 {
+		return
+	}
+	trackEvent(db, eventWho{c: c, home: orgID, role: memberRole(c), day: true}, "recipes_imported",
+		map[string]any{"count": min(created, 1000), "kind": kind, "source": markSource(c)})
+}
+
+// helperRemoved — отток: помощника отключили (disabled) или он ушёл сам (left). Другие роли не считаем.
+func helperRemoved(c *gin.Context, db *gorm.DB, m *models.Membership, reason string) {
+	if m.Role != models.RoleHelper {
+		return
+	}
+	trackEvent(db, eventWho{c: c, home: m.OrganizationID, role: memberRole(c), day: true}, "helper_removed",
+		map[string]any{"reason": reason})
+}
+
+// MCPConnected — подключили ИИ-приложение (oauth.Connected): какое — по названию, только из известных.
+func MCPConnected(db *gorm.DB) func(c *gin.Context, userID, orgID uint, clientName string) {
+	return func(c *gin.Context, userID, orgID uint, clientName string) {
+		trackEvent(db, eventWho{c: c, user: userID, home: orgID, day: true}, "mcp_connected", map[string]any{"app": mcpApp(clientName)})
+	}
+}
+
+var mcpApps = regexp.MustCompile(`(?i)claude|chatgpt|openai|perplexity|grok|gemini|cursor`)
+
+func mcpApp(name string) string {
+	switch m := strings.ToLower(mcpApps.FindString(name)); m {
+	case "":
+		return "other"
+	case "openai":
+		return "chatgpt"
+	default:
+		return m
+	}
+}
+
+func memberRole(c *gin.Context) string {
+	if m, ok := c.Get(middleware.ContextKeyMembership); ok {
+		if mb, ok := m.(*models.Membership); ok {
+			return string(mb.Role)
+		}
+	}
+	return ""
+}
+
+// languageChanged — сменили язык интерфейса (после записи).
+func languageChanged(db *gorm.DB, c *gin.Context, userID uint, from, to string) {
+	trackEvent(db, eventWho{c: c, user: userID}, "language_changed", map[string]any{"from": from, "to": to})
+}
+
+// timeOffSet — в команде поставили выходной, отпуск или рабочий день: kind, days (сколько дней), self — себе ли.
+func timeOffSet(db *gorm.DB, c *gin.Context, home, actor, target uint, kind string, days int) {
+	trackEvent(db, eventWho{c: c, user: actor, home: home}, "time_off_set",
+		map[string]any{"kind": kind, "days": days, "self": actor == target})
 }

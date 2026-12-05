@@ -202,6 +202,7 @@ func (h *AuthHandler) Register(c *gin.Context) {
 		return
 	}
 	memberships, _ := h.loadMemberships(user.ID)
+	signupCompleted(c, h.db, user.ID, org.ID, "owner", "password")
 	mail.SendAsync(mail.Welcome(user.Email, user.Locale, user.Name, org.Name, webOrigin(c), false))
 	c.JSON(http.StatusCreated, authResponse{Access: access, Refresh: refresh, User: &user, Memberships: memberships})
 }

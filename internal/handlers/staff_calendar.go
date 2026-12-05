@@ -393,6 +393,7 @@ func (h *StaffCalendarHandler) CreateOverride(c *gin.Context) {
 	}
 	// Регулярные задачи уже собранных дней — к тому, кто теперь их делает.
 	routines.Reassign(h.db, m.OrganizationID, start, end)
+	timeOffSet(h.db, c, m.OrganizationID, actor, m.UserID, in.Kind, int(end.Sub(start).Hours()/24)+1)
 	c.JSON(http.StatusCreated, struct {
 		models.StaffDayOverride
 		TasksToYou int `json:"tasks_to_you"` // сколько разовых перешло к тому, кто поставил выходной
