@@ -220,7 +220,8 @@ BEGIN
 	ELSE
 		v_task := OLD.schedule_task_id; v_recipe := OLD.recipe_id;
 	END IF;
-	SELECT st.organization_id, st.title, st.routine_id, ds.date, st.created_at
+	-- День хранится полуночью UTC (clock.Day): в дату — по UTC, а не по поясу сеанса.
+	SELECT st.organization_id, st.title, st.routine_id, (ds.date AT TIME ZONE 'UTC')::date, st.created_at
 		INTO v_org, v_title, v_routine, v_date, v_tcreated
 		FROM schedule_tasks st LEFT JOIN daily_schedules ds ON ds.id = st.schedule_id WHERE st.id = v_task;
 	SELECT r.name, r.dish_type_id, r.organization_id INTO v_name, v_type, v_rorg FROM recipes r WHERE r.id = v_recipe;

@@ -70,7 +70,7 @@ func dishNames(db *gorm.DB, taskID uint) string {
 // повторяющейся задачи, заведённой позже убранной задачи дня. Её блюдо должно быть выбрано само (не руками,
 // не заменой, не «на два раза»), и передаём одно блюдо на задачу. Действующее лицо — из контекста db.
 func Handover(db *gorm.DB, orgID uint) {
-	today := clock.OrgToday(db, orgID).Format("2006-01-02")
+	today := clock.OrgToday(db, orgID) // день задачи — полночь UTC; в журнале — дата
 	var gone []struct {
 		OldRecipeID   uint
 		DishTypeID    uint
@@ -84,8 +84,8 @@ func Handover(db *gorm.DB, orgID uint) {
 		  AND EXISTS (SELECT 1 FROM recipes r WHERE r.id = rc.old_recipe_id AND r.is_active = true)
 		  AND NOT EXISTS (SELECT 1 FROM meal_recipes mr JOIN schedule_tasks st ON st.id = mr.schedule_task_id
 		                  JOIN daily_schedules ds ON ds.id = st.schedule_id
-		                  WHERE ds.organization_id = rc.organization_id AND ds.date = rc.task_date AND mr.recipe_id = rc.old_recipe_id)
-		ORDER BY rc.id DESC`, orgID, today, recipelog.ReasonRebuild).Scan(&gone)
+		                  WHERE ds.organization_id = rc.organization_id AND ds.date = ? AND mr.recipe_id = rc.old_recipe_id)
+		ORDER BY rc.id DESC`, orgID, today.Format("2006-01-02"), recipelog.ReasonRebuild, today).Scan(&gone)
 	for _, g := range gone {
 		var to struct {
 			DishID   uint
