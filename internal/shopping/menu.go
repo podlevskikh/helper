@@ -218,7 +218,7 @@ func LockLive(tx *gorm.DB, org uint) error {
 // SyncTx — подстроить список под меню внутри транзакции изменения меню (замена блюда, порции…). actor — кто поменял.
 func SyncTx(tx *gorm.DB, org uint, actor *uint) error {
 	ch, err := diff(tx, org)
-	if err != nil || len(ch) == 0 {
+	if err != nil || len(shrinkOnly(ch)) == 0 {
 		return err
 	}
 	return Do(tx, org, actor, func(s *Session) error { return s.Sync() })
@@ -228,19 +228,61 @@ func SyncTx(tx *gorm.DB, org uint, actor *uint) error {
 // Есть расхождение — сначала досбираем дни: их могли стереть, чтобы собрать заново.
 func SyncNow(db *gorm.DB, org uint) error {
 	ch, err := diff(db, org)
-	if err != nil || len(ch) == 0 {
+	if err != nil || len(shrinkOnly(ch)) == 0 {
 		return err
 	}
 	routines.EnsureDays(db, org, MaxDays)
 	return Do(db, org, nil, func(s *Session) error { return s.Sync() })
 }
 
-// Sync приводит собранное к меню.
+// shrinkOnly — сама подстройка списка ничего не добавляет (решение владелицы 05.12.2026: «в список попадает
+// только то, что я сама взяла из меню»). Убрали блюдо или порций стало меньше — некупленное уходит; новое блюдо
+// в уже собранном дне, вернувшееся блюдо и рост порций ждут «Взять из меню». Перенос блюда в другой приём —
+// не покупка: собранное переезжает, но порций не больше прежнего.
+func shrinkOnly(ch []change) []change {
+	out := ch[:0]
+	for _, c := range ch {
+		switch {
+		case c.rec == nil: // новое блюдо
+			continue
+		case c.cur == nil: // блюдо ушло
+		case c.rec.Removed: // блюдо вернулось
+			continue
+		case c.servings > c.rec.Servings:
+			if keyOf(c.rec) == c.cur.key {
+				continue // порций стало больше
+			}
+			c.servings = c.rec.Servings // перенос без роста
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// growth — то, что подстройка отложила до «Взять из меню» (после shrinkOnly в расхождении остаётся только это):
+// новое блюдо в собранном дне, вернувшееся блюдо, порций стало больше (в том числе «на два раза»).
+func growth(ch []change, to string) []change {
+	var out []change
+	for _, c := range ch {
+		if c.cur != nil && c.cur.key.date <= to {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// Sync приводит собранное к меню — только в сторону «меньше» (shrinkOnly).
 func (s *Session) Sync() error {
 	ch, err := diff(s.tx, s.Org)
 	if err != nil {
 		return err
 	}
+	return s.apply(shrinkOnly(ch))
+}
+
+// apply вносит изменения меню в собранное.
+func (s *Session) apply(ch []change) error {
+	var err error
 	// Сначала убираем, потом добавляем: «было блюдо А, стало Б» с общим продуктом — просто другое количество.
 	touched := map[uint]bool{}
 	var attach []*models.ShoppingNeed
@@ -681,6 +723,28 @@ func (s *Session) Collect(n int, collect string) (*Plan, error) {
 		return nil, err
 	}
 	fresh = p.withProducts(fresh)
+	// Что изменилось в уже собранных днях в сторону «больше» — докупаем только сейчас, по кнопке.
+	ch, err := diff(s.tx, s.Org)
+	if err != nil {
+		return nil, err
+	}
+	pre := map[uint]string{}
+	known := map[uint]bool{}
+	for _, it := range s.items {
+		pre[it.ID], known[it.ID] = it.Quantity, true
+	}
+	if grow := growth(ch, p.To); len(grow) > 0 {
+		if err := s.apply(grow); err != nil {
+			return nil, err
+		}
+		for _, c := range grow {
+			if !contains(p.NewDays, c.cur.key.date) {
+				p.NewDays = append(p.NewDays, c.cur.key.date)
+			}
+		}
+		sort.Strings(p.NewDays)
+		p.Empty = ""
+	}
 	var needs []*models.ShoppingNeed
 	stock, err := s.boughtToday()
 	if err != nil {
@@ -725,6 +789,17 @@ func (s *Session) Collect(n int, collect string) (*Plan, error) {
 	inList := map[string]bool{}
 	for _, r := range needs {
 		inList[menu.Key(r.Name)] = true
+	}
+	added := map[uint]bool{}
+	for _, it := range res.added {
+		added[it.ID] = true
+	}
+	for _, it := range s.items {
+		if !known[it.ID] && !added[it.ID] && !it.Purchased && it.RemovedAt == nil {
+			res.added = append(res.added, it) // дописал рост порций
+		} else if _, ok := res.before[it.ID]; !ok && known[it.ID] {
+			res.before[it.ID] = pre[it.ID]
+		}
 	}
 	for _, it := range res.added {
 		p.Add = append(p.Add, Change{Item: it.Item, Quantity: it.Quantity, Parts: quantity.Parse(it.Quantity)})

@@ -167,12 +167,13 @@ func TestMigrateToOneList(t *testing.T) {
 	}
 	var b models.ShoppingListItem
 	db.First(&b, beet.ID)
-	if b.Quantity != "1,3 кг" { // 1 кг руками + 70 × 4 → 300 г
+	// Сама подстройка не докупает (05.12.2026, владелица): порций стало больше — список прежний, лука не прибавилось.
+	if b.Quantity != "1,15 кг" {
 		t.Errorf("порции после миграции: %q", b.Quantity)
 	}
-	var o2 models.ShoppingListItem
-	if db.Where("list_id = ? AND item = 'Лук'", open1.ID).First(&o2); o2.Quantity != "2 шт" {
-		t.Errorf("докупить лук к купленным двум: %q", o2.Quantity)
+	var lk int64
+	if db.Model(&models.ShoppingListItem{}).Where("list_id = ? AND item = 'Лук' AND NOT purchased", open1.ID).Count(&lk); lk != 0 {
+		t.Errorf("лук докупился сам: %d", lk)
 	}
 	// Повтор миграции и уникальность.
 	s1 := snapshot()
@@ -193,8 +194,8 @@ func TestMigrateToOneList(t *testing.T) {
 		t.Fatal(err)
 	}
 	db.Where("list_id = ?", open1.ID).Order("id").Find(&live)
-	if len(live) != 6 {
-		t.Errorf("после черновика пунктов %d, ждали 6", len(live))
+	if len(live) != 5 {
+		t.Errorf("после черновика пунктов %d, ждали 5", len(live))
 	}
 	// Прежняя версия во время выкатки: вписала пункт в уже слитый список и сохранила отметку строкой целиком.
 	item(open2, "Поздний", "1 шт", false)
@@ -212,8 +213,8 @@ func TestMigrateToOneList(t *testing.T) {
 	db.First(tea, tea.ID)
 	var teaList models.ShoppingList
 	db.First(&teaList, *tea.ListID)
-	if len(live) != 7 || teaList.Status != models.ShoppingListClosed {
-		t.Errorf("поздние пункты: в живом %d, ждали 7; купленное — %s", len(live), teaList.Status)
+	if len(live) != 6 || teaList.Status != models.ShoppingListClosed {
+		t.Errorf("поздние пункты: в живом %d, ждали 6; купленное — %s", len(live), teaList.Status)
 	}
 	// Пункт, вписанный прежней версией прямо в живой список: меню прибавляет к нему и не убирает его.
 	var old models.ShoppingListItem

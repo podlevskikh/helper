@@ -543,8 +543,18 @@ func TestShoppingFromMenu(t *testing.T) {
 		body: map[string]any{"recipe_id": chicken}}), 200)
 
 	items = byName(e.json(e.do(req{method: "GET", path: fmt.Sprintf("/helper/api/shopping-lists/%.0f", listID), token: h.Token, org: h.Org})))
+	if items["Курица (бёдра)"] != nil {
+		t.Errorf("курица дописалась сама (SHOP-48): %v", items["Курица (бёдра)"])
+	}
+	collect := func(op string) map[string]map[string]any {
+		t.Helper()
+		e.expect("взять из меню", e.do(req{method: "POST", path: "/helper/api/shopping/menu", token: h.Token, org: h.Org,
+			body: map[string]any{"days": 3, "op_id": op}}), 200)
+		return byName(e.json(e.do(req{method: "GET", path: fmt.Sprintf("/helper/api/shopping-lists/%.0f", listID), token: h.Token, org: h.Org})))
+	}
+	items = collect("chicken")
 	if ch := items["Курица (бёдра)"]; ch == nil || ch["quantity"] != "500 г" {
-		t.Errorf("курица не дописалась сама: %v", ch)
+		t.Errorf("курица по «Взять из меню»: %v", ch)
 	}
 	if items["Свёкла"]["quantity"] != "100 г" || items["Сметана"] != nil {
 		t.Errorf("после замены: правленая руками свёкла остаётся, сметана уходит: %v", items)
@@ -553,7 +563,7 @@ func TestShoppingFromMenu(t *testing.T) {
 	// Так меняет блюдо приложение («Меню на завтра → Другое»): PUT задачи с recipe_ids.
 	e.expect("вернуть борщ", e.do(req{method: "PUT", path: fmt.Sprintf("/admin/api/tasks/%d", lunch.ID), token: o.Token, org: o.Org,
 		body: map[string]any{"time": "13:00", "end_time": "", "title": "Обед - all", "description": "", "recipe_ids": []uint{borsch}}}), 200)
-	items = byName(e.json(e.do(req{method: "GET", path: fmt.Sprintf("/helper/api/shopping-lists/%.0f", listID), token: h.Token, org: h.Org})))
+	items = collect("borsch")
 	if items["Свёкла"]["quantity"] != "100 г" || items["Сметана"]["quantity"] != "2 ст. л." || items["Курица (бёдра)"] != nil {
 		t.Errorf("после возврата борща: %v", items)
 	}

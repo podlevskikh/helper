@@ -79,20 +79,21 @@ func TestMealDayServingsAndSwap(t *testing.T) {
 	if r["servings"] != 3.0 || r["usual_servings"] != 2.0 {
 		t.Fatalf("порции 3: %v", r)
 	}
+	// Сама подстройка не докупает (05.12.2026, владелица): порций больше — список прежний; меньше — некупленное уходит.
 	b := items()["Свёкла"]
-	if b["need_amount"] != 250.0 || b["buy_amount"] != 250.0 {
-		t.Errorf("свёкла на 3 порции (210 → 250 г, как при сборке): %v", b)
+	if b["need_amount"] != 150.0 || b["buy_amount"] != 150.0 {
+		t.Errorf("свёкла на 3 порции — как при сборке, сама не растёт: %v", b)
 	}
-	if src := b["sources"].(string); strings.Count(src, `"recipe_id"`) != 1 || !strings.Contains(src, `"servings":3`) {
+	if src := b["sources"].(string); strings.Count(src, `"recipe_id"`) != 1 || !strings.Contains(src, `"servings":2`) {
 		t.Errorf("источники после роста порций: %s", src)
 	}
 	servings(1, o.Token, o.Org)
 	if b := items()["Свёкла"]; b["need_amount"] != 70.0 {
 		t.Errorf("свёкла на 1 порцию: %v", b)
 	}
-	servings(0, o.Token, o.Org) // как обычно = 2
-	if b := items()["Свёкла"]; b["need_amount"] != 150.0 {
-		t.Errorf("свёкла «как обычно» — как при сборке: %v", b)
+	servings(0, o.Token, o.Org) // как обычно = 2: обратно не растёт
+	if b := items()["Свёкла"]; b["need_amount"] != 70.0 {
+		t.Errorf("свёкла «как обычно» — сама не растёт: %v", b)
 	}
 
 	// Замена: из recipe_id → курица → плов, затем «Вернуть».
@@ -129,8 +130,8 @@ func TestMealDayServingsAndSwap(t *testing.T) {
 		t.Errorf("замена: %v", sw)
 	}
 	it := items()
-	if it["Курица (бёдра)"] == nil || it["Свёкла"] != nil {
-		t.Errorf("покупки после замены: свёкла нужна была только борщу — уходит сама: %v", it)
+	if it["Курица (бёдра)"] != nil || it["Свёкла"] != nil {
+		t.Errorf("покупки после замены: свёкла уходит сама, курица — только из «Взять из меню»: %v", it)
 	}
 	tk = swap(chicken, plov)
 	if sw := swapOf(tk); sw["original_recipe_id"] != float64(borsch) || sw["current_recipe_id"] != float64(plov) {
@@ -145,8 +146,14 @@ func TestMealDayServingsAndSwap(t *testing.T) {
 		t.Errorf("после «Вернуть»: блюда %v, замены %v", d, tk["swaps"])
 	}
 	it = items()
-	if it["Свёкла"] == nil || it["Свёкла"]["need_amount"] != 150.0 || it["Рис"] != nil {
-		t.Errorf("покупки после «Вернуть»: %v", it)
+	if it["Свёкла"] != nil || it["Рис"] != nil {
+		t.Errorf("покупки после «Вернуть»: сами не добавляются: %v", it)
+	}
+	// «Взять из меню» добирает вернувшийся борщ в уже собранный день.
+	e.expect("взять из меню", e.do(req{method: "POST", path: "/helper/api/shopping/menu", token: o.Token, org: o.Org,
+		body: map[string]any{"days": 7, "op_id": "back"}}), 200)
+	if it = items(); it["Свёкла"] == nil || it["Свёкла"]["need_amount"] != 150.0 {
+		t.Errorf("после «Взять из меню»: %v", it)
 	}
 
 	// День у помощника: обычные порции видны.
@@ -169,8 +176,8 @@ func TestMealDayServingsAndSwap(t *testing.T) {
 		token: h.Token, org: h.Org, body: map[string]any{"purchased": true}}), 200)
 	e.expect("закрыть", e.do(req{method: "POST", path: fmt.Sprintf("/helper/api/shopping-lists/%.0f/close", listID), token: h.Token, org: h.Org}), 200)
 	servings(5, o.Token, o.Org)
-	if b := items()["Свёкла"]; b == nil || b["need_amount"] != 250.0 { // 70 × 5 − 70 × 2 = 210 → 250
-		t.Errorf("после покупки порций больше: %v", b)
+	if b := items()["Свёкла"]; b != nil {
+		t.Errorf("после покупки порций больше — сам список не докупает: %v", b)
 	}
 	servings(1, o.Token, o.Org)
 	if b := items()["Свёкла"]; b != nil {
