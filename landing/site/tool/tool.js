@@ -566,11 +566,14 @@
     var cooked = st.noCook ? [] : MEALS.filter(function (m) { return st.meals[m]; });
     var mealDesc = [];
     if (st.allergy.length) mealDesc.push(agreeText(lang, 'allergy'));
-    if (st.care && st.ag.sweets) mealDesc.push(agreeText(lang, 'sweets'));
     if (st.care && st.kidsMeal) mealDesc.push(L(lang, 'kids_separately'));
+    // «Сладкое после обеда» — к обеду; не готовит обед — к договорённостям в первой задаче ребёнка.
+    var sweets = st.care && st.ag.sweets ? agreeText(lang, 'sweets') : '';
+    var sweetsAtLunch = sweets && cooked.indexOf('lunch') >= 0;
     var kidTimes = {};
     if (st.care && st.day) {
       var kidDesc = ['screen', 'ill', 'phone'].filter(function (k) { return st.ag[k]; }).map(function (k) { return agreeText(lang, k); });
+      if (sweets && !sweetsAtLunch) kidDesc.unshift(sweets);
       var first = true;
       st.day.forEach(function (r, i) {
         if (!r.on) return;
@@ -584,7 +587,8 @@
     }
     cooked.forEach(function (m) {
       var t = { key: m, title: L(lang, 'meal_' + m), kind: 'food', time: kidTimes[m] || MEAL_TIME[m], weekdays: days, person: helperKey, on: true };
-      if (mealDesc.length) t.description = mealDesc.join('\n');
+      var desc = m === 'lunch' && sweetsAtLunch ? mealDesc.concat([sweets]) : mealDesc;
+      if (desc.length) t.description = desc.join('\n');
       tasks.push(t);
     });
     var cp = cleaningPlan();
