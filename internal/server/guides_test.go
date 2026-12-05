@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-// SITE-GUIDES: гайды на /guides/ и /ru/guides/ (scripts/landing/guides.py) — каждая страница открывается, у неё
+// SITE-GUIDES: гайды на /guides/ и /<язык>/guides/ всех языков сайта (scripts/landing/guides.py) — каждая страница открывается, у неё
 // canonical, взаимные hreflang (как в sitemap), разметка Article/BreadcrumbList/FAQPage совпадает с видимым текстом,
 // а с главной EN и RU есть ссылка на гайды.
 func TestGuides(t *testing.T) {
@@ -28,7 +28,11 @@ func TestGuides(t *testing.T) {
 	const site = "https://www.helperday.app"
 
 	var pages []string
-	for _, dir := range []string{"landing/guides", "landing/ru/guides"} {
+	dirs, _ := filepath.Glob("landing/*/guides/index.html") // landing/site/guides — картинки, не язык
+	for i, d := range dirs {
+		dirs[i] = filepath.Dir(d)
+	}
+	for _, dir := range append([]string{"landing/guides"}, dirs...) {
 		err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 			if err == nil && d.Name() == "index.html" {
 				pages = append(pages, strings.TrimSuffix(strings.TrimPrefix(filepath.ToSlash(p), "landing"), "index.html"))
@@ -57,10 +61,10 @@ func TestGuides(t *testing.T) {
 			continue
 		}
 		lang := "en"
-		if strings.HasPrefix(p, "/ru/") {
-			lang = "ru"
+		if parts := strings.SplitN(strings.TrimPrefix(p, "/"), "/", 2); parts[0] != "guides" {
+			lang = parts[0]
 		}
-		for _, want := range []string{`<html lang="` + lang + `">`, `<link rel="canonical" href="` + site + p + `">`,
+		for _, want := range []string{`<html lang="` + lang + `"`, `<link rel="canonical" href="` + site + p + `">`,
 			`href="/app/?lang=` + lang + `"`, `class="crumbs"`, `<meta property="og:image" content="` + site + `/site/`} {
 			if !strings.Contains(body, want) {
 				t.Errorf("%s: нет %s", p, want)
@@ -116,7 +120,9 @@ func TestGuides(t *testing.T) {
 			t.Errorf("%s: разметка schema.org не читается", p)
 			continue
 		}
-		visible := strings.Join(strings.Fields(html.UnescapeString(tags.ReplaceAllString(body, " "))), " ")
+		// строчные теги (название в <bdi>, жирный, ссылки) убираем без пробела, остальные — через пробел
+		inlineTags := regexp.MustCompile(`</?(bdi|strong|em|a)\b[^>]*>`)
+		visible := strings.Join(strings.Fields(html.UnescapeString(tags.ReplaceAllString(inlineTags.ReplaceAllString(body, ""), " "))), " ")
 		types := map[string]int{}
 		for _, g := range data.Graph {
 			types[g.Type]++
@@ -164,7 +170,12 @@ func TestGuides(t *testing.T) {
 		}
 	}
 
-	for path, guides := range map[string]string{"/?lang=en": "/guides/", "/ru/": "/ru/guides/"} {
+	langLinks := map[string]string{"/?lang=en": "/guides/"}
+	for _, d := range dirs {
+		code := strings.Split(filepath.ToSlash(d), "/")[1]
+		langLinks["/"+code+"/"] = "/" + code + "/guides/"
+	}
+	for path, guides := range langLinks {
 		if body := get(path).Body.String(); strings.Count(body, `href="`+guides+`"`) < 2 {
 			t.Errorf("%s: нет ссылки на гайды в шапке и подвале", path)
 		}

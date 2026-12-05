@@ -151,13 +151,14 @@ RTL = [
 
 
 # Ссылка на гайды (scripts/landing/guides.py) — на языках, где они есть: в шапке и в подвале.
-GUIDES_LINK = {"en": ("/guides/", "Guides"), "ru": ("/ru/guides/", "Гайды")}
+# Ссылка на гайды — на языках, где есть хоть одна статья (scripts/landing/guides/<id>.<язык>.md).
+GUIDE_LANGS = {g["lang"] for g in guides.load()}
 
 
 def guides_links(code):
-    if code not in GUIDES_LINK:
+    if code not in GUIDE_LANGS:
         return "", ""
-    href, label = GUIDES_LINK[code]
+    href, label = guides.index_path(code), guides.UI[code]["guides"]
     return (f'      <a href="{href}" class="tap wide-only" style="color: #FAECD2; text-decoration: none">{label}</a>\n',
             f'      <a class="tap" href="{href}">{label}</a>\n')
 
