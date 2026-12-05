@@ -167,3 +167,15 @@ func TestMailOwnReplyTo(t *testing.T) {
 		}
 	}
 }
+
+// MAIL-07: в письмах нет длинного тире ни на одном языке (голос бренда, docs/brand/voice.md фронта).
+// Регрессия 05.12.2026: «Не я — отменить» и приписки в 8 языках.
+func TestMailTextsNoLongDash(t *testing.T) {
+	for l, cat := range catalogs {
+		for k, v := range cat {
+			if strings.Contains(v, "—") {
+				t.Errorf("%s %s: длинное тире: %q", l, k, v)
+			}
+		}
+	}
+}
