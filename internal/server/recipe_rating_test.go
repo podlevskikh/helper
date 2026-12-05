@@ -55,10 +55,13 @@ func TestRecipeRating(t *testing.T) {
 		body: map[string]any{"rating": 3}}).Code; c != 404 {
 		t.Fatalf("чужой/нет рецепта: %d", c)
 	}
-	// Чужой дом — 404, оценка не меняется.
+	// Чужой дом — 404 при любом теле, оценка не меняется.
 	other := e.owner("rate-other")
 	if c := rate(other, map[string]any{"rating": 5}); c != 404 || rating(id) != 2 {
 		t.Fatalf("чужой дом: %d, %v", c, rating(id))
+	}
+	if c := rate(other, map[string]any{"name": "взлом"}); c != 404 {
+		t.Fatalf("чужой дом без оценки в теле: %d", c)
 	}
 
 	// Правка текста: помощник шлёт форму со своей оценкой — оценка остаётся; ведущий дом — меняет.

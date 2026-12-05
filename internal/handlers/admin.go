@@ -276,6 +276,16 @@ func validRating(c *gin.Context, r float64) bool {
 // Только оценка: текст, меню и журнал блюд не трогаем. Права — CapManageRecipes (оценка одна, её ставит тот, кто ведёт дом).
 func (h *AdminHandler) SetRecipeRating(c *gin.Context) {
 	id := middleware.ID(c, "id")
+	// Сначала — есть ли рецепт в этом доме: чужой номер — 404 при любом теле (как у остальных маршрутов с :id).
+	var n int64
+	if err := h.orgDB(c).Model(&models.Recipe{}).Where("id = ?", id).Count(&n).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	if n == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Recipe not found"})
+		return
+	}
 	var input struct {
 		Rating *float64 `json:"rating"`
 	}
@@ -291,7 +301,7 @@ func (h *AdminHandler) SetRecipeRating(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": res.Error.Error()})
 		return
 	}
-	if res.RowsAffected == 0 {
+	if res.RowsAffected == 0 { // удалили между проверкой и записью
 		c.JSON(http.StatusNotFound, gin.H{"error": "Recipe not found"})
 		return
 	}
