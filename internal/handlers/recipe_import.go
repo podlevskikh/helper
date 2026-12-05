@@ -57,6 +57,7 @@ func (h *AdminHandler) ImportRecipes(c *gin.Context) {
 		storeError(c, e)
 		return
 	}
+	recipesImported(c, h.db, h.orgID(c), r.Created, "text")
 	c.JSON(http.StatusCreated, r)
 }
 
@@ -80,6 +81,7 @@ func (h *AdminHandler) ImportRecipesCSV(c *gin.Context) {
 		storeError(c, e)
 		return
 	}
+	recipesImported(c, h.db, h.orgID(c), r.Created, "csv")
 	c.JSON(http.StatusOK, r)
 }
 

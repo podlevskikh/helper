@@ -118,6 +118,8 @@ func Initialize(databaseURL string) error {
 		// Онбординг: сохранённые планы (повтор по draft_id) и события без личных данных
 		&models.OnboardingPlan{},
 		&models.AppEvent{},
+		&models.TaskMark{},       // отметки задач для метрик (источник, роль, задним числом)
+		&models.HomeDaySummary{}, // ночная сводка дома отправлена
 		// Коннектор для Claude (OAuth)
 		&models.OAuthClient{},
 		&models.OAuthRequest{},
@@ -150,6 +152,9 @@ func Initialize(databaseURL string) error {
 
 	// M2: seed дефолтных категорий задач для всех организаций
 	seedDefaultCategories()
+
+	// Функции метрик для еженедельного разбора (scripts/metrics) — после всех таблиц.
+	EnsureAnalyticsViews(DB)
 
 	return nil
 }

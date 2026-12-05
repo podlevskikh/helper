@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"podlevskikh/awesomeProject/internal/analytics"
 	"podlevskikh/awesomeProject/internal/models"
 )
 
@@ -106,6 +107,7 @@ func (h *AuthHandler) DeleteMe(c *gin.Context) {
 		return
 	}
 	h.RevokeAppleSoon()
+	analytics.Forget(user.ID) // PostHog (если включён): человек и его события удаляются вместе с аккаунтом
 	c.Status(http.StatusNoContent)
 }
 
@@ -368,6 +370,11 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 		func() error { return dropOAuth(tx, "user_id = ?", userID) },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.OAuthRequest{}).Error },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.MCPOp{}).Error },
+		func() error { return tx.Where("user_id = ?", userID).Delete(&models.AppEvent{}).Error },
+		// Отметки дома остаются (North Star дома не проседает задним числом), кто нажал — забываем.
+		func() error {
+			return tx.Model(&models.TaskMark{}).Where("user_id = ?", userID).UpdateColumn("user_id", 0).Error
+		},
 		func() error { return dropIdentities(tx, userID, 0) },
 		func() error {
 			return dropTickets(tx, "user_id = ? OR LOWER(email) = (SELECT LOWER(email) FROM users WHERE id = ?)", userID, userID)
@@ -529,6 +536,9 @@ func deleteOrganization(tx *gorm.DB, orgID uint) error {
 		&models.StaffFormer{},
 		&models.MealPin{},
 		&models.MCPOp{},
+		&models.TaskMark{},
+		&models.HomeDaySummary{},
+		&models.AppEvent{},
 		&models.RecipeComment{},
 		&models.ShoppingTrip{},
 		&models.ShoppingOp{},

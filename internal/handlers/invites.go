@@ -378,6 +378,7 @@ func (h *InviteHandler) GetInvite(c *gin.Context) {
 
 	var org models.Organization
 	h.db.First(&org, invite.OrganizationID)
+	h.inviteOpened(c, &invite)
 
 	c.JSON(http.StatusOK, gin.H{
 		"org_name":        org.Name,
@@ -388,6 +389,27 @@ func (h *InviteHandler) GetInvite(c *gin.Context) {
 		"name":            invite.Name,
 		"expires_at":      invite.ExpiresAt,
 	})
+}
+
+// inviteOpened — метрика воронки помощника: приглашение открыли (invite_opened — один раз на приглашение) и как
+// (?via=link | paste | manual; без параметра — link: старое приложение открывает экран только по ссылке).
+// Способ последнего открытия уходит в invite_joined как join_method.
+func (h *InviteHandler) inviteOpened(c *gin.Context, inv *models.Invite) {
+	via := c.Query("via")
+	if via != "paste" && via != "manual" {
+		via = "link"
+	}
+	if inv.OpenedVia == via {
+		return
+	}
+	res := h.db.Model(&models.Invite{}).Where("id = ? AND opened_via = ?", inv.ID, inv.OpenedVia).Update("opened_via", via)
+	if res.Error != nil || res.RowsAffected == 0 || inv.OpenedVia != "" {
+		inv.OpenedVia = via
+		return
+	}
+	inv.OpenedVia = via
+	trackEvent(h.db, eventWho{c: c, home: inv.OrganizationID, role: string(inv.Role), day: true}, "invite_opened",
+		map[string]any{"role": string(inv.Role), "via": via})
 }
 
 // inviterName — как зовут позвавшего в этом доме (имя в команде, иначе из аккаунта); не в команде или нет имени — "".
@@ -537,6 +559,9 @@ func (h *InviteHandler) AcceptInvite(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to accept invite"})
 		return
+	}
+	if !existing {
+		signupCompleted(c, h.db, user.ID, invite.OrganizationID, "invite", "password")
 	}
 	if joined {
 		afterJoin(c, h.db, &invite, &user)
@@ -739,7 +764,8 @@ func revokeDuplicates(tx *gorm.DB, invite *models.Invite, email string, userID u
 // afterJoin — пуш команде и приветственное письмо новому участнику.
 func afterJoin(c *gin.Context, db *gorm.DB, invite *models.Invite, user *models.User) {
 	notify.MemberJoined(db, invite.OrganizationID, user.ID)
-	recordEvent(db, "invite_joined", map[string]any{"role": string(invite.Role)}, "")
+	trackEvent(db, eventWho{c: c, user: user.ID, home: invite.OrganizationID, role: string(invite.Role), day: true},
+		"invite_joined", map[string]any{"role": string(invite.Role), "join_method": joinMethod(invite.OpenedVia)})
 	var org models.Organization
 	db.First(&org, invite.OrganizationID)
 	mail.SendAsync(mail.Welcome(user.Email, user.Locale, user.Name, org.Name, webOrigin(c), true))

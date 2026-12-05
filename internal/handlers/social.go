@@ -679,6 +679,11 @@ func (h *AuthHandler) signUp(c *gin.Context, p proof, invite *models.Invite, nam
 	if h.signInFailed(c, err) {
 		return
 	}
+	if invite != nil {
+		signupCompleted(c, h.db, user.ID, invite.OrganizationID, "invite", signupMethod(p.Provider))
+	} else {
+		signupCompleted(c, h.db, user.ID, org.ID, "owner", signupMethod(p.Provider))
+	}
 	if joined {
 		afterJoin(c, h.db, invite, &user)
 	} else if invite == nil {

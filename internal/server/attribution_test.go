@@ -53,23 +53,25 @@ func TestAttribution(t *testing.T) {
 	}
 }
 
-// ADS-06: «Откуда узнали» — новые ответы instagram_facebook и skipped (крестик) принимаются.
+// ADS-06: «Откуда узнали» — новые ответы instagram_facebook, tiktok, invited и skipped (крестик) принимаются.
 func TestHeardFromAnswers(t *testing.T) {
 	e := newEnv(t, 1000)
 	o := e.owner("heard")
 	before := map[string]int64{}
 	count := func(answer string) int64 {
 		var n int64
-		e.db.Model(&models.AppEvent{}).Where("name = 'heard_from' AND props = ?", `{"answer":"`+answer+`"}`).Count(&n)
+		e.db.Model(&models.AppEvent{}).Where("name = 'heard_from' AND props::jsonb ->> 'answer' = ?", answer).Count(&n)
 		return n
 	}
-	for _, a := range []string{"instagram_facebook", "skipped", "other"} {
+	for _, a := range []string{"instagram_facebook", "skipped", "other", "tiktok", "invited"} {
 		before[a] = count(a)
 	}
 	e.expect("события", e.do(req{method: "POST", path: "/events", token: o.Token, body: map[string]any{"platform": "web", "events": []map[string]any{
 		{"name": "heard_from", "answer": "instagram_facebook"},
 		{"name": "heard_from", "answer": "skipped"},
 		{"name": "heard_from", "answer": "other"},
+		{"name": "heard_from", "answer": "tiktok"},
+		{"name": "heard_from", "answer": "invited"},
 	}}}), 204)
 	for a, n := range before {
 		if count(a) != n+1 {

@@ -32,6 +32,14 @@ func OrgLocation(db *gorm.DB, orgID uint) *time.Location {
 	if db != nil && db.Select("id", "timezone").First(&org, orgID).Error == nil && org.Timezone != "" {
 		name = org.Timezone
 	}
+	return LoadLocationOr(name)
+}
+
+// LoadLocationOr — часовой пояс по имени; пусто или неизвестный — пояс по умолчанию (DefaultTZ).
+func LoadLocationOr(name string) *time.Location {
+	if name == "" {
+		name = DefaultTZ
+	}
 	loc, err := time.LoadLocation(name)
 	if err != nil {
 		loc, _ = time.LoadLocation(DefaultTZ)

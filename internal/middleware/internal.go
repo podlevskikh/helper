@@ -16,3 +16,9 @@ func internalActorFrom(ctx context.Context) (uint, bool) {
 	id, ok := ctx.Value(internalActor{}).(uint)
 	return id, ok && id != 0
 }
+
+// InternalCall — запрос пришёл из ИИ-приложения (MCP), а не из приложения или сайта: источник отметки «mcp».
+func InternalCall(ctx context.Context) bool {
+	_, ok := internalActorFrom(ctx)
+	return ok
+}

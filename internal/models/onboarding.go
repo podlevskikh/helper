@@ -14,12 +14,17 @@ type OnboardingPlan struct {
 	CreatedAt      time.Time  ``
 }
 
-// AppEvent — событие для метрик онбординга (PRD §9): имя, поля из белого списка (числа и короткие ключи), платформа.
-// Ни аккаунта, ни дома: связать событие с человеком нельзя.
+// AppEvent — событие для метрик (план аналитики фронта, §4): имя, поля из белого списка (числа и короткие ключи),
+// общие свойства и устройство. С 05.12.2026 (решение владелицы) — с номером человека, дома и ролью, чтобы связывать
+// события между собой. Свободного текста нет. Удаление аккаунта стирает события человека, удаление дома — события дома;
+// «Помогать улучшать приложение» выключено (users.analytics_off) — событий человека не пишем. Хранится год.
 type AppEvent struct {
-	ID        uint      `gorm:"primaryKey"`
-	Name      string    `gorm:"type:varchar(32);not null;index"`
-	Props     string    `gorm:"type:text;not null;default:'{}'"` // JSON
-	Platform  string    `gorm:"type:varchar(8);not null;default:''"`
-	CreatedAt time.Time `gorm:"index"`
+	ID             uint      `gorm:"primaryKey"`
+	Name           string    `gorm:"type:varchar(32);not null;index"`
+	Props          string    `gorm:"type:text;not null;default:'{}'"` // JSON
+	Platform       string    `gorm:"type:varchar(8);not null;default:''"`
+	UserID         *uint     `gorm:"index"`                               // кто; nil — до входа или событие без человека
+	OrganizationID *uint     `gorm:"index"`                               // в каком доме; nil — вне дома
+	Role           string    `gorm:"type:varchar(8);not null;default:''"` // роль в доме в момент события
+	CreatedAt      time.Time `gorm:"index"`
 }

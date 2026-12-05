@@ -53,6 +53,9 @@ var homeTables = map[string]string{
 	"recipe_comments":         "organization_id = @org",
 	"meal_pins":               "organization_id = @org",
 	"mcp_ops":                 "organization_id = @org",
+	"task_marks":              "organization_id = @org",
+	"home_day_summaries":      "organization_id = @org",
+	"app_events":              "organization_id = @org",
 	"dish_types":              "organization_id = @org",
 	"routines":                "organization_id = @org",
 	"routine_dishes":          "routine_id IN (SELECT id FROM routines WHERE organization_id = @org)",
@@ -96,6 +99,8 @@ var personTables = map[string]string{
 	"o_auth_tokens":         "grant_id IN (SELECT id FROM o_auth_grants WHERE user_id = @user)",
 	"recipe_imports":        "user_id = @user",
 	"mcp_ops":               "user_id = @user",
+	"task_marks":            "user_id = @user",
+	"app_events":            "user_id = @user",
 	"routine_day_decisions": "user_id = @user",
 	"shopping_trips":        "user_id = @user",
 	"shopping_ops":          "user_id = @user",
@@ -108,7 +113,6 @@ var otherTables = map[string]string{
 	"holiday_syncs":     "когда обновляли праздники",
 	"o_auth_clients":    "программы (Claude), не люди",
 	"auth_nonces":       "случайное число без связи с человеком, живёт 10 минут",
-	"app_events":        "события онбординга для метрик: имя, числа и короткие ключи, без аккаунта и дома",
 	"apple_revocations": "зашифрованный токен без связи с человеком: нужен, чтобы отозвать доступ у Apple; удаляется после отзыва",
 }
 
@@ -213,6 +217,7 @@ func TestDeleteAccountInSomeoneElsesHome(t *testing.T) {
 				"memberships": true, "staff_day_overrides": true, "staff_days": true, "staff_day_events": true, "notification_prefs": true, "notifications": true, "push_tickets": true,
 				"o_auth_codes": true, "o_auth_grants": true, "o_auth_tokens": true,
 				"routine_day_decisions": true, // решение «сделает он»
+				"app_events":            true, // его события в этом доме (план аналитики, §6)
 			})
 			var r models.Routine
 			must(t, db.Where("organization_id = ?", home).First(&r).Error)
@@ -476,6 +481,9 @@ func mkHome(t *testing.T, db *gorm.DB, owner, helper person) uint {
 	create(&models.MealPin{OrganizationID: id, TaskID: task.ID})
 	create(&models.MCPOp{OrganizationID: id, UserID: owner.ID, OpID: "mcp:" + u, Result: "{}"})
 	create(&models.MCPOp{OrganizationID: id, UserID: helper.ID, OpID: "mcp:h" + u, Result: "{}"})
+	create(&models.TaskMark{OrganizationID: id, TaskID: 1, UserID: owner.ID, Role: "owner", Source: "app", Done: true})
+	create(&models.AppEvent{Name: "translate_used", OrganizationID: &id, UserID: &owner.ID, Role: "owner"})
+	create(&models.HomeDaySummary{OrganizationID: id, Day: time.Now().UTC().Truncate(24 * time.Hour)})
 	create(&models.StaffDayOverride{OrganizationID: id, UserID: helper.ID, Kind: models.DayOverrideDayOff, StartDate: today, EndDate: today, CreatedBy: owner.ID})
 	create(&models.StaffDay{OrganizationID: id, UserID: helper.ID, Date: today.AddDate(0, 0, -1)})
 	create(&models.StaffDayEvent{OrganizationID: id, UserID: helper.ID, CreatedBy: owner.ID, Action: models.DayEventAdded, Kind: models.DayOverrideDayOff,
@@ -505,6 +513,8 @@ func mkPersonal(t *testing.T, db *gorm.DB, p person, home uint) {
 	soon := time.Now().Add(time.Hour)
 	create := func(v any) { t.Helper(); must(t, db.Create(v).Error) }
 	create(&models.RefreshToken{UserID: p.ID, TokenHash: "r-" + u, ExpiresAt: soon})
+	create(&models.TaskMark{OrganizationID: home, TaskID: 1, UserID: p.ID, Role: "helper", Source: "web", Done: true})
+	create(&models.AppEvent{Name: "usage_summary", OrganizationID: &home, UserID: &p.ID, Role: "helper"})
 	create(&models.PasswordReset{UserID: p.ID, TokenHash: "p-" + u, ExpiresAt: soon})
 	create(&models.EmailChange{UserID: p.ID, NewEmail: "new" + p.Email, OldEmail: p.Email, TokenHash: "e-" + u, CancelTokenHash: "ec-" + u, ExpiresAt: soon, SentAt: time.Now()})
 	create(&models.UserIdentity{UserID: p.ID, Provider: "apple", Subject: "sub-" + p.mark, Email: p.Email, ClientID: "app", RefreshTokenEnc: "enc-" + u})

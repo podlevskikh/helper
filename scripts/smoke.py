@@ -453,6 +453,8 @@ try:
     expect("INV-01 приглашение", s, 201)
     inv = js or {}
     check("INV-01 ссылка ведёт в приложение", "/invite?token=" in inv.get("invite_url", ""), inv.get("invite_url", ""))
+    s, _, _ = call("GET", f"/invites/{inv.get('token')}?via=paste")
+    expect("ANL-04 приглашение открыто вставкой ссылки (invite_opened, join_method)", s, 200)
     s, _, _ = call("POST", f"/orgs/{orgA}/invites", {"email": email("x"), "role": "owner"}, tokA, orgA)
     expect("INV-05 приглашение с ролью owner запрещено", s, 400)
     s, js, _ = call("POST", f"/invites/{inv.get('token')}/accept", {"name": "Smoke Помощник", "password": PW, "email": email("h")})
@@ -702,6 +704,23 @@ try:
     check("ONB-54 завтрак в её дне", brk.get("assigned_to_user_id") == uidN and not brk.get("assignee_label"), f"({brk})")
     s, _, _ = call("POST", "/events", {"platform": "web", "events": [{"name": "day_saved", "tasks": 2, "method": "email"}, {"name": "x"}]}, tokO)
     expect("ONB-58 события", s, 204)
+    # Модель событий этапа 2: новые события и общие свойства из заголовков (сервер их проверяет; проверка в базе — Go-тесты).
+    s, _, _ = call("POST", "/events", {"platform": "ios", "events": [
+        {"name": "push_permission_result", "answer": "granted", "offer_source": "evening"},
+        {"name": "push_opened", "type": "task_done"},
+        {"name": "translate_used", "place": "recipe", "method": "google", "result": "ok"}]},
+        tokO, orgO, {"X-App-Platform": "ios", "X-App-Version": "1.0.0"})
+    expect("ANL-01 ANL-02 события этапа 2 с общими свойствами", s, 204)
+    s, _, _ = call("POST", "/events", {"events": [
+        {"name": "usage_summary", "days": 1, "recipe_opened": 1, "items_added": 2},
+        {"name": "support_opened", "place": "settings"}, {"name": "history_exported", "people": 1}]},
+        tokO, orgO, {"X-App-Platform": "ios", "X-App-Version": "1.0.0",
+                     "X-App-Device": "build=1&osv=18.2&model=iPhone15%2C2&tz=UTC&screen=393x852&dlang=en-US"})
+    expect("ANL-13 ANL-14 ключевые действия и устройство", s, 204)
+    s, js, _ = call("PATCH", "/auth/me", {"analytics_off": True}, tokO)
+    check("ANL-15 «Помогать улучшать приложение» выключается", s == 200 and (js or {}).get("user", {}).get("analytics_off") is True, f"({s} {js})")
+    s, _, _ = call("POST", "/events", {"events": [{"name": "support_opened", "place": "settings"}]}, tokO, orgO)
+    expect("ANL-15 выключено — события молча не пишутся", s, 204)
     # «Взять из меню» в новом доме: почему пусто, рецепт сразу в заведённые дни, пустое добавление дни не помечает.
     menuO = "/helper/api/shopping/menu?days=4"
     s, js, _ = call("GET", menuO, token=tokO, org=orgO)
