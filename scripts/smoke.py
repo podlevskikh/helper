@@ -26,6 +26,7 @@ import urllib.parse
 import urllib.request
 import uuid
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 ap = argparse.ArgumentParser()
 ap.add_argument("base", nargs="?", default="http://localhost:8080")
@@ -371,7 +372,10 @@ if not LOCAL:
 # ── Полный прогон (только локально) ────────────────────────────────────────
 RUN = uuid.uuid4().hex[:10]
 PW = "smoke-pass-" + RUN
-today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+# «Сегодня» сервер считает в поясе дома (по умолчанию Europe/Nicosia, internal/clock), не в UTC:
+# с 00:00 до 02:00 по Кипру даты по UTC отстают на день, и DAY-01/RT-69 падали.
+HOME_TZ = ZoneInfo("Europe/Nicosia")
+today = datetime.now(HOME_TZ).strftime("%Y-%m-%d")
 created: dict[str, tuple[str, str]] = {}  # тег → (токен, пароль): удалить в конце
 
 
@@ -443,7 +447,7 @@ try:
     taskA = (js or {}).get("id")
     s, _, _ = call("GET", f"/admin/api/tasks/{taskA}", token=tokA, org=orgA)
     expect("TASK-02 задача открывается по ссылке", s, 200)
-    weekday = datetime.now(timezone.utc).isoweekday()
+    weekday = datetime.now(HOME_TZ).isoweekday()
     other = 1 if weekday != 1 else 2
     s, _, _ = call("POST", "/admin/api/recurring-tasks", {"title": "Smoke сегодняшний день недели", "time": "09:00", "weekdays": [weekday], "start_date": today}, tokA, orgA)
     expect("RECUR-01 повторяющаяся задача", s, 201)
@@ -674,7 +678,7 @@ try:
     s, _, _ = call("DELETE", f"/admin/api/routines/{rid}", None, tokA, orgA)
     expect("RT-07 удалить регулярную задачу", s, 200)
     # RT-50, RT-51, SEC-50: разовая отдыхающего — на том, кто поставил. «Рабочий» и «отгул» на один день заменяют друг друга.
-    dOff = (datetime.now(timezone.utc) + timedelta(days=12)).strftime("%Y-%m-%d")
+    dOff = (datetime.now(HOME_TZ) + timedelta(days=12)).strftime("%Y-%m-%d")
     ovr = f"/orgs/{orgA}/members/{uidH}/day-overrides"
     call("POST", ovr, {"kind": "work", "start_date": dOff}, tokA, orgA)
     s, js, _ = call("POST", "/admin/api/custom-tasks", {"date": dOff, "title": "Smoke мастер", "time": "15:00", "assigned_to_user_id": uidH}, tokA, orgA)
@@ -719,7 +723,7 @@ try:
     # Дом заводят без названия дома, день — на послезавтра (в любом поясе дома это будущее), задачи няни — с меткой.
     s, tokO, orgO = register("onb")
     expect("ONB-50 дом для онбординга", s, 201)
-    later = (datetime.now(timezone.utc) + timedelta(days=2)).strftime("%Y-%m-%d")
+    later = (datetime.now(HOME_TZ) + timedelta(days=2)).strftime("%Y-%m-%d")
     every = [1, 2, 3, 4, 5, 6, 7]
     plan = {"draft_id": "smoke-" + RUN, "people": [{"key": "nanny", "role": "helper", "label": "няня"}],
             "tasks": [{"key": "breakfast", "title": "Завтрак", "kind": "food", "time_mode": "exact", "times": ["08:30"],
