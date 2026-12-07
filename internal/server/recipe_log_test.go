@@ -237,9 +237,11 @@ func TestRecipeChangesLog(t *testing.T) {
 		org: x.hm.o.Org, body: map[string]any{"name": "Щи зелёные", "is_active": true, "dish_type_id": x.soup, "servings": 1,
 			"ingredients": "Щавель — 200 г"}}), 200)
 
-	// Часы в тесте стоят на lunchDay, а время записи ставит база по настоящим: окно — до настоящего завтра.
-	upto := "&to=" + time.Now().AddDate(0, 0, 1).Format("2006-01-02")
-	w := x.e.do(req{method: "GET", path: "/admin/api/recipe-changes?date=" + lunchDay + upto, token: x.hm.o.Token, org: x.hm.o.Org})
+	// Часы в тесте стоят на lunchDay, а время записи ставит база по настоящим: окно — вокруг настоящего «сейчас»,
+	// с обеих сторон (окно от lunchDay до настоящего завтра через год с небольшим упёрлось бы в предел 400 дней).
+	now := time.Now()
+	period := "&from=" + now.AddDate(0, 0, -1).Format("2006-01-02") + "&to=" + now.AddDate(0, 0, 1).Format("2006-01-02")
+	w := x.e.do(req{method: "GET", path: "/admin/api/recipe-changes?date=" + lunchDay + period, token: x.hm.o.Token, org: x.hm.o.Org})
 	x.e.expect("журнал", w, 200)
 	list, _ := x.e.json(w)["changes"].([]any)
 	var swap, edit map[string]any
@@ -253,7 +255,7 @@ func TestRecipeChangesLog(t *testing.T) {
 		swap["actor"] != "user" || swap["actor_name"] == "" || swap["date"] != lunchDay {
 		t.Fatalf("замена в журнале: %v", swap)
 	}
-	w = x.e.do(req{method: "GET", path: fmt.Sprintf("/admin/api/recipe-changes?recipe_id=%v%s", to, upto), token: x.hm.o.Token, org: x.hm.o.Org})
+	w = x.e.do(req{method: "GET", path: fmt.Sprintf("/admin/api/recipe-changes?recipe_id=%v%s", to, period), token: x.hm.o.Token, org: x.hm.o.Org})
 	for _, it := range x.e.json(w)["changes"].([]any) {
 		if m := it.(map[string]any); m["action"] == "recipe_edited" {
 			edit = m
@@ -262,7 +264,7 @@ func TestRecipeChangesLog(t *testing.T) {
 	if edit == nil || edit["fields"] != "name,ingredients" || edit["old_recipe"] != x.rec[to] || edit["new_recipe"] != "Щи зелёные" {
 		t.Fatalf("правка рецепта в журнале: %v", edit)
 	}
-	w = x.e.do(req{method: "GET", path: "/admin/api/recipe-changes?format=csv" + upto, token: x.hm.o.Token, org: x.hm.o.Org})
+	w = x.e.do(req{method: "GET", path: "/admin/api/recipe-changes?format=csv" + period, token: x.hm.o.Token, org: x.hm.o.Org})
 	x.e.expect("CSV", w, 200)
 	if body := w.Body.String(); !strings.Contains(body, "when,task_date,task") || !strings.Contains(body, "swap") ||
 		!strings.Contains(w.Header().Get("Content-Disposition"), "recipe-changes-") {
