@@ -19,6 +19,9 @@ type PhotoSweep struct {
 // photoSweepAge — моложе этого файлы в бакете не трогаем: их могут прямо сейчас загружать или подтверждать.
 const photoSweepAge = 24 * time.Hour
 
+// photoSweepMaxStray — сколько лишних файлов уборка удаляет без оглядки; больше — только если это не больше 10% бакета.
+const photoSweepMaxStray = 50
+
 // RunPhotoSweep — раз в сутки на ведущем сервере (cmd/server):
 //
 //	(a) начатые и не подтверждённые за час загрузки — строки и их файлы (это же — каждый час, RunPhotoUploadSweep);
@@ -87,6 +90,12 @@ func RunPhotoSweep(db *gorm.DB, store photostore.Store, now time.Time) PhotoSwee
 			if !known[o.Key] && !o.Modified.IsZero() && o.Modified.Before(now.Add(-photoSweepAge)) {
 				stray = append(stray, o.Key)
 			}
+		}
+		// Предохранитель: так много «ничьих» файлов бывает, только если база не та (копия, другой сервер) — не удаляем.
+		if len(stray) > photoSweepMaxStray && len(stray)*10 > len(objects) {
+			log.Printf("photo sweep: лишних файлов %d из %d — больше 10%%, не удаляю (проверить, та ли база у сервера)",
+				len(stray), len(objects))
+			stray = nil
 		}
 		ok := deleteObjects(store, stray...)
 		r.Objects, r.Failed = ok, r.Failed+len(stray)-ok

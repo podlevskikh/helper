@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
@@ -119,10 +120,14 @@ func TestRecipePhotosFlow(t *testing.T) {
 	w = confirm(e, h, rid, id, "camera")
 	e.expect("подтверждение", w, 201)
 	first := e.json(w)
+	// Фото — под новым ключом в той же папке (PHOTO-24); файлы загрузки удалены.
 	if first["position"] != 0.0 || first["width"] != 1600.0 || first["height"] != 1200.0 || first["id"] == nil ||
-		!strings.Contains(first["url"].(string), up.Key) || !strings.Contains(first["thumb_url"].(string), up.ThumbKey) ||
-		!strings.Contains(first["url"].(string), "ttl=3600") {
+		!strings.Contains(first["url"].(string), prefix) || strings.Contains(first["url"].(string), up.Key) ||
+		!strings.Contains(first["thumb_url"].(string), "_thumb.jpg") || !strings.Contains(first["url"].(string), "ttl=3600") {
 		t.Fatalf("фото: %v", first)
+	}
+	if f.Has(up.Key) || f.Has(up.ThumbKey) {
+		t.Error("файлы загрузки остались")
 	}
 	if n := e.db.Model(&models.RecipePhotoUpload{}).Where("id = ?", id).Find(&[]models.RecipePhotoUpload{}).RowsAffected; n != 0 {
 		t.Error("строка загрузки осталась")
@@ -659,5 +664,93 @@ func TestRecipePhotoHomeDeletionPurge(t *testing.T) {
 	}
 	if count(fmt.Sprintf("org/%d/", b.Org)) != 2 {
 		t.Error("удалены файлы другого дома")
+	}
+}
+
+// PHOTO-24: подтверждённое фото — копия под новым ключом. Ссылка на запись ещё действует минуты, но по ней
+// перезаписывается только файл загрузки, а не фото.
+func TestRecipePhotoNoSwapAfterConfirm(t *testing.T) {
+	e, f := newPhotoEnv(t)
+	o := e.owner("photoswap")
+	rid := photoRecipe(e, o.Org, "Борщ")
+	w, up := startUpload(e, o, rid, okPhoto, okThumb)
+	e.expect("загрузка", w, 200)
+	f.Put(up.Key, okPhoto, "image/jpeg")
+	f.Put(up.ThumbKey, okThumb, "image/jpeg")
+	e.expect("подтверждение", confirm(e, o, rid, up.ID, "camera"), 201)
+	var p models.RecipePhoto
+	e.db.Where("recipe_id = ?", rid).First(&p)
+	if p.Key == up.Key || p.ThumbKey == up.ThumbKey || !strings.HasPrefix(p.Key, fmt.Sprintf("org/%d/recipes/%d/", o.Org, rid)) {
+		t.Fatalf("ключи фото: %s %s (загрузка %s)", p.Key, p.ThumbKey, up.Key)
+	}
+	// Перезапись по старой ссылке — новый файл под ключом загрузки; фото не меняется.
+	f.Put(up.Key, okPhoto, "image/jpeg")
+	f.SetHead(up.Key, []byte("<html>"))
+	if !f.Has(p.Key) || !photostore.IsJPEG(f.Content(p.Key)) && !headIsJPEG(t, f, p.Key) {
+		t.Error("фото изменилось после перезаписи загрузки")
+	}
+}
+
+func headIsJPEG(t *testing.T, f *photostore.Fake, key string) bool {
+	t.Helper()
+	b, err := f.ReadPrefix(context.Background(), key, 3)
+	return err == nil && photostore.IsJPEG(b)
+}
+
+// PHOTO-25: размеры — из самого файла, не из слов приложения; больше, чем делает приложение, — 413 (защита телефонов
+// от «бомбы» на экране рецептов).
+func TestRecipePhotoDimensionsFromFile(t *testing.T) {
+	e, f := newPhotoEnv(t)
+	o := e.owner("photodims")
+	rid := photoRecipe(e, o.Org, "Сырники")
+	add := func(full, thumb []byte) *httptest.ResponseRecorder {
+		w, up := startUpload(e, o, rid, okPhoto, okThumb) // приложение говорит 1600×1200
+		e.expect("загрузка", w, 200)
+		f.Put(up.Key, okPhoto, "image/jpeg")
+		f.Put(up.ThumbKey, okThumb, "image/jpeg")
+		f.SetHead(up.Key, full)
+		f.SetHead(up.ThumbKey, thumb)
+		return confirm(e, o, rid, up.ID, "library")
+	}
+	w := add(photostore.FakeJPEG(1200, 1600), photostore.FakeJPEG(300, 400))
+	e.expect("портретное фото", w, 201)
+	if m := e.json(w); m["width"] != 1200.0 || m["height"] != 1600.0 {
+		t.Errorf("размеры не из файла: %v", m)
+	}
+	w = add(photostore.FakeJPEG(4000, 3000), photostore.FakeJPEG(400, 300))
+	if w.Code != 413 {
+		t.Errorf("фото 4000 px: %d %s", w.Code, w.Body.String())
+	}
+	w = add(photostore.FakeJPEG(1600, 1200), photostore.FakeJPEG(1600, 1200))
+	if w.Code != 413 {
+		t.Errorf("миниатюра 1600 px: %d %s", w.Code, w.Body.String())
+	}
+	var n int64
+	e.db.Model(&models.RecipePhoto{}).Where("recipe_id = ?", rid).Count(&n)
+	if n != 1 {
+		t.Errorf("фото в рецепте: %d, ждали 1", n)
+	}
+	for _, k := range f.Keys() {
+		var c int64
+		e.db.Model(&models.RecipePhoto{}).Where("key = ? OR thumb_key = ?", k, k).Count(&c)
+		if c == 0 {
+			t.Errorf("лишний файл после отказа: %s", k)
+		}
+	}
+}
+
+// PHOTO-26: уборка не удаляет «ничьи» файлы, если их больше 50 и больше 10% бакета: так бывает, только когда у сервера
+// не та база (копия прода, локальный сервер с ключами настоящего бакета).
+func TestRecipePhotoSweepSafetyCap(t *testing.T) {
+	e, f := newPhotoEnv(t)
+	o := e.owner("photocap")
+	rid := photoRecipe(e, o.Org, "Каша")
+	old := time.Now().Add(-48 * time.Hour)
+	for i := 0; i < 60; i++ {
+		f.PutAt(fmt.Sprintf("org/%d/recipes/%d/foreign%d.jpg", o.Org+1000, rid, i), 1, "image/jpeg", old)
+	}
+	r := handlers.RunPhotoSweep(e.db, f, time.Now())
+	if r.Objects != 0 || len(f.Keys()) != 60 {
+		t.Fatalf("уборка удалила чужие файлы: %+v, осталось %d", r, len(f.Keys()))
 	}
 }

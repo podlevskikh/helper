@@ -31,7 +31,8 @@ type Deps struct {
 	Social *social.Service
 	// WebPush — уведомления в браузере; nil — выключены (нет ключа VAPID).
 	WebPush *notify.WebPush
-	// Photos — бакет фото рецептов; nil — из окружения (PHOTOS_*), а нет и там — фото выключены.
+	// Photos — бакет фото рецептов (cmd/server: photostore.FromEnv); nil — фото выключены. Из окружения сам роутер
+	// бакет не берёт: тест с ключами настоящего бакета в окружении удалял бы его файлы.
 	Photos photostore.Store
 }
 
@@ -52,10 +53,7 @@ func NewRouter(d Deps) *gin.Engine {
 	router.Use(middleware.AppVersion())
 	registerHealth(router, db)
 	// До CORS: Apple возвращает форму с чужого адреса (Origin: https://appleid.apple.com), и CORS ответил бы 403.
-	photos := d.Photos
-	if photos == nil {
-		photos = photostore.FromEnv()
-	}
+	photos := d.Photos // бакет подключает только cmd/server; тесты без него — фото выключены
 	authHandler := handlers.NewAuthHandler(db)
 	authHandler.Photos = photos
 	if authHandler.Social = d.Social; authHandler.Social == nil {
@@ -357,8 +355,9 @@ func NewRouter(d Deps) *gin.Engine {
 			api.POST("/recipes/:id/photos/uploads", middleware.Require(middleware.CapEditRecipes),
 				middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: time.Hour, ByUser: true, RefundUnavailable: true}),
 				adminHandler.CreatePhotoUpload)
-			api.POST("/recipes/:id/photos", middleware.Require(middleware.CapEditRecipes), adminHandler.ConfirmPhoto)
-			api.DELETE("/recipes/:id/photos/:photo_id", middleware.Require(middleware.CapEditRecipes), adminHandler.DeletePhoto)
+			photoLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 120, Per: time.Hour, ByUser: true, RefundUnavailable: true})
+			api.POST("/recipes/:id/photos", middleware.Require(middleware.CapEditRecipes), photoLimit, adminHandler.ConfirmPhoto)
+			api.DELETE("/recipes/:id/photos/:photo_id", middleware.Require(middleware.CapEditRecipes), photoLimit, adminHandler.DeletePhoto)
 
 			// Recipe Comments
 			api.GET("/recipes/:id/comments", adminHandler.GetRecipeComments)

@@ -1,8 +1,11 @@
 package photostore
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"image"
+	"image/jpeg"
 	"net/url"
 	"sort"
 	"strings"
@@ -33,12 +36,44 @@ func (f *Fake) Put(key string, size int64, contentType string) {
 	f.PutAt(key, size, contentType, time.Now())
 }
 
-// PutAt — то же с заданным временем (старые объекты для уборки). Начало файла — как у JPEG; другое — SetHead.
+// PutAt — то же с заданным временем (старые объекты для уборки). Начало файла — настоящий JPEG, как из приложения:
+// 1600×1200, у миниатюры (…_thumb.jpg) — 400×300; другое — SetHead.
 func (f *Fake) PutAt(key string, size int64, contentType string, at time.Time) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.objects[key] = Object{Key: key, Size: size, ContentType: contentType, Modified: at}
-	f.heads[key] = []byte{0xFF, 0xD8, 0xFF, 0xE0}
+	if strings.HasSuffix(key, "_thumb.jpg") {
+		f.heads[key] = fakeThumb
+	} else {
+		f.heads[key] = fakePhoto
+	}
+}
+
+// FakeJPEG — настоящий JPEG w×h (однотонный, несколько КБ).
+func FakeJPEG(w, h int) []byte {
+	var b bytes.Buffer
+	if err := jpeg.Encode(&b, image.NewGray(image.Rect(0, 0, w, h)), nil); err != nil {
+		panic(err)
+	}
+	return b.Bytes()
+}
+
+var fakePhoto, fakeThumb = FakeJPEG(1600, 1200), FakeJPEG(400, 300)
+
+func (f *Fake) Copy(_ context.Context, src, dst string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	o, ok := f.objects[src]
+	if !ok {
+		return fmt.Errorf("no such key")
+	}
+	o.Key, o.Modified = dst, time.Now()
+	f.objects[dst] = o
+	f.heads[dst] = f.heads[src]
+	if b, ok := f.bodies[src]; ok {
+		f.bodies[dst] = b
+	}
+	return nil
 }
 
 // SetHead — первые байты файла (например, PNG под видом JPEG).

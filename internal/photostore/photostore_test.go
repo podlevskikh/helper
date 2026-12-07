@@ -95,7 +95,39 @@ func TestConfigFromEnv(t *testing.T) {
 	if !ok || c.Region != "auto" || c.PathStyle {
 		t.Fatalf("конфиг: %+v %v", c, ok)
 	}
+	t.Setenv("RAILWAY_ENVIRONMENT_NAME", "production")
 	if FromEnv() == nil {
-		t.Fatal("со всеми переменными фото включены")
+		t.Fatal("со всеми переменными на проде фото включены")
+	}
+}
+
+// PHOTO-26: сервер берёт бакет из окружения только на проде, у локальной заглушки или с PHOTOS_ALLOW_NONPROD=1.
+func TestFromEnvOnlyProdOrLocal(t *testing.T) {
+	set := func(endpoint, envName, allow string) {
+		t.Setenv("PHOTOS_BUCKET", "b")
+		t.Setenv("PHOTOS_ENDPOINT", endpoint)
+		t.Setenv("PHOTOS_ACCESS_KEY_ID", "k")
+		t.Setenv("PHOTOS_SECRET_ACCESS_KEY", "s")
+		t.Setenv("RAILWAY_ENVIRONMENT_NAME", envName)
+		t.Setenv("PHOTOS_ALLOW_NONPROD", allow)
+	}
+	for _, c := range []struct {
+		endpoint, env, allow string
+		want                 bool
+	}{
+		{"https://t3.storageapi.dev", "", "", false},
+		{"https://t3.storageapi.dev", "staging", "", false},
+		{"https://t3.storageapi.dev", "production", "", true},
+		{"https://t3.storageapi.dev", "", "1", true},
+		{"http://127.0.0.1:9000", "", "", true},
+		{"http://localhost:9000", "", "", true},
+	} {
+		set(c.endpoint, c.env, c.allow)
+		if got := FromEnv() != nil; got != c.want {
+			t.Errorf("%+v: бакет подключён = %v", c, got)
+		}
+		if FromEnvForTool() == nil {
+			t.Errorf("%+v: команде бакет нужен всегда", c)
+		}
 	}
 }

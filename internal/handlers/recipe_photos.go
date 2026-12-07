@@ -33,7 +33,13 @@ const (
 	photoGetTTL         = time.Hour       // ссылка на чтение
 	photoUploadTTL      = time.Hour       // начатая загрузка ждёт подтверждения (уборка — каждый час)
 	maxPhotoSide        = 20000
-	storeTimeout        = 15 * time.Second
+	// Приложение уменьшает фото до 1600 по длинной стороне, миниатюру — до 400; с запасом на округление.
+	// Больше — не из приложения (и «бомба» для телефонов, которые её откроют).
+	maxPhotoLongSide = 1700
+	maxThumbLongSide = 480
+	// photoHeadBytes — сколько байт начала файла читаем, чтобы найти размеры в заголовке JPEG.
+	photoHeadBytes = 256 * 1024
+	storeTimeout   = 15 * time.Second
 )
 
 // PhotoView — фото в ответе: временные ссылки на чтение (час), размеры, порядок.
@@ -248,46 +254,51 @@ func (h *AdminHandler) ConfirmPhoto(c *gin.Context) {
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), storeTimeout)
 	defer cancel()
-	full, okFull, err := h.Photos.Head(ctx, up.Key)
-	if err != nil {
-		log.Printf("photos: проверка файла: %v", err)
-		c.JSON(http.StatusBadGateway, gin.H{"error": "storage error", "code": "storage_error"})
-		return
-	}
-	thumb, okThumb, err := h.Photos.Head(ctx, up.ThumbKey)
-	if err != nil {
-		log.Printf("photos: проверка миниатюры: %v", err)
-		c.JSON(http.StatusBadGateway, gin.H{"error": "storage error", "code": "storage_error"})
-		return
-	}
-	if !okFull || !okThumb {
-		uploadMissing(c, http.StatusBadRequest)
-		return
-	}
-	bad := full.Size > MaxPhotoBytes || thumb.Size > MaxThumbBytes || full.Size < 1 || thumb.Size < 1 ||
-		photostore.BaseType(full.ContentType) != photostore.JPEG || photostore.BaseType(thumb.ContentType) != photostore.JPEG
-	// Тип в заголовке ставит тот, кто загружает: смотрим и на начало файла (сигнатура JPEG).
 	for _, k := range []string{up.Key, up.ThumbKey} {
-		if bad {
-			break
-		}
-		head, err := h.Photos.ReadPrefix(ctx, k, 3)
+		_, ok, err := h.Photos.Head(ctx, k)
 		if err != nil {
-			log.Printf("photos: начало файла: %v", err)
+			log.Printf("photos: проверка файла: %v", err)
 			c.JSON(http.StatusBadGateway, gin.H{"error": "storage error", "code": "storage_error"})
 			return
 		}
-		bad = !photostore.IsJPEG(head)
+		if !ok {
+			uploadMissing(c, http.StatusBadRequest)
+			return
+		}
 	}
-	if bad {
+	// Фото живёт под новым ключом, на который нет ссылки на запись: по старой ссылке (она действует ещё минуты)
+	// проверенный файл уже не подменить. Проверяем копии.
+	fullKey, thumbKey := photostore.NewKeys(orgID, id)
+	dropCopies := func() { h.deleteObjects(fullKey, thumbKey) }
+	for _, kk := range [][2]string{{up.Key, fullKey}, {up.ThumbKey, thumbKey}} {
+		if err := h.Photos.Copy(ctx, kk[0], kk[1]); err != nil {
+			log.Printf("photos: копия файла: %v", err)
+			dropCopies()
+			c.JSON(http.StatusBadGateway, gin.H{"error": "storage error", "code": "storage_error"})
+			return
+		}
+	}
+	full, w, ht, bad, err := h.checkPhotoFile(ctx, fullKey, MaxPhotoBytes, maxPhotoLongSide)
+	var thumbBad bool
+	if err == nil && !bad {
+		_, _, _, thumbBad, err = h.checkPhotoFile(ctx, thumbKey, MaxThumbBytes, maxThumbLongSide)
+	}
+	if err != nil {
+		log.Printf("photos: проверка файла: %v", err)
+		dropCopies()
+		c.JSON(http.StatusBadGateway, gin.H{"error": "storage error", "code": "storage_error"})
+		return
+	}
+	if bad || thumbBad {
+		dropCopies()
 		h.db.Where("id = ?", up.ID).Delete(&models.RecipePhotoUpload{})
 		h.deleteObjects(up.Key, up.ThumbKey)
 		tooBig(c)
 		return
 	}
 
-	photo := models.RecipePhoto{OrganizationID: orgID, RecipeID: id, Key: up.Key, ThumbKey: up.ThumbKey,
-		Width: up.Width, Height: up.Height, Bytes: full.Size, CreatedByID: up.CreatedByID}
+	photo := models.RecipePhoto{OrganizationID: orgID, RecipeID: id, Key: fullKey, ThumbKey: thumbKey,
+		Width: w, Height: ht, Bytes: full.Size, CreatedByID: up.CreatedByID}
 	err = recipephoto.Add(h.db, &photo, func(tx *gorm.DB) error {
 		res := tx.Where("id = ?", up.ID).Delete(&models.RecipePhotoUpload{})
 		if res.Error != nil {
@@ -298,7 +309,12 @@ func (h *AdminHandler) ConfirmPhoto(c *gin.Context) {
 		}
 		return nil
 	})
-	// Отказ по лимиту — откат: загрузка остаётся, можно удалить старое фото и подтвердить снова.
+	// Отказ по лимиту — откат: загрузка остаётся, можно удалить старое фото и подтвердить снова. Копии не нужны.
+	if err != nil {
+		dropCopies()
+	} else {
+		h.deleteObjects(up.Key, up.ThumbKey)
+	}
 	switch {
 	case errors.Is(err, recipephoto.ErrRecipeFull):
 		limitsError(c, MaxPhotosPerRecipe, 0)
@@ -381,4 +397,26 @@ func purgeHomePhotos(store photostore.Store, orgIDs []uint) {
 			log.Printf("photos: удалённый дом — удалено файлов %d из %d", n, len(keys))
 		}
 	}
+}
+
+// checkPhotoFile — файл в бакете: размер, тип, JPEG по содержимому, стороны ≤ maxSide. bad=true — файл не годится;
+// err — бакет недоступен.
+func (h *AdminHandler) checkPhotoFile(ctx context.Context, key string, maxBytes int64, maxSide int) (obj photostore.Object, w, ht int, bad bool, err error) {
+	obj, ok, err := h.Photos.Head(ctx, key)
+	if err != nil || !ok {
+		return obj, 0, 0, !ok, err
+	}
+	if obj.Size < 1 || obj.Size > maxBytes || photostore.BaseType(obj.ContentType) != photostore.JPEG {
+		return obj, 0, 0, true, nil
+	}
+	// Тип в заголовке ставит тот, кто загружает: смотрим в сам файл.
+	head, err := h.Photos.ReadPrefix(ctx, key, photoHeadBytes)
+	if err != nil {
+		return obj, 0, 0, false, err
+	}
+	w, ht, ok = photostore.JPEGSize(head)
+	if !ok || w > maxSide || ht > maxSide {
+		return obj, 0, 0, true, nil
+	}
+	return obj, w, ht, false, nil
 }

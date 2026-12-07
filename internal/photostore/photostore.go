@@ -6,11 +6,15 @@
 package photostore
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/base32"
 	"encoding/base64"
 	"fmt"
+	"image/jpeg"
+	"log"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -40,6 +44,9 @@ type Store interface {
 	// Upload — положить объект с сервера (разовая загрузка фото из курса, cmd/photos-import). Приложение так не делает:
 	// байты фото людей через сервер не идут.
 	Upload(ctx context.Context, key, contentType string, data []byte) error
+	// Copy — копия объекта src под ключом dst (тип и содержимое те же). Подтверждённое фото живёт под новым ключом,
+	// на который нет ссылки на запись: подменить проверенный файл нельзя.
+	Copy(ctx context.Context, src, dst string) error
 	// Delete — удалить объект (нет объекта — не ошибка).
 	Delete(ctx context.Context, key string) error
 	// List — все объекты с ключом, начинающимся с prefix.
@@ -69,13 +76,42 @@ func ConfigFromEnv() (Config, bool) {
 	return c, c.Bucket != "" && c.Endpoint != "" && c.AccessKeyID != "" && c.SecretAccessKey != ""
 }
 
-// FromEnv — бакет из окружения; nil — фото выключены (рецепты отдаются с "photos": []).
+// FromEnv — бакет сервера из окружения; nil — фото выключены (рецепты отдаются с "photos": []).
+//
+// Сервер с бакетом удаляет файлы (уборка, удалённые дома), сверяясь со своей базой. Локальный сервер, тесты или копия
+// базы с ключами настоящего бакета стёрли бы фото прода, поэтому бакет подключается только на проде
+// (RAILWAY_ENVIRONMENT_NAME=production), к локальной заглушке (адрес localhost) или явно — PHOTOS_ALLOW_NONPROD=1.
 func FromEnv() Store {
 	c, ok := ConfigFromEnv()
 	if !ok {
 		return nil
 	}
+	if !serverMayUse(c) {
+		log.Println("photos: PHOTOS_* заданы, но это не прод и не локальная заглушка — фото выключены (docs/ops/photos.md)")
+		return nil
+	}
 	return NewS3(c)
+}
+
+// FromEnvForTool — бакет для разовой команды, которую человек запускает сам (cmd/photos-import): без проверки окружения.
+func FromEnvForTool() Store {
+	c, ok := ConfigFromEnv()
+	if !ok {
+		return nil
+	}
+	return NewS3(c)
+}
+
+func serverMayUse(c Config) bool {
+	if os.Getenv("RAILWAY_ENVIRONMENT_NAME") == "production" || os.Getenv("PHOTOS_ALLOW_NONPROD") == "1" {
+		return true
+	}
+	u, err := url.Parse(c.Endpoint)
+	if err != nil {
+		return false
+	}
+	h := u.Hostname()
+	return h == "localhost" || h == "127.0.0.1" || h == "::1"
 }
 
 // randomName — 160 случайных бит, буквы и цифры (без регистра: ключи бывают в путях без учёта регистра).
@@ -110,6 +146,18 @@ func NewToken() string {
 // IsJPEG — файл начинается с сигнатуры JPEG (FF D8 FF).
 func IsJPEG(head []byte) bool {
 	return len(head) >= 3 && head[0] == 0xFF && head[1] == 0xD8 && head[2] == 0xFF
+}
+
+// JPEGSize — ширина и высота из заголовка JPEG (начала файла). ok=false — не JPEG или заголовок не прочитать.
+func JPEGSize(head []byte) (w, h int, ok bool) {
+	if !IsJPEG(head) {
+		return 0, 0, false
+	}
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(head))
+	if err != nil || cfg.Width < 1 || cfg.Height < 1 {
+		return 0, 0, false
+	}
+	return cfg.Width, cfg.Height, true
 }
 
 // BaseType — тип без параметров и в нижнем регистре: "Image/JPEG; q=1" → "image/jpeg".

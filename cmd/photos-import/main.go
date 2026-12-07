@@ -40,7 +40,7 @@ func main() {
 	if dsn == "" {
 		fail("переменная " + *dbEnv + " пуста")
 	}
-	store := photostore.FromEnv()
+	store := photostore.FromEnvForTool()
 	if store == nil && *apply {
 		fail("бакет не настроен: нужны PHOTOS_BUCKET, PHOTOS_ENDPOINT, PHOTOS_ACCESS_KEY_ID, PHOTOS_SECRET_ACCESS_KEY")
 	}

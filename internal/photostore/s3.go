@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -92,6 +93,12 @@ func (s *S3) ReadPrefix(ctx context.Context, key string, n int) ([]byte, error) 
 func (s *S3) Upload(ctx context.Context, key, contentType string, data []byte) error {
 	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key),
 		ContentType: aws.String(contentType), ContentLength: aws.Int64(int64(len(data))), Body: bytes.NewReader(data)})
+	return err
+}
+
+func (s *S3) Copy(ctx context.Context, src, dst string) error {
+	_, err := s.client.CopyObject(ctx, &s3.CopyObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(dst),
+		CopySource: aws.String(url.PathEscape(s.bucket) + "/" + (&url.URL{Path: src}).EscapedPath())})
 	return err
 }
 
