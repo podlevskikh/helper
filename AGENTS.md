@@ -26,5 +26,15 @@
 
 - Копия репозитория для задачи — только `.claude/worktrees/<задача>` внутри этой папки, не `../helper-backend-<задача>` в «Документах». Влито — `git worktree remove`, серверы проверки остановить.
 
+## Скилы проекта (`.claude/skills/`, обновлять: `npx skills update -p`)
+
+- Задача в одном домене → только его пакет в `internal/<домен>/` и его вызовы; не читать все `handlers/`.
+- Баг, «сломалось», «тормозит» → `diagnosing-bugs`; новая логика или фикс с тестом → `tdd` + `golang-testing`.
+- Ошибки и логи → `golang-error-handling`; запросы, транзакции, индексы → `golang-database` + `supabase-postgres-best-practices`;
+  nil, гонки, срезы → `golang-safety`; вход, права, ввод извне → `golang-security`; переезд кода → `golang-refactoring`.
+- Перед коммитом порции → `/code-review` (баги) и `standards-review` (правила репо + запахи кода + соответствие задаче).
+- Раз в 2–3 недели или когда пакет «расползся» → `improve-codebase-architecture`, дизайн модулей → `codebase-design`.
+- Обсудить план с владелицей → `/grill-with-docs`; длинная сессия → `/handoff` и новая сессия.
+
 Регламент, реестр кейсов и журнал — во фронте: `docs/qa/release.md`, `docs/qa/test-cases.md`, `docs/qa/runs.md`.
 Коммиты — по-русски, `feat/fix/refactor(scope): …`.
