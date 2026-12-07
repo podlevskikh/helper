@@ -6,6 +6,7 @@ DELETE /admin/api/dish-types/:id
 DELETE /admin/api/mealtimes/:id
 DELETE /admin/api/recipe-imports/:id
 DELETE /admin/api/recipes/:id
+DELETE /admin/api/recipes/:id/photos/:photo_id
 DELETE /admin/api/recurring-tasks/:id
 DELETE /admin/api/routines/:id
 DELETE /admin/api/tasks/:id/recipes/:recipe_id
@@ -140,6 +141,8 @@ POST /admin/api/recipe-imports
 POST /admin/api/recipe-imports/csv
 POST /admin/api/recipes
 POST /admin/api/recipes/:id/comments
+POST /admin/api/recipes/:id/photos
+POST /admin/api/recipes/:id/photos/uploads
 POST /admin/api/recurring-tasks
 POST /admin/api/regenerate-schedule
 POST /admin/api/routines

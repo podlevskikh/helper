@@ -53,6 +53,8 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 
 	imp := models.RecipeImport{OrganizationID: a.Org, UserID: a.UserID, Source: "text", Created: 1}
 	e.db.Create(&imp)
+	photo := models.RecipePhoto{OrganizationID: a.Org, RecipeID: recipe.ID, Key: "org/a/x.jpg", ThumbKey: "org/a/x_thumb.jpg"}
+	e.db.Create(&photo)
 
 	idFor := func(path string) string {
 		switch {
@@ -92,7 +94,7 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 		var parts []string
 		for _, tbl := range []string{"recipes", "recipe_comments", "meal_times", "cleaning_zones", "childcare_schedules",
 			"schedule_tasks", "recurring_tasks", "task_categories", "shopping_lists", "shopping_list_items", "shopping_trips", "shopping_ops", "shopping_needs", "staff_day_overrides", "staff_days", "staff_day_events", "staff_formers", "staff_former_days",
-			"routines", "dish_types", "recipe_imports", "task_day_decisions"} {
+			"routines", "dish_types", "recipe_imports", "task_day_decisions", "recipe_photos", "recipe_photo_uploads"} {
 			var h string
 			e.db.Raw(fmt.Sprintf("SELECT coalesce(md5(string_agg(t::text, ',' ORDER BY t.id)), '') FROM %s t WHERE t.organization_id = ?", tbl), a.Org).Scan(&h)
 			parts = append(parts, tbl+"="+h)
@@ -114,7 +116,7 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 			continue
 		}
 		path := strings.NewReplacer(":orgId", fmt.Sprint(b.Org), ":userId", fmt.Sprint(helperA.UserID),
-			":recipe_id", fmt.Sprint(recipe.ID), ":zone_id", fmt.Sprint(zone.ID), ":itemId", fmt.Sprint(item.ID),
+			":recipe_id", fmt.Sprint(recipe.ID), ":photo_id", fmt.Sprint(photo.ID), ":zone_id", fmt.Sprint(zone.ID), ":itemId", fmt.Sprint(item.ID),
 			":id", idFor(p)).Replace(p)
 		body := map[string]any{"title": "взлом", "name": "взлом", "item": "взлом", "recipe_id": recipe.ID, "zone_id": zone.ID,
 			"kind": "day_off", "start_date": "2026-12-01", "end_date": "2026-12-01", "days_off": []int{1}}

@@ -1,0 +1,101 @@
+package photostore
+
+import (
+	"context"
+	"fmt"
+	"net/url"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Fake — бакет в памяти для тестов. «Загрузить» объект — Put (как будто телефон отправил файл по ссылке).
+type Fake struct {
+	mu      sync.Mutex
+	objects map[string]Object
+	// Presigned — ключ → что подписали в последней ссылке на запись (тип и размер).
+	Presigned map[string]Object
+	// Deleted — ключи, которые удаляли (по порядку).
+	Deleted []string
+	// HeadErr — Head отвечает этой ошибкой (бакет недоступен).
+	HeadErr error
+}
+
+func NewFake() *Fake {
+	return &Fake{objects: map[string]Object{}, Presigned: map[string]Object{}}
+}
+
+// Put кладёт объект размера size с типом contentType (время — сейчас).
+func (f *Fake) Put(key string, size int64, contentType string) {
+	f.PutAt(key, size, contentType, time.Now())
+}
+
+// PutAt — то же с заданным временем (старые объекты для уборки).
+func (f *Fake) PutAt(key string, size int64, contentType string, at time.Time) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.objects[key] = Object{Key: key, Size: size, ContentType: contentType, Modified: at}
+}
+
+// Has — есть ли объект.
+func (f *Fake) Has(key string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	_, ok := f.objects[key]
+	return ok
+}
+
+// Keys — все ключи по порядку.
+func (f *Fake) Keys() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []string
+	for k := range f.objects {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func (f *Fake) PresignPut(_ context.Context, key, contentType string, size int64, ttl time.Duration) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Presigned[key] = Object{Key: key, Size: size, ContentType: contentType}
+	return fmt.Sprintf("https://bucket.fake.test/%s?op=put&ct=%s&len=%d&ttl=%d", key, url.QueryEscape(contentType), size, int(ttl.Seconds())), nil
+}
+
+func (f *Fake) PresignGet(_ context.Context, key string, ttl time.Duration) (string, error) {
+	return fmt.Sprintf("https://bucket.fake.test/%s?op=get&ttl=%d", key, int(ttl.Seconds())), nil
+}
+
+func (f *Fake) Head(_ context.Context, key string) (Object, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.HeadErr != nil {
+		return Object{}, false, f.HeadErr
+	}
+	o, ok := f.objects[key]
+	return o, ok, nil
+}
+
+func (f *Fake) Delete(_ context.Context, key string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.objects, key)
+	f.Deleted = append(f.Deleted, key)
+	return nil
+}
+
+func (f *Fake) List(_ context.Context, prefix string) ([]Object, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []Object
+	for k, o := range f.objects {
+		if strings.HasPrefix(k, prefix) {
+			out = append(out, o)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Key < out[j].Key })
+	return out, nil
+}

@@ -411,6 +411,8 @@ func forgetAuthor(tx *gorm.DB, userID uint) error {
 	}
 	for _, q := range []string{
 		"UPDATE recipes SET updated_by_id = NULL, updated_by_name = '' WHERE updated_by_id = ?",
+		"UPDATE recipe_photos SET created_by_id = NULL WHERE created_by_id = ?",
+		"UPDATE recipe_photo_uploads SET created_by_id = NULL WHERE created_by_id = ?",
 		"UPDATE recipe_imports SET user_id = 0, user_name = '' WHERE user_id = ?",
 		"UPDATE meal_swaps SET created_by_user_id = NULL WHERE created_by_user_id = ?",
 		"UPDATE recipe_changes SET actor_user_id = NULL WHERE actor_user_id = ?",
@@ -550,6 +552,9 @@ func deleteOrganization(tx *gorm.DB, orgID uint) error {
 		&models.HomeDaySummary{},
 		&models.AppEvent{},
 		&models.RecipeComment{},
+		// Фото: строки — здесь, файлы в бакете без строки удалит ночная уборка (RunPhotoSweep).
+		&models.RecipePhoto{},
+		&models.RecipePhotoUpload{},
 		&models.ShoppingTrip{},
 		&models.ShoppingOp{},
 		&models.ShoppingEvent{},

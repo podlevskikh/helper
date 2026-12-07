@@ -21,7 +21,7 @@ func TestIDParamsAreNumbers(t *testing.T) {
 	e.db.Create(&recipe)
 	e.db.Create(&models.MealTime{OrganizationID: o.Org, Name: "Полдник", DefaultTime: "16:00"})
 
-	numeric := map[string]bool{":id": true, ":itemId": true, ":recipe_id": true, ":zone_id": true, ":userId": true, ":orgId": true}
+	numeric := map[string]bool{":id": true, ":itemId": true, ":recipe_id": true, ":zone_id": true, ":userId": true, ":orgId": true, ":photo_id": true}
 	text := map[string]bool{":date": true, ":index": true, ":provider": true, ":token": true, "*path": true, "*filepath": true}
 	count := func() string {
 		out := ""

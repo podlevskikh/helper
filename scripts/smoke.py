@@ -910,6 +910,25 @@ try:
     s, js, _ = call("PUT", f"/admin/api/recipes/{kid}", {"name": "Smoke ккал", "kcal": 99999}, tokA, orgA)
     check("REC-10 больше 5000 → 400 bad_kcal", s == 400 and (js or {}).get("code") == "bad_kcal", f"({s} {js})")
     call("DELETE", f"/admin/api/recipes/{kid}", None, tokA, orgA)
+
+    section("Фото рецепта")
+    s, js, _ = call("POST", "/admin/api/recipes", {"name": "Smoke фото", "ingredients": "Рис — 80 г", "family_member": "all",
+                                                   "servings": 1}, tokA, orgA)
+    pid = (js or {}).get("id")
+    s, js, _ = call("GET", f"/admin/api/recipes/{pid}", token=tokA, org=orgA)
+    s2, lst, _ = call("GET", "/admin/api/recipes", token=tokA, org=orgA)
+    mine = [r for r in (lst or []) if isinstance(r, dict) and r.get("id") == pid]
+    check("PHOTO-01 у рецепта массив photos (карточка и список)", s == 200 and (js or {}).get("photos") == []
+          and s2 == 200 and len(mine) == 1 and mine[0].get("photos") == [], f"({s} {s2} {(js or {}).get('photos')})")
+    s, js, _ = call("POST", f"/admin/api/recipes/{pid}/photos/uploads",
+                    {"bytes": 250000, "thumb_bytes": 30000, "width": 1600, "height": 1200}, tokA, orgA)
+    js = js or {}
+    check("PHOTO-02 загрузка: 503 photos_off без бакета или 200 со ссылками",
+          (s == 503 and js.get("code") == "photos_off")
+          or (s == 200 and bool(js.get("upload_id")) and str(js.get("url", "")).startswith("https://")
+              and str(js.get("thumb_url", "")).startswith("https://") and (js.get("headers") or {}).get("Content-Type") == "image/jpeg"),
+          f"({s} {js.get('code')})")
+    call("DELETE", f"/admin/api/recipes/{pid}", None, tokA, orgA)
     s, js, _ = call("POST", "/admin/api/recipe-imports", {"text": "## Smoke ккал списком\nПорций: 1 · Ккал: 450\nИнгредиенты:\nРис — 80 г\n",
                                                           "dry_run": True}, tokA, orgA)
     items = (js or {}).get("items") or [{}]

@@ -478,7 +478,7 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 		})
 
 	tool(reg, recipeRights, &mcp.Tool{Name: "find_recipes", Annotations: readOnly("Find recipes"),
-		Description: "Find the home's recipes by name or ingredient, dish type, cooking now, missing calories and the family's rating (up to 200 per call, more with offset). Use it before adding recipes to avoid duplicates. kcal — per serving, 0 if unknown. rating — how much the family liked the dish, 1–5 stars, 0 — not rated yet; it is set in the app only."},
+		Description: "Find the home's recipes by name or ingredient, dish type, cooking now, missing calories and the family's rating (up to 200 per call, more with offset). Use it before adding recipes to avoid duplicates. kcal — per serving, 0 if unknown. rating — how much the family liked the dish, 1–5 stars, 0 — not rated yet; it is set in the app only. photos — how many photos of the finished dish the recipe has (added in the app only)."},
 		func(w *who, in findInput) *mcp.CallToolResult {
 			if in.Offset < 0 {
 				return errResult(toolError{Code: "bad_input", Message: "offset can't be negative"})
@@ -512,17 +512,22 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 				return dbError()
 			}
 			types := s.typeNames(w.orgID)
+			ids := make([]uint, 0, len(rs))
+			for _, r := range rs {
+				ids = append(ids, r.ID)
+			}
+			photos := s.photoCounts(w.orgID, ids)
 			out := make([]map[string]any, 0, len(rs))
 			for _, r := range rs {
 				out = append(out, map[string]any{"id": r.ID, "name": r.Name, "dish_type": typeName(types, r.DishTypeID),
 					"cooking_now": r.IsActive, "servings": r.Servings, "kcal": r.Kcal, "minutes": r.PrepTime + r.CookTime,
-					"rating": int(r.Rating)})
+					"rating": int(r.Rating), "photos": photos[r.ID]})
 			}
 			return jsonResult(out)
 		})
 
 	tool(reg, recipeRights, &mcp.Tool{Name: "get_recipe", Annotations: readOnly("Get a recipe"),
-		Description: "Get one recipe of the home: ingredients for 1 serving (one per line), how to cook, times, tags, links."},
+		Description: "Get one recipe of the home: ingredients for 1 serving (one per line), how to cook, times, tags, links, and how many photos of the finished dish it has (photos are added in the app)."},
 		func(w *who, in idInput) *mcp.CallToolResult {
 			var r models.Recipe
 			if err := s.db.Where("organization_id = ?", w.orgID).First(&r, in.ID).Error; errors.Is(err, gorm.ErrRecordNotFound) {
@@ -530,7 +535,9 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 			} else if err != nil {
 				return dbError()
 			}
-			return jsonResult(recipeView(r, s.typeNames(w.orgID)))
+			v := recipeView(r, s.typeNames(w.orgID))
+			v["photos"] = s.photoCounts(w.orgID, []uint{r.ID})[r.ID]
+			return jsonResult(v)
 		})
 
 	tool(reg, recipeRights, &mcp.Tool{Name: "get_recipe_template", Annotations: readOnly("Recipe template"),
@@ -619,6 +626,25 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 	s.addShoppingTools(reg)
 	s.addTeamTools(reg)
 	return reg.closed
+}
+
+// photoCounts — сколько фото готового блюда у рецептов (одним запросом). Ссылок на фото ИИ не отдаём: только число,
+// добавляют фото в приложении.
+func (s *srv) photoCounts(orgID uint, ids []uint) map[uint]int {
+	m := map[uint]int{}
+	if len(ids) == 0 {
+		return m
+	}
+	var rows []struct {
+		RecipeID uint
+		N        int
+	}
+	s.db.Raw("SELECT recipe_id, count(*) AS n FROM recipe_photos WHERE organization_id = ? AND recipe_id IN ? GROUP BY recipe_id",
+		orgID, ids).Scan(&rows)
+	for _, r := range rows {
+		m[r.RecipeID] = r.N
+	}
+	return m
 }
 
 func (s *srv) typeNames(orgID uint) map[uint]string {

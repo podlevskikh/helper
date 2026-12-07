@@ -14,6 +14,7 @@ import (
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/notify"
+	"podlevskikh/awesomeProject/internal/photostore"
 	"podlevskikh/awesomeProject/internal/recipeimport"
 	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/recipestore"
@@ -31,6 +32,8 @@ type AdminHandler struct {
 	RefreshCleaning func(orgID uint)
 	// RefreshMeals обновляет еду ближайших дней (приём пищи добавили, изменили или удалили).
 	RefreshMeals func(orgID uint)
+	// Photos — бакет фото рецептов; nil — фото выключены (рецепты с "photos": [], загрузка — 503 photos_off).
+	Photos photostore.Store
 }
 
 func NewAdminHandler(db *gorm.DB) *AdminHandler {
@@ -56,7 +59,13 @@ func (h *AdminHandler) GetRecipes(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, recipes)
+	// Фото всех рецептов дома — одним запросом, не по запросу на рецепт.
+	photos := recipePhotos(c, h.db, h.Photos, h.orgID(c), nil)
+	out := make([]recipeWithPhotos, 0, len(recipes))
+	for _, r := range recipes {
+		out = append(out, withPhotos(r, photos))
+	}
+	c.JSON(http.StatusOK, out)
 }
 
 func (h *AdminHandler) GetRecipe(c *gin.Context) {
@@ -66,7 +75,7 @@ func (h *AdminHandler) GetRecipe(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Recipe not found"})
 		return
 	}
-	c.JSON(http.StatusOK, recipe)
+	c.JSON(http.StatusOK, oneRecipeWithPhotos(c, h.db, h.Photos, recipe))
 }
 
 func (h *AdminHandler) CreateRecipe(c *gin.Context) {
@@ -139,7 +148,7 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	// Reload recipe with associations
 	h.db.Preload("MealTimes").First(&recipe, recipe.ID)
 
-	c.JSON(http.StatusCreated, recipe)
+	c.JSON(http.StatusCreated, withPhotos(recipe, nil)) // новый рецепт — без фото
 }
 
 func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
@@ -260,7 +269,7 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 	// Reload recipe with associations
 	h.db.Preload("MealTimes").First(&recipe, recipe.ID)
 
-	c.JSON(http.StatusOK, recipe)
+	c.JSON(http.StatusOK, oneRecipeWithPhotos(c, h.db, h.Photos, recipe))
 }
 
 // validRating — оценка рецепта: целые 0–5 звёзд, 0 — без оценки. Иначе — 400 bad_rating.

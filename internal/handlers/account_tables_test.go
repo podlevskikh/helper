@@ -51,6 +51,8 @@ var homeTables = map[string]string{
 	"staff_formers":           "organization_id = @org",
 	"staff_former_days":       "organization_id = @org",
 	"recipe_comments":         "organization_id = @org",
+	"recipe_photos":           "organization_id = @org",
+	"recipe_photo_uploads":    "organization_id = @org",
 	"meal_pins":               "organization_id = @org",
 	"mcp_ops":                 "organization_id = @org",
 	"task_marks":              "organization_id = @org",
@@ -495,6 +497,8 @@ func mkHome(t *testing.T, db *gorm.DB, owner, helper person) uint {
 	create(&former)
 	create(&models.StaffFormerDay{FormerID: former.ID, OrganizationID: id, Date: today})
 	create(&models.RecipeComment{OrganizationID: id, RecipeID: recipe.ID, Comment: "вкусно"})
+	create(&models.RecipePhoto{OrganizationID: id, RecipeID: recipe.ID, Key: "org/k-" + u + ".jpg", ThumbKey: "org/k-" + u + "_thumb.jpg", CreatedByID: &owner.ID})
+	create(&models.RecipePhotoUpload{ID: "up-" + u, OrganizationID: id, RecipeID: recipe.ID, Key: "org/u-" + u + ".jpg", ThumbKey: "org/u-" + u + "_thumb.jpg", Bytes: 1, ThumbBytes: 1, CreatedByID: &owner.ID})
 	guest := models.Invite{OrganizationID: id, Email: "guest" + u + "@example.test", Name: "Guest", Role: models.RoleHelper, Token: "other-" + u, Status: models.InvitePending, ExpiresAt: time.Now().Add(time.Hour), InvitedBy: owner.ID}
 	create(&guest)
 	create(&models.InviteEvent{InviteID: guest.ID, OrganizationID: id, ActorUserID: &owner.ID, Event: models.InviteEventCreated})
@@ -540,6 +544,8 @@ func authored(t *testing.T, db *gorm.DB, home uint, p, owner person) {
 	u := uniqueSuffix()
 	for _, q := range []string{
 		"UPDATE recipes SET updated_by_id = @user, updated_by_name = @name WHERE organization_id = @org",
+		"UPDATE recipe_photos SET created_by_id = @user WHERE organization_id = @org",
+		"UPDATE recipe_photo_uploads SET created_by_id = @user WHERE organization_id = @org",
 		"UPDATE recipe_imports SET user_id = @user, user_name = @name WHERE organization_id = @org",
 		"UPDATE meal_swaps SET created_by_user_id = @user WHERE organization_id = @org",
 		"UPDATE recipe_changes SET actor_user_id = @user WHERE organization_id = @org", // строки пишет триггер на рецепты дома

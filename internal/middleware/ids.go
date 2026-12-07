@@ -9,7 +9,7 @@ import (
 
 // idParams — части адреса, которые бывают только номером строки. Новое имя номера — добавить сюда
 // (проверяет TestIDParamsAreNumbers).
-var idParams = map[string]bool{"id": true, "itemId": true, "recipe_id": true, "zone_id": true, "userId": true, "orgId": true}
+var idParams = map[string]bool{"id": true, "itemId": true, "recipe_id": true, "zone_id": true, "userId": true, "orgId": true, "photo_id": true}
 
 // textIDs — маршруты, где :id не номер, а случайная строка.
 var textIDs = map[string]bool{"/oauth/requests/:id": true, "/oauth/requests/:id/decision": true, "/oauth/requests/:id/release": true}
