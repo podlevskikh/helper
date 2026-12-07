@@ -14,6 +14,7 @@ import (
 
 	"podlevskikh/awesomeProject/internal/analytics"
 	"podlevskikh/awesomeProject/internal/calendar"
+	"podlevskikh/awesomeProject/internal/costwatch"
 	"podlevskikh/awesomeProject/internal/database"
 	"podlevskikh/awesomeProject/internal/handlers"
 	"podlevskikh/awesomeProject/internal/leader"
@@ -113,6 +114,8 @@ func main() {
 	if err != nil {
 		log.Fatalf("database: %v", err)
 	}
+	// Тревога о расходах (Railway, бакет фото, база) в Telegram и на почту — раз в час, docs/ops/alerts.md.
+	costWatch := costwatch.FromEnv(photos, costwatch.PostgresSize(sqlDB))
 	jobsDone := make(chan struct{})
 	// Уборка фото: полная (фото удалённых рецептов, лишние файлы) — раз в сутки, после выкатки — сразу;
 	// начатые и не подтверждённые за час загрузки — каждый час.
@@ -147,6 +150,7 @@ func main() {
 				ensurePhotosCORS(jobCtx, s3)
 			}
 			photoSweep()
+			costWatch.Check(jobCtx)
 			// Забытые походы в магазин заканчиваются сами — проверяем чаще, чем раз в час.
 			trips := time.NewTicker(10 * time.Minute)
 			defer trips.Stop()
@@ -166,6 +170,7 @@ func main() {
 					handlers.RunHomeDaySummaries(db) // ночная сводка дома (метрики, план аналитики §2)
 					handlers.RunToolMail(db)
 					photoSweep()
+					costWatch.Check(jobCtx)
 					calendar.CloseAll(db)
 					// Копии задач, которые могла поставить версия без блокировки дня (во время выкатки).
 					if _, err := database.DedupeRoutineTasks(db, time.Now().AddDate(0, 0, -2)); err != nil {

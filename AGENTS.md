@@ -21,6 +21,7 @@
 - Вход через Apple, Google и код — `docs/ops/social-login.md`.
 - Почта — `docs/ops/mail.md` (переменные Railway; запасной путь — `scripts/seal-mail.sh`).
 - Ошибки 5xx и паники — в Sentry, если задан `SENTRY_DSN` (`internal/observability`; без личных данных). Секреты без доступа к Railway — `scripts/seal-*.sh` → `secrets.sealed.json`.
+- Расходы (Railway, бакет фото, база) выше порога — тревога в Telegram и на почту раз в час (`internal/costwatch`, `docs/ops/alerts.md`).
 - Что настраивают люди (защита ветки, секреты, бэкап, UptimeRobot, Sentry) — `docs/ops/`.
 - Веб-версию раздаёт этот сервер из `webapp/` (собирается во фронте `scripts/build-for-backend.sh`).
 
