@@ -122,7 +122,7 @@
 <nav class="docs"><a href="../privacy/en" aria-current="page">Privacy</a><a href="../terms/en">Terms</a><a href="../support/en">Support</a></nav>
 </div></header>
 <main>
-<p class="date">Effective December 5, 2026</p>
+<p class="date">Effective December 8, 2026</p>
 <p>Helper's Day helps whoever runs the home and their helpers keep the home schedule: tasks, recurring tasks (Routines), cooking from recipes, cleaning, childcare and shopping lists. This policy explains what data we receive, why, and how you control it.</p>
 <p><strong>Who is responsible.</strong> The data controller is the developer of Helper's Day, named on the app's App Store page. Contact for anything about your data: <bdi><a href="mailto:support@helperday.app">support@helperday.app</a></bdi>.</p>
 <h2>Data we receive</h2>
@@ -133,7 +133,7 @@
 </li>
 <li><strong>Home and team:</strong> home name, time zone and first day of the week, its members and their roles (main admin, admin, member or helper), the name an admin gave you, invitations (name and email if entered).
 </li>
-<li><strong>What you enter:</strong> tasks, their times, comments and completion marks, recurring tasks and their checklists, recipes and dish types (with photo, video and source links if you add them), recipe comments, childcare schedule and notes, shopping lists, task categories, helpers' working days, days off, vacations and holiday country, the date they started, whether time off is paid, notes to days, the day history and its change log. Please don't write about health in day notes: the app doesn't need it.
+<li><strong>What you enter:</strong> tasks, their times, comments and completion marks, recurring tasks and their checklists, recipes and dish types (with photos of the finished dish and video and source links if you add them), recipe comments, childcare schedule and notes, shopping lists, task categories, helpers' working days, days off, vacations and holiday country, the date they started, whether time off is paid, notes to days, the day history and its change log. Please don't write about health in day notes: the app doesn't need it.
 </li>
 <li><strong>Notifications</strong> (if you allow them): on a phone, the device push token, device type and name; in a browser, the subscription address issued by the browser's service and that subscription's keys (we don't store the browser's name). Also your time zone, language, app version, when the app was last opened and your notification settings. In a browser, notifications start only after you tap Turn on and the browser asks for your consent; to stop them, use the site settings in your browser or sign out. A notification's text may include names of people in the team, task titles and times, and shopping list items.
 </li>
@@ -146,7 +146,7 @@
 <li><strong>Usage statistics</strong> (unless you turn them off): which features are used and how often, together with the internal number of your account and home, your role and device data. Details in “Usage statistics”.
 </li></ol>
 <p>On your device the app keeps sign-in keys (on a phone, in the system secure storage; in the web version, in the browser's storage), a cached copy of your data and service marks (for example, which hints you closed and that notifications are on). There are no advertising cookies.</p>
-<p>We do <strong>not</strong> collect location, contacts, photos from your device, payment or health data. There are no ads or tracking in the app; we keep usage statistics ourselves, and you can turn them off. We do not sell your data, share what you enter in the app for advertising or train artificial intelligence models on it.</p>
+<p>We do <strong>not</strong> collect location, contacts, payment or health data. From your device we receive only the photos you yourself add to a recipe from the camera or your photo library; before uploading, the app makes each photo smaller and removes embedded details such as where it was taken. There are no ads or tracking in the app; we keep usage statistics ourselves, and you can turn them off. We do not sell your data, share what you enter in the app for advertising or train artificial intelligence models on it.</p>
 <h2>Apple, Google and code sign-in</h2>
 <p>If you sign in with Apple or Google, we receive from them your account identifier at that service, your email (Apple may give a private relay address) and your name, if you share it. We store nothing else (for example, no profile photo): we have no access to your mail, contacts, files or other Apple or Google data and never see your password there.</p>
 <p>We use this to recognise you when you sign in, create your account, show your name to your home team, send service emails and protect sign-in. We don't use it for ads, sell it or share it with anyone but the providers listed below.</p>
@@ -186,7 +186,7 @@
 <ul>
 <li><strong>People in your home.</strong> The main admin, admins and people with the Member role see tasks, completion marks and their helpers' names. Only the main admin and admins see helpers' email and day-off settings. Helpers see their tasks, recipes, shopping lists and their own day history (without notes an admin made for themselves). Only the home's admins see other people's day history and the change log; members see in the day strip which current helpers work and why they are off.
 </li>
-<li><strong>Service providers we need to run the app:</strong> server and database hosting (Railway); push delivery to phones (Expo, Apple, Google: device token and notification text); notification delivery to browsers (your browser's service, i.e. Google, Mozilla, Apple or Microsoft: subscription address, time and message size; the text is encrypted and they cannot read it); email delivery (Resend: address and text of service emails); support mail (Cloudflare forwards it, Google keeps it in a Gmail mailbox); encrypted database backups (GitHub). Crash reports may be passed to an error tracking service (Sentry). Apple and Google sign-in is verified by Apple and Google themselves. Providers process data only to run the service. Some of them do so outside the European Union, including in the United States.
+<li><strong>Service providers we need to run the app:</strong> server and database hosting and recipe photo storage (Railway; photos have no public links, people in your home open them through temporary links that work for an hour); push delivery to phones (Expo, Apple, Google: device token and notification text); notification delivery to browsers (your browser's service, i.e. Google, Mozilla, Apple or Microsoft: subscription address, time and message size; the text is encrypted and they cannot read it); email delivery (Resend: address and text of service emails); support mail (Cloudflare forwards it, Google keeps it in a Gmail mailbox); encrypted database backups (GitHub). Crash reports may be passed to an error tracking service (Sentry). Apple and Google sign-in is verified by Apple and Google themselves. Providers process data only to run the service. Some of them do so outside the European Union, including in the United States.
 </li>
 <li><strong>Services you connect or open yourself.</strong> A home admin can connect an AI app (for example, Claude by Anthropic or ChatGPT by OpenAI) and choose what it may do. The company behind the app receives only what is turned on, and the app changes it at the admin's request:
 <ul>
@@ -205,6 +205,8 @@
 <h2>Retention</h2>
 <ul>
 <li><strong>Your account and everything in the home:</strong> as long as the account and the home exist. Past days, completed tasks and closed lists stay in the home while it exists; in the app you can go back three months; helpers' work days are in the day history for all time.
+</li>
+<li><strong>Recipe photos:</strong> as long as the recipe exists. When a photo is removed from a recipe or the recipe or home is deleted (including with the main admin's account), an automatic cleanup erases the file within about two days.
 </li>
 <li><strong>If you leave a team or are removed,</strong> a record that you were in the home stays, so that a new link brings you back to your settings. It is deleted together with your account or the home.
 </li>
