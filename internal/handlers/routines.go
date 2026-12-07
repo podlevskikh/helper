@@ -841,7 +841,15 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 	everyN := r.RepeatKind == models.RepeatEveryN
 	stays := in.Action == models.DecisionMe || in.Action == models.DecisionUser
 	anchorMoved := false
+	// Дни, которые решение пересобирает: сам день, куда переносим и откуда снимаем прежний перенос.
+	days := []time.Time{date}
+	for _, d := range []*time.Time{dec.TargetDate, old.TargetDate} {
+		if d != nil {
+			days = append(days, *d)
+		}
+	}
 	db := h.rdb(c, recipelog.CauseDayOff)
+	// Всё решение — одна транзакция: не прошёл любой шаг — не сохранилось ничего, и ответ 500.
 	err := db.Transaction(func(tx *gorm.DB) error {
 		// «Не делать» — до слепка задачи: вернётся она уже со своим блюдом, а партия «на два раза» отменена.
 		// Не отменилась — нет и решения: иначе в слепке осталось бы чужое блюдо.
@@ -850,8 +858,13 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 				return err
 			}
 		}
-		if err := routines.LockDay(tx, orgID, date); err != nil {
-			return err
+		// Дни — по порядку дат: два решения с теми же днями не ждут друг друга по кругу.
+		locks := append([]time.Time(nil), days...)
+		sort.Slice(locks, func(i, j int) bool { return locks[i].Before(locks[j]) })
+		for _, d := range locks {
+			if err := routines.LockDay(tx, orgID, d); err != nil {
+				return err
+			}
 		}
 		if hadOld {
 			dec.Kept, dec.PrevAnchor = old.Kept, nil
@@ -896,7 +909,42 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 			}
 		}
 		if in.Action != models.DecisionMe {
-			return tx.Create(&dec).Error
+			if err := tx.Create(&dec).Error; err != nil {
+				return err
+			}
+		}
+		if anchorMoved {
+			// Следующие дни собираем заново; сам день решения — нет: там та же задача (или её слепок).
+			if err := routines.ClearAfter(tx, r.ID, date); err != nil {
+				return err
+			}
+		}
+		if stays {
+			// Слепок не вернулся (своя точка сохранения — транзакция цела) — день соберётся из регулярной заново.
+			if err := routines.Unstash(tx, dec.Kept); err != nil {
+				log.Printf("routines: unstash routine %d, %s: %v", r.ID, day10(date), err)
+			}
+			if dec.ID != 0 && dec.Kept != "" {
+				if err := tx.Model(&models.RoutineDayDecision{}).Where("id = ?", dec.ID).Update("kept", "").Error; err != nil {
+					return err
+				}
+			}
+		}
+		for _, d := range days {
+			s, err := models.EnsureDailySchedule(tx, orgID, d, false)
+			if err != nil {
+				return err
+			}
+			routines.MaterializeDay(tx, orgID, &s, d)
+		}
+		if stays {
+			who := routines.Owner(tx, *r)
+			if dec.UserID != nil {
+				who = *dec.UserID
+			}
+			if err := routines.AssignDay(tx, r.ID, date, who); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
@@ -904,36 +952,7 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 		serverError(c, err)
 		return
 	}
-	if anchorMoved {
-		// Следующие дни собираем заново; сам день решения — нет: там та же задача (или её слепок).
-		_ = routines.ClearAfter(db, r.ID, date)
-	}
-	if stays {
-		if err := routines.Unstash(db, dec.Kept); err != nil {
-			log.Printf("routines: unstash routine %d, %s: %v", r.ID, day10(date), err)
-		}
-		if dec.ID != 0 && dec.Kept != "" {
-			h.db.Model(&models.RoutineDayDecision{}).Where("id = ?", dec.ID).Update("kept", "")
-		}
-	}
-	for _, d := range []*time.Time{&date, dec.TargetDate, old.TargetDate} {
-		if d == nil {
-			continue
-		}
-		if s, err := models.EnsureDailySchedule(h.db, orgID, *d, false); err == nil {
-			routines.MaterializeDay(db, orgID, &s, *d)
-		}
-	}
-	if stays {
-		who := routines.Owner(h.db, *r)
-		if dec.UserID != nil {
-			who = *dec.UserID
-		}
-		if err := routines.AssignDay(h.db, r.ID, date, who); err != nil {
-			serverError(c, err)
-			return
-		}
-	}
+	// Ближайшие дни — уже после решения: это сборка, а не решение; ошибки сборки пишутся в журнал внутри.
 	routines.EnsureDays(db, orgID, routines.Days)
 	c.JSON(http.StatusOK, gin.H{"routine_id": r.ID, "date": day10(date), "action": in.Action,
 		"user_id": dec.UserID, "target_date": dec.TargetDate})
