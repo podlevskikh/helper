@@ -37,4 +37,4 @@
 - Обсудить план с владелицей → `/grill-with-docs`; длинная сессия → `/handoff` и новая сессия.
 
 Регламент, реестр кейсов и журнал — во фронте: `docs/qa/release.md`, `docs/qa/test-cases.md`, `docs/qa/runs.md`.
-Коммиты — по-русски, `feat/fix/refactor(scope): …`.
+Коммиты — **на английском** (решение владелицы 07.12.2026), `feat/fix/refactor(scope): …`.
