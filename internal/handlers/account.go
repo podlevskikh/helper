@@ -50,6 +50,9 @@ func (h *AuthHandler) DeleteMe(c *gin.Context) {
 	if !h.confirmed(c, user, body.confirmation) {
 		return
 	}
+	// Дома человека до удаления: какие из них исчезнут вместе с аккаунтом — тем после коммита удалим файлы фото.
+	var homesBefore []uint
+	h.db.Model(&models.Membership{}).Where("user_id = ?", user.ID).Pluck("organization_id", &homesBefore)
 	var pending []gin.H
 	err := h.db.Transaction(func(tx *gorm.DB) error {
 		if err := lockHomesOf(tx, user.ID); err != nil {
@@ -108,6 +111,7 @@ func (h *AuthHandler) DeleteMe(c *gin.Context) {
 		return
 	}
 	h.RevokeAppleSoon()
+	h.purgeGoneHomes(homesBefore)
 	analytics.Forget(user.ID) // PostHog (если включён): человек и его события удаляются вместе с аккаунтом
 	c.Status(http.StatusNoContent)
 }
@@ -590,4 +594,28 @@ func deleteOrganization(tx *gorm.DB, orgID uint) error {
 		}
 	}
 	return tx.Delete(&models.Organization{}, orgID).Error
+}
+
+// purgeGoneHomes — из этих домов те, которых больше нет: их файлы фото удаляются в фоне (бакет подключён).
+func (h *AuthHandler) purgeGoneHomes(homes []uint) {
+	if h.Photos == nil || len(homes) == 0 {
+		return
+	}
+	var alive []uint
+	if err := h.db.Model(&models.Organization{}).Where("id IN ?", homes).Pluck("id", &alive).Error; err != nil {
+		return
+	}
+	left := map[uint]bool{}
+	for _, id := range alive {
+		left[id] = true
+	}
+	var gone []uint
+	for _, id := range homes {
+		if !left[id] {
+			gone = append(gone, id)
+		}
+	}
+	if len(gone) > 0 {
+		go purgeHomePhotos(h.Photos, gone)
+	}
 }

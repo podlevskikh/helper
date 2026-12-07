@@ -52,7 +52,12 @@ func NewRouter(d Deps) *gin.Engine {
 	router.Use(middleware.AppVersion())
 	registerHealth(router, db)
 	// До CORS: Apple возвращает форму с чужого адреса (Origin: https://appleid.apple.com), и CORS ответил бы 403.
+	photos := d.Photos
+	if photos == nil {
+		photos = photostore.FromEnv()
+	}
 	authHandler := handlers.NewAuthHandler(db)
+	authHandler.Photos = photos
 	if authHandler.Social = d.Social; authHandler.Social == nil {
 		authHandler.Social = social.FromEnv()
 	}
@@ -118,10 +123,6 @@ func NewRouter(d Deps) *gin.Engine {
 		}
 	}
 	helperHandler := handlers.NewHelperHandler(db)
-	photos := d.Photos
-	if photos == nil {
-		photos = photostore.FromEnv()
-	}
 	adminHandler.Photos, helperHandler.Photos = photos, photos
 	inviteHandler := handlers.NewInviteHandler(db)
 	teamHandler := handlers.NewTeamHandler(db)

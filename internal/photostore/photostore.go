@@ -35,6 +35,8 @@ type Store interface {
 	PresignGet(ctx context.Context, key string, ttl time.Duration) (string, error)
 	// Head — размер и тип объекта; ok=false — объекта нет.
 	Head(ctx context.Context, key string) (obj Object, ok bool, err error)
+	// ReadPrefix — первые n байт объекта (GET с Range): проверить, что внутри действительно JPEG.
+	ReadPrefix(ctx context.Context, key string, n int) ([]byte, error)
 	// Delete — удалить объект (нет объекта — не ошибка).
 	Delete(ctx context.Context, key string) error
 	// List — все объекты с ключом, начинающимся с prefix.
@@ -100,6 +102,11 @@ func NewToken() string {
 		panic(err)
 	}
 	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+// IsJPEG — файл начинается с сигнатуры JPEG (FF D8 FF).
+func IsJPEG(head []byte) bool {
+	return len(head) >= 3 && head[0] == 0xFF && head[1] == 0xD8 && head[2] == 0xFF
 }
 
 // BaseType — тип без параметров и в нижнем регистре: "Image/JPEG; q=1" → "image/jpeg".

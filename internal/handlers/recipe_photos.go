@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -23,11 +24,15 @@ const (
 	MaxThumbBytes      = 1 * 1024 * 1024 // миниатюра
 	MaxPhotosPerRecipe = 3
 	MaxPhotosPerHome   = 300
-	photoPutTTL        = 10 * time.Minute // ссылка на запись
-	photoGetTTL        = time.Hour        // ссылка на чтение
-	photoUploadTTL     = 24 * time.Hour   // начатая загрузка ждёт подтверждения
-	maxPhotoSide       = 20000
-	storeTimeout       = 15 * time.Second
+	// Начатые и не подтверждённые за час загрузки: не больше 6 на рецепт и 30 на дом (409 too_many_pending),
+	// чтобы ссылками на запись нельзя было набить бакет файлами, которые никто не подтвердит.
+	MaxPendingPerRecipe = 6
+	MaxPendingPerHome   = 30
+	photoPutTTL         = 5 * time.Minute // ссылка на запись
+	photoGetTTL         = time.Hour       // ссылка на чтение
+	photoUploadTTL      = time.Hour       // начатая загрузка ждёт подтверждения (уборка — каждый час)
+	maxPhotoSide        = 20000
+	storeTimeout        = 15 * time.Second
 )
 
 // PhotoView — фото в ответе: временные ссылки на чтение (час), размеры, порядок.
@@ -146,7 +151,7 @@ func uploadMissing(c *gin.Context, status int) {
 	c.JSON(status, gin.H{"error": "upload not found or expired, start again", "code": "upload_missing"})
 }
 
-// CreatePhotoUpload — POST /admin/api/recipes/:id/photos/uploads: ссылки на запись фото и миниатюры (10 минут).
+// CreatePhotoUpload — POST /admin/api/recipes/:id/photos/uploads: ссылки на запись фото и миниатюры (5 минут).
 // В ссылках подписаны тип image/jpeg и точный размер: другой файл бакет не примет.
 func (h *AdminHandler) CreatePhotoUpload(c *gin.Context) {
 	id := middleware.ID(c, "id")
@@ -182,6 +187,16 @@ func (h *AdminHandler) CreatePhotoUpload(c *gin.Context) {
 		return
 	}
 	if limitsError(c, nRecipe, nHome) {
+		return
+	}
+	var pRecipe, pHome int64
+	if err := h.db.Raw(`SELECT count(*) FILTER (WHERE recipe_id = ?), count(*) FROM recipe_photo_uploads
+		WHERE organization_id = ? AND created_at > ?`, id, orgID, time.Now().Add(-photoUploadTTL)).Row().Scan(&pRecipe, &pHome); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
+		return
+	}
+	if pRecipe >= MaxPendingPerRecipe || pHome >= MaxPendingPerHome {
+		c.JSON(http.StatusConflict, gin.H{"error": "too many unfinished uploads, try again in an hour", "code": "too_many_pending"})
 		return
 	}
 	full, thumb := photostore.NewKeys(orgID, id)
@@ -257,8 +272,22 @@ func (h *AdminHandler) ConfirmPhoto(c *gin.Context) {
 		uploadMissing(c, http.StatusBadRequest)
 		return
 	}
-	if full.Size > MaxPhotoBytes || thumb.Size > MaxThumbBytes || full.Size < 1 || thumb.Size < 1 ||
-		photostore.BaseType(full.ContentType) != photostore.JPEG || photostore.BaseType(thumb.ContentType) != photostore.JPEG {
+	bad := full.Size > MaxPhotoBytes || thumb.Size > MaxThumbBytes || full.Size < 1 || thumb.Size < 1 ||
+		photostore.BaseType(full.ContentType) != photostore.JPEG || photostore.BaseType(thumb.ContentType) != photostore.JPEG
+	// Тип в заголовке ставит тот, кто загружает: смотрим и на начало файла (сигнатура JPEG).
+	for _, k := range []string{up.Key, up.ThumbKey} {
+		if bad {
+			break
+		}
+		head, err := h.Photos.ReadPrefix(ctx, k, 3)
+		if err != nil {
+			log.Printf("photos: начало файла: %v", err)
+			c.JSON(http.StatusBadGateway, gin.H{"error": "storage error", "code": "storage_error"})
+			return
+		}
+		bad = !photostore.IsJPEG(head)
+	}
+	if bad {
 		h.db.Where("id = ?", up.ID).Delete(&models.RecipePhotoUpload{})
 		h.deleteObjects(up.Key, up.ThumbKey)
 		tooBig(c)
@@ -357,4 +386,24 @@ func deleteObjects(store photostore.Store, keys ...string) int {
 		n++
 	}
 	return n
+}
+
+// purgeHomePhotos — дом удалён: все его файлы (org/<дом>/) удаляются в фоне. Не вышло — уберёт ночная уборка (пункт c).
+func purgeHomePhotos(store photostore.Store, orgIDs []uint) {
+	for _, id := range orgIDs {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		objs, err := store.List(ctx, fmt.Sprintf("org/%d/", id))
+		cancel()
+		if err != nil {
+			log.Printf("photos: файлы удалённого дома: %v", err)
+			continue
+		}
+		keys := make([]string, 0, len(objs))
+		for _, o := range objs {
+			keys = append(keys, o.Key)
+		}
+		if n := deleteObjects(store, keys...); n > 0 {
+			log.Printf("photos: удалённый дом — удалено файлов %d из %d", n, len(keys))
+		}
+	}
 }

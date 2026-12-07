@@ -21,7 +21,7 @@ const photoSweepAge = 24 * time.Hour
 
 // RunPhotoSweep — раз в сутки на ведущем сервере (cmd/server):
 //
-//	(a) начатые загрузки старше суток — строки и их файлы;
+//	(a) начатые и не подтверждённые за час загрузки — строки и их файлы (это же — каждый час, RunPhotoUploadSweep);
 //	(b) фото рецептов, которых больше нет (удалили карточкой, через ИИ, отменой загрузки, с домом или аккаунтом), — строки и файлы;
 //	(c) файлы под org/, на которые не ссылается ни одна строка, старше суток.
 //
@@ -37,22 +37,7 @@ func RunPhotoSweep(db *gorm.DB, store photostore.Store, now time.Time) PhotoSwee
 	}
 
 	// (a)
-	var ups []models.RecipePhotoUpload
-	if err := db.Where("created_at < ?", now.Add(-photoUploadTTL)).Limit(5000).Find(&ups).Error; err != nil {
-		log.Printf("photo sweep: uploads: %v", err)
-	} else if len(ups) > 0 {
-		var ids, keys []string
-		for _, u := range ups {
-			ids = append(ids, u.ID)
-			keys = append(keys, u.Key, u.ThumbKey)
-		}
-		if err := db.Where("id IN ?", ids).Delete(&models.RecipePhotoUpload{}).Error; err != nil {
-			log.Printf("photo sweep: uploads: %v", err)
-		} else {
-			r.Uploads = len(ups)
-			drop(keys)
-		}
-	}
+	r.Uploads, r.Failed = RunPhotoUploadSweep(db, store, now)
 
 	// (b)
 	var orphans []models.RecipePhoto
@@ -109,4 +94,36 @@ func RunPhotoSweep(db *gorm.DB, store photostore.Store, now time.Time) PhotoSwee
 	log.Printf("photo sweep: загрузки %d, фото без рецепта %d, лишние файлы %d, не удалось удалить файлов %d",
 		r.Uploads, r.Orphans, r.Objects, r.Failed)
 	return r
+}
+
+// photoSweepBatch — сколько начатых загрузок удаляем за один запрос.
+const photoSweepBatch = 500
+
+// RunPhotoUploadSweep — каждый час на ведущем сервере: начатые загрузки старше photoUploadTTL, пачками, пока не кончатся.
+// Файлы удаляем только у строк, которые удалил сам запрос (RETURNING): загрузку, которую в ту же секунду подтвердили,
+// не трогаем. Бакета нет — ничего не делает.
+func RunPhotoUploadSweep(db *gorm.DB, store photostore.Store, now time.Time) (uploads, failed int) {
+	if store == nil {
+		return 0, 0
+	}
+	cutoff := now.Add(-photoUploadTTL)
+	for i := 0; i < 1000; i++ {
+		var rows []struct{ Key, ThumbKey string }
+		if err := db.Raw(`DELETE FROM recipe_photo_uploads WHERE created_at < ? AND id IN
+			(SELECT id FROM recipe_photo_uploads WHERE created_at < ? ORDER BY created_at LIMIT ?)
+			RETURNING key, thumb_key`, cutoff, cutoff, photoSweepBatch).Scan(&rows).Error; err != nil {
+			log.Printf("photo sweep: uploads: %v", err)
+			break
+		}
+		if len(rows) == 0 {
+			break
+		}
+		keys := make([]string, 0, 2*len(rows))
+		for _, x := range rows {
+			keys = append(keys, x.Key, x.ThumbKey)
+		}
+		uploads += len(rows)
+		failed += len(keys) - deleteObjects(store, keys...)
+	}
+	return uploads, failed
 }

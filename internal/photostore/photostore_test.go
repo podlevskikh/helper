@@ -17,9 +17,9 @@ func s3ForTest(pathStyle bool) *S3 {
 		AccessKeyID: "AKIDTEST", SecretAccessKey: "secret-test", PathStyle: pathStyle})
 }
 
-// PHOTO-03: ссылка на запись подписывает тип и точный размер, живёт 10 минут, без контрольной суммы SDK.
+// PHOTO-03: ссылка на запись подписывает тип и точный размер, живёт 5 минут, без контрольной суммы SDK.
 func TestPresignPutSignsTypeAndLength(t *testing.T) {
-	raw, err := s3ForTest(false).PresignPut(context.Background(), "org/1/recipes/2/x.jpg", JPEG, 250000, 10*time.Minute)
+	raw, err := s3ForTest(false).PresignPut(context.Background(), "org/1/recipes/2/x.jpg", JPEG, 250000, 5*time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestPresignPutSignsTypeAndLength(t *testing.T) {
 			t.Errorf("не подписан %s: %s", h, signed)
 		}
 	}
-	if q.Get("X-Amz-Expires") != "600" {
+	if q.Get("X-Amz-Expires") != "300" {
 		t.Errorf("срок: %s", q.Get("X-Amz-Expires"))
 	}
 	for k := range q {

@@ -114,12 +114,20 @@ func main() {
 		log.Fatalf("database: %v", err)
 	}
 	jobsDone := make(chan struct{})
-	// Уборка фото — раз в сутки (часы тикают каждый час): после выкатки — сразу, дальше через 24 часа.
+	// Уборка фото: полная (фото удалённых рецептов, лишние файлы) — раз в сутки, после выкатки — сразу;
+	// начатые и не подтверждённые за час загрузки — каждый час.
 	var lastPhotoSweep time.Time
 	photoSweep := func() {
-		if photos != nil && time.Since(lastPhotoSweep) >= 24*time.Hour {
+		if photos == nil {
+			return
+		}
+		if time.Since(lastPhotoSweep) >= 24*time.Hour {
 			lastPhotoSweep = time.Now()
 			handlers.RunPhotoSweep(db, photos, time.Now())
+			return
+		}
+		if n, failed := handlers.RunPhotoUploadSweep(db, photos, time.Now()); n > 0 || failed > 0 {
+			log.Printf("photo sweep: загрузки %d, не удалось удалить файлов %d", n, failed)
 		}
 	}
 	go func() {

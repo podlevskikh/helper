@@ -3,6 +3,8 @@ package photostore
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -74,6 +76,16 @@ func (s *S3) Head(ctx context.Context, key string) (Object, bool, error) {
 		o.Modified = *out.LastModified
 	}
 	return o, true, nil
+}
+
+func (s *S3) ReadPrefix(ctx context.Context, key string, n int) ([]byte, error) {
+	out, err := s.client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key),
+		Range: aws.String(fmt.Sprintf("bytes=0-%d", n-1))})
+	if err != nil {
+		return nil, err
+	}
+	defer out.Body.Close()
+	return io.ReadAll(io.LimitReader(out.Body, int64(n)))
 }
 
 func (s *S3) Delete(ctx context.Context, key string) error {

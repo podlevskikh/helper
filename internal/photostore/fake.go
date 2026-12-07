@@ -14,6 +14,7 @@ import (
 type Fake struct {
 	mu      sync.Mutex
 	objects map[string]Object
+	heads   map[string][]byte
 	// Presigned — ключ → что подписали в последней ссылке на запись (тип и размер).
 	Presigned map[string]Object
 	// Deleted — ключи, которые удаляли (по порядку).
@@ -23,7 +24,7 @@ type Fake struct {
 }
 
 func NewFake() *Fake {
-	return &Fake{objects: map[string]Object{}, Presigned: map[string]Object{}}
+	return &Fake{objects: map[string]Object{}, heads: map[string][]byte{}, Presigned: map[string]Object{}}
 }
 
 // Put кладёт объект размера size с типом contentType (время — сейчас).
@@ -31,11 +32,32 @@ func (f *Fake) Put(key string, size int64, contentType string) {
 	f.PutAt(key, size, contentType, time.Now())
 }
 
-// PutAt — то же с заданным временем (старые объекты для уборки).
+// PutAt — то же с заданным временем (старые объекты для уборки). Начало файла — как у JPEG; другое — SetHead.
 func (f *Fake) PutAt(key string, size int64, contentType string, at time.Time) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.objects[key] = Object{Key: key, Size: size, ContentType: contentType, Modified: at}
+	f.heads[key] = []byte{0xFF, 0xD8, 0xFF, 0xE0}
+}
+
+// SetHead — первые байты файла (например, PNG под видом JPEG).
+func (f *Fake) SetHead(key string, head []byte) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.heads[key] = head
+}
+
+func (f *Fake) ReadPrefix(_ context.Context, key string, n int) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.objects[key]; !ok {
+		return nil, fmt.Errorf("no such key")
+	}
+	h := f.heads[key]
+	if len(h) > n {
+		h = h[:n]
+	}
+	return append([]byte(nil), h...), nil
 }
 
 // Has — есть ли объект.
@@ -83,6 +105,7 @@ func (f *Fake) Delete(_ context.Context, key string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	delete(f.objects, key)
+	delete(f.heads, key)
 	f.Deleted = append(f.Deleted, key)
 	return nil
 }

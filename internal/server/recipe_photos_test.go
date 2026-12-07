@@ -81,7 +81,7 @@ func photosOf(t *testing.T, m map[string]any) []map[string]any {
 	return out
 }
 
-// PHOTO-04…PHOTO-08: загрузка и подтверждение, порядок, три ответа с рецептом, удаление, событие recipe_photo_added.
+// PHOTO-04, ANL-22: загрузка и подтверждение, порядок, три ответа с рецептом, удаление, событие recipe_photo_added.
 func TestRecipePhotosFlow(t *testing.T) {
 	e, f := newPhotoEnv(t)
 	o := e.owner("photo")
@@ -103,7 +103,7 @@ func TestRecipePhotosFlow(t *testing.T) {
 		t.Errorf("ключи: %s %s", up.Key, up.ThumbKey)
 	}
 	if p := f.Presigned[up.Key]; p.Size != okPhoto || p.ContentType != "image/jpeg" || !strings.Contains(m["url"].(string), up.Key) ||
-		!strings.Contains(m["url"].(string), "ttl=600") {
+		!strings.Contains(m["url"].(string), "ttl=300") {
 		t.Errorf("ссылка на фото: %v %+v", m["url"], p)
 	}
 	if p := f.Presigned[up.ThumbKey]; p.Size != okThumb || !strings.Contains(m["thumb_url"].(string), up.ThumbKey) {
@@ -189,7 +189,7 @@ func TestRecipePhotosFlow(t *testing.T) {
 		t.Errorf("после удаления: %v", ps)
 	}
 
-	// ANL: recipe_photo_added — только source из списка и роль; без названий, ссылок и номеров рецептов.
+	// ANL-22: recipe_photo_added — только source из списка и роль; без названий, ссылок и номеров рецептов.
 	var evs []models.AppEvent
 	e.db.Where("name = ? AND organization_id = ?", "recipe_photo_added", o.Org).Order("id").Find(&evs)
 	if len(evs) != 3 {
@@ -212,7 +212,7 @@ func TestRecipePhotosFlow(t *testing.T) {
 	}
 }
 
-// PHOTO-09: размеры и тип — при начале загрузки и после проверки файлов в бакете.
+// PHOTO-05: размеры и тип — при начале загрузки и после проверки файлов в бакете.
 func TestRecipePhotoSizeAndType(t *testing.T) {
 	e, f := newPhotoEnv(t)
 	o := e.owner("photosize")
@@ -258,7 +258,7 @@ func TestRecipePhotoSizeAndType(t *testing.T) {
 	}
 }
 
-// PHOTO-10: загрузка чужого дома, другого рецепта или старше суток — 404 upload_missing; чужой рецепт — 404.
+// PHOTO-06: загрузка чужого дома, другого рецепта или старше часа — 404 upload_missing; чужой рецепт — 404.
 func TestRecipePhotoUploadScope(t *testing.T) {
 	e, f := newPhotoEnv(t)
 	a := e.owner("photoA")
@@ -298,7 +298,7 @@ func TestRecipePhotoUploadScope(t *testing.T) {
 	}
 }
 
-// PHOTO-11: 300 фото на дом; лимиты проверяются и при подтверждении, в том числе параллельном.
+// PHOTO-07: 300 фото на дом; лимиты проверяются и при подтверждении, в том числе параллельном.
 func TestRecipePhotoLimits(t *testing.T) {
 	e, f := newPhotoEnv(t)
 	o := e.owner("photolimit")
@@ -364,7 +364,7 @@ func TestRecipePhotoLimits(t *testing.T) {
 	}
 }
 
-// PHOTO-12: список рецептов — фото всех рецептов одним запросом.
+// PHOTO-09: список рецептов — фото всех рецептов одним запросом.
 func TestRecipePhotosListOneQuery(t *testing.T) {
 	e, f := newPhotoEnv(t)
 	o := e.owner("photolist")
@@ -401,7 +401,7 @@ func TestRecipePhotosListOneQuery(t *testing.T) {
 	}
 }
 
-// PHOTO-13: бакет не подключён — рецепты с "photos": [], загрузка — 503 photos_off.
+// PHOTO-10: бакет не подключён — рецепты с "photos": [], загрузка — 503 photos_off.
 func TestRecipePhotosOff(t *testing.T) {
 	e := newEnv(t, 1000)
 	o := e.owner("photooff")
@@ -438,7 +438,7 @@ func TestRecipePhotosOff(t *testing.T) {
 	}
 }
 
-// PHOTO-14: ночная уборка — старые загрузки, фото удалённых рецептов, лишние файлы; свежее не трогает.
+// PHOTO-11: ночная уборка — старые загрузки, фото удалённых рецептов, лишние файлы; свежее не трогает.
 func TestRecipePhotoSweep(t *testing.T) {
 	e, f := newPhotoEnv(t)
 	o := e.owner("photosweep")
@@ -498,7 +498,7 @@ func TestRecipePhotoSweep(t *testing.T) {
 	}
 }
 
-// PHOTO-15: ИИ-приложение видит только число фото, без ссылок.
+// PHOTO-13: ИИ-приложение видит только число фото, без ссылок.
 func TestRecipePhotosMCPCount(t *testing.T) {
 	x := newMCPHome(t, "mcpphoto")
 	rid := photoRecipe(x.env, x.o.Org, "Фото-рецепт")
@@ -514,5 +514,150 @@ func TestRecipePhotosMCPCount(t *testing.T) {
 	}
 	if txt, _ := x.tool(x.tok, "get_recipe", map[string]any{"id": rid}); strings.Contains(txt, "secret") || strings.Contains(txt, "http") && strings.Contains(txt, "org/") {
 		t.Errorf("get_recipe отдал ключи: %s", txt)
+	}
+}
+
+// PHOTO-08: не подтверждённых за час загрузок — не больше 6 на рецепт и 30 на дом (409 too_many_pending).
+func TestRecipePhotoPendingCap(t *testing.T) {
+	e, _ := newPhotoEnv(t)
+	o := e.owner("photopending")
+	rid := photoRecipe(e, o.Org, "Рецепт")
+	for i := 0; i < 6; i++ {
+		w, _ := startUpload(e, o, rid, okPhoto, okThumb)
+		e.expect(fmt.Sprintf("загрузка %d", i+1), w, 200)
+	}
+	w, _ := startUpload(e, o, rid, okPhoto, okThumb)
+	if w.Code != 409 || e.json(w)["code"] != "too_many_pending" {
+		t.Fatalf("7-я загрузка рецепта: %d %s", w.Code, w.Body.String())
+	}
+	// Загрузки старше часа не считаются.
+	e.db.Model(&models.RecipePhotoUpload{}).Where("recipe_id = ?", rid).UpdateColumn("created_at", time.Now().Add(-61*time.Minute))
+	w, _ = startUpload(e, o, rid, okPhoto, okThumb)
+	e.expect("после часа", w, 200)
+
+	// На дом — 30.
+	ups := make([]models.RecipePhotoUpload, 0, 29)
+	for i := 0; i < 29; i++ {
+		other := photoRecipe(e, o.Org, fmt.Sprintf("Другой %d", i))
+		ups = append(ups, models.RecipePhotoUpload{ID: fmt.Sprintf("pend-%d-%s", i, uniq()), OrganizationID: o.Org, RecipeID: other,
+			Key: "k", ThumbKey: "t", Bytes: 1, ThumbBytes: 1})
+	}
+	if err := e.db.Create(&ups).Error; err != nil {
+		t.Fatal(err)
+	}
+	r2 := photoRecipe(e, o.Org, "Тридцать первый")
+	w, _ = startUpload(e, o, r2, okPhoto, okThumb)
+	if w.Code != 409 || e.json(w)["code"] != "too_many_pending" {
+		t.Fatalf("31-я загрузка дома: %d %s", w.Code, w.Body.String())
+	}
+	// Чужой дом не задет.
+	b := e.owner("photopendingB")
+	w, _ = startUpload(e, b, photoRecipe(e, b.Org, "Б"), okPhoto, okThumb)
+	e.expect("другой дом", w, 200)
+}
+
+// PHOTO-05: в файле с типом image/jpeg внутри не JPEG (нет FF D8 FF) — 413 too_big, файлы удалены.
+func TestRecipePhotoJPEGSignature(t *testing.T) {
+	e, f := newPhotoEnv(t)
+	o := e.owner("photomagic")
+	rid := photoRecipe(e, o.Org, "Рецепт")
+	png := []byte{0x89, 'P', 'N', 'G'}
+	for _, which := range []string{"фото", "миниатюра"} {
+		w, up := startUpload(e, o, rid, okPhoto, okThumb)
+		e.expect(which+": начало", w, 200)
+		f.Put(up.Key, okPhoto, "image/jpeg")
+		f.Put(up.ThumbKey, okThumb, "image/jpeg")
+		if which == "фото" {
+			f.SetHead(up.Key, png)
+		} else {
+			f.SetHead(up.ThumbKey, []byte{0xFF, 0xD8})
+		}
+		w = confirm(e, o, rid, up.ID, "file")
+		if w.Code != 413 || e.json(w)["code"] != "too_big" {
+			t.Errorf("%s: %d %s", which, w.Code, w.Body.String())
+		}
+		if f.Has(up.Key) || f.Has(up.ThumbKey) {
+			t.Errorf("%s: файлы не удалены", which)
+		}
+	}
+	e.expect("настоящий JPEG", addPhoto(e, f, o, rid, "file"), 201)
+}
+
+// PHOTO-11: ежечасная уборка загрузок — пачками до конца; файлы — только удалённых ею строк.
+func TestRecipePhotoUploadSweepBatches(t *testing.T) {
+	e, f := newPhotoEnv(t)
+	o := e.owner("photobatch")
+	rid := photoRecipe(e, o.Org, "Рецепт")
+	old := time.Now().Add(-2 * time.Hour)
+	tag := uniq()
+	var ups []models.RecipePhotoUpload
+	for i := 0; i < 1100; i++ {
+		k := fmt.Sprintf("org/%d/recipes/%d/b%s-%d", o.Org, rid, tag, i)
+		ups = append(ups, models.RecipePhotoUpload{ID: fmt.Sprintf("b%s-%d", tag, i), OrganizationID: o.Org, RecipeID: rid,
+			Key: k + ".jpg", ThumbKey: k + "_thumb.jpg", Bytes: 1, ThumbBytes: 1, CreatedAt: old})
+		f.PutAt(k+".jpg", 1, "image/jpeg", old)
+		f.PutAt(k+"_thumb.jpg", 1, "image/jpeg", old)
+	}
+	if err := e.db.CreateInBatches(&ups, 200).Error; err != nil {
+		t.Fatal(err)
+	}
+	w, fresh := startUpload(e, o, rid, okPhoto, okThumb)
+	e.expect("свежая загрузка", w, 200)
+	f.Put(fresh.Key, okPhoto, "image/jpeg")
+	// Файл, у которого строки загрузки уже нет (подтвердили), уборка загрузок не трогает.
+	keep := fmt.Sprintf("org/%d/recipes/%d/confirmed-%s.jpg", o.Org, rid, tag)
+	f.PutAt(keep, 1, "image/jpeg", old)
+
+	n, failed := handlers.RunPhotoUploadSweep(e.db, f, time.Now())
+	if n < 1100 || failed != 0 {
+		t.Errorf("убрано %d, не удалось %d", n, failed)
+	}
+	var left int64
+	e.db.Model(&models.RecipePhotoUpload{}).Where("id LIKE ?", "b"+tag+"-%").Count(&left)
+	if left != 0 {
+		t.Errorf("осталось старых загрузок: %d", left)
+	}
+	if f.Has(ups[0].Key) || f.Has(ups[1099].ThumbKey) {
+		t.Error("файлы старых загрузок остались")
+	}
+	if !f.Has(fresh.Key) || !f.Has(keep) {
+		t.Error("уборка тронула свежую загрузку или файл без строки загрузки")
+	}
+	if w := confirm(e, o, rid, ups[5].ID, "file"); w.Code != 404 {
+		t.Errorf("подтвердить убранную: %d", w.Code)
+	}
+}
+
+// PHOTO-12: дом удалили вместе с аккаунтом — его файлы удаляются сразу (в фоне), чужие — нет.
+func TestRecipePhotoHomeDeletionPurge(t *testing.T) {
+	e, f := newPhotoEnv(t)
+	o := e.owner("photopurge")
+	b := e.owner("photopurgeB")
+	e.expect("фото", addPhoto(e, f, o, photoRecipe(e, o.Org, "Рецепт"), "camera"), 201)
+	e.expect("фото другого дома", addPhoto(e, f, b, photoRecipe(e, b.Org, "Б"), "camera"), 201)
+	mine := fmt.Sprintf("org/%d/", o.Org)
+	count := func(prefix string) int {
+		n := 0
+		for _, k := range f.Keys() {
+			if strings.HasPrefix(k, prefix) {
+				n++
+			}
+		}
+		return n
+	}
+	if count(mine) != 2 {
+		t.Fatalf("файлов дома: %d", count(mine))
+	}
+	e.expect("удалить аккаунт с домом", e.do(req{method: "DELETE", path: "/auth/me", token: o.Token,
+		body: map[string]any{"password": o.Password, "delete_home": true}}), 204)
+	deadline := time.Now().Add(5 * time.Second)
+	for count(mine) > 0 && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if count(mine) != 0 {
+		t.Errorf("файлы удалённого дома остались: %d", count(mine))
+	}
+	if count(fmt.Sprintf("org/%d/", b.Org)) != 2 {
+		t.Error("удалены файлы другого дома")
 	}
 }
