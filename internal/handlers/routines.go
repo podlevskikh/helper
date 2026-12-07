@@ -383,7 +383,7 @@ func (h *AdminHandler) GetRoutines(c *gin.Context) {
 	if err := h.orgDB(c).Preload("Dishes", func(q *gorm.DB) *gorm.DB { return q.Order("position") }).
 		Preload("Checklist", func(q *gorm.DB) *gorm.DB { return q.Order("position") }).
 		Order("id").Find(&list).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, list)
@@ -417,7 +417,7 @@ func (h *AdminHandler) CreateRoutine(c *gin.Context) {
 		return saveParts(tx, r.ID, dishes, items)
 	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	routines.EnsureDays(h.rdb(c, recipelog.CauseRoutineCreate), r.OrganizationID, routines.Days)
@@ -450,7 +450,7 @@ func (h *AdminHandler) UpdateRoutine(c *gin.Context) {
 		return saveParts(tx, r.ID, dishes, items)
 	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	if was != r.AssignedToUserID {
@@ -480,7 +480,7 @@ func (h *AdminHandler) SetRoutineActive(c *gin.Context) {
 		return
 	}
 	if err := h.db.Model(&models.Routine{}).Where("id = ?", r.ID).Update("active", *in.Active).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	cause := recipelog.CauseRoutineEdit
@@ -499,7 +499,7 @@ func (h *AdminHandler) DeleteRoutine(c *gin.Context) {
 		return
 	}
 	if err := batches.CancelRoutine(h.db, r.OrganizationID, r.ID, func(models.ScheduleTask, time.Time) bool { return true }); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	db := h.rdb(c, recipelog.CauseRoutineDelete)
@@ -514,7 +514,7 @@ func (h *AdminHandler) DeleteRoutine(c *gin.Context) {
 		return tx.Delete(&models.Routine{}, r.ID).Error
 	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	routines.Handover(db, r.OrganizationID) // обед заменили новым: сегодняшнее блюдо — ему
@@ -527,7 +527,7 @@ func (h *AdminHandler) DeleteRoutine(c *gin.Context) {
 func (h *AdminHandler) GetDishTypes(c *gin.Context) {
 	list := []models.DishType{}
 	if err := h.orgDB(c).Order("position, id").Find(&list).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, list)
@@ -570,7 +570,7 @@ func (h *AdminHandler) CreateDishType(c *gin.Context) {
 	h.db.Model(&models.DishType{}).Where("organization_id = ?", orgID).Select("COALESCE(MAX(position), 0)").Scan(&maxPos)
 	t := models.DishType{OrganizationID: orgID, Name: name, Position: maxPos + 1}
 	if err := h.db.Create(&t).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, t)
@@ -592,7 +592,7 @@ func (h *AdminHandler) UpdateDishType(c *gin.Context) {
 		return
 	}
 	if err := h.db.Model(&t).Update("name", name).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, t)
@@ -613,7 +613,7 @@ func (h *AdminHandler) DeleteDishType(c *gin.Context) {
 		return
 	}
 	if err := h.db.Delete(&t).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Dish type deleted"})
@@ -901,7 +901,7 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 		return nil
 	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	if anchorMoved {
@@ -930,7 +930,7 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 			who = *dec.UserID
 		}
 		if err := routines.AssignDay(h.db, r.ID, date, who); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			serverError(c, err)
 			return
 		}
 	}
@@ -969,7 +969,7 @@ func (h *HelperHandler) SetChecklistItem(c *gin.Context) {
 	items[idx].Done = *in.Done
 	raw, _ := json.Marshal(items)
 	if err := h.db.Model(&models.ScheduleTask{}).Where("id = ?", task.ID).Update("checklist", string(raw)).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	task.Checklist = string(raw)

@@ -36,7 +36,7 @@ func (h *AdminHandler) mealTask(c *gin.Context) (*models.ScheduleTask, bool) {
 func (h *AdminHandler) respondMealTask(c *gin.Context, id uint) {
 	var task models.ScheduleTask
 	if err := h.db.Preload("Recipes").Preload("Recipe").First(&task, id).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	list := []models.ScheduleTask{task}
@@ -84,7 +84,7 @@ func (h *AdminHandler) SetTaskServings(c *gin.Context) {
 		return syncShopping(c, tx, task.OrganizationID)
 	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	h.respondMealTask(c, task.ID)
@@ -225,7 +225,7 @@ func (h *AdminHandler) SwapTaskRecipe(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	h.respondMealTask(c, task.ID)
@@ -280,7 +280,7 @@ func (h *AdminHandler) UndoTaskSwap(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	h.respondMealTask(c, task.ID)

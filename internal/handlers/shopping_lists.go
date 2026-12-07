@@ -126,12 +126,12 @@ func (h *HelperHandler) writeList(c *gin.Context, status int, id uint) {
 	if err := h.db.Preload("Items", func(db *gorm.DB) *gorm.DB {
 		return db.Order("position ASC, id ASC")
 	}).First(&l, id).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	if l.Status == models.ShoppingListOpen {
 		if err := h.fillLive(c, &l); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			serverError(c, err)
 			return
 		}
 	}
@@ -193,13 +193,13 @@ func (h *HelperHandler) GetShoppingLists(c *gin.Context) {
 	}
 	var lists []models.ShoppingList
 	if err := q.Find(&lists).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	for i := range lists {
 		if lists[i].Status == models.ShoppingListOpen {
 			if err := h.fillLive(c, &lists[i]); err != nil {
-				c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+				serverError(c, err)
 				return
 			}
 			lists[i].Items = nil
@@ -396,7 +396,7 @@ func (h *HelperHandler) DeleteShoppingList(c *gin.Context) {
 		return tx.Delete(&models.ShoppingList{}, l.ID).Error
 	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
@@ -418,7 +418,7 @@ func (h *HelperHandler) GetShoppingSuggestions(c *gin.Context) {
 		Where("purchased OR list_id IN (?)", h.db.Model(&models.ShoppingList{}).Select("id").Where("status = ?", models.ShoppingListOpen)).
 		Group("LOWER(TRIM(item))").Order("n DESC, item ASC").Limit(12).
 		Scan(&rows).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	out := make([]string, 0, len(rows))

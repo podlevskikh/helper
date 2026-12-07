@@ -194,7 +194,7 @@ func (h *NotificationsHandler) UpdatePrefs(c *gin.Context) {
 		return
 	}
 	if err := notify.SavePrefs(h.db, m.UserID, m.OrganizationID, p); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	h.GetPrefs(c)
