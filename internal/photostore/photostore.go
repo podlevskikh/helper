@@ -81,9 +81,14 @@ func ConfigFromEnv() (Config, bool) {
 // Сервер с бакетом удаляет файлы (уборка, удалённые дома), сверяясь со своей базой. Локальный сервер, тесты или копия
 // базы с ключами настоящего бакета стёрли бы фото прода, поэтому бакет подключается только на проде
 // (RAILWAY_ENVIRONMENT_NAME=production), к локальной заглушке (адрес localhost) или явно — PHOTOS_ALLOW_NONPROD=1.
+// Выключатель: PHOTOS_OFF=1 — фото выключены, ключи бакета остаются в переменных.
 func FromEnv() Store {
 	c, ok := ConfigFromEnv()
 	if !ok {
+		return nil
+	}
+	if os.Getenv("PHOTOS_OFF") == "1" {
+		log.Println("photos: выключены переменной PHOTOS_OFF=1 (ключи бакета на месте)")
 		return nil
 	}
 	if !serverMayUse(c) {

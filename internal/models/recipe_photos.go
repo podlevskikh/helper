@@ -35,4 +35,7 @@ type RecipePhotoUpload struct {
 	Height         int    `gorm:"not null;default:0"`
 	CreatedByID    *uint
 	CreatedAt      time.Time `gorm:"index"`
+	// Загрузку подтвердили или отклонили. Строка живёт до часовой уборки: ссылка на запись ещё действует минуты,
+	// и всё, что по ней положат после, уборка удалит по ключам этой строки (иначе в бакете оставались бы ничьи файлы).
+	DoneAt *time.Time
 }

@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"log"
+	"strconv"
 	"time"
 
 	"gorm.io/gorm"
@@ -19,8 +20,39 @@ type PhotoSweep struct {
 // photoSweepAge — моложе этого файлы в бакете не трогаем: их могут прямо сейчас загружать или подтверждать.
 const photoSweepAge = 24 * time.Hour
 
-// photoSweepMaxStray — сколько лишних файлов уборка удаляет без оглядки; больше — только если это не больше 10% бакета.
-const photoSweepMaxStray = 50
+// bucketNotOurs — похоже, что база сервера — не та, что у бакета: из старых (старше суток) фото базы в бакете нет и
+// половины, или в базе фото нет совсем, а файлов в бакете много. Файлы, положенные кем-то, на это не влияют.
+func bucketNotOurs(db *gorm.DB, objects []photostore.Object) (bool, string) {
+	inBucket := make(map[string]bool, len(objects))
+	for _, o := range objects {
+		inBucket[o.Key] = true
+	}
+	var keys []string
+	if err := db.Raw("SELECT key FROM recipe_photos WHERE created_at < ? ORDER BY id DESC LIMIT 200",
+		time.Now().Add(-photoSweepAge)).Scan(&keys).Error; err != nil {
+		return true, "не прочитать фото базы"
+	}
+	if len(keys) == 0 {
+		var n int64
+		if err := db.Raw("SELECT count(*) FROM recipe_photos").Scan(&n).Error; err != nil {
+			return true, "не прочитать фото базы"
+		}
+		if n == 0 && len(objects) > 200 {
+			return true, "в базе нет фото, а в бакете файлов " + strconv.Itoa(len(objects))
+		}
+		return false, ""
+	}
+	found := 0
+	for _, k := range keys {
+		if inBucket[k] {
+			found++
+		}
+	}
+	if found*2 < len(keys) {
+		return true, "из " + strconv.Itoa(len(keys)) + " фото базы в бакете " + strconv.Itoa(found)
+	}
+	return false, ""
+}
 
 // RunPhotoSweep — раз в сутки на ведущем сервере (cmd/server):
 //
@@ -42,13 +74,18 @@ func RunPhotoSweep(db *gorm.DB, store photostore.Store, now time.Time) PhotoSwee
 	// (a)
 	r.Uploads, r.Failed = RunPhotoUploadSweep(db, store, now)
 
-	// (b)
-	var orphans []models.RecipePhoto
-	if err := db.Raw(`SELECT * FROM recipe_photos p WHERE NOT EXISTS
-		(SELECT 1 FROM recipes r WHERE r.id = p.recipe_id AND r.organization_id = p.organization_id) LIMIT 5000`).
-		Scan(&orphans).Error; err != nil {
-		log.Printf("photo sweep: orphans: %v", err)
-	} else if len(orphans) > 0 {
+	// (b) пачками до конца: удалённые рецепты не должны копиться быстрее, чем их убирают.
+	for i := 0; i < 200; i++ {
+		var orphans []models.RecipePhoto
+		if err := db.Raw(`SELECT * FROM recipe_photos p WHERE NOT EXISTS
+			(SELECT 1 FROM recipes r WHERE r.id = p.recipe_id AND r.organization_id = p.organization_id) LIMIT 5000`).
+			Scan(&orphans).Error; err != nil {
+			log.Printf("photo sweep: orphans: %v", err)
+			break
+		}
+		if len(orphans) == 0 {
+			break
+		}
 		var ids []uint
 		var keys []string
 		for _, p := range orphans {
@@ -57,10 +94,10 @@ func RunPhotoSweep(db *gorm.DB, store photostore.Store, now time.Time) PhotoSwee
 		}
 		if err := db.Where("id IN ?", ids).Delete(&models.RecipePhoto{}).Error; err != nil {
 			log.Printf("photo sweep: orphans: %v", err)
-		} else {
-			r.Orphans = len(orphans)
-			drop(keys)
+			break
 		}
+		r.Orphans += len(orphans)
+		drop(keys)
 	}
 
 	// (c) Список бакета — до списка строк: файл, загруженный между двумя запросами, моложе суток и не тронут.
@@ -91,10 +128,10 @@ func RunPhotoSweep(db *gorm.DB, store photostore.Store, now time.Time) PhotoSwee
 				stray = append(stray, o.Key)
 			}
 		}
-		// Предохранитель: так много «ничьих» файлов бывает, только если база не та (копия, другой сервер) — не удаляем.
-		if len(stray) > photoSweepMaxStray && len(stray)*10 > len(objects) {
-			log.Printf("photo sweep: лишних файлов %d из %d — больше 10%%, не удаляю (проверить, та ли база у сервера)",
-				len(stray), len(objects))
+		// Предохранитель от чужой базы (копия, другой сервер с ключами этого бакета): у такой базы фото в бакете нет.
+		// Признак — не число «ничьих» файлов (его может накрутить кто угодно), а то, что фото из базы в бакете не нашлись.
+		if wrong, why := bucketNotOurs(db, objects); wrong {
+			log.Printf("photo sweep: лишние файлы не удаляю — %s (проверить, та ли база у сервера)", why)
 			stray = nil
 		}
 		ok := deleteObjects(store, stray...)

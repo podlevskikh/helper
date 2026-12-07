@@ -78,6 +78,25 @@ func (h *AdminHandler) GetRecipe(c *gin.Context) {
 	c.JSON(http.StatusOK, oneRecipeWithPhotos(c, h.db, h.Photos, recipe))
 }
 
+// Пределы текста рецепта и комментария (знаков). У настоящих рецептов — до пары тысяч: это защита базы от раздувания.
+const (
+	maxRecipeText  = 20000 // состав, приготовление
+	maxRecipeShort = 2000  // название, описание, теги, ссылки
+	maxCommentText = 4000
+)
+
+func recipeTooLong(r models.Recipe) bool {
+	if len([]rune(r.Ingredients)) > maxRecipeText || len([]rune(r.Instructions)) > maxRecipeText {
+		return true
+	}
+	for _, s := range []string{r.Name, r.Description, r.Category, r.FamilyMember, r.Tags, r.ImageURL, r.VideoURL, r.SourceURL} {
+		if len([]rune(s)) > maxRecipeShort {
+			return true
+		}
+	}
+	return false
+}
+
 func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	var input struct {
 		models.Recipe
@@ -89,6 +108,10 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 		return
 	}
 
+	if recipeTooLong(input.Recipe) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "recipe text is too long", "code": "too_long"})
+		return
+	}
 	recipe := input.Recipe
 	// Номер и связи из тела не берём: gorm записал бы вложенное как есть, в обход своего дома. Связи — meal_time_ids.
 	recipe.ID, recipe.MealTimes = 0, nil
@@ -171,6 +194,10 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if recipeTooLong(input.Recipe) || input.SourceURL != nil && len([]rune(*input.SourceURL)) > maxRecipeShort {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "recipe text is too long", "code": "too_long"})
 		return
 	}
 	if input.SourceURL != nil {
@@ -699,6 +726,10 @@ func (h *AdminHandler) CreateRecipeComment(c *gin.Context) {
 		return
 	}
 
+	if len([]rune(input.Comment)) > maxCommentText {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "comment is too long", "code": "too_long"})
+		return
+	}
 	var recipe models.Recipe
 	if err := h.orgDB(c).First(&recipe, recipeID).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Recipe not found"})

@@ -23,6 +23,9 @@ import (
 	"gorm.io/gorm"
 )
 
+// apiMaxBody — предел тела запроса /admin/api и /helper/api (загрузка рецептов списком — 400 КБ, свой предел).
+const apiMaxBody = 512 * 1024
+
 // Deps — всё, что нужно роутеру. Тесты собирают тот же роутер, что и прод (с правами и лимитами).
 type Deps struct {
 	DB    *gorm.DB
@@ -147,6 +150,9 @@ func NewRouter(d Deps) *gin.Engine {
 	// Защита от перебора паролей: неудачные попытки с одного адреса.
 	loginLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 10, Per: 15 * time.Minute, OnlyFailures: true})
 	registerLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 10, Per: time.Hour})
+	// Рецепты и комментарии — с запасом для живого человека, но без потока, раздувающего базу.
+	recipeCreateLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 200, Per: time.Hour, ByUser: true})
+	commentLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 120, Per: time.Hour, ByUser: true})
 	forgotLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 5, Per: 15 * time.Minute})
 	// Письма при смене почты (запрос и «отправить ещё раз») — отдельный счётчик.
 	emailLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 10, Per: 15 * time.Minute})
@@ -235,7 +241,9 @@ func NewRouter(d Deps) *gin.Engine {
 
 	// Invite routes
 	router.GET("/invites/:token", inviteHandler.GetInvite)
-	router.POST("/invites/:token/accept", loginLimit, inviteHandler.AcceptInvite)
+	// Принять приглашение — это и создать аккаунт: общий лимит с регистрацией (10 в час с адреса), иначе приглашениями
+	// плодили бы аккаунты без счёта (у каждого свои лимиты на загрузку фото).
+	router.POST("/invites/:token/accept", loginLimit, registerLimit, inviteHandler.AcceptInvite)
 	// Присоединиться аккаунтом, в который уже вошли (без пароля). Перебор токенов — как у ссылок из писем.
 	router.POST("/invites/:token/join", authMw, linkLimit, inviteHandler.JoinInvite)
 
@@ -265,7 +273,8 @@ func NewRouter(d Deps) *gin.Engine {
 	orgsGroup := router.Group("/orgs", authMw, orgMw)
 	{
 		orgsGroup.PATCH("/:orgId", middleware.Require(middleware.CapManageSettings), authHandler.RenameHome)
-		orgsGroup.POST("/:orgId/invites", middleware.Require(middleware.CapManageTeam), inviteHandler.CreateInvite)
+		orgsGroup.POST("/:orgId/invites", middleware.Require(middleware.CapManageTeam),
+			middleware.RateLimit(middleware.RateLimitOptions{Max: 30, Per: time.Hour, ByUser: true}), inviteHandler.CreateInvite)
 		// Онбординг: день, собранный до аккаунта (internal/handlers/plan.go). Заводит регулярные задачи и типы блюд — только админы.
 		orgsGroup.POST("/:orgId/plan", middleware.Require(middleware.CapManageRoutines), middleware.Require(middleware.CapManageRecipes),
 			middleware.RateLimit(middleware.RateLimitOptions{Max: 20, Per: time.Hour, ByUser: true}), adminHandler.SavePlan)
@@ -336,12 +345,12 @@ func NewRouter(d Deps) *gin.Engine {
 		})
 
 		// API routes (auth + org required; RBAC через Require() на уровне хендлера)
-		api := admin.Group("/api", authMw, orgMw)
+		api := admin.Group("/api", authMw, orgMw, middleware.MaxBody(apiMaxBody))
 		{
 			// Recipes
 			api.GET("/recipes", adminHandler.GetRecipes)
 			api.GET("/recipes/:id", adminHandler.GetRecipe)
-			api.POST("/recipes", middleware.Require(middleware.CapManageRecipes), adminHandler.CreateRecipe)
+			api.POST("/recipes", middleware.Require(middleware.CapManageRecipes), recipeCreateLimit, adminHandler.CreateRecipe)
 			api.PUT("/recipes/:id", middleware.Require(middleware.CapEditRecipes), adminHandler.UpdateRecipe)
 			api.PUT("/recipes/:id/rating", middleware.Require(middleware.CapManageRecipes), adminHandler.SetRecipeRating)
 			api.DELETE("/recipes/:id", middleware.Require(middleware.CapManageRecipes), adminHandler.DeleteRecipe)
@@ -361,7 +370,7 @@ func NewRouter(d Deps) *gin.Engine {
 
 			// Recipe Comments
 			api.GET("/recipes/:id/comments", adminHandler.GetRecipeComments)
-			api.POST("/recipes/:id/comments", adminHandler.CreateRecipeComment)
+			api.POST("/recipes/:id/comments", commentLimit, adminHandler.CreateRecipeComment)
 			api.DELETE("/comments/:id", middleware.Require(middleware.CapManageRecipes), adminHandler.DeleteRecipeComment)
 
 			// Meal times
@@ -508,7 +517,7 @@ func NewRouter(d Deps) *gin.Engine {
 		})
 
 		// API routes (auth + org required)
-		api := helper.Group("/api", authMw, orgMw)
+		api := helper.Group("/api", authMw, orgMw, middleware.MaxBody(apiMaxBody))
 		{
 			// Schedule
 			api.GET("/schedule/today", helperHandler.GetTodaySchedule)

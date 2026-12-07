@@ -190,8 +190,11 @@ func (h *AdminHandler) CreatePhotoUpload(c *gin.Context) {
 		return
 	}
 	var pRecipe, pHome int64
+	// Незавершённые за час и любые, чья ссылка на запись ещё действует (по ней можно положить файл и после подтверждения).
+	now := time.Now()
 	if err := h.db.Raw(`SELECT count(*) FILTER (WHERE recipe_id = ?), count(*) FROM recipe_photo_uploads
-		WHERE organization_id = ? AND created_at > ?`, id, orgID, time.Now().Add(-photoUploadTTL)).Row().Scan(&pRecipe, &pHome); err != nil {
+		WHERE organization_id = ? AND created_at > ? AND (done_at IS NULL OR created_at > ?)`,
+		id, orgID, now.Add(-photoUploadTTL), now.Add(-photoPutTTL)).Row().Scan(&pRecipe, &pHome); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
 		return
 	}
@@ -247,7 +250,7 @@ func (h *AdminHandler) ConfirmPhoto(c *gin.Context) {
 	}
 	orgID := h.orgID(c)
 	var up models.RecipePhotoUpload
-	if err := h.db.Where("id = ? AND organization_id = ? AND recipe_id = ? AND created_at > ?", in.UploadID, orgID, id,
+	if err := h.db.Where("id = ? AND organization_id = ? AND recipe_id = ? AND created_at > ? AND done_at IS NULL", in.UploadID, orgID, id,
 		time.Now().Add(-photoUploadTTL)).First(&up).Error; err != nil {
 		uploadMissing(c, http.StatusNotFound)
 		return
@@ -291,7 +294,7 @@ func (h *AdminHandler) ConfirmPhoto(c *gin.Context) {
 	}
 	if bad || thumbBad {
 		dropCopies()
-		h.db.Where("id = ?", up.ID).Delete(&models.RecipePhotoUpload{})
+		h.db.Model(&models.RecipePhotoUpload{}).Where("id = ? AND done_at IS NULL", up.ID).Update("done_at", time.Now())
 		h.deleteObjects(up.Key, up.ThumbKey)
 		tooBig(c)
 		return
@@ -300,7 +303,7 @@ func (h *AdminHandler) ConfirmPhoto(c *gin.Context) {
 	photo := models.RecipePhoto{OrganizationID: orgID, RecipeID: id, Key: fullKey, ThumbKey: thumbKey,
 		Width: w, Height: ht, Bytes: full.Size, CreatedByID: up.CreatedByID}
 	err = recipephoto.Add(h.db, &photo, func(tx *gorm.DB) error {
-		res := tx.Where("id = ?", up.ID).Delete(&models.RecipePhotoUpload{})
+		res := tx.Model(&models.RecipePhotoUpload{}).Where("id = ? AND done_at IS NULL", up.ID).Update("done_at", time.Now())
 		if res.Error != nil {
 			return res.Error
 		}

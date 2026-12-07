@@ -130,4 +130,10 @@ func TestFromEnvOnlyProdOrLocal(t *testing.T) {
 			t.Errorf("%+v: команде бакет нужен всегда", c)
 		}
 	}
+	// PHOTO-30: выключатель.
+	set("https://t3.storageapi.dev", "production", "")
+	t.Setenv("PHOTOS_OFF", "1")
+	if FromEnv() != nil {
+		t.Error("PHOTOS_OFF=1 — фото должны быть выключены")
+	}
 }

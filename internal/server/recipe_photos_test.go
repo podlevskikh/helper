@@ -129,8 +129,8 @@ func TestRecipePhotosFlow(t *testing.T) {
 	if f.Has(up.Key) || f.Has(up.ThumbKey) {
 		t.Error("файлы загрузки остались")
 	}
-	if n := e.db.Model(&models.RecipePhotoUpload{}).Where("id = ?", id).Find(&[]models.RecipePhotoUpload{}).RowsAffected; n != 0 {
-		t.Error("строка загрузки осталась")
+	if n := e.db.Model(&models.RecipePhotoUpload{}).Where("id = ? AND done_at IS NOT NULL", id).Find(&[]models.RecipePhotoUpload{}).RowsAffected; n != 1 {
+		t.Error("строка загрузки без отметки «завершена» (PHOTO-27)")
 	}
 	e.expect("повторное подтверждение", confirm(e, h, rid, id, "camera"), 404)
 	e.expect("второе фото", addPhoto(e, f, o, rid, "library"), 201)
@@ -739,18 +739,108 @@ func TestRecipePhotoDimensionsFromFile(t *testing.T) {
 	}
 }
 
-// PHOTO-26: уборка не удаляет «ничьи» файлы, если их больше 50 и больше 10% бакета: так бывает, только когда у сервера
-// не та база (копия прода, локальный сервер с ключами настоящего бакета).
+// PHOTO-26, PHOTO-28: уборка удаляет «ничьи» файлы, сколько бы их ни набросали (накрутить их — не повод её выключать),
+// но не трогает бакет, если база — чужая: старые фото базы в бакете не нашлись.
 func TestRecipePhotoSweepSafetyCap(t *testing.T) {
 	e, f := newPhotoEnv(t)
 	o := e.owner("photocap")
 	rid := photoRecipe(e, o.Org, "Каша")
 	old := time.Now().Add(-48 * time.Hour)
-	for i := 0; i < 60; i++ {
-		f.PutAt(fmt.Sprintf("org/%d/recipes/%d/foreign%d.jpg", o.Org+1000, rid, i), 1, "image/jpeg", old)
+	own := models.RecipePhoto{OrganizationID: o.Org, RecipeID: rid, Key: fmt.Sprintf("org/%d/recipes/%d/own.jpg", o.Org, rid),
+		ThumbKey: fmt.Sprintf("org/%d/recipes/%d/own_thumb.jpg", o.Org, rid), CreatedAt: old}
+	e.db.Create(&own)
+	t.Cleanup(func() { e.db.Delete(&own) }) // база общая для пакета: старое фото сбило бы уборку в других тестах
+	f.PutAt(own.Key, 1, "image/jpeg", old)
+	f.PutAt(own.ThumbKey, 1, "image/jpeg", old)
+	for i := 0; i < 300; i++ {
+		f.PutAt(fmt.Sprintf("org/%d/recipes/%d/junk%d.jpg", o.Org, rid, i), 1, "image/jpeg", old)
 	}
 	r := handlers.RunPhotoSweep(e.db, f, time.Now())
-	if r.Objects != 0 || len(f.Keys()) != 60 {
-		t.Fatalf("уборка удалила чужие файлы: %+v, осталось %d", r, len(f.Keys()))
+	if r.Objects != 300 || !f.Has(own.Key) || !f.Has(own.ThumbKey) || len(f.Keys()) != 2 {
+		t.Fatalf("накрученные файлы: %+v, осталось %d", r, len(f.Keys()))
+	}
+
+	// Чужая база: фото базы в бакете нет — бакет не трогаем.
+	f2 := photostore.NewFake()
+	for i := 0; i < 300; i++ {
+		f2.PutAt(fmt.Sprintf("org/%d/recipes/%d/prod%d.jpg", o.Org, rid, i), 1, "image/jpeg", old)
+	}
+	r = handlers.RunPhotoSweep(e.db, f2, time.Now())
+	if r.Objects != 0 || len(f2.Keys()) != 300 {
+		t.Fatalf("чужой бакет: %+v, осталось %d", r, len(f2.Keys()))
+	}
+}
+
+// PHOTO-27: строка загрузки живёт до часовой уборки и после подтверждения или отказа: то, что положат по ещё живой
+// ссылке на запись, уборка удалит; повторно подтвердить нельзя; в счёт «начатых» идёт, пока ссылка действует.
+func TestRecipePhotoUploadRowOutlivesConfirm(t *testing.T) {
+	e, f := newPhotoEnv(t)
+	o := e.owner("photodone")
+	rid := photoRecipe(e, o.Org, "Суп")
+	w, up := startUpload(e, o, rid, okPhoto, okThumb)
+	e.expect("загрузка", w, 200)
+	f.Put(up.Key, okPhoto, "image/jpeg")
+	f.Put(up.ThumbKey, okThumb, "image/jpeg")
+	e.expect("подтверждение", confirm(e, o, rid, up.ID, "camera"), 201)
+	e.expect("повторно", confirm(e, o, rid, up.ID, "camera"), 404)
+	var row models.RecipePhotoUpload
+	if err := e.db.Where("id = ?", up.ID).First(&row).Error; err != nil || row.DoneAt == nil {
+		t.Fatalf("строка загрузки: %v %+v", err, row)
+	}
+	// Отказ (не JPEG) — тоже остаётся, с отметкой.
+	w, bad := startUpload(e, o, rid, okPhoto, okThumb)
+	e.expect("загрузка 2", w, 200)
+	f.Put(bad.Key, okPhoto, "image/jpeg")
+	f.Put(bad.ThumbKey, okThumb, "image/jpeg")
+	f.SetHead(bad.Key, []byte("<html>"))
+	e.expect("отказ", confirm(e, o, rid, bad.ID, "camera"), 413)
+	// По живым ссылкам положили ещё (после подтверждения и после отказа).
+	f.Put(up.Key, okPhoto, "image/jpeg")
+	f.Put(bad.ThumbKey, okThumb, "image/jpeg")
+	// Обе завершённые загрузки моложе 5 минут — в счёте начатых: 6 на рецепт → ещё 4.
+	for i := 0; i < 4; i++ {
+		w, _ := startUpload(e, o, rid, okPhoto, okThumb)
+		e.expect("загрузка в пределах", w, 200)
+	}
+	w, _ = startUpload(e, o, rid, okPhoto, okThumb)
+	if w.Code != 409 {
+		t.Fatalf("седьмая загрузка за 5 минут: %d", w.Code)
+	}
+	// Через два часа уборка удаляет строки и всё по их ключам.
+	handlers.RunPhotoUploadSweep(e.db, f, time.Now().Add(2*time.Hour))
+	if f.Has(up.Key) || f.Has(bad.ThumbKey) {
+		t.Error("файлы, положенные по старым ссылкам, остались")
+	}
+	var n int64
+	e.db.Model(&models.RecipePhotoUpload{}).Where("organization_id = ?", o.Org).Count(&n)
+	if n != 0 {
+		t.Errorf("строк загрузок осталось %d", n)
+	}
+}
+
+// PHOTO-29: база не раздувается одним запросом — тело /admin/api не больше 512 КБ, текст рецепта и комментария ограничен.
+func TestRecipeTextLimits(t *testing.T) {
+	e, _ := newPhotoEnv(t)
+	o := e.owner("textcap")
+	post := func(path string, body map[string]any) int {
+		return e.do(req{method: "POST", path: path, token: o.Token, org: o.Org, body: body}).Code
+	}
+	if c := post("/admin/api/recipes", map[string]any{"name": "Норм", "instructions": strings.Repeat("я", 5000)}); c != 201 {
+		t.Fatalf("обычный рецепт: %d", c)
+	}
+	if c := post("/admin/api/recipes", map[string]any{"name": "Длинный", "instructions": strings.Repeat("я", 20001)}); c != 400 {
+		t.Errorf("приготовление 20001 знак: %d", c)
+	}
+	if c := post("/admin/api/recipes", map[string]any{"name": "Огромный", "ingredients": strings.Repeat("a", 600*1024)}); c != 400 {
+		t.Errorf("тело 600 КБ: %d", c)
+	}
+	rid := photoRecipe(e, o.Org, "С комментарием")
+	if c := post(fmt.Sprintf("/admin/api/recipes/%d/comments", rid), map[string]any{"comment": strings.Repeat("к", 4001)}); c != 400 {
+		t.Errorf("комментарий 4001 знак: %d", c)
+	}
+	var n int64
+	e.db.Model(&models.Recipe{}).Where("organization_id = ? AND name IN ?", o.Org, []string{"Длинный", "Огромный"}).Count(&n)
+	if n != 0 {
+		t.Errorf("длинные рецепты записались: %d", n)
 	}
 }
