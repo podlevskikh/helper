@@ -105,6 +105,8 @@ func Initialize(databaseURL string) error {
 		&models.StaffFormer{},
 		&models.StaffFormerDay{},
 		&models.RecipeComment{},
+		&models.RecipePhoto{},       // фото готового блюда (файлы — в бакете, internal/photostore)
+		&models.RecipePhotoUpload{}, // начатые загрузки фото
 		// «Ритм дома»: регулярные задачи
 		&models.DishType{},
 		&models.Routine{},

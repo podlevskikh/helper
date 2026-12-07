@@ -93,6 +93,8 @@ var routePolicy = map[string]policy{
 	"POST /admin/api/recipes": org(recipes), "PUT /admin/api/recipes/:id": org(all), "DELETE /admin/api/recipes/:id": org(recipes), "PUT /admin/api/recipes/:id/rating": org(recipes), // оценка — одна, у того, кто ведёт дом
 	"GET /admin/api/recipe-imports": org(recipes), "POST /admin/api/recipe-imports": org(recipes), "POST /admin/api/recipe-imports/csv": org(recipes), "DELETE /admin/api/recipe-imports/:id": org(recipes),
 	"GET /admin/api/recipes/:id/comments": org(all), "POST /admin/api/recipes/:id/comments": org(all),
+	// фото готового блюда — любой участник, как правка рецепта
+	"POST /admin/api/recipes/:id/photos/uploads": org(all), "POST /admin/api/recipes/:id/photos": org(all), "DELETE /admin/api/recipes/:id/photos/:photo_id": org(all),
 	"DELETE /admin/api/comments/:id": org(recipes),
 	"GET /admin/api/recipe-changes":  org(team), // журнал рецептов (RT-69): manage_routines
 	"GET /admin/api/mealtimes":       org(all), "GET /admin/api/mealtimes/:id": org(all),
@@ -148,7 +150,7 @@ var destructiveTeamRoutes = map[string]bool{
 func concrete(path string, orgID uint, userID uint) string {
 	r := strings.NewReplacer(
 		":orgId", fmt.Sprint(orgID), ":userId", fmt.Sprint(userID), ":date", "2026-11-20",
-		":token", "x", ":recipe_id", "999999999", ":zone_id", "999999999", ":itemId", "999999999", ":id", "999999999",
+		":token", "x", ":recipe_id", "999999999", ":zone_id", "999999999", ":itemId", "999999999", ":photo_id", "999999999", ":id", "999999999",
 		"*path", "login", "*filepath", "x.css")
 	return r.Replace(path)
 }

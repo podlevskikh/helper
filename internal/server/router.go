@@ -13,6 +13,7 @@ import (
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/oauth"
+	"podlevskikh/awesomeProject/internal/photostore"
 	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/scheduler"
 	"podlevskikh/awesomeProject/internal/social"
@@ -30,6 +31,8 @@ type Deps struct {
 	Social *social.Service
 	// WebPush — уведомления в браузере; nil — выключены (нет ключа VAPID).
 	WebPush *notify.WebPush
+	// Photos — бакет фото рецептов; nil — из окружения (PHOTOS_*), а нет и там — фото выключены.
+	Photos photostore.Store
 }
 
 // NewRouter собирает все маршруты приложения.
@@ -49,7 +52,12 @@ func NewRouter(d Deps) *gin.Engine {
 	router.Use(middleware.AppVersion())
 	registerHealth(router, db)
 	// До CORS: Apple возвращает форму с чужого адреса (Origin: https://appleid.apple.com), и CORS ответил бы 403.
+	photos := d.Photos
+	if photos == nil {
+		photos = photostore.FromEnv()
+	}
 	authHandler := handlers.NewAuthHandler(db)
+	authHandler.Photos = photos
 	if authHandler.Social = d.Social; authHandler.Social == nil {
 		authHandler.Social = social.FromEnv()
 	}
@@ -115,6 +123,7 @@ func NewRouter(d Deps) *gin.Engine {
 		}
 	}
 	helperHandler := handlers.NewHelperHandler(db)
+	adminHandler.Photos, helperHandler.Photos = photos, photos
 	inviteHandler := handlers.NewInviteHandler(db)
 	teamHandler := handlers.NewTeamHandler(db)
 	orgHandler := handlers.NewOrgHandler(db)
@@ -343,7 +352,13 @@ func NewRouter(d Deps) *gin.Engine {
 			api.POST("/recipe-imports", middleware.Require(middleware.CapManageRecipes), adminHandler.ImportRecipes)
 			api.POST("/recipe-imports/csv", middleware.Require(middleware.CapManageRecipes), adminHandler.ImportRecipesCSV)
 			api.DELETE("/recipe-imports/:id", middleware.Require(middleware.CapManageRecipes), adminHandler.UndoRecipeImport)
-			// Загрузка фото рецептов убрана: рецепты без фото (решение владелицы), а старый обработчик не проверял размер и содержимое.
+			// Фото готового блюда (docs/work/recipe-photos/PRD.md во фронте): ссылки на запись в бакет, подтверждение, удаление.
+			// Любой участник — как правка рецепта. Старая загрузка через сервер (без проверки размера и содержимого) убрана.
+			api.POST("/recipes/:id/photos/uploads", middleware.Require(middleware.CapEditRecipes),
+				middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: time.Hour, ByUser: true, RefundUnavailable: true}),
+				adminHandler.CreatePhotoUpload)
+			api.POST("/recipes/:id/photos", middleware.Require(middleware.CapEditRecipes), adminHandler.ConfirmPhoto)
+			api.DELETE("/recipes/:id/photos/:photo_id", middleware.Require(middleware.CapEditRecipes), adminHandler.DeletePhoto)
 
 			// Recipe Comments
 			api.GET("/recipes/:id/comments", adminHandler.GetRecipeComments)

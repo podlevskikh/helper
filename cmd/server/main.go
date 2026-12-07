@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"podlevskikh/awesomeProject/internal/mail"
 	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/observability"
+	"podlevskikh/awesomeProject/internal/photostore"
 	"podlevskikh/awesomeProject/internal/scheduler"
 	"podlevskikh/awesomeProject/internal/server"
 	"podlevskikh/awesomeProject/internal/social"
@@ -79,7 +81,14 @@ func main() {
 
 	socialLogin := social.FromEnv() // вход через Apple и Google — если заданы переменные
 	analytics.Init()                // PostHog — только с POSTHOG_API_KEY (по умолчанию выключен)
-	router := server.NewRouter(server.Deps{DB: db, Sched: sched, Social: socialLogin, WebPush: webPush})
+	// Фото рецептов: закрытый бакет (docs/ops/photos.md). Нет переменных PHOTOS_* — фото выключены, остальное работает.
+	photos := photostore.FromEnv()
+	if photos == nil {
+		log.Println("photos: бакет не настроен (PHOTOS_*) — фото рецептов выключены")
+	} else {
+		log.Println("photos: бакет подключён")
+	}
+	router := server.NewRouter(server.Deps{DB: db, Sched: sched, Social: socialLogin, WebPush: webPush, Photos: photos})
 
 	// Get port from environment or use default
 	port := os.Getenv("PORT")
@@ -105,6 +114,22 @@ func main() {
 		log.Fatalf("database: %v", err)
 	}
 	jobsDone := make(chan struct{})
+	// Уборка фото: полная (фото удалённых рецептов, лишние файлы) — раз в сутки, после выкатки — сразу;
+	// начатые и не подтверждённые за час загрузки — каждый час.
+	var lastPhotoSweep time.Time
+	photoSweep := func() {
+		if photos == nil {
+			return
+		}
+		if time.Since(lastPhotoSweep) >= 24*time.Hour {
+			lastPhotoSweep = time.Now()
+			handlers.RunPhotoSweep(db, photos, time.Now())
+			return
+		}
+		if n, failed := handlers.RunPhotoUploadSweep(db, photos, time.Now()); n > 0 || failed > 0 {
+			log.Printf("photo sweep: загрузки %d, не удалось удалить файлов %d", n, failed)
+		}
+	}
 	go func() {
 		defer close(jobsDone)
 		leader.Run(ctx, sqlDB, leader.Name, func(jobCtx context.Context) {
@@ -118,6 +143,10 @@ func main() {
 			handlers.RunAuthJobs(db, socialLogin)
 			handlers.RunRetention(db)
 			handlers.RunShopping(db)
+			if s3, ok := photos.(*photostore.S3); ok {
+				ensurePhotosCORS(jobCtx, s3)
+			}
+			photoSweep()
 			// Забытые походы в магазин заканчиваются сами — проверяем чаще, чем раз в час.
 			trips := time.NewTicker(10 * time.Minute)
 			defer trips.Stop()
@@ -136,6 +165,7 @@ func main() {
 					handlers.RunRetention(db)
 					handlers.RunHomeDaySummaries(db) // ночная сводка дома (метрики, план аналитики §2)
 					handlers.RunToolMail(db)
+					photoSweep()
 					calendar.CloseAll(db)
 					// Копии задач, которые могла поставить версия без блокировки дня (во время выкатки).
 					if _, err := database.DedupeRoutineTasks(db, time.Now().AddDate(0, 0, -2)); err != nil {
@@ -176,4 +206,25 @@ func main() {
 		log.Println("shutdown: не все письма успели уйти")
 	}
 	log.Println("Сервер остановлен")
+}
+
+// ensurePhotosCORS — веб-версия (helperday.app/app) кладёт фото прямо в бакет: бакету нужен CORS на эти адреса.
+// PHOTOS_CORS_ORIGINS — через запятую; по умолчанию https://helperday.app и https://www.helperday.app. Ошибка — только в журнал.
+func ensurePhotosCORS(ctx context.Context, s3 *photostore.S3) {
+	var origins []string
+	for _, o := range strings.Split(os.Getenv("PHOTOS_CORS_ORIGINS"), ",") {
+		if o = strings.TrimSpace(o); o != "" {
+			origins = append(origins, o)
+		}
+	}
+	if len(origins) == 0 {
+		origins = []string{"https://helperday.app", "https://www.helperday.app"}
+	}
+	c, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	if err := s3.EnsureCORS(c, origins); err != nil {
+		log.Printf("photos: CORS бакета не настроен: %v", err)
+		return
+	}
+	log.Printf("photos: CORS бакета: %s", strings.Join(origins, ", "))
 }

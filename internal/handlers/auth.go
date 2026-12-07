@@ -11,6 +11,7 @@ import (
 	"podlevskikh/awesomeProject/internal/mail"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/photostore"
 	"podlevskikh/awesomeProject/internal/social"
 
 	"github.com/gin-gonic/gin"
@@ -22,6 +23,8 @@ type AuthHandler struct {
 	db *gorm.DB
 	// Social — вход через Apple и Google (nil — выключен).
 	Social *social.Service
+	// Photos — бакет фото рецептов: файлы удалённых домов (nil — фото выключены).
+	Photos photostore.Store
 }
 
 func NewAuthHandler(db *gorm.DB) *AuthHandler {

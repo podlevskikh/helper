@@ -50,7 +50,9 @@ var eventFields = map[string]map[string]string{
 		// Нажали бледный кружок задачи будущего дня — пробуют отметить заранее (05.12.2026, ANL-19).
 		"early_check_tapped": "n",
 		// Дописали продукты в покупки из карточки рецепта (07.12.2026, SHOP-49, ANL-20); они же в items_added.
-		"items_from_recipe": "n"},
+		"items_from_recipe": "n",
+		// Открыли фото рецепта на весь экран (07.12.2026, recipe-photos).
+		"recipe_photo_viewed": "n"},
 }
 
 // serverEvents — события, которые пишет только сервер: клиент их прислать не может (в eventFields их нет).
@@ -68,6 +70,7 @@ var serverEvents = map[string]bool{
 	"mcp_connected":      true, // подключили ИИ-приложение: app claude | chatgpt | … | other
 	"language_changed":   true, // сменили язык интерфейса: from, to
 	"time_off_set":       true, // выходной, отпуск или рабочий день в команде: kind, days, self
+	"recipe_photo_added": true, // добавили фото готового блюда: source camera | library | file (роль — в столбце role)
 }
 
 func set(v ...string) map[string]bool {

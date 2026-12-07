@@ -11,6 +11,7 @@ import (
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/notify"
+	"podlevskikh/awesomeProject/internal/photostore"
 	"podlevskikh/awesomeProject/internal/routines"
 
 	"github.com/gin-gonic/gin"
@@ -19,6 +20,8 @@ import (
 
 type HelperHandler struct {
 	db *gorm.DB
+	// Photos — бакет фото рецептов (см. AdminHandler.Photos).
+	Photos photostore.Store
 }
 
 func NewHelperHandler(db *gorm.DB) *HelperHandler {
@@ -421,7 +424,7 @@ func (h *HelperHandler) GetRecipeDetails(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, recipe)
+	c.JSON(http.StatusOK, oneRecipeWithPhotos(c, h.db, h.Photos, recipe))
 }
 
 // Childcare handlers
