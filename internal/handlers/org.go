@@ -57,7 +57,7 @@ func (h *OrgHandler) GetMembers(c *gin.Context) {
 		Where("organization_id = ? AND status != ?", orgID, models.MembershipDisabled).
 		Order("created_at ASC").
 		Find(&memberships).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 
@@ -70,7 +70,7 @@ func (h *OrgHandler) GetMembers(c *gin.Context) {
 	var users []models.User
 	if len(userIDs) > 0 {
 		if err := h.db.Where("id IN ?", userIDs).Find(&users).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			serverError(c, err)
 			return
 		}
 	}
@@ -88,7 +88,7 @@ func (h *OrgHandler) GetMembers(c *gin.Context) {
 	if full {
 		var err error
 		if routinesBy, err = memberRoutines(h.db, orgID); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			serverError(c, err)
 			return
 		}
 	}
@@ -155,7 +155,7 @@ func (h *OrgHandler) GetTaskCategories(c *gin.Context) {
 		Where("organization_id = ?", m.OrganizationID).
 		Order("sort_order ASC, id ASC").
 		Find(&cats).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, cats)
@@ -187,7 +187,7 @@ func (h *OrgHandler) CreateTaskCategory(c *gin.Context) {
 		Priority:       normalizePriority(input.Priority),
 	}
 	if err := h.db.Create(&cat).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, cat)
@@ -229,7 +229,7 @@ func (h *OrgHandler) UpdateTaskCategory(c *gin.Context) {
 	}
 
 	if err := h.db.Save(&cat).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, cat)
@@ -246,7 +246,7 @@ func (h *OrgHandler) DeleteTaskCategory(c *gin.Context) {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "category not found"})
 		} else {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			serverError(c, err)
 		}
 		return
 	}
@@ -267,7 +267,7 @@ func (h *OrgHandler) DeleteTaskCategory(c *gin.Context) {
 		return tx.Delete(&cat).Error
 	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	c.JSON(http.StatusNoContent, nil)

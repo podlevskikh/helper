@@ -49,7 +49,7 @@ func (h *HelperHandler) shopOK(c *gin.Context, err error) bool {
 	case errors.Is(err, shopping.ErrEmpty):
 		c.JSON(http.StatusBadRequest, gin.H{"error": "item is required"})
 	default:
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 	}
 	return false
 }

@@ -31,7 +31,7 @@ func batchError(c *gin.Context, err error) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 		return
 	}
-	c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	serverError(c, err)
 }
 
 // batchTx — правка партий одной транзакцией: партии приводятся к задачам, покупки — к меню.

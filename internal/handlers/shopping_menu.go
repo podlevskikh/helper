@@ -46,7 +46,7 @@ func (h *HelperHandler) GetShoppingMenu(c *gin.Context) {
 	from, to, now := h.menuRange(c, n)
 	days, err := menu.Menu(h.db, h.orgID(c), from, to, now)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{

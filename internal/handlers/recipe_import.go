@@ -91,7 +91,7 @@ func (h *AdminHandler) ImportRecipesCSV(c *gin.Context) {
 func (h *AdminHandler) RecentRecipeImports(c *gin.Context) {
 	list, err := recipestore.RecentImports(h.db, h.orgID(c))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	out := make([]gin.H, 0, len(list))

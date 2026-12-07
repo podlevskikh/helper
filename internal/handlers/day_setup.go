@@ -107,7 +107,7 @@ func (h *StaffCalendarHandler) HideDaySetup(c *gin.Context) {
 	}
 	if err := h.db.Model(&models.Membership{}).Where("id = ? AND day_setup_hidden_at IS NULL", m.ID).
 		UpdateColumn("day_setup_hidden_at", time.Now()).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)

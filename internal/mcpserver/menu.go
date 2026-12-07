@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"errors"
 	"fmt"
+	"log"
 	"sort"
 	"time"
 
@@ -293,9 +294,12 @@ func (s *srv) addMenuTools(reg *registry) {
 				return ref(e)
 			}
 			if in.Servings > 0 {
-				s.pin(w, t.ID, false) // порции на день держатся и после правки «Распорядка»
-			} else { // «как обычно» — держать больше нечего
-				s.db.Where("task_id = ? AND dishes = ?", t.ID, false).Delete(&models.MealPin{})
+				e = s.pin(w, t.ID, false) // порции на день держатся и после правки «Распорядка»
+			} else if err := s.db.Where("task_id = ? AND dishes = ?", t.ID, false).Delete(&models.MealPin{}).Error; err != nil {
+				e = writeFailed("set_servings: unpin", err) // «как обычно» — держать больше нечего
+			}
+			if e != nil {
+				return ref(e)
 			}
 			return s.mealNow(w, t.ID, d.Format(dateFmt))
 		})
@@ -349,13 +353,26 @@ func (s *srv) swap(w *who, taskID, from, to uint) *toolError {
 		return e
 	}
 	// Вернули исходное блюдо обычной заменой — возвращать больше нечего (иначе «Вернуть» убрало бы его).
-	s.db.Where("organization_id = ? AND task_id = ? AND original_recipe_id = current_recipe_id", w.orgID, taskID).Delete(&models.MealSwap{})
+	if err := s.db.Where("organization_id = ? AND task_id = ? AND original_recipe_id = current_recipe_id", w.orgID, taskID).
+		Delete(&models.MealSwap{}).Error; err != nil {
+		return writeFailed("swap: drop undo", err)
+	}
 	return nil
 }
 
 // pin — день приёма пищи составлен руками: пересборка дней его не трогает.
-func (s *srv) pin(w *who, taskID uint, dishes bool) {
-	_ = pinTx(s.db, w.orgID, taskID, dishes)
+func (s *srv) pin(w *who, taskID uint, dishes bool) *toolError {
+	if err := pinTx(s.db, w.orgID, taskID, dishes); err != nil {
+		return writeFailed("pin", err)
+	}
+	return nil
+}
+
+// writeFailed — своя запись после вызова приложения не прошла: в журнал, а наружу — тот же server_error, что у call
+// (текст базы ИИ-приложению не отдаём).
+func writeFailed(step string, err error) *toolError {
+	log.Printf("mcp: %s: %v", step, err)
+	return &toolError{Code: "server_error", Message: "Something went wrong, try later.", Retry: true}
 }
 
 func pinTx(tx *gorm.DB, orgID, taskID uint, dishes bool) error {
@@ -607,7 +624,9 @@ func (s *srv) applyMeal(w *who, c mealChange) *toolError {
 			return e
 		}
 	}
-	s.pin(w, c.task.ID, true) // и когда выбрали то, что уже стояло: теперь это выбор человека
+	if e := s.pin(w, c.task.ID, true); e != nil { // и когда выбрали то, что уже стояло: теперь это выбор человека
+		return e
+	}
 	if len(c.add) == 0 && len(c.remove) == 0 {
 		return nil
 	}

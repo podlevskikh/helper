@@ -5,6 +5,7 @@ import (
 	"podlevskikh/awesomeProject/internal/clock"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -228,4 +229,53 @@ func TestDayOffPeople(t *testing.T) {
 	}
 	e.decide(hm.o, id, date, "me", 0, 200)
 	on("вернули убранную", hm.o.UserID)
+}
+
+// RT-73: решение на день — одна транзакция. Упал последний шаг (кому задача) — не сохранилось ничего:
+// прежнее «не делаем» на месте, задачи в дне нет; ответ 500 без текста ошибки базы.
+func TestDayOffDecisionAtomic(t *testing.T) {
+	const date = "2026-11-29" // воскресенье, выходной
+	e := newEnv(t, 1000)
+	hm := rtSetup(e, "atomic")
+	withNow(t, "2026-11-29T06:00:00Z")
+	e.expect("вторая работает", e.do(req{method: "PATCH", path: fmt.Sprintf("/orgs/%d/members/%d/schedule-settings", hm.o.Org, hm.h2.UserID),
+		token: hm.o.Token, org: hm.o.Org, body: map[string]any{"days_off": []int{}}}), 200)
+	walk := e.routine(hm.o, map[string]any{"kind": "kid", "title": "Прогулка", "repeat_kind": "weekdays", "weekdays": []int{7},
+		"time_mode": "any", "assigned_to_user_id": hm.h.UserID})
+	e.decide(hm.o, walk, date, "skip", 0, 200)
+
+	// Сбой в AssignDay: смена исполнителя задач этого дома падает.
+	fn := "fail_assign_" + uniq()
+	if err := e.db.Exec(fmt.Sprintf(`CREATE FUNCTION %s() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN RAISE EXCEPTION 'injected failure in %s'; END $$`, fn, fn)).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := e.db.Exec(fmt.Sprintf(`CREATE TRIGGER %s BEFORE UPDATE OF assigned_to_user_id ON schedule_tasks
+		FOR EACH ROW WHEN (NEW.organization_id = %d) EXECUTE FUNCTION %s()`, fn, hm.o.Org, fn)).Error; err != nil {
+		t.Fatal(err)
+	}
+	drop := func() {
+		e.db.Exec(fmt.Sprintf("DROP TRIGGER IF EXISTS %s ON schedule_tasks", fn))
+		e.db.Exec(fmt.Sprintf("DROP FUNCTION IF EXISTS %s()", fn))
+	}
+	t.Cleanup(drop)
+
+	w := e.do(req{method: "PUT", path: fmt.Sprintf("/admin/api/routines/%.0f/day-decision", walk), token: hm.o.Token, org: hm.o.Org,
+		body: map[string]any{"date": date, "action": "user", "user_id": hm.h2.UserID}})
+	e.expect("сбой", w, 500)
+	if strings.Contains(w.Body.String(), "injected") {
+		t.Errorf("в ответе текст ошибки базы: %s", w.Body.String())
+	}
+	if it := planItem(e.dayPlan(hm.o, date), "Прогулка"); it == nil || it["action"] != "skip" {
+		t.Errorf("после сбоя решение не прежнее: %v", it)
+	}
+	if findTask(e.dayTasks(hm.o, date), "Прогулка") != nil {
+		t.Errorf("после сбоя задача вернулась в день")
+	}
+
+	drop()
+	e.decide(hm.o, walk, date, "user", hm.h2.UserID, 200)
+	if x := findTask(e.dayTasks(hm.o, date), "Прогулка"); x == nil || x["assigned_to_user_id"] != float64(hm.h2.UserID) {
+		t.Errorf("после сбоя решение не прошло: %v", x)
+	}
 }

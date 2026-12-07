@@ -135,7 +135,7 @@ func (h *AdminHandler) GetRecurringTasks(c *gin.Context) {
 	var list []models.RecurringTask
 	if err := h.orgDB(c).Preload("TaskCategory").Where("active = ? AND migrated_routine_id IS NULL", true).
 		Order("created_at").Find(&list).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, list)
@@ -214,7 +214,7 @@ func (h *AdminHandler) CreateRecurringTask(c *gin.Context) {
 		Active:           true,
 	}
 	if err := h.db.Create(&r).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 
@@ -238,7 +238,7 @@ func (h *AdminHandler) DeleteRecurringTask(c *gin.Context) {
 	}
 	r.Active = false
 	if err := h.db.Save(&r).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	today := clock.OrgToday(h.db, r.OrganizationID)

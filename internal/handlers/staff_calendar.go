@@ -179,7 +179,7 @@ func (h *StaffCalendarHandler) UpdateSettings(c *gin.Context) {
 	daysOff, country := m.DaysOff, m.HolidayCountry
 	if len(upd) > 0 {
 		if err := h.saveSettings(m, upd, middleware.MustMembership(c).UserID); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			serverError(c, err)
 			return
 		}
 	}
@@ -270,7 +270,7 @@ func (h *StaffCalendarHandler) ListOverrides(c *gin.Context) {
 	var list []models.StaffDayOverride
 	if err := h.db.Where("organization_id = ? AND user_id = ? AND end_date >= ?", m.OrganizationID, m.UserID, from).
 		Order("start_date, id").Find(&list).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	p := calendar.PersonFrom(*m)
@@ -383,7 +383,7 @@ func (h *StaffCalendarHandler) CreateOverride(c *gin.Context) {
 		return logOverride(tx, models.DayEventAdded, o, actor)
 	})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	// Сразу после записи: иначе переход «съел» бы тот, кто в эту секунду открыл день.
@@ -475,7 +475,7 @@ func (h *StaffCalendarHandler) GetCalendar(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "member not found"})
 		return
 	} else if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	// Ушедших и отметку об оплате видят только админы (как в истории дней); свои дни человек видит целиком.
@@ -491,7 +491,7 @@ func (h *StaffCalendarHandler) GetCalendar(c *gin.Context) {
 	calendar.EnsureFresh(h.db, p.Country)
 	days, err := calendar.Range(h.db, p, from, to)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	if uid != me.UserID && !team {
