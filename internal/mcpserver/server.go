@@ -182,7 +182,7 @@ func (s *srv) serverFor(rights []string) *mcp.Server {
 
 const instructionsRecipes = `Helper's Day keeps the home's recipes: one serving each, one dish type per recipe, ingredients one per line ("Product — 170 g").
 To add recipes: call list_dish_types and find_recipes first, format recipes with get_recipe_template, check them with preview_recipe_import, show the user a short summary (new, duplicates, errors) and call import_recipes only after the user agrees. Duplicates (same name) are skipped unless the user asks to replace them.
-Keep the recipe language as the user writes it. Recalculate quantities for 1 serving.
+Keep the recipe language as the user writes it. Recalculate quantities for 1 serving. A description holds only what helps to cook or shop (side dish, batch size, storage, salt, substitutions), never praise or a story about the dish; leave it empty otherwise.
 To add a large base: up to 50 recipes per import; recipes the home doesn't cook now (e.g. desserts, fatty dishes) get the line "Cooking now: no". To change many recipes (turn off a dish type, set calories), find them with find_recipes filters and change them with update_recipes, up to 100 per call.
 Calories: "kcal" is the energy of ONE serving (0 — unknown). When you add or edit a recipe, estimate it from the ingredients for 1 serving and say it is an estimate; never put the whole dish's calories there.`
 
@@ -663,7 +663,7 @@ var template = fmt.Sprintf(`Recipe text format for preview_recipe_import / impor
 
 ## Chicken pilaf
 Type: Lunch
-Description: Fluffy, not greasy.
+Description: Side: cabbage and carrot salad. Keeps 3 days in the fridge.
 Prep: 15 min · Cooking: 45 min · Kcal: 520
 Cooking now: yes
 Tags: rice, chicken
@@ -682,6 +682,7 @@ Rules:
 - One ingredient per line: "Product — amount". Salt, pepper, water may go without an amount.
 - Name each product the way it is bought, because the shopping list is built from these names: no fat %% ("Sour cream", not "Sour cream 10%%"), raw instead of cooked ("Chicken breast fillet — 520 g (boil in advance)", not "Boiled chicken breast — 400 g"), the cut of meat in the name itself ("Beef brisket", not "Beef"), one product and no "or" per line, and the same name for the same product in every recipe (use the names find_recipes and get_recipe show). Notes go in brackets after the amount. Warnings fat_percent, cooked_product, meat_without_cut, alternatives and two_products list the lines to rewrite.
 - Type is one of the home's dish types (list_dish_types); an unknown type is offered as a new one.
+- Description (Описание) — only what helps to cook or to shop: side dish and sauce, how many servings to cook at once, how long it keeps, freezing, salt, substitutions, what to prepare in advance. No praise, story or summary of the dish, no "try adding…" ideas, no nutrients (kcal has its own line). Nothing like that — leave the line out.
 - Labels may be in English or Russian (Тип, Описание, Подготовка, Готовка, Ккал, Сейчас готовим, Теги, Ссылка, Ингредиенты, Как готовить). Write the recipe itself in the user's language.
 - Link to a video (YouTube etc.) is saved as the video, any other link — as the recipe's source.
 - Times in minutes ("1 h 30 min" works too).
