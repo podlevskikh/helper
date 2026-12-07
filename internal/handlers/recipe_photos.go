@@ -14,6 +14,7 @@ import (
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/photostore"
+	"podlevskikh/awesomeProject/internal/recipephoto"
 )
 
 // Фото готового блюда в рецепте (docs/work/recipe-photos/PRD.md во фронте). Файлы — в закрытом бакете: телефон кладёт
@@ -22,8 +23,8 @@ import (
 const (
 	MaxPhotoBytes      = 5 * 1024 * 1024 // файл фото
 	MaxThumbBytes      = 1 * 1024 * 1024 // миниатюра
-	MaxPhotosPerRecipe = 3
-	MaxPhotosPerHome   = 300
+	MaxPhotosPerRecipe = recipephoto.MaxPerRecipe
+	MaxPhotosPerHome   = recipephoto.MaxPerHome
 	// Начатые и не подтверждённые за час загрузки: не больше 6 на рецепт и 30 на дом (409 too_many_pending),
 	// чтобы ссылками на запись нельзя было набить бакет файлами, которые никто не подтвердит.
 	MaxPendingPerRecipe = 6
@@ -123,13 +124,6 @@ func (h *AdminHandler) recipeInHome(c *gin.Context, id uint) bool {
 	return true
 }
 
-// photoCounts — сколько фото у рецепта и во всём доме (подтверждённых).
-func photoCounts(db *gorm.DB, orgID, recipeID uint) (recipe, home int64, err error) {
-	err = db.Raw(`SELECT count(*) FILTER (WHERE recipe_id = ?), count(*) FROM recipe_photos WHERE organization_id = ?`,
-		recipeID, orgID).Row().Scan(&recipe, &home)
-	return
-}
-
 // limitsError — лимиты 3 на рецепт и 300 на дом: ответ 409 и true, если упёрлись.
 func limitsError(c *gin.Context, recipe, home int64) bool {
 	switch {
@@ -181,7 +175,7 @@ func (h *AdminHandler) CreatePhotoUpload(c *gin.Context) {
 		return
 	}
 	orgID := h.orgID(c)
-	nRecipe, nHome, err := photoCounts(h.db, orgID, id)
+	nRecipe, nHome, err := recipephoto.Counts(h.db, orgID, id)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "database error"})
 		return
@@ -226,8 +220,6 @@ func (h *AdminHandler) CreatePhotoUpload(c *gin.Context) {
 
 // photoSources — откуда фото (для метрики recipe_photo_added); другое значение в событие не пишем.
 var photoSources = set("camera", "library", "file")
-
-var errPhotoLimit = errors.New("photo limit")
 
 // ConfirmPhoto — POST /admin/api/recipes/:id/photos: файлы в бакете, проверяем их и записываем фото. Ответ 201 — фото.
 func (h *AdminHandler) ConfirmPhoto(c *gin.Context) {
@@ -294,13 +286,9 @@ func (h *AdminHandler) ConfirmPhoto(c *gin.Context) {
 		return
 	}
 
-	var photo models.RecipePhoto
-	var nRecipe, nHome int64
-	err = h.db.Transaction(func(tx *gorm.DB) error {
-		// Подтверждения одного дома — по очереди: два параллельных не обойдут лимиты 3 и 300.
-		if err := tx.Exec("SELECT pg_advisory_xact_lock(?::int, ?::int)", photoLockSpace, int32(orgID)).Error; err != nil {
-			return err
-		}
+	photo := models.RecipePhoto{OrganizationID: orgID, RecipeID: id, Key: up.Key, ThumbKey: up.ThumbKey,
+		Width: up.Width, Height: up.Height, Bytes: full.Size, CreatedByID: up.CreatedByID}
+	err = recipephoto.Add(h.db, &photo, func(tx *gorm.DB) error {
 		res := tx.Where("id = ?", up.ID).Delete(&models.RecipePhotoUpload{})
 		if res.Error != nil {
 			return res.Error
@@ -308,25 +296,15 @@ func (h *AdminHandler) ConfirmPhoto(c *gin.Context) {
 		if res.RowsAffected != 1 { // ту же загрузку уже подтвердили
 			return gorm.ErrRecordNotFound
 		}
-		var err error
-		if nRecipe, nHome, err = photoCounts(tx, orgID, id); err != nil {
-			return err
-		}
-		if nRecipe >= MaxPhotosPerRecipe || nHome >= MaxPhotosPerHome {
-			return errPhotoLimit // откат: загрузка остаётся, можно удалить старое фото и подтвердить снова
-		}
-		var next int
-		if err := tx.Raw("SELECT COALESCE(MAX(position), -1) + 1 FROM recipe_photos WHERE organization_id = ? AND recipe_id = ?",
-			orgID, id).Row().Scan(&next); err != nil {
-			return err
-		}
-		photo = models.RecipePhoto{OrganizationID: orgID, RecipeID: id, Key: up.Key, ThumbKey: up.ThumbKey,
-			Width: up.Width, Height: up.Height, Bytes: full.Size, Position: next, CreatedByID: up.CreatedByID}
-		return tx.Create(&photo).Error
+		return nil
 	})
+	// Отказ по лимиту — откат: загрузка остаётся, можно удалить старое фото и подтвердить снова.
 	switch {
-	case errors.Is(err, errPhotoLimit):
-		limitsError(c, nRecipe, nHome)
+	case errors.Is(err, recipephoto.ErrRecipeFull):
+		limitsError(c, MaxPhotosPerRecipe, 0)
+		return
+	case errors.Is(err, recipephoto.ErrHomeFull):
+		limitsError(c, 0, MaxPhotosPerHome)
 		return
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		uploadMissing(c, http.StatusNotFound)
@@ -343,9 +321,6 @@ func (h *AdminHandler) ConfirmPhoto(c *gin.Context) {
 	v, _ := photoView(c.Request.Context(), h.Photos, photo)
 	c.JSON(http.StatusCreated, v)
 }
-
-// photoLockSpace — первая половина ключа pg_advisory_xact_lock для фото (вторая — дом).
-const photoLockSpace = 7301
 
 // DeletePhoto — DELETE /admin/api/recipes/:id/photos/:photo_id: строка сразу, файлы — следом (не вышло — уберёт уборка).
 func (h *AdminHandler) DeletePhoto(c *gin.Context) {

@@ -37,6 +37,9 @@ type Store interface {
 	Head(ctx context.Context, key string) (obj Object, ok bool, err error)
 	// ReadPrefix — первые n байт объекта (GET с Range): проверить, что внутри действительно JPEG.
 	ReadPrefix(ctx context.Context, key string, n int) ([]byte, error)
+	// Upload — положить объект с сервера (разовая загрузка фото из курса, cmd/photos-import). Приложение так не делает:
+	// байты фото людей через сервер не идут.
+	Upload(ctx context.Context, key, contentType string, data []byte) error
 	// Delete — удалить объект (нет объекта — не ошибка).
 	Delete(ctx context.Context, key string) error
 	// List — все объекты с ключом, начинающимся с prefix.

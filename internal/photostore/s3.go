@@ -1,6 +1,7 @@
 package photostore
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -86,6 +87,12 @@ func (s *S3) ReadPrefix(ctx context.Context, key string, n int) ([]byte, error) 
 	}
 	defer out.Body.Close()
 	return io.ReadAll(io.LimitReader(out.Body, int64(n)))
+}
+
+func (s *S3) Upload(ctx context.Context, key, contentType string, data []byte) error {
+	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(key),
+		ContentType: aws.String(contentType), ContentLength: aws.Int64(int64(len(data))), Body: bytes.NewReader(data)})
+	return err
 }
 
 func (s *S3) Delete(ctx context.Context, key string) error {
