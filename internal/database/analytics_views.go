@@ -173,7 +173,7 @@ LANGUAGE sql STABLE AS $f$
   FROM app_events e
   CROSS JOIN LATERAL (
     SELECT j.key AS action, j.value::int AS n FROM jsonb_each_text(e.props::jsonb) j
-      WHERE e.name = 'usage_summary' AND j.key IN ('recipe_opened', 'recipe_from_task', 'menu_opened', 'shopping_opened', 'items_added', 'history_opened', 'early_check_tapped', 'items_from_recipe', 'recipe_photo_viewed')
+      WHERE e.name = 'usage_summary' AND j.key IN ('recipe_opened', 'recipe_from_task', 'menu_opened', 'shopping_opened', 'items_added', 'history_opened', 'early_check_tapped', 'items_from_recipe', 'recipe_photo_viewed', 'dept_changed', 'shopping_by_dept')
     UNION ALL
     SELECT e.name, 1 WHERE e.name IN ('translate_used', 'history_exported', 'support_opened', 'language_changed', 'time_off_set',
       'recipes_imported', 'mcp_connected', 'push_opened', 'recipe_photo_added')
