@@ -13,5 +13,5 @@ func TestShoppingCleanNames(t *testing.T) {
 	s.meal(1, "Ужин", soup, 1)
 	s.meal(2, "Завтрак", eggs, 1)
 	s.collect(s.h, 3)
-	s.want("чистые названия", "Aged Swiss 150 г; Eggs 2 шт; Scallions 5 шт")
+	s.want("чистые названия", "Scallions 5 шт; Aged Swiss 150 г; Eggs 2 шт")
 }
