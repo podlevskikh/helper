@@ -87,31 +87,33 @@ func (s *Session) SetCategory(id uint, cat string) (models.ShoppingListItem, err
 	return *it, nil
 }
 
-// Recategorize — разовая миграция: некупленные пункты живых списков раскладываются нынешним словарём и памятью домов.
+// Recategorize — разовая миграция: некупленные пункты живых списков раскладываются нынешним словарём.
+// Памяти отделов до неё нет (колонка новая), поэтому только словарь. Живые списки блокируются, как в Session.Do:
+// старый экземпляр во время выкатки не перепишет пункт поверх. Обновление — одной командой на отдел.
+// Пункт, который старый экземпляр добавит после миграции (окно выкатки ~1,5 минуты), получит отдел старого словаря;
+// человек может поправить его в редакторе.
 func Recategorize(tx *gorm.DB) error {
+	var lists []uint
+	if err := tx.Raw("SELECT id FROM shopping_lists WHERE status = 'open' ORDER BY id FOR UPDATE").Scan(&lists).Error; err != nil {
+		return err
+	}
+	if len(lists) == 0 {
+		return nil
+	}
 	var items []models.ShoppingListItem
-	if err := tx.Where("purchased = false AND removed_at IS NULL AND list_id IN (SELECT id FROM shopping_lists WHERE status = 'open')").
+	if err := tx.Select("id", "item", "category").Where("purchased = false AND removed_at IS NULL AND list_id IN ?", lists).
 		Find(&items).Error; err != nil {
 		return err
 	}
-	depts := map[uint]map[string]string{}
+	moves := map[string][]uint{}
 	for _, it := range items {
-		d, ok := depts[it.OrganizationID]
-		if !ok {
-			var err error
-			if d, err = houseDepts(tx, it.OrganizationID); err != nil {
-				return err
-			}
-			depts[it.OrganizationID] = d
+		if cat := menu.Category(it.Item); cat != it.Category {
+			moves[cat] = append(moves[cat], it.ID)
 		}
-		cat := d[menu.Key(it.Item)]
-		if cat == "" {
-			cat = menu.Category(it.Item)
-		}
-		if cat != it.Category {
-			if err := tx.Model(&models.ShoppingListItem{}).Where("id = ?", it.ID).UpdateColumn("category", cat).Error; err != nil {
-				return err
-			}
+	}
+	for cat, ids := range moves {
+		if err := tx.Model(&models.ShoppingListItem{}).Where("id IN ?", ids).UpdateColumn("category", cat).Error; err != nil {
+			return err
 		}
 	}
 	return nil
