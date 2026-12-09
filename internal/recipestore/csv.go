@@ -37,6 +37,8 @@ type CSVCheck struct {
 	ID       uint     `json:"id"`
 	Name     string   `json:"name"`
 	Products []string `json:"products"`
+	// Fixes — подсказки модели: продукт → как, скорее всего, правильно (если ИИ-чистка включена).
+	Fixes map[string]string `json:"fixes,omitempty"`
 }
 
 // ImportCSV — загрузить таблицу: подошедшие строки сохраняем сразу, остальные пропускаем (решение владелицы 30.11.2026).
@@ -52,6 +54,13 @@ func ImportCSV(db *gorm.DB, orgID uint, who Actor, data []byte) (*CSVResult, *Er
 	if len(rows) > recipeimport.MaxRecipes {
 		return nil, fail(http.StatusRequestEntityTooLarge, "too_many", "too many recipes")
 	}
+	ptrs := make([]*recipeimport.Item, 0, len(rows))
+	for i := range rows {
+		if rows[i].OK {
+			ptrs = append(ptrs, &rows[i].Item)
+		}
+	}
+	hintChecks(db, ptrs) // до транзакции: модель может думать секунды
 	res := &CSVResult{Recipes: []IDName{}, BadRows: []CSVRow{}, Existing: []CSVRow{}, Check: []CSVCheck{}}
 	var failed *Error
 	txErr := db.Transaction(func(tx *gorm.DB) error {
@@ -96,7 +105,7 @@ func ImportCSV(db *gorm.DB, orgID uint, who Actor, data []byte) (*CSVResult, *Er
 			res.Recipes = append(res.Recipes, IDName{r.ID, r.Name})
 			for _, w := range it.Warnings {
 				if w.Code == recipeimport.WarnCheck {
-					res.Check = append(res.Check, CSVCheck{row.Row, r.ID, r.Name, w.Names})
+					res.Check = append(res.Check, CSVCheck{row.Row, r.ID, r.Name, w.Names, w.Fixes})
 				}
 			}
 		}

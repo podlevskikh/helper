@@ -38,6 +38,8 @@ type Issue struct {
 	Field string   `json:"field,omitempty"` // prep | cook | servings | kcal | link
 	Names []string `json:"names,omitempty"` // ингредиенты без количества
 	First int      `json:"first,omitempty"` // номер первого такого же рецепта в загрузке
+	// Fixes — подсказки модели к check_product: «chiken» → «Chicken» (только если ИИ-чистка включена).
+	Fixes map[string]string `json:"fixes,omitempty"`
 }
 
 // Коды ошибок (рецепт не сохраняется) и предупреждений (сохраняется).

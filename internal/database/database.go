@@ -95,6 +95,8 @@ func Initialize(databaseURL string) error {
 		&models.ShoppingMenuDish{},
 		&models.ShoppingNeed{},
 		&models.ShoppingMemory{},
+		&models.IngredientFix{},
+		&models.IngredientAICall{},
 		&models.Settings{},
 		&models.PublicHoliday{},
 		&models.HolidaySync{},
