@@ -38,7 +38,7 @@ func ShopName(name string) Name {
 		for i := 1; i < len(segs); i++ {
 			seg := strings.TrimSpace(segs[i])
 			alt := orStartRe.MatchString(seg)
-			if !alt && !prepRe.MatchString(seg) {
+			if !alt && !prepRe.MatchString(seg) && !traitRe.MatchString(seg) {
 				continue
 			}
 			head, tail := segs[:i], strings.Join(segs[i:], ", ")
@@ -61,6 +61,13 @@ func ShopName(name string) Name {
 			notes = append(notes, strings.TrimSpace(s[loc[0]:loc[1]])+" "+b)
 			s = a
 		}
+	}
+
+	// Зачем: «butter for brushing», «мука для обвалки» — в заметку.
+	// «oil for frying and parmesan» — тут два продукта, не трогаем.
+	if m := purposeRe.FindStringSubmatchIndex(s); m != nil && strings.TrimSpace(s[:m[0]]) != "" && !andRe.MatchString(s[m[0]:]) {
+		notes = append(notes, strings.TrimSpace(s[m[2]:m[3]]))
+		s = strings.TrimSpace(s[:m[0]])
 	}
 
 	// Хвосты: «chili flakes optional», «соль по вкусу».
@@ -324,9 +331,16 @@ var (
 		`нарез|мелко|крупно|тонко|кубик|соломк|кольц|полукольц|натерт|натёрт|терт|тёрт|очищен|без |измельч|порублен|рублен|раздавл|` +
 		`по вкусу|для |по желанию|размягч|растоплен|комнатн|отварн|варен|варён)`)
 	// В конце названия без запятой: «chili flakes optional», «соль по вкусу».
+	// Признак целиком после запятой: «beef shin, lean», «avocado, medium», «minced beef, 5% fat».
+	traitRe = regexp.MustCompile(`(?i)^(?:(?:extra[- ]lean|lean|medium|large|small|ripe|boneless|skinless|unsalted|unsweetened|\d+(?:[.,]\d+)?\s*%(?: fat)?|` +
+		`постн[а-я]*|нежирн[а-я]*|средн[а-я]*|крупн[а-я]*|мелк[а-я]*|спел[а-я]*|без кости|без кожи|\d+(?:[.,]\d+)?\s*% жирности)(?:\s*,\s*|\s+and\s+|\s+и\s+|$))+$`)
+	// Назначение в конце названия.
+	purposeRe = regexp.MustCompile(`(?i)\s+((?:for (?:the )?(?:[a-z]+ing|decoration|stock|topping|garnish|sauce|dough|filling|marinade|dressing|glaze|crust|cheesecake|cake|crepes|pancakes)|` +
+		`для (?:смазки|обвалки|посыпки|украшения|бульона|маринада|соуса|начинки|заправки|глазури|подачи|жарки))(?:\s.*)?)$`)
+	andRe  = regexp.MustCompile(`(?i)\s(and|и|та)\s|&|,`)
 	tailRe = regexp.MustCompile(`(?i)\s+(optional|to taste|to serve|for serving|for garnish|for frying|per person|per serving|each|по вкусу|для подачи|для жарки|по желанию|опционально)$`)
 	// Впереди: размер, спелость, «горсть».
-	sizeRe = regexp.MustCompile(`(?i)^((?:extra[- ])?large|medium|small|big|jumbo|ripe|regular|packed|loosely packed|heaped|heaping|level|warm|` +
+	sizeRe = regexp.MustCompile(`(?i)^((?:extra[- ])?large|medium|small|big|jumbo|ripe|regular|any|packed|loosely packed|heaped|heaping|level|warm|` +
 		`optional:|or more|to \d+(?:[.,/]\d+)?(?: (?:strips?|slices?|pieces?|cups?|tbsp|tsp|g|oz))?|\d+(?:[.,]\d+)?[- ]?(?:inch|inches|cm)(?: (?:knob|piece|chunk)s?)?(?: of)?|handful(?: of)?|a handful of|a few|few|some|a pinch of|pinch of|` +
 		`splash of|a splash of|dash of|a dash of|drizzle of|knob of|a knob of|of|крупн[а-я]*|средн[а-я]*|мелк[а-я]*|спел[а-я]*|горсть)\s+`)
 	// Подписи без двоеточия.
