@@ -46,6 +46,7 @@ type Session struct {
 	Live  models.ShoppingList
 
 	items []*models.ShoppingListItem // активные: и некупленные, и в корзинах
+	depts map[string]string          // отделы, выбранные домом (ключ продукта → отдел); nil — ещё не читали
 }
 
 // Do выполняет fn под блокировкой живого списка; списка ещё нет — создаёт.
@@ -272,7 +273,7 @@ func (s *Session) Add(opID, name, qty string, merge bool) (it models.ShoppingLis
 	} else {
 		at := s.Now
 		p = &models.ShoppingListItem{OrganizationID: s.Org, ListID: &s.Live.ID, Item: name, Quantity: qty, ManualQty: qty, Manual: true,
-			Category: menu.Category(name), AddedBy: s.roleAdded(), AddedByUserID: s.Actor, SortAt: &at, CreatedAt: s.Now}
+			Category: s.category(name), AddedBy: s.roleAdded(), AddedByUserID: s.Actor, SortAt: &at, CreatedAt: s.Now}
 		if err := s.tx.Create(p).Error; err != nil {
 			return it, false, err
 		}
@@ -299,7 +300,10 @@ func (s *Session) Edit(id uint, name, qty *string) (models.ShoppingListItem, err
 			return models.ShoppingListItem{}, ErrEmpty
 		}
 		if n != it.Item {
-			it.Item, it.Category, it.Edited = n, menu.Category(n), it.Edited || it.FromMenu
+			if !s.chosen(it.Item) { // отдел, выбранный руками, переименование не сбивает
+				it.Category = s.category(n)
+			}
+			it.Item, it.Edited = n, it.Edited || it.FromMenu
 		}
 	}
 	if qty != nil {

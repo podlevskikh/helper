@@ -488,9 +488,8 @@ func (s *Session) attach(needs []*models.ShoppingNeed, collect string) (attached
 // руками: да, когда человек сам добавил дни; нет, когда список подстраивается под меню.
 func (s *Session) attachTouched(needs []*models.ShoppingNeed, collect string, touched map[uint]bool, grow bool) (attached, error) {
 	out := attached{before: map[uint]string{}, byID: map[uint]*models.ShoppingListItem{}}
-	rank := map[string]int{menu.CatProduce: 0, menu.CatMeat: 1, menu.CatDairy: 2, menu.CatGrocery: 3, menu.CatOther: 4}
 	sort.SliceStable(needs, func(i, j int) bool {
-		a, b := rank[menu.Category(needs[i].Name)], rank[menu.Category(needs[j].Name)]
+		a, b := menu.DeptRank(s.category(needs[i].Name)), menu.DeptRank(s.category(needs[j].Name))
 		if a != b {
 			return a < b
 		}
@@ -514,7 +513,7 @@ func (s *Session) attachTouched(needs []*models.ShoppingNeed, collect string, to
 				if role == "" {
 					role = s.roleAdded()
 				}
-				it = &models.ShoppingListItem{OrganizationID: s.Org, ListID: &s.Live.ID, Item: n.Name, Category: menu.Category(n.Name),
+				it = &models.ShoppingListItem{OrganizationID: s.Org, ListID: &s.Live.ID, Item: n.Name, Category: s.category(n.Name),
 					AddedBy: role, AddedByUserID: s.Actor, FromMenu: true, SortAt: &at, Position: pos + 1, Collect: collect, CreatedAt: s.Now}
 				if err := s.tx.Create(it).Error; err != nil {
 					return out, err

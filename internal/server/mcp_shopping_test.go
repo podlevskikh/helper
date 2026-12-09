@@ -102,6 +102,16 @@ func TestMCPShopping(t *testing.T) {
 
 	// Правка: только с версией; устаревшая — отказ; чужой дом — нет такого.
 	milk := rows["Молоко"]
+	// SHOP-DEPT-04: отдел виден и правится; «Другое» не выбрать; версия от отдела не меняется.
+	if !strings.Contains(strings.ReplaceAll(txt, " ", ""), `"department":"dairy"`) {
+		t.Fatalf("отдел в списке: %s", txt)
+	}
+	if out, c := e.toolJSON(tok, "edit_shopping_item", map[string]any{"id": milk.id, "version": milk.version, "department": "grocery"}); c != "" || out["department"] != "grocery" {
+		t.Fatalf("отдел: %s %v", c, out)
+	}
+	if _, c := e.toolJSON(tok, "edit_shopping_item", map[string]any{"id": milk.id, "version": milk.version, "department": "other"}); c != "bad_input" {
+		t.Fatalf("«Другое»: %s", c)
+	}
 	if _, c := e.toolJSON(tok, "edit_shopping_item", map[string]any{"id": milk.id, "version": milk.version, "quantity": "3 л"}); c != "" {
 		t.Fatalf("правка: %s", c)
 	}
