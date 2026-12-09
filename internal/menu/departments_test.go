@@ -33,6 +33,12 @@ func TestCategory(t *testing.T) {
 		"Fresh or frozen raspberries": CatProduce, "Avocado oil": CatGrocery, "Cashew butter": CatGrocery,
 		"Garlic powder": CatGrocery, "Fennel seeds": CatGrocery, "Dried thyme": CatGrocery, "Scallions, sliced": CatProduce,
 		"Cardamom": CatGrocery, "Firm tofu": CatGrocery, "Baby bok choy": CatProduce,
+		// Из ревью 09.12: несколько слов, равная длина.
+		"Куриные яйца": CatDairy, "Яйца куриные": CatDairy, "Яйцо куриное": CatDairy, "Vegetable oil": CatGrocery,
+		"Vegetable stock": CatGrocery, "Chicken broth": CatGrocery, "Canned tomatoes": CatGrocery, "Corned beef": CatMeat,
+		"Паста томатная": CatGrocery, "Apple juice": CatGrocery, "Lemon juice": CatGrocery, "Кокосовое молоко": CatGrocery,
+		"Кукурузные хлопья": CatGrocery, "Зелёный чай": CatGrocery, "Чёрный перец": CatGrocery, "Молотый перец": CatGrocery,
+		"Зубная паста": CatHousehold, "Апельсиновый сок": CatGrocery, "Swiss chard": CatProduce,
 		// Не узнали
 		"Сюрприз для Алисы": CatOther, "": CatOther,
 	}

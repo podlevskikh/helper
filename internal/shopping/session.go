@@ -214,6 +214,7 @@ func (s *Session) remove(it *models.ShoppingListItem, auto bool) error {
 // revive — убранный пункт снова в списке.
 func (s *Session) revive(it *models.ShoppingListItem) {
 	it.ListID, it.RemovedAt, it.RemovedByUserID, it.RemovedAuto = &s.Live.ID, nil, nil, false
+	it.Category = s.category(it.Item) // вернулся после смены словаря или выбора отдела — отдел нынешний
 	s.items = append(s.items, it)
 }
 

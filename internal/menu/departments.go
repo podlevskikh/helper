@@ -34,7 +34,8 @@ func DeptRank(cat string) int {
 func IsDepartment(cat string) bool { return DeptRank(cat) < len(Departments) }
 
 // Слова совпадают с началом слова в названии («томат» — «томаты», «tomato» — «tomatoes»). Если подошло несколько,
-// побеждает самое длинное: «tomato paste» (бакалея) главнее «tomato» (овощи), «coconut milk» — главнее «milk».
+// побеждает самое длинное: «tomato paste» (бакалея) главнее «tomato» (овощи), «coconut milk» — главнее «milk»;
+// при равной длине — отдел дальше по пути магазина.
 // «Замороженное» главнее всего: «Frozen chicken breast» — заморозка.
 var frozenWords = list(`frozen|ice cream|замороженн|заморож|морожен`)
 
@@ -50,7 +51,7 @@ var deptWords = map[string]string{
 		radish|fennel|ginger|herb|parsley|dill|cilantro|coriander|basil|mint|rosemary|thyme|greens|vegetable|veggie
 		avocado|lemon|lime|orange|banana|apple|pear|peach|nectarine|plum|apricot|grape|berry|berries|strawberr|blueberr
 		raspberr|cherry|cherries|mango|pineapple|kiwi|melon|watermelon|pomegranate|fig|fruit
-		blackberr|cranberr|cantaloupe|plantain|zest|bok choy|chive|scallion|sage|romaine|baby gem|turnip|edamame|artichoke|portobello
+		chard|swiss chard|blackberr|cranberr|cantaloupe|plantain|zest|bok choy|chive|scallion|sage|romaine|baby gem|turnip|edamame|artichoke|portobello
 		клюкв|ежевик|бок чой|пак чой|шалфе|артишок|эдамаме`,
 	CatBakery: `хлеб|батон|лаваш|булк|булочк|багет|тост|лепешк|тортиль|пита|чиабат|круассан
 		bread|bread roll|baguette|bun|burger bun|hamburger bun|tortilla|wrap|pita|naan|bagel|croissant|sourdough|ciabatta
@@ -63,7 +64,7 @@ var deptWords = map[string]string{
 		fish|salmon|cod|tuna|trout|sea bass|seabass|mackerel|sardine|anchov|shrimp|prawn|squid|mussel|seafood
 		tilapia|тиляпи`,
 	CatDairy: `молок|молоч|сливк|сметан|творог|творож|сыр|пармезан|моцарел|рикотт|фета|брынз|маскарпоне|йогурт|кефир|ряженк
-		простокваш|айран|масло сливоч|сливочное масло|яйц|яйко
+		простокваш|айран|масло сливоч|сливочное масло|яйц|яйко|куриные яйца|куриное яйцо|яйца кур|яйцо кур|перепелиные яйца
 		milk|whole milk|buttermilk|cream|heavy cream|sour cream|cream cheese|cottage cheese|cheese|parmesan|mozzarella
 		ricotta|feta|cheddar|halloumi|mascarpone|labneh|yogurt|yoghurt|kefir|butter|ghee|egg|eggs
 		gruyere|swiss|creme fraiche|crème fraîche|сыр грюйер|крем фреш`,
@@ -80,7 +81,9 @@ var deptWords = map[string]string{
 		corn flakes|cornflakes|cornstarch|corn starch|cornflour|baking powder|baking soda|yeast|vanilla|spice|cinnamon
 		paprika|cumin|turmeric|oregano|black pepper|ground pepper|peppercorn|pepper flakes|chili flakes|chilli flakes
 		bay leaf|stock|broth|bouillon|chicken stock|coconut|coconut milk|coconut cream|protein|whey|powder|breadcrumb
-		panko|juice
+		panko|juice|vegetable oil|vegetable stock|vegetable broth|chicken broth|beef stock|beef broth
+		canned tomato|tinned tomato|crushed tomato|diced tomato|green tea|herbal tea
+		кокосовое молоко|кукурузные хлопья|зеленый чай|мятный чай|травяной чай|черный перец|молотый перец|сок|томатный сок|апельсиновый сок|яблочный сок|гранатовый сок|виноградный сок|вишневый сок
 		allspice|cardamom|clove|fenugreek|caraway|garam masala|dukkah|za'atar|harissa|tahini|miso|mirin|dashi|nori|seaweed
 		polenta|semolina|farina|amaranth|orzo|linguine|wine|balsamic|extract|dijon|caper|bay lea|soda|hummus|kimchi|tofu|tempeh
 		avocado oil|sunflower oil|coconut oil|sesame oil|almond butter|cashew butter|nut butter|apple butter|applesauce
@@ -90,7 +93,7 @@ var deptWords = map[string]string{
 		фольг|пленк|пергамент|перчатк|подгузн|зубн|щетк|батарейк|лампочк|свеч|корм для|наполнител|зеркал
 		bag|bags|trash bag|foil|cling film|plastic wrap|baking paper|paper towel|toilet paper|tissue|napkin|sponge|soap
 		dish soap|detergent|bleach|cleaner|shampoo|toothpaste|toothbrush|wipes|diaper|nappies|battery|batteries
-		light bulb|candle|gloves|mirror`,
+		light bulb|candle|gloves|mirror|зубная паста`,
 }
 
 type deptWord struct {
@@ -120,9 +123,11 @@ func Category(name string) string {
 			return CatFrozen
 		}
 	}
+	// При равной длине побеждает отдел дальше по пути магазина: «canned tomatoes», «apple juice», «паста томатная» —
+	// бакалея, а не овощи; уточнение обработки весит больше сырого продукта.
 	best, bestN := CatOther, 0
 	for _, d := range deptIndex {
-		if d.n > bestN && strings.Contains(k, d.word) {
+		if d.n >= bestN && strings.Contains(k, d.word) {
 			best, bestN = d.cat, d.n
 		}
 	}
