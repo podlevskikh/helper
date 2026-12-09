@@ -500,7 +500,8 @@ func (s *Session) attachTouched(needs []*models.ShoppingNeed, collect string, to
 	// Новый пункт называем самым частым написанием продукта в этих блюдах: «Scallions», а не «Scallion».
 	spelled := map[string][]string{}
 	for _, n := range needs {
-		spelled[menu.Key(n.Name)] = append(spelled[menu.Key(n.Name)], n.Name)
+		k := menu.Key(n.Name)
+		spelled[k] = append(spelled[k], n.Name)
 	}
 	role := ""
 	for pos, n := range needs {

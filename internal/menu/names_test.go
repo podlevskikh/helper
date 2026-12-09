@@ -120,3 +120,17 @@ func TestParseHeadersAndLists(t *testing.T) {
 		}
 	}
 }
+
+// Словарь отделов — по началу слова без стемминга: «кури» (курица) не ловит «куркуму» и «курагу».
+func TestCategoryNotOverStemmed(t *testing.T) {
+	for _, n := range []string{"Куркума", "Курага", "Миндаль"} {
+		if c := Category(n); c == "meat" {
+			t.Errorf("%s — не мясо", n)
+		}
+	}
+	for _, n := range []string{"Курица (бёдра)", "Куриные бедра", "Индейка"} {
+		if c := Category(n); c != "meat" {
+			t.Errorf("%s — мясо, а %q", n, c)
+		}
+	}
+}

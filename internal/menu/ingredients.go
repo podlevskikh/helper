@@ -6,7 +6,6 @@ import (
 	"math"
 	"regexp"
 	"strings"
-	"sync"
 
 	"podlevskikh/awesomeProject/internal/quantity"
 )
@@ -214,14 +213,20 @@ func Format(amt float64, unit string) string {
 // «or B»), без регистра и жирности («Сметана 10%» и «Sour cream» из разных рецептов — одна строка), дефис как
 // пробел («хмели-сунели»), слова в единственном числе («scallions, thinly sliced» и «Scallion» — одна строка).
 func Key(name string) string {
-	n := strings.ToLower(ShopName(name).Shop)
-	n = pctRe.ReplaceAllString(n, " ")
-	n = keyReplacer.Replace(n)
-	f := strings.Fields(n)
+	f := strings.Fields(plainKey(name))
 	for i, w := range f {
 		f[i] = stem(w)
 	}
 	return strings.Join(f, " ")
+}
+
+// plainKey — Key без единственного числа: для словарей по началу слова («кури» — курица). Стемминг словарных
+// слов их перекорачивает: «кури» → «кур» поймал бы «куркуму» и «курагу».
+func plainKey(name string) string {
+	n := strings.ToLower(ShopName(name).Shop)
+	n = pctRe.ReplaceAllString(n, " ")
+	n = keyReplacer.Replace(n)
+	return strings.Join(strings.Fields(n), " ")
 }
 
 var (
@@ -251,10 +256,10 @@ var cats = []struct {
 
 // Category — отдел магазина по названию продукта.
 func Category(name string) string {
-	k := Key(name)
+	k := plainKey(name)
 	for _, c := range cats {
 		for _, w := range c.words {
-			if strings.Contains(k, dictKey(w)) {
+			if strings.Contains(k, w) {
 				return c.cat
 			}
 		}
@@ -279,9 +284,9 @@ var pieceGrams = []struct {
 
 // PieceGrams — вес штуки в граммах; 0 — не знаем.
 func PieceGrams(name string) float64 {
-	k := Key(name)
+	k := plainKey(name)
 	for _, p := range pieceGrams {
-		if strings.HasPrefix(k, dictKey(p.prefix)) {
+		if strings.HasPrefix(k, p.prefix) {
 			return p.grams
 		}
 	}
@@ -332,15 +337,3 @@ func Main(recipe string, ings []Ingredient) int {
 	}
 	return -1
 }
-
-// dictKey — Key слова из словарей пакета; считаем один раз (Key — это десяток регулярных выражений).
-func dictKey(w string) string {
-	if k, ok := dictKeys.Load(w); ok {
-		return k.(string)
-	}
-	k := Key(w)
-	dictKeys.Store(w, k)
-	return k
-}
-
-var dictKeys sync.Map

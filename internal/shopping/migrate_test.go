@@ -255,6 +255,8 @@ func TestRekeyMemory(t *testing.T) {
 		{OrganizationID: org.ID, Key: "scallions", Mode: "buy", UpdatedAt: old},
 		{OrganizationID: org.ID, Key: "scallion", Mode: "have"},
 		{OrganizationID: org.ID, Key: "сметан", Mode: "buy", UpdatedAt: old},
+		{OrganizationID: org.ID, Key: "картофели", Mode: "have", UpdatedAt: old},
+		{OrganizationID: org.ID, Key: "картофель", Streak: 1},
 		{OrganizationID: other.ID, Key: "сметана", Mode: "buy"},
 	} {
 		m := m
@@ -276,7 +278,7 @@ func TestRekeyMemory(t *testing.T) {
 	for _, m := range rows {
 		got[m.Key] = m.Mode
 	}
-	if len(got) != 2 || got[menu.Key("Сметана")] != "have" || got[menu.Key("Scallions")] != "have" {
+	if len(got) != 3 || got[menu.Key("Сметана")] != "have" || got[menu.Key("Scallions")] != "have" || got[menu.Key("Картофель")] != "have" {
 		t.Errorf("память дома: %v", got)
 	}
 	var o models.ShoppingMemory

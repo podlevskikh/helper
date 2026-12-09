@@ -48,7 +48,14 @@ func FromEnv() (Config, bool) {
 		return Config{}, false
 	}
 	c := Config{Key: strings.TrimSpace(os.Getenv("ANTHROPIC_API_KEY"))}
-	c.MonthlyUSD, _ = strconv.ParseFloat(strings.TrimSpace(os.Getenv("INGREDIENT_AI_MONTHLY_USD")), 64)
+	if v := strings.TrimSpace(os.Getenv("INGREDIENT_AI_MONTHLY_USD")); v != "" {
+		f, err := strconv.ParseFloat(v, 64)
+		if err != nil {
+			log.Printf("ingredientai: INGREDIENT_AI_MONTHLY_USD не число — выключено")
+			return Config{}, false
+		}
+		c.MonthlyUSD = f
+	}
 	return c, c.Key != "" && c.MonthlyUSD > 0
 }
 
@@ -70,6 +77,7 @@ func Suggest(ctx context.Context, db *gorm.DB, names []string) map[string]string
 }
 
 func suggest(ctx context.Context, db *gorm.DB, cfg Config, names []string) map[string]string {
+	db = db.WithContext(ctx)
 	seen := map[string]bool{}
 	var lines []string
 	for _, n := range names {
@@ -116,6 +124,9 @@ func suggest(ctx context.Context, db *gorm.DB, cfg Config, names []string) map[s
 			if e := db.Create(&call).Error; e != nil {
 				log.Printf("ingredientai: запись расхода: %v", e)
 			}
+		}
+		if err == nil && len(fixes) != len(part) {
+			err = fmt.Errorf("ответов %d, строк %d", len(fixes), len(part))
 		}
 		if err != nil {
 			log.Printf("ingredientai: модель: %v", err)
@@ -167,7 +178,7 @@ in the same order.`
 func askClaude(ctx context.Context, key string, lines []string) ([]string, int64, int64, error) {
 	in, err := json.Marshal(lines)
 	if err != nil {
-		return nil, 0, 0, err
+		return nil, 0, 0, fmt.Errorf("строки в JSON: %w", err)
 	}
 	c := anthropic.NewClient(option.WithAPIKey(key), option.WithMaxRetries(1))
 	resp, err := c.Messages.New(ctx, anthropic.MessageNewParams{
@@ -179,7 +190,7 @@ func askClaude(ctx context.Context, key string, lines []string) ([]string, int64
 		Messages: []anthropic.MessageParam{anthropic.NewUserMessage(anthropic.NewTextBlock(string(in)))},
 	})
 	if err != nil {
-		return nil, 0, 0, err
+		return nil, 0, 0, fmt.Errorf("запрос к %s: %w", Model, err)
 	}
 	u := resp.Usage
 	if resp.StopReason != anthropic.StopReasonEndTurn {
