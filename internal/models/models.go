@@ -19,8 +19,10 @@ type Recipe struct {
 	CookTime       int    `json:"cook_time"` // in minutes
 	Servings       int    `json:"servings"`
 	// Калорийность одной порции, ккал; 0 — не указана (в карточке ничего не показываем).
-	Kcal         int     `gorm:"not null;default:0" json:"kcal"`
-	Category     string  `json:"category,omitempty"`            // DEPRECATED: use MealTimes relation instead
+	Kcal     int    `gorm:"not null;default:0" json:"kcal"`
+	Category string `json:"category,omitempty"` // DEPRECATED: use MealTimes relation instead
+	// DEPRECATED (expand/contract): вместо него Audience. Пока его шлёт старое приложение, сервер держит оба в согласии
+	// (recipestore.SyncAudience); колонку удалить следующим релизом после выхода приложения с Audience.
 	FamilyMember string  `json:"family_member"`                 // all, adult, baby, specific person
 	Tags         string  `json:"tags"`                          // comma-separated tags
 	ImageURL     string  `json:"image_url"`                     // URL to recipe image
@@ -35,7 +37,17 @@ type Recipe struct {
 	// Откуда рецепт (страница сайта) — в карточке «Источник». Видео — отдельно, в VideoURL.
 	SourceURL string `json:"source_url"`
 	// Загрузка списком, которой создан рецепт: «Отменить загрузку» удаляет созданные ею рецепты.
-	ImportID  *uint     `gorm:"index" json:"import_id,omitempty"`
+	ImportID *uint `gorm:"index" json:"import_id,omitempty"`
+
+	// Поля для автоплана недели (docs/work/meal-plan/PRD.md, 8.4). nil у чисел — неизвестно.
+	ActiveMin     *int `json:"active_min"`                                                 // минуты, когда руки заняты готовкой
+	MakeAhead     bool `gorm:"not null;default:false" json:"make_ahead"`                   // можно в день заготовки
+	FridgeDays    *int `json:"fridge_days"`                                                // дней в холодильнике
+	FreezerOK     bool `gorm:"column:freezer_ok;not null;default:false" json:"freezer_ok"` // можно заморозить
+	FreezerMonths *int `json:"freezer_months"`                                             // месяцев в морозилке
+	KidOK         bool `gorm:"column:kid_ok;not null;default:false" json:"kid_ok"`         // детскую часть можно отложить до соли
+	// Для кого: family — едят все, child — только малыш (детский рецепт идёт в детские еды).
+	Audience  string    `gorm:"type:varchar(10);not null;default:'family'" json:"audience"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 
@@ -476,4 +488,19 @@ type RecurringTaskSkip struct {
 	ID              uint      `gorm:"primaryKey"`
 	RecurringTaskID uint      `gorm:"uniqueIndex:idx_recurring_skip"`
 	Date            time.Time `gorm:"uniqueIndex:idx_recurring_skip"`
+}
+
+// UnknownActiveMin — сколько минут считать, когда у рецепта не знаем ни активного времени, ни подготовки с готовкой.
+const UnknownActiveMin = 60
+
+// PlanActiveMin — активное время для бюджета минут автоплана (PRD 8.4). Неизвестное считаем пессимистично:
+// подготовка + готовка, а без них — UnknownActiveMin. known = false — число оценочное.
+func (r Recipe) PlanActiveMin() (minutes int, known bool) {
+	if r.ActiveMin != nil {
+		return *r.ActiveMin, true
+	}
+	if t := r.PrepTime + r.CookTime; t > 0 {
+		return t, false
+	}
+	return UnknownActiveMin, false
 }

@@ -56,6 +56,8 @@ const (
 	WarnNoInstructions = "no_instructions" // нет «как готовить»
 	WarnNoMain         = "no_main_product" // главный продукт не нашёлся
 	WarnBadLink        = "bad_link"        // ссылка не http(s) — не сохраним
+	// Раздел после рецепта («### For the toddler», «### Storage») — не рецепт и не сохраняется. Value — его заголовок.
+	WarnDroppedSection = "dropped_section"
 
 	// Названия, с которыми список покупок неудобен (Names — какие строки). Рецепт сохраняется.
 	WarnFatPercent   = "fat_percent"      // «Сметана 10%»: жирность выбирает тот, кто покупает
@@ -89,6 +91,7 @@ type Item struct {
 	MainProduct  string  `json:"main_product,omitempty"`
 	Errors       []Issue `json:"errors"`
 	Warnings     []Issue `json:"warnings"`
+	Plan                 // поля автоплана: «Active», «Make ahead», «Fridge», «Freezer», «Kid ok», «Audience»
 }
 
 // OK — рецепт можно сохранить.
@@ -112,6 +115,13 @@ const (
 	kIngredients
 	kInstructions
 	kCooking
+	// Поля автоплана (PRD 9.1). Блок только с ними — не рецепт: «### Storage» с «Fridge: 3 days» после шагов.
+	kActive
+	kMakeAhead
+	kFridge
+	kFreezer
+	kKidOK
+	kAudience
 )
 
 var keys = map[string]key{
@@ -133,11 +143,22 @@ var keys = map[string]key{
 	"ингредиенты": kIngredients, "состав": kIngredients, "продукты": kIngredients, "ingredients": kIngredients,
 	"как готовить": kInstructions, "приготовление": kInstructions, "способ приготовления": kInstructions,
 	"инструкция": kInstructions, "шаги": kInstructions, "how to cook": kInstructions, "instructions": kInstructions,
-	// «Готовим:» и «Active:» сами по себе не подписи: так начинают шаги и пишут «активное время».
+	// «Готовим:» сам по себе не подпись: так начинают шаги. «Active:» в шагах — шаг (подписи там не разбираются).
 	"сейчас готовим": kCooking, "готовим сейчас": kCooking, "в меню": kCooking, "в ротации": kCooking,
 	"cooking now": kCooking, "cook now": kCooking, "in rotation": kCooking, "in menu": kCooking,
 	"method": kInstructions, "directions": kInstructions, "steps": kInstructions, "preparation steps": kInstructions,
+	"active": kActive, "active time": kActive, "hands on": kActive, "hands on time": kActive, "активно": kActive,
+	"активное время": kActive, "активная работа": kActive,
+	"make ahead": kMakeAhead, "можно впрок": kMakeAhead, "впрок": kMakeAhead,
+	"fridge": kFridge, "refrigerator": kFridge, "keeps in fridge": kFridge, "холодильник": kFridge,
+	"в холодильнике": kFridge,
+	"freezer":        kFreezer, "freeze": kFreezer, "морозилка": kFreezer, "в морозилке": kFreezer, "заморозка": kFreezer,
+	"kid ok": kKidOK, "kid friendly": kKidOK, "малышу можно": kKidOK, "малышу": kKidOK,
+	"audience": kAudience, "for whom": kAudience, "для кого": kAudience,
 }
+
+// planKeys — подписи полей автоплана: блок только с ними — не рецепт.
+var planKeys = map[key]bool{kActive: true, kMakeAhead: true, kFridge: true, kFreezer: true, kKidOK: true, kAudience: true}
 
 var (
 	headingRe = regexp.MustCompile(`^#{1,6}\s+(.+?)\s*#*$`)
@@ -275,7 +296,13 @@ func Parse(text string) []Item {
 	var items []Item
 	for _, b := range blocks {
 		if !b.isRecipe && len(blocks) > 1 {
-			continue // заголовок документа, примечание
+			// Заголовок документа, примечание. Раздел с текстом после рецепта («### For the toddler») сохранить
+			// некуда — предупреждаем у рецепта, чтобы его перенесли в шаги или описание.
+			if len(items) > 0 && (len(b.desc) > 0 || len(b.meta) > 0) {
+				last := &items[len(items)-1]
+				last.Warnings = append(last.Warnings, Issue{Code: WarnDroppedSection, Value: b.name})
+			}
+			continue
 		}
 		items = append(items, b.item(len(items)+1))
 	}
@@ -287,7 +314,9 @@ func applyMeta(b *block, parts [][2]string) {
 	for _, p := range parts {
 		k, _ := strconv.Atoi(p[0])
 		kk := key(k)
-		b.isRecipe = true
+		if !planKeys[kk] {
+			b.isRecipe = true
+		}
 		if kk == kName {
 			if b.name == "" {
 				b.name = cleanName(p[1])
@@ -364,6 +393,7 @@ func (b *block) item(idx int) Item {
 			it.Errors = append(it.Errors, Issue{Code: ErrBadValue, Field: "cooking_now", Value: v})
 		}
 	}
+	b.plan(&it)
 	if it.Servings != 1 {
 		it.Warnings = append(it.Warnings, Issue{Code: WarnServings, Value: strconv.Itoa(it.Servings)})
 	}
