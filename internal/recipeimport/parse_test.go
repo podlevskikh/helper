@@ -74,7 +74,7 @@ func TestParseEnglishTemplate(t *testing.T) {
 	if a.MainProduct != "Shrimp (peeled)" {
 		t.Fatalf("главный продукт: %q", a.MainProduct)
 	}
-	if !a.OK() || len(a.Warnings) != 0 {
+	if !a.OK() || len(knownOnly(a.Warnings)) != 0 {
 		t.Fatalf("соль без количества — не предупреждение, ошибок нет: %+v %+v", a.Errors, a.Warnings)
 	}
 

@@ -292,6 +292,11 @@ func TestRecipeImportCSV(t *testing.T) {
 	if e.expect("отмена", w, 200); e.json(w)["deleted"] != 2.0 {
 		t.Fatalf("отмена: %v", e.json(w))
 	}
+	// RIMP-18: продукт, который сервер не узнал, — рецепт сохранён и назван в check_rows.
+	if code, m := send(o, head+"Салат;Обед;Курица — 100 г, Qwerty mix — 50 г;\n"); code != 200 || m["created"] != 1.0 ||
+		len(objs(m["check_rows"])) != 1 || fmt.Sprint(objs(m["check_rows"])[0]["products"], objs(m["check_rows"])[0]["row"]) != "[Qwerty mix] 2" {
+		t.Fatalf("проверить продукты: %d %v", code, m)
+	}
 	// Пустой шаблон — таблица верная, добавлять нечего.
 	if code, m := send(o, head+"Пример: Плов;Обед;Рис — 70 г;40\n"); code != 200 || m["created"] != 0.0 || fmt.Sprint(m["bad_rows"], m["existing_rows"]) != "[] []" {
 		t.Fatalf("пустой шаблон: %d %v", code, m)

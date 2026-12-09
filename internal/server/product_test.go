@@ -520,7 +520,7 @@ func TestShoppingFromMenu(t *testing.T) {
 		return out
 	}
 	items := byName(l)
-	if len(items) != 3 || items["Вода"] != nil || items["Курица (бёдра)"] != nil {
+	if len(items) != 3 || items["Вода"] != nil || items["Курица"] != nil {
 		t.Fatalf("пункты: %v", items)
 	}
 	beet := items["Свёкла"]
@@ -543,8 +543,8 @@ func TestShoppingFromMenu(t *testing.T) {
 		body: map[string]any{"recipe_id": chicken}}), 200)
 
 	items = byName(e.json(e.do(req{method: "GET", path: fmt.Sprintf("/helper/api/shopping-lists/%.0f", listID), token: h.Token, org: h.Org})))
-	if items["Курица (бёдра)"] != nil {
-		t.Errorf("курица дописалась сама (SHOP-48): %v", items["Курица (бёдра)"])
+	if items["Курица"] != nil {
+		t.Errorf("курица дописалась сама (SHOP-48): %v", items["Курица"])
 	}
 	collect := func(op string) map[string]map[string]any {
 		t.Helper()
@@ -553,7 +553,7 @@ func TestShoppingFromMenu(t *testing.T) {
 		return byName(e.json(e.do(req{method: "GET", path: fmt.Sprintf("/helper/api/shopping-lists/%.0f", listID), token: h.Token, org: h.Org})))
 	}
 	items = collect("chicken")
-	if ch := items["Курица (бёдра)"]; ch == nil || ch["quantity"] != "500 г" {
+	if ch := items["Курица"]; ch == nil || ch["quantity"] != "500 г" { // «(бёдра)» — в заметку, не в название (SHOP-51)
 		t.Errorf("курица по «Взять из меню»: %v", ch)
 	}
 	if items["Свёкла"]["quantity"] != "100 г" || items["Сметана"] != nil {
@@ -564,7 +564,7 @@ func TestShoppingFromMenu(t *testing.T) {
 	e.expect("вернуть борщ", e.do(req{method: "PUT", path: fmt.Sprintf("/admin/api/tasks/%d", lunch.ID), token: o.Token, org: o.Org,
 		body: map[string]any{"time": "13:00", "end_time": "", "title": "Обед - all", "description": "", "recipe_ids": []uint{borsch}}}), 200)
 	items = collect("borsch")
-	if items["Свёкла"]["quantity"] != "100 г" || items["Сметана"]["quantity"] != "2 ст. л." || items["Курица (бёдра)"] != nil {
+	if items["Свёкла"]["quantity"] != "100 г" || items["Сметана"]["quantity"] != "2 ст. л." || items["Курица"] != nil {
 		t.Errorf("после возврата борща: %v", items)
 	}
 }

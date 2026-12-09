@@ -95,7 +95,7 @@ func TestCSVTemplate(t *testing.T) {
 			t.Fatalf("%s: %v %+v", file, err, rows)
 		}
 		rows, err := ParseCSV([]byte(strings.Replace(string(data), mark, "", 1)))
-		if err != nil || len(rows) != 1 || !rows[0].OK || len(rows[0].Item.Warnings) != 0 || rows[0].Row != 2 || rows[0].Item.CookTime != 45 ||
+		if err != nil || len(rows) != 1 || !rows[0].OK || len(knownOnly(rows[0].Item.Warnings)) != 0 || rows[0].Row != 2 || rows[0].Item.CookTime != 45 ||
 			rows[0].Item.PrepTime != 15 || rows[0].Item.SourceURL == "" || rows[0].Item.IngCount != 3 {
 			t.Fatalf("%s: пример: %v %+v", file, err, rows)
 		}

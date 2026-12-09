@@ -4,6 +4,7 @@
 package recipestore
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"podlevskikh/awesomeProject/internal/batches"
+	"podlevskikh/awesomeProject/internal/ingredientai"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/recipeimport"
 	"podlevskikh/awesomeProject/internal/recipelog"
@@ -199,6 +201,11 @@ func load(db *gorm.DB, orgID uint, in ImportInput) (*house, *Error) {
 		e.Extra = map[string]any{"max": recipeimport.MaxRecipes, "found": len(items)}
 		return nil, e
 	}
+	ptrs := make([]*recipeimport.Item, len(items))
+	for i := range items {
+		ptrs[i] = &items[i]
+	}
+	hintChecks(db, ptrs)
 
 	h, byName, e := loadHome(db, orgID)
 	if e != nil {
@@ -725,4 +732,40 @@ func ActorName(name, via string) string {
 		return via
 	}
 	return fmt.Sprintf("%s · %s", name, via)
+}
+
+// hintChecks — подсказки модели к «проверьте продукты», если ИИ-чистка включена (ingredientai); иначе ничего не делает.
+// Ждём не дольше ingredientai.timeout на всю загрузку; не успели — часть продуктов без подсказки.
+func hintChecks(db *gorm.DB, items []*recipeimport.Item) {
+	if _, ok := ingredientai.FromEnv(); !ok {
+		return
+	}
+	var names []string
+	for _, it := range items {
+		for _, w := range it.Warnings {
+			if w.Code == recipeimport.WarnCheck {
+				names = append(names, w.Names...)
+			}
+		}
+	}
+	fixes := ingredientai.Suggest(context.Background(), db, names)
+	if len(fixes) == 0 {
+		return
+	}
+	for _, it := range items {
+		for i := range it.Warnings {
+			w := &it.Warnings[i]
+			if w.Code != recipeimport.WarnCheck {
+				continue
+			}
+			for _, n := range w.Names {
+				if f, ok := fixes[n]; ok {
+					if w.Fixes == nil {
+						w.Fixes = map[string]string{}
+					}
+					w.Fixes[n] = f
+				}
+			}
+		}
+	}
 }

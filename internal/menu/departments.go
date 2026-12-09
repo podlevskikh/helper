@@ -37,7 +37,7 @@ func IsDepartment(cat string) bool { return DeptRank(cat) < len(Departments) }
 // побеждает самое длинное: «tomato paste» (бакалея) главнее «tomato» (овощи), «coconut milk» — главнее «milk»;
 // при равной длине — отдел дальше по пути магазина.
 // «Замороженное» главнее всего: «Frozen chicken breast» — заморозка.
-var frozenWords = list(`frozen|ice cream|замороженн|заморож|морожен`)
+var frozenWords = plainList(`frozen|ice cream|замороженн|заморож|морожен`)
 
 var deptWords = map[string]string{
 	CatProduce: `картоф|картошк|морков|лук|лук порей|чеснок|свекл|капуст|брокколи|кабач|цукин|баклаж|перец|помидор|томат|черри|огур
@@ -105,16 +105,30 @@ type deptWord struct {
 var deptIndex = func() []deptWord {
 	var out []deptWord
 	for _, cat := range Departments {
-		for _, w := range list(deptWords[cat]) {
+		for _, w := range plainList(deptWords[cat]) {
 			out = append(out, deptWord{" " + w, cat, utf8.RuneCountInString(w)})
 		}
 	}
 	return out
 }()
 
+// plainList — слова словаря без стемминга: сравниваются с началом слов plainKey (Key укоротил бы «кури» до «кур»).
+func plainList(s string) []string {
+	out := []string{}
+	for _, line := range strings.Split(s, "\n") {
+		for _, w := range strings.Split(line, "|") {
+			if w = plainKey(w); w != "" {
+				out = append(out, w)
+			}
+		}
+	}
+	return out
+}
+
 // Category — отдел магазина по названию продукта (без памяти дома; её учитывает пакет shopping).
+// Сравнивается название для покупок без заметок («, sliced», «(optional)», «или …») и без стемминга.
 func Category(name string) string {
-	k := " " + Key(name)
+	k := " " + plainKey(name)
 	if strings.Contains(k, " fresh or frozen") || strings.Contains(k, "свежие или заморож") {
 		k = strings.Replace(strings.Replace(k, " or frozen", "", 1), " или заморож", " ", 1)
 	}

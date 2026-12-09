@@ -93,6 +93,8 @@ func dataMigrations(st migrationsState) []dataMigration {
 		{id: "2026-12-pet-category", run: petCategory},
 		// Покупки по отделам: некупленное в живых списках — по новому словарю (7 отделов, en и ru).
 		{id: "2026-12-shopping-departments", run: shopping.Recategorize},
+		// Покупки: ключ продукта теперь без множественного числа и нарезки — память «есть дома» под новый ключ.
+		{id: "2026-12-shopping-memory-rekey", run: shopping.RekeyMemory},
 	}
 }
 

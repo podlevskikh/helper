@@ -237,3 +237,53 @@ func TestMigrateToOneList(t *testing.T) {
 		t.Errorf("дома нет: %v", err)
 	}
 }
+
+// SHOP-51: память «есть дома» под новый ключ — «Сметана» помнится как «сметан», «scallion» и «scallions» — одна
+// запись (последняя тронутая), чужой дом не трогаем, второй запуск ничего не меняет.
+func TestRekeyMemory(t *testing.T) {
+	db := testDB(t)
+	org := models.Organization{Name: "память"}
+	other := models.Organization{Name: "соседи"}
+	for _, o := range []*models.Organization{&org, &other} {
+		if err := db.Create(o).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := time.Now().Add(-time.Hour)
+	for _, m := range []models.ShoppingMemory{
+		{OrganizationID: org.ID, Key: "сметана", Mode: "have"},
+		{OrganizationID: org.ID, Key: "scallions", Mode: "buy", UpdatedAt: old},
+		{OrganizationID: org.ID, Key: "scallion", Mode: "have"},
+		{OrganizationID: org.ID, Key: "сметан", Mode: "buy", UpdatedAt: old},
+		{OrganizationID: org.ID, Key: "картофели", Mode: "have", UpdatedAt: old},
+		{OrganizationID: org.ID, Key: "картофель", Streak: 1},
+		{OrganizationID: other.ID, Key: "сметана", Mode: "buy"},
+	} {
+		m := m
+		if err := db.Create(&m).Error; err != nil {
+			t.Fatal(err)
+		}
+		if !m.UpdatedAt.IsZero() {
+			db.Model(&m).UpdateColumn("updated_at", m.UpdatedAt)
+		}
+	}
+	for run := 0; run < 2; run++ {
+		if err := db.Transaction(shopping.RekeyMemory); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := map[string]string{}
+	var rows []models.ShoppingMemory
+	db.Where("organization_id = ?", org.ID).Find(&rows)
+	for _, m := range rows {
+		got[m.Key] = m.Mode
+	}
+	if len(got) != 3 || got[menu.Key("Сметана")] != "have" || got[menu.Key("Scallions")] != "have" || got[menu.Key("Картофель")] != "have" {
+		t.Errorf("память дома: %v", got)
+	}
+	var o models.ShoppingMemory
+	db.Where("organization_id = ?", other.ID).First(&o)
+	if o.Key != menu.Key("Сметана") || o.Mode != "buy" {
+		t.Errorf("соседний дом: %+v", o)
+	}
+}
