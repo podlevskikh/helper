@@ -89,7 +89,6 @@ type Need struct {
 	Amount float64 // 0 — без количества
 	Unit   string
 	Raw    string // как в рецепте: «100 г»
-	Note   string // что из строки рецепта не вошло в название: «thinly sliced; or Gruyere» (ShopName)
 	Pantry bool   // по словам «обычно есть дома»
 }
 
@@ -221,7 +220,7 @@ func DishNeeds(r models.Recipe) []Need {
 			}
 			at[k] = len(out)
 			sn := ShopName(ing.Name)
-			out = append(out, Need{Name: sn.Shop, Amount: p.Amount / base, Unit: p.Unit, Raw: ing.Raw, Note: sn.Note, Pantry: Pantry(ing.Name)})
+			out = append(out, Need{Name: sn.Shop, Amount: p.Amount / base, Unit: p.Unit, Raw: ing.Raw, Pantry: Pantry(ing.Name)})
 		}
 	}
 	return out

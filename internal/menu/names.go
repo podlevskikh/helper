@@ -357,6 +357,9 @@ func stem(w string) string {
 	n := len(rs)
 	switch script(rs) {
 	case unicode.Latin:
+		if k, ok := stemExceptions[w]; ok {
+			return k
+		}
 		switch {
 		case n > 4 && strings.HasSuffix(w, "ies"):
 			return string(rs[:n-3]) + "y"
@@ -396,4 +399,10 @@ func script(rs []rune) *unicode.RangeTable {
 		t = cur
 	}
 	return t
+}
+
+// stemExceptions — где правила «-ies → y», «-sses → ss» ошибаются.
+var stemExceptions = map[string]string{
+	"cookies": "cookie", "brownies": "brownie", "smoothies": "smoothie", "veggies": "veggie", "zombies": "zombie",
+	"molasses": "molasses",
 }

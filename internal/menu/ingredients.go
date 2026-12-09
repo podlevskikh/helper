@@ -6,6 +6,7 @@ import (
 	"math"
 	"regexp"
 	"strings"
+	"sync"
 
 	"podlevskikh/awesomeProject/internal/quantity"
 )
@@ -253,7 +254,7 @@ func Category(name string) string {
 	k := Key(name)
 	for _, c := range cats {
 		for _, w := range c.words {
-			if strings.Contains(k, Key(w)) {
+			if strings.Contains(k, dictKey(w)) {
 				return c.cat
 			}
 		}
@@ -280,7 +281,7 @@ var pieceGrams = []struct {
 func PieceGrams(name string) float64 {
 	k := Key(name)
 	for _, p := range pieceGrams {
-		if strings.HasPrefix(k, Key(p.prefix)) {
+		if strings.HasPrefix(k, dictKey(p.prefix)) {
 			return p.grams
 		}
 	}
@@ -331,3 +332,15 @@ func Main(recipe string, ings []Ingredient) int {
 	}
 	return -1
 }
+
+// dictKey — Key слова из словарей пакета; считаем один раз (Key — это десяток регулярных выражений).
+func dictKey(w string) string {
+	if k, ok := dictKeys.Load(w); ok {
+		return k.(string)
+	}
+	k := Key(w)
+	dictKeys.Store(w, k)
+	return k
+}
+
+var dictKeys sync.Map

@@ -58,6 +58,8 @@ func TestKeyMergesForms(t *testing.T) {
 		{"Scallions", "scallion", "scallions, thinly sliced", "Scallions (green part)", "Large scallions"},
 		{"Tomatoes", "tomato", "Tomato, diced"},
 		{"Berries", "berry"},
+		{"Cookies", "cookie"},
+		{"Molasses", "molasses"},
 		{"Peaches", "peach"},
 		{"Eggs", "Egg", "large eggs"},
 		{"Помидоры", "Помидор"},
