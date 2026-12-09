@@ -20,7 +20,8 @@ type Ingredient struct {
 
 var sepRe = regexp.MustCompile(`\s+[-–—]\s+`)
 
-// Parse разбирает текст ингредиентов: по продукту на строку («Творог — 100 г»);
+// Parse разбирает текст ингредиентов: по продукту на строку («Творог — 100 г»); несколько продуктов через «;»
+// в одной строке — каждый отдельно; подзаголовки («Marinade:», «(optional)») — не продукты (IsHeader);
 // старые рецепты — через запятую («Молоко - 2 стакана, Банан - 1 шт»).
 func Parse(text string) []Ingredient {
 	s := strings.TrimSpace(text)
@@ -28,16 +29,54 @@ func Parse(text string) []Ingredient {
 		return nil
 	}
 	var lines []string
-	if strings.Contains(s, "\n") {
-		lines = strings.Split(s, "\n")
-	} else {
-		lines = regexp.MustCompile(`,\s+`).Split(s, -1)
+	if !strings.ContainsAny(s, "\n;") {
+		if p := legacyParts(s); len(p) > 1 {
+			lines = p
+		}
+	}
+	if lines == nil {
+		for _, l := range strings.Split(s, "\n") {
+			lines = append(lines, SplitLine(l)...)
+		}
 	}
 	out := []Ingredient{}
 	for _, line := range lines {
-		if in, ok := ParseLine(line); ok {
-			out = append(out, in)
+		if IsHeader(line) {
+			continue
 		}
+		if in, ok := ParseLine(line); ok {
+			out = append(out, Each(in)...)
+		}
+	}
+	return out
+}
+
+// legacyParts — одна строка без переносов: старый формат через запятую делим, только если у каждой части своё
+// количество («Молоко - 2 стакана, Банан - 1 шт»); иначе это один продукт («1 large onion, diced»).
+func legacyParts(s string) []string {
+	parts := regexp.MustCompile(`,\s+`).Split(s, -1)
+	if len(parts) < 2 {
+		return parts
+	}
+	for _, p := range parts {
+		if in, ok := ParseLine(p); !ok || in.Raw == "" {
+			return []string{s}
+		}
+	}
+	return parts
+}
+
+// Each — «1 tsp each coriander, cumin and turmeric» → три продукта по 1 tsp; остальное — как есть.
+func Each(in Ingredient) []Ingredient {
+	names := eachNames(in.Name)
+	if names == nil {
+		return []Ingredient{in}
+	}
+	out := make([]Ingredient, 0, len(names))
+	for _, n := range names {
+		c := in
+		c.Name = n
+		out = append(out, c)
 	}
 	return out
 }
@@ -49,7 +88,7 @@ func ParseLine(line string) (Ingredient, bool) {
 		return Ingredient{}, false
 	}
 	name, qty := line, ""
-	if loc := sepRe.FindStringIndex(line); loc != nil {
+	if loc := sepOutside(line); loc != nil {
 		name, qty = strings.TrimSpace(line[:loc[0]]), strings.TrimSpace(line[loc[1]:])
 	} else if q, n := quantity.Lead(line, isKitchenUnit); q != "" && n != "" {
 		// Количество впереди, как в рецептах на английском: «1/4 cup buckwheat groats», «100 g cottage cheese».
@@ -68,7 +107,8 @@ func parseQty(q string) (float64, string) {
 	return 0, ""
 }
 
-// Parts — части количества продукта рецепта: кг и л — в граммах и миллилитрах, кухонные слова — сокращениями.
+// Parts — части количества продукта рецепта: кг и л — в граммах и миллилитрах, кухонные слова — сокращениями,
+// число без единицы — штуки.
 // Слова без числа («щепотка», «по вкусу») количества не дают.
 func Parts(q string) []quantity.Part {
 	out := []quantity.Part{}
@@ -80,12 +120,34 @@ func Parts(q string) []quantity.Part {
 		if k := kitchenUnit(p.Unit); k != "" {
 			p.Unit = k
 		}
+		if p.Unit == "" { // «2 scallions» и «Scallion — 1 шт» складываются
+			p.Unit = quantity.Pcs
+		}
 		out = append(out, p)
 	}
 	return out
 }
 
-func isKitchenUnit(u string) bool { return kitchenUnit(u) != "" }
+// isKitchenUnit — единица перед названием («1 tbsp …»). Два слова — только если первое само не единица или второе —
+// «ложка»: «1 tablespoon lemon juice» — это tablespoon и lemon juice, а «1 чайная ложка сахара» — «чайная ложка».
+func isKitchenUnit(u string) bool {
+	if first, second, two := strings.Cut(u, " "); two && kitchenUnit(first) != "" && !spoonRe.MatchString(second) {
+		return false
+	}
+	return kitchenUnit(u) != ""
+}
+
+var spoonRe = regexp.MustCompile(`^(л\.?|ложк[а-я]*|ложек|ложечк[а-я]*)$`)
+
+// sepOutside — разделитель «название — количество» вне скобок: «Thyme sprig (optional — honey + thyme) — 1».
+func sepOutside(line string) []int {
+	for _, loc := range sepRe.FindAllStringIndex(line, -1) {
+		if depth := strings.Count(line[:loc[0]], "(") - strings.Count(line[:loc[0]], ")"); depth <= 0 {
+			return loc
+		}
+	}
+	return nil
+}
 
 // kitchenUnit — единая короткая форма кухонных слов: «2 ломтика» и «1 ломтик» из разных рецептов складываются.
 // Вес, объём и штуки узнаёт quantity; остальное — как написано.
@@ -147,16 +209,18 @@ func Format(amt float64, unit string) string {
 	return quantity.Format([]quantity.Part{quantity.Large(quantity.Part{Amount: amt, Unit: unit})})
 }
 
-// Key — по нему складываем одинаковые продукты: название без регистра, уточнений в скобках и жирности
-// («Сметана 10%» и «Sour cream» из разных рецептов — одна строка), дефис как пробел («хмели-сунели»).
+// Key — по нему складываем одинаковые продукты: чистое название для покупок (ShopName: без скобок, нарезки,
+// «or B»), без регистра и жирности («Сметана 10%» и «Sour cream» из разных рецептов — одна строка), дефис как
+// пробел («хмели-сунели»), слова в единственном числе («scallions, thinly sliced» и «Scallion» — одна строка).
 func Key(name string) string {
-	n := strings.ToLower(strings.TrimSpace(name))
-	if i := strings.Index(n, "("); i > 0 {
-		n = n[:i]
-	}
+	n := strings.ToLower(ShopName(name).Shop)
 	n = pctRe.ReplaceAllString(n, " ")
 	n = keyReplacer.Replace(n)
-	return strings.Join(strings.Fields(n), " ")
+	f := strings.Fields(n)
+	for i, w := range f {
+		f[i] = stem(w)
+	}
+	return strings.Join(f, " ")
 }
 
 var (
@@ -189,7 +253,7 @@ func Category(name string) string {
 	k := Key(name)
 	for _, c := range cats {
 		for _, w := range c.words {
-			if strings.Contains(k, w) {
+			if strings.Contains(k, Key(w)) {
 				return c.cat
 			}
 		}
@@ -216,7 +280,7 @@ var pieceGrams = []struct {
 func PieceGrams(name string) float64 {
 	k := Key(name)
 	for _, p := range pieceGrams {
-		if strings.HasPrefix(k, p.prefix) {
+		if strings.HasPrefix(k, Key(p.prefix)) {
 			return p.grams
 		}
 	}

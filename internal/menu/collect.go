@@ -89,6 +89,7 @@ type Need struct {
 	Amount float64 // 0 — без количества
 	Unit   string
 	Raw    string // как в рецепте: «100 г»
+	Note   string // что из строки рецепта не вошло в название: «thinly sliced; or Gruyere» (ShopName)
 	Pantry bool   // по словам «обычно есть дома»
 }
 
@@ -198,6 +199,7 @@ func Menu(db *gorm.DB, orgID uint, from, to time.Time, now time.Time) ([]Day, er
 }
 
 // DishNeeds — продукты рецепта на одну порцию (воду не покупаем). Рецепт записан на r.Servings порций — делим.
+// Название — чистое, для покупок (ShopName): «scallions, thinly sliced» → «Scallions».
 // Повторы одного продукта в одной единице складываются; «1 л + 2 уп.» — две строки.
 func DishNeeds(r models.Recipe) []Need {
 	out := []Need{}
@@ -218,7 +220,8 @@ func DishNeeds(r models.Recipe) []Need {
 				continue
 			}
 			at[k] = len(out)
-			out = append(out, Need{Name: ing.Name, Amount: p.Amount / base, Unit: p.Unit, Raw: ing.Raw, Pantry: Pantry(ing.Name)})
+			sn := ShopName(ing.Name)
+			out = append(out, Need{Name: sn.Shop, Amount: p.Amount / base, Unit: p.Unit, Raw: ing.Raw, Note: sn.Note, Pantry: Pantry(ing.Name)})
 		}
 	}
 	return out

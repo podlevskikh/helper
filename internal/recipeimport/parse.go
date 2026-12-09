@@ -61,6 +61,8 @@ const (
 	WarnMeatCut      = "meat_without_cut" // «Говядина»: какую часть брать
 	WarnAlternatives = "alternatives"     // «Пекан или арахис»: что купить
 	WarnTwoProducts  = "two_products"     // «Масло и пармезан» в одной строке
+	// Продукт не узнали по словарю отделов (опечатка «chiken», не продукт «Make the batter»): проверьте.
+	WarnCheck = "check_product"
 )
 
 // Item — один рецепт из текста.
@@ -400,6 +402,9 @@ func (b *block) item(idx int) Item {
 			it.Warnings = append(it.Warnings, Issue{Code: WarnNoQty, Names: noQty})
 		}
 		it.Warnings = append(it.Warnings, shoppingIssues(parsed)...)
+		if names := Unrecognized(parsed); len(names) > 0 {
+			it.Warnings = append(it.Warnings, Issue{Code: WarnCheck, Names: names})
+		}
 		if i := menu.Main(it.Name, parsed); i >= 0 {
 			it.MainProduct = parsed[i].Name
 		} else {
@@ -421,7 +426,11 @@ func ingredients(raw []string) (lines []string, parsed []menu.Ingredient, noQty 
 		if l == "" {
 			continue
 		}
-		for _, in := range lineIngredients(l) {
+		if menu.IsHeader(l) { // «Marinade:», «(optional)» — оставляем в тексте, но это не продукт
+			lines = append(lines, l)
+			continue
+		}
+		for _, in := range splitIngredients(l) {
 			if in.Raw == "" {
 				// «Мука: 100 г» — двоеточие как разделитель.
 				if i := strings.LastIndex(l, ":"); i > 0 && strings.TrimSpace(l[i+1:]) != "" {
@@ -442,6 +451,34 @@ func ingredients(raw []string) (lines []string, parsed []menu.Ingredient, noQty 
 		}
 	}
 	return lines, parsed, noQty
+}
+
+// splitIngredients — продукты строки, где их несколько через «;» или «1 carrot, 1 celery stalk»: каждый станет
+// своей строкой рецепта.
+func splitIngredients(l string) []menu.Ingredient {
+	var out []menu.Ingredient
+	for _, p := range menu.SplitLine(l) {
+		for _, in := range lineIngredients(p) {
+			out = append(out, menu.Each(in)...)
+		}
+	}
+	return out
+}
+
+// Unrecognized — продукты, которые сервер не узнал: отдел «Другое» по словарю отделов (опечатка «chiken», строка
+// не про продукт). Соль, вода, специи «обычно есть дома» не проверяем. Рецепт это не останавливает.
+func Unrecognized(parsed []menu.Ingredient) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, in := range parsed {
+		k := menu.Key(in.Name)
+		if k == "" || seen[k] || menu.Skip(in.Name) || menu.Pantry(in.Name) || menu.Category(in.Name) != menu.CatOther {
+			continue
+		}
+		seen[k] = true
+		out = append(out, in.Name)
+	}
+	return out
 }
 
 // lineIngredients — продукты одной строки списка. Строка — один продукт, запятые в названии и количестве сохраняются:

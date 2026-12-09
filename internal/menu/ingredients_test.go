@@ -124,7 +124,7 @@ func TestParseLeadingQuantity(t *testing.T) {
 	}{
 		{"1/4 cup buckwheat groats", "buckwheat groats", 0.25, "стакан"},
 		{"100 g cottage cheese", "cottage cheese", 100, "г"},
-		{"1 ripe banana", "ripe banana", 1, ""},
+		{"1 ripe banana", "ripe banana", 1, "шт"}, // число без единицы — штуки (SHOP-53)
 		{"- 180 g red lentils, rinsed", "red lentils, rinsed", 180, "г"},
 		{"1 1/2 cups whole milk", "whole milk", 1.5, "стакан"},
 		{"2 tbsp olive oil", "olive oil", 2, "ст. л."},

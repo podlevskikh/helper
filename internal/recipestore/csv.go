@@ -21,12 +21,22 @@ type CSVRow struct {
 
 // CSVResult — что получилось: добавили, не подошло под формат, уже есть в доме.
 type CSVResult struct {
-	ImportID  uint       `json:"import_id"` // 0 — добавлять было нечего
-	Created   int        `json:"created"`
-	Recipes   []IDName   `json:"recipes"`
-	BadRows   []CSVRow   `json:"bad_rows"`
-	Existing  []CSVRow   `json:"existing_rows"`
+	ImportID uint     `json:"import_id"` // 0 — добавлять было нечего
+	Created  int      `json:"created"`
+	Recipes  []IDName `json:"recipes"`
+	BadRows  []CSVRow `json:"bad_rows"`
+	Existing []CSVRow `json:"existing_rows"`
+	// Сохранённые рецепты с продуктами, которые сервер не узнал («chiken»): проверить и поправить.
+	Check     []CSVCheck `json:"check_rows"`
 	UndoUntil *time.Time `json:"undo_until"`
+}
+
+// CSVCheck — сохранённый рецепт и продукты в нём, которые стоит проверить.
+type CSVCheck struct {
+	Row      int      `json:"row"`
+	ID       uint     `json:"id"`
+	Name     string   `json:"name"`
+	Products []string `json:"products"`
 }
 
 // ImportCSV — загрузить таблицу: подошедшие строки сохраняем сразу, остальные пропускаем (решение владелицы 30.11.2026).
@@ -42,7 +52,7 @@ func ImportCSV(db *gorm.DB, orgID uint, who Actor, data []byte) (*CSVResult, *Er
 	if len(rows) > recipeimport.MaxRecipes {
 		return nil, fail(http.StatusRequestEntityTooLarge, "too_many", "too many recipes")
 	}
-	res := &CSVResult{Recipes: []IDName{}, BadRows: []CSVRow{}, Existing: []CSVRow{}}
+	res := &CSVResult{Recipes: []IDName{}, BadRows: []CSVRow{}, Existing: []CSVRow{}, Check: []CSVCheck{}}
 	var failed *Error
 	txErr := db.Transaction(func(tx *gorm.DB) error {
 		if err := recipelog.Tag(tx, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeAdd); err != nil {
@@ -84,6 +94,11 @@ func ImportCSV(db *gorm.DB, orgID uint, who Actor, data []byte) (*CSVResult, *Er
 			}
 			byName[k] = r
 			res.Recipes = append(res.Recipes, IDName{r.ID, r.Name})
+			for _, w := range it.Warnings {
+				if w.Code == recipeimport.WarnCheck {
+					res.Check = append(res.Check, CSVCheck{row.Row, r.ID, r.Name, w.Names})
+				}
+			}
 		}
 		if imp.ID == 0 {
 			return nil
