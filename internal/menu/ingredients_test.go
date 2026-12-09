@@ -46,7 +46,7 @@ func TestParseAndClassify(t *testing.T) {
 		t.Error("«обычно есть дома»")
 	}
 	for name, want := range map[string]string{"Свёкла": CatProduce, "Говядина на кости": CatMeat, "Сметана": CatDairy,
-		"Яйца": CatDairy, "Спагетти": CatGrocery, "Масло сливочное": CatDairy, "Курица на суп": CatMeat, "Мешки": CatOther} {
+		"Яйца": CatDairy, "Спагетти": CatGrocery, "Масло сливочное": CatDairy, "Курица на суп": CatMeat, "Мешки": CatHousehold} {
 		if c := Category(name); c != want {
 			t.Errorf("%s → %s, ждали %s", name, c, want)
 		}

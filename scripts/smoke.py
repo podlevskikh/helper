@@ -820,6 +820,11 @@ try:
     mid, bid = (milk or {}).get("id"), (bread or {}).get("id")
     s, js, _ = call("PATCH", f"{shop}/items/{bid}", {"quantity": "2 шт"}, tokH, orgA)
     check("SHOP-22 правка", s == 200 and (js or {}).get("quantity") == "2 шт" and (js or {}).get("item") == "Хлеб", f"({s} {js})")
+    check("SHOP-DEPT-02 отдел по словарю", (js or {}).get("category") == "bakery", f"({js})")
+    s, js, _ = call("PATCH", f"{shop}/items/{bid}", {"category": "grocery"}, tokH, orgA)
+    check("SHOP-DEPT-02 выбрали отдел", s == 200 and (js or {}).get("category") == "grocery", f"({s} {js})")
+    s, js, _ = call("PATCH", f"{shop}/items/{bid}", {"category": "other"}, tokH, orgA)
+    check("SHOP-DEPT-02 «Другое» не выбрать", s == 400 and (js or {}).get("code") == "bad_category", f"({s} {js})")
     tick = {"op_id": op(), "done": True, "at": datetime.now(timezone.utc).isoformat()}
     s, _, _ = call("POST", f"{shop}/items/{mid}/tick", tick, tokA, orgA)
     expect("SHOP-24 отметка", s, 200)

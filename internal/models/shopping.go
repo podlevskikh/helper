@@ -74,6 +74,7 @@ type ShoppingMemory struct {
 	OrganizationID uint   `gorm:"uniqueIndex:idx_shopping_memory;not null"`
 	Key            string `gorm:"uniqueIndex:idx_shopping_memory;not null"`
 	Mode           string `gorm:"type:varchar(8)"`  // "" | have | buy
+	Dept           string `gorm:"type:varchar(16)"` // отдел магазина, выбранный домом ("" — не выбирали)
 	Streak         int    `gorm:"default:0"`        // в скольких сборах подряд продукт удалили из списка
 	LastCollect    string `gorm:"type:varchar(64)"` // сбор, из которого удалили последний раз
 	LastIncluded   string `gorm:"type:varchar(64)"` // сбор, в который попал последний раз

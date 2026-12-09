@@ -23,6 +23,7 @@ type DishView struct {
 type ItemView struct {
 	ID                uint            `json:"id"`
 	Item              string          `json:"item"`
+	Category          string          `json:"category"` // отдел магазина: menu.Departments или "other"
 	Quantity          string          `json:"quantity"`
 	Parts             []quantity.Part `json:"parts"`
 	FromMenu          bool            `json:"from_menu"`
@@ -125,7 +126,7 @@ func parts(q string) []quantity.Part {
 }
 
 func view(it models.ShoppingListItem, names map[uint]string) ItemView {
-	v := ItemView{ID: it.ID, Item: it.Item, Quantity: it.Quantity, Parts: parts(it.Quantity), FromMenu: it.FromMenu, Dishes: []DishView{},
+	v := ItemView{ID: it.ID, Item: it.Item, Category: DeptOut(it.Category), Quantity: it.Quantity, Parts: parts(it.Quantity), FromMenu: it.FromMenu, Dishes: []DishView{},
 		ByName: nameIn(names, it.AddedByUserID), ByUserID: it.AddedByUserID, CreatedAt: it.CreatedAt, Purchased: it.Purchased,
 		PurchasedAt: it.PurchasedAt, PurchasedByName: nameIn(names, it.PurchasedByUserID), PurchasedByUserID: it.PurchasedByUserID}
 	seen := map[DishView]bool{}

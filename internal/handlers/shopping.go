@@ -46,6 +46,8 @@ func (h *HelperHandler) shopOK(c *gin.Context, err error) bool {
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": "op_reused"})
 	case errors.Is(err, shopping.ErrTooLong):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "too_long"})
+	case errors.Is(err, shopping.ErrBadCategory):
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "bad_category"})
 	case errors.Is(err, shopping.ErrEmpty):
 		c.JSON(http.StatusBadRequest, gin.H{"error": "item is required"})
 	default:
@@ -161,13 +163,17 @@ func (h *HelperHandler) EditShoppingItem(c *gin.Context) {
 	var body struct {
 		Item     *string `json:"item"`
 		Quantity *string `json:"quantity"`
+		Category *string `json:"category"`
 	}
 	if !bindOp(c, &body, nil) {
 		return
 	}
 	var it models.ShoppingListItem
 	if h.shopDo(c, func(s *shopping.Session) (err error) {
-		it, err = s.Edit(id, body.Item, body.Quantity)
+		if it, err = s.Edit(id, body.Item, body.Quantity); err != nil || body.Category == nil {
+			return err
+		}
+		it, err = s.SetCategory(id, *body.Category)
 		return err
 	}) {
 		c.JSON(http.StatusOK, shopping.View(h.db, it))

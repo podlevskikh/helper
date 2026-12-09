@@ -25,12 +25,13 @@ const (
 	askAboveDel  = 5   // убрать больше — сначала показать, что
 )
 
-const instructionsShopping = `Shopping: one shared list of the home. Read it with get_shopping_list before changing: edit and remove need the item's id and version. Items already in someone's cart can't be changed. Only people in the shop mark items as bought.`
+const instructionsShopping = `Shopping: one shared list of the home. Read it with get_shopping_list before changing: edit and remove need the item's id and version. Items already in someone's cart can't be changed. Every item has a store department (produce, bakery, meat, dairy, grocery, frozen, household; other — not recognized); fix a wrong one with edit_shopping_item. Only people in the shop mark items as bought.`
 
 type shopItem struct {
 	ID       uint     `json:"id"`
 	Item     string   `json:"item"`
 	Quantity string   `json:"quantity,omitempty"`
+	Category string   `json:"department"` // отдел магазина
 	FromMenu bool     `json:"from_menu"`
 	For      []string `json:"for,omitempty"` // блюда — только вместе с правом на меню
 	InCart   bool     `json:"in_cart"`
@@ -43,7 +44,7 @@ func itemVersion(it models.ShoppingListItem) string {
 }
 
 func shopItemView(v shopping.ItemView, it models.ShoppingListItem, dishes bool) shopItem {
-	out := shopItem{ID: it.ID, Item: it.Item, Quantity: it.Quantity, FromMenu: it.FromMenu, InCart: it.Purchased, Version: itemVersion(it)}
+	out := shopItem{ID: it.ID, Item: it.Item, Quantity: it.Quantity, Category: v.Category, FromMenu: it.FromMenu, InCart: it.Purchased, Version: itemVersion(it)}
 	if dishes {
 		for _, d := range v.Dishes {
 			out.For = append(out.For, d.Recipe+" · "+d.Date)
@@ -75,6 +76,8 @@ func shopErr(err error) *mcp.CallToolResult {
 		return errResult(toolError{Code: "too_long", Message: "The quantity is too long. Nothing was changed."})
 	case errors.Is(err, shopping.ErrEmpty):
 		return errResult(toolError{Code: "bad_input", Message: "The item name is empty."})
+	case errors.Is(err, shopping.ErrBadCategory):
+		return errResult(toolError{Code: "bad_input", Message: "Unknown department: use produce, bakery, meat, dairy, grocery, frozen or household."})
 	case errors.Is(err, shopping.ErrOpReused):
 		return errResult(toolError{Code: "bad_input", Message: "This request_id was used for something else, use a new one."})
 	}
@@ -122,6 +125,7 @@ type editItemInput struct {
 	Version  string  `json:"version" jsonschema:"from get_shopping_list"`
 	Item     *string `json:"item,omitempty" jsonschema:"new name"`
 	Quantity *string `json:"quantity,omitempty" jsonschema:"new quantity; empty — no quantity"`
+	Category *string `json:"department,omitempty" jsonschema:"store department: produce, bakery, meat, dairy, grocery, frozen or household; the home remembers it for this product"`
 }
 
 type itemRef struct {
@@ -253,10 +257,10 @@ func (s *srv) addShoppingTools(reg *registry) {
 		})
 
 	tool(reg, shoppingRights, &mcp.Tool{Name: "edit_shopping_item", Annotations: writes("Edit a shopping item", true),
-		Description: "Change the name or the quantity of one item of the shopping list. Only the fields you pass change."},
+		Description: "Change the name, the quantity or the store department of one item of the shopping list. Only the fields you pass change. A department the user picks is remembered by the home for this product."},
 		func(w *who, in editItemInput) *mcp.CallToolResult {
-			if in.Item == nil && in.Quantity == nil {
-				return errResult(toolError{Code: "bad_input", Message: "Pass item or quantity."})
+			if in.Item == nil && in.Quantity == nil && in.Category == nil {
+				return errResult(toolError{Code: "bad_input", Message: "Pass item, quantity or department."})
 			}
 			var out models.ShoppingListItem
 			err := shopping.Do(s.db, w.orgID, &w.userID, func(sh *shopping.Session) error {
@@ -264,7 +268,10 @@ func (s *srv) addShoppingTools(reg *registry) {
 					return err
 				}
 				var err error
-				out, err = sh.Edit(in.ID, in.Item, in.Quantity)
+				if out, err = sh.Edit(in.ID, in.Item, in.Quantity); err != nil || in.Category == nil {
+					return err
+				}
+				out, err = sh.SetCategory(in.ID, *in.Category)
 				return err
 			})
 			if err != nil {
