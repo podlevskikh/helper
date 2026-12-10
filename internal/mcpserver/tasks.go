@@ -12,9 +12,11 @@ import (
 
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/menu"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/oauth"
+	"podlevskikh/awesomeProject/internal/plans"
 	"podlevskikh/awesomeProject/internal/routines"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -56,7 +58,52 @@ type taskView struct {
 	Done      bool     `json:"done"`
 	RoutineID *uint    `json:"routine_id,omitempty"`
 	Includes  []string `json:"includes,omitempty"`
-	Version   string   `json:"version"`
+	// Только с правом на меню: блюда еды (с источником, как в get_menu) и готовки дня заготовки.
+	Dishes      []dishView `json:"dishes,omitempty"`
+	ReadyBy     string     `json:"ready_by,omitempty"`
+	WaitingPlan bool       `json:"waiting_plan,omitempty"`
+	Prep        *prepView  `json:"prep,omitempty"`
+	Version     string     `json:"version"`
+}
+
+// prepView — день заготовки (задача 07): сколько длится, сколько активных минут готовок, не перебор ли, и что готовят
+// (названия — только с правом на меню).
+type prepView struct {
+	DurationMin int           `json:"duration_min"`
+	ActiveMin   int           `json:"active_min"`
+	Over        bool          `json:"over_time,omitempty"`
+	Cookings    int           `json:"cookings"`
+	Cooks       []prepCookOut `json:"cooks,omitempty"`
+}
+
+type prepCookOut struct {
+	Recipe   string        `json:"recipe"`
+	Servings models.Halves `json:"servings"`
+	Packs    int           `json:"packs_to_stock"`
+	Meals    int           `json:"parts_to_meals"`
+	State    string        `json:"state"`
+}
+
+func prepOf(p *models.PrepView, names bool) *prepView {
+	if p == nil {
+		return nil
+	}
+	v := &prepView{DurationMin: p.DurationMin, ActiveMin: p.Minutes, Over: p.Over, Cookings: len(p.Cooks)}
+	if !names {
+		return v
+	}
+	for _, c := range p.Cooks {
+		o := prepCookOut{Recipe: c.RecipeName, Servings: c.Total, State: c.State}
+		for _, x := range c.Parts {
+			if x.Kind == "pack" {
+				o.Packs++
+			} else {
+				o.Meals++
+			}
+		}
+		v.Cooks = append(v.Cooks, o)
+	}
+	return v
 }
 
 func taskVersion(t models.ScheduleTask) string {
@@ -91,6 +138,11 @@ func (s *srv) taskView(w *who, t models.ScheduleTask, date string) taskView {
 	if (t.TaskType == "meal" || t.ThawBatchID != nil) && !w.seesMenu() {
 		v.Comment = "" // у еды и «Достать из морозилки» здесь названия блюд
 	}
+	if t.TaskType == "meal" && w.seesMenu() {
+		m := viewMeal(t, date)
+		v.Dishes, v.ReadyBy = m.Dishes, m.ReadyBy
+	}
+	v.Prep = prepOf(t.Prep, w.seesMenu())
 	if t.AssignedToUserID != nil {
 		p := s.person(w, *t.AssignedToUserID)
 		v.Person = &p
@@ -418,7 +470,7 @@ func (s *srv) addTaskTools(reg *registry) {
 		})
 
 	tool(reg, taskRights, &mcp.Tool{Name: "get_day", Annotations: readOnly("Tasks of a day"),
-		Description: "All tasks of one day: what, when, who, important, done. For days more than a week ahead — one-off tasks and the routines expected by their rules. Use ids and versions from here to change tasks."},
+		Description: "All tasks of one day: what, when, who, important, done. With the recipes and menu right also a meal's dishes (with source) and a prep day's cooking; cooking_minutes per person from the approved week plan. For days more than a week ahead — one-off tasks and the routines expected by their rules. Use ids and versions from here to change tasks."},
 		func(w *who, in dateInput) *mcp.CallToolResult {
 			d, e := s.day(w, in.Date, true)
 			if e != nil {
@@ -429,11 +481,17 @@ func (s *srv) addTaskTools(reg *registry) {
 				return ref(e)
 			}
 			out := make([]taskView, 0, len(tasks))
+			waiting := plans.Waiting(s.db, w.orgID, d)
 			for _, t := range tasks {
-				out = append(out, s.taskView(w, t, d.Format(dateFmt)))
+				v := s.taskView(w, t, d.Format(dateFmt))
+				v.WaitingPlan = waiting && t.TaskType == "meal" && len(menu.TaskRecipes(t)) == 0
+				out = append(out, v)
 			}
 			sort.SliceStable(out, func(i, j int) bool { return out[i].Time < out[j].Time })
 			res := map[string]any{"date": d.Format(dateFmt), "tasks": out}
+			if m := s.dayMinutes(w, d, true); len(m) > 0 {
+				res["cooking_minutes"] = m // по утверждённому плану недели: минуты готовки людей против бюджета
+			}
 			if d.After(s.lastBuilt(w)) {
 				res["note"] = "Days more than a week ahead are not built yet: these routines are expected by their rules."
 				res["expected_routines"] = s.expected(w, d)
@@ -568,12 +626,24 @@ func (s *srv) addTaskTools(reg *registry) {
 				path = fmt.Sprintf("/admin/api/tasks/%d/day-decision", in.TaskID)
 			}
 			if in.RoutineID != 0 && in.Action == models.DecisionSkip { // «не делать» отменит и вторую часть
+				r, e := s.routine(w, in.RoutineID)
+				if e != nil {
+					return ref(e)
+				}
 				ids, e := s.routineDayTasks(w, in.RoutineID, d)
 				if e != nil {
 					return ref(e)
 				}
-				if r := s.askBatches(w, "decide_day_off", []any{in.RoutineID, in.Date, in.Action}, ids, in.ConfirmToken); r != nil {
-					return r
+				args := []any{in.RoutineID, in.Date, in.Action}
+				var ask *mcp.CallToolResult
+				if plan := s.planDayWarning(w, d, true); r.Kind == models.RoutinePrep && plan != nil {
+					// День заготовки в неделе утверждённого плана готовки не отменяет: они ждут ответа владелицы (С5).
+					ask = s.askOnly(w, "decide_day_off", args, in.ConfirmToken, plan)
+				} else {
+					ask = s.askBatches(w, "decide_day_off", args, ids, in.ConfirmToken, s.mealPlanWarning(w, r, d))
+				}
+				if ask != nil {
+					return ask
 				}
 			}
 			if e := s.call(w, "PUT", path, body, nil); e != nil {

@@ -1,0 +1,144 @@
+package mcpserver
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"podlevskikh/awesomeProject/internal/models"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// Запас (задача 06 автоплана, PRD 9): пакеты в холодильнике и морозилке. Через ручки /stock — та же роль (manage_stock,
+// «В еду» — manage_schedule) и те же правила хранения: срок, «до соли», морозилка только для рецептов, которые морозятся.
+
+var stockRights = menuRights // «Рецепты и меню» (kitchen)
+
+const instructionsStock = `Stock: packs of cooked food in the fridge or the freezer, each eaten whole by one meal before its "eat by" date (get_stock). add_to_stock puts a pack (a recipe of the home, or just a name for something bought); update_stock_item gives it to a meal (to_meal, with task_id and version from get_menu) or closes it (eaten, discarded). Storage rules are the app's: the fridge only until tomorrow, the freezer only for recipes that can be frozen.`
+
+type addStockInput struct {
+	RecipeID   uint    `json:"recipe_id,omitempty" jsonschema:"recipe of the home (find_recipes); 0 — a pack with just a name (label)"`
+	Label      string  `json:"label,omitempty" jsonschema:"name of a pack without a recipe, e.g. Dumplings (bought), up to 120 characters"`
+	Servings   float64 `json:"servings" jsonschema:"servings in the pack, 0.5 to 20 in halves (0.5 — a child's serving)"`
+	Place      string  `json:"place" jsonschema:"freezer or fridge"`
+	BestBefore string  `json:"best_before,omitempty" jsonschema:"eat by YYYY-MM-DD; empty — the longest the app's rules allow"`
+	BeforeSalt bool    `json:"before_salt,omitempty" jsonschema:"set aside before salt: fits the toddler"`
+}
+
+type updateStockInput struct {
+	ID           uint   `json:"id" jsonschema:"pack id from get_stock"`
+	Action       string `json:"action" jsonschema:"to_meal (the whole pack goes into a meal), eaten or discarded"`
+	TaskID       uint   `json:"task_id,omitempty" jsonschema:"for to_meal: the meal from get_menu"`
+	Version      string `json:"version,omitempty" jsonschema:"for to_meal: the meal's version from get_menu"`
+	Replace      uint   `json:"replace_recipe_id,omitempty" jsonschema:"for to_meal: the dish of the meal the pack replaces; 0 — added to the meal"`
+	ConfirmToken string `json:"confirm_token,omitempty" jsonschema:"for discarded: the token from the needs_confirmation answer"`
+}
+
+// stockMessages — отказы запаса словами для ИИ (коды — как у приложения).
+var stockMessages = map[string]string{
+	"fridge_too_long":  "The fridge keeps it only until tomorrow: put it in the freezer or set an earlier date.",
+	"freezer_too_long": "The freezer keeps it for a shorter time: set an earlier date.",
+	"freezer_not_ok":   "This recipe can't be frozen (freezer_ok is off): put it in the fridge.",
+	"expired":          "The pack is past its date: it can only be discarded.",
+	"kid_stock_off":    "Kid meals from the stock are off in this home.",
+	"salted":           "The pack is salted: it doesn't fit a kid meal.",
+	"kid_fridge":       "A kid meal gets a fridge pack only if it was thawed from the freezer.",
+	"thaw_late":        "It must be taken out of the freezer the evening before: too late for this meal.",
+	"pack_taken":       "The pack is already in another meal.",
+	"pack_in_meal":     "The pack stands in a meal: change the meal instead.",
+	"recipe_gone":      "The recipe is no longer in the home.",
+	"bad_place":        "place: freezer or fridge.",
+	"bad_state":        "The pack can't be changed this way now.",
+}
+
+func stockErr(e *toolError) *mcp.CallToolResult {
+	if m, ok := stockMessages[e.Code]; ok {
+		e.Message = m
+	}
+	return errResult(*e)
+}
+
+func (s *srv) addStockTools(reg *registry) {
+	tool(reg, stockRights, &mcp.Tool{Name: "get_stock", Annotations: readOnly("Stock"),
+		Description: "Packs of cooked food in the fridge and the freezer: dish (recipe or just a name), servings, place, eat by (best_before), before salt (fits the toddler), when it was made, expired, and the meal it is given to (if any). The order is the order to use them."},
+		func(w *who, _ noInput) *mcp.CallToolResult {
+			var out map[string]any
+			if e := s.call(w, "GET", "/admin/api/stock", nil, &out); e != nil {
+				return ref(e)
+			}
+			out["today"] = s.today(w).Format(dateFmt)
+			return jsonResult(out)
+		})
+
+	tool(reg, stockRights, &mcp.Tool{Name: "add_to_stock", Annotations: writes("Put a pack into the stock", false),
+		Description: "Put a pack of cooked (or bought) food into the stock: a recipe of the home or just a name, servings, freezer or fridge. The app sets eat by from its storage rules unless you pass an earlier date."},
+		func(w *who, in addStockInput) *mcp.CallToolResult {
+			in.Label = strings.TrimSpace(in.Label)
+			n := models.HalvesOf(in.Servings)
+			switch {
+			case in.RecipeID == 0 && in.Label == "":
+				return bad("Pass recipe_id or label.")
+			case float64(n) != in.Servings*2 || !models.ValidServings(n):
+				return bad("servings: 0.5 to 20, in halves")
+			case in.Place != "freezer" && in.Place != "fridge":
+				return bad("place: freezer or fridge")
+			}
+			if in.BestBefore != "" {
+				if _, err := time.Parse(dateFmt, in.BestBefore); err != nil {
+					return bad("best_before: YYYY-MM-DD")
+				}
+			}
+			body := map[string]any{"recipe_id": in.RecipeID, "label": in.Label, "servings_half": int(n), "place": in.Place,
+				"best_before": in.BestBefore, "before_salt": in.BeforeSalt}
+			var out map[string]any
+			if e := s.call(w, "POST", "/admin/api/stock", body, &out); e != nil {
+				return stockErr(e)
+			}
+			return jsonResult(out)
+		})
+
+	tool(reg, stockRights, &mcp.Tool{Name: "update_stock_item", Annotations: writes("Use a pack from the stock", true),
+		Description: "Give a pack to a meal as a whole (to_meal: task_id and version from get_menu; replace_recipe_id — the dish it replaces), or close it: eaten, or discarded (can't be undone; returns needs_confirmation first)."},
+		func(w *who, in updateStockInput) *mcp.CallToolResult {
+			switch in.Action {
+			case "eaten", "discarded":
+				if in.Action == "discarded" {
+					// «Выбросили» не вернуть: с подтверждением и в дневном лимите удалений.
+					args := []any{in.ID}
+					if in.ConfirmToken == "" {
+						return s.needsConfirmation(w, "update_stock_item", args, map[string]any{"id": in.ID, "will": "discard the pack"},
+							"The pack will be marked discarded; this can't be undone.")
+					}
+					if !s.confirms.take(in.ConfirmToken, w.grantID, "update_stock_item", args, time.Now()) {
+						return errResult(confirmationExpired)
+					}
+					if b := s.limited(w, limitDeletes); b != nil {
+						return b
+					}
+				}
+				var out map[string]any
+				if e := s.call(w, "POST", fmt.Sprintf("/admin/api/stock/%d/close", in.ID), map[string]any{"state": in.Action}, &out); e != nil {
+					return stockErr(e)
+				}
+				return jsonResult(out)
+			case "to_meal":
+				if in.TaskID == 0 {
+					return bad("task_id and version of the meal from get_menu are required")
+				}
+				if _, _, e := s.meal(w, in.TaskID, in.Version); e != nil {
+					return ref(e)
+				}
+				body := map[string]any{"task_id": in.TaskID, "replace_recipe_id": in.Replace, "source": "stock"}
+				if e := s.call(w, "PUT", fmt.Sprintf("/admin/api/stock/%d/meal", in.ID), body, nil); e != nil {
+					return stockErr(e)
+				}
+				t, d, e := s.task(w, in.TaskID)
+				if e != nil {
+					return ref(e)
+				}
+				return jsonResult(map[string]any{"id": in.ID, "meal": s.mealOf(w, t.ID, d.Format(dateFmt))})
+			}
+			return bad("action: to_meal, eaten or discarded")
+		})
+}

@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -11,6 +12,7 @@ import (
 	"podlevskikh/awesomeProject/internal/menu"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/oauth"
+	"podlevskikh/awesomeProject/internal/plans"
 	"podlevskikh/awesomeProject/internal/recipestore"
 	"podlevskikh/awesomeProject/internal/shopping"
 
@@ -24,7 +26,7 @@ import (
 
 var menuRights = []string{oauth.RightKitchen}
 
-const instructionsMenu = `Menu: the app picks dishes itself; you can replace a dish for a day (swap_dish) or set the dishes of meals by hand (set_menu) for the next 7 days. Use recipes of the home (find_recipes). The shopping list adjusts itself.`
+const instructionsMenu = `Menu: the app picks dishes itself (or follows the approved week plan); you can replace a dish for a day (swap_dish) or set the dishes of meals by hand (set_menu) for the next 7 days. Use recipes of the home (find_recipes). A dish's source tells where it comes from: cook (cooked for this meal), part (cooked earlier for several meals), pack (from the stock). The shopping list adjusts itself.`
 
 const (
 	maxMenuMeals = 21
@@ -37,7 +39,10 @@ type dishView struct {
 	Servings models.Halves `json:"servings"`
 	Kcal     int           `json:"kcal_per_serving,omitempty"` // калорийность одной порции, если указана
 	Instead  string        `json:"instead_of,omitempty"`       // что стояло до замены
-	Twice    *twice        `json:"cooked_for_two_times,omitempty"`
+	// Source — откуда блюдо (PRD 9): cook — готовят в этой еде, part — часть другой готовки, pack — пакет из запаса.
+	Source     string `json:"source"`
+	BeforeSalt bool   `json:"before_salt,omitempty"` // часть малышу: отложить до соли
+	Twice      *twice `json:"cooked_for_two_times,omitempty"`
 	// Готовка кормит до трёх еды: остальные части, кроме cooked_for_two_times.
 	MoreParts []*twice `json:"more_parts,omitempty"`
 }
@@ -53,6 +58,7 @@ type twice struct {
 	BeforeSalt bool   `json:"before_salt,omitempty"`
 	Cooked     bool   `json:"already_cooked"`
 	BatchID    uint   `json:"-"`
+	Pack       bool   `json:"-"` // пакет запаса, а не часть «на несколько раз»
 }
 
 type mealView struct {
@@ -63,9 +69,13 @@ type mealView struct {
 	Servings models.Halves `json:"servings"`
 	Usual    models.Halves `json:"usual_servings,omitempty"`
 	ForKid   bool          `json:"for_kid,omitempty"` // еда «для малыша»
-	Dishes   []dishView    `json:"dishes"`
-	Done     bool          `json:"done"`
-	Version  string        `json:"version"`
+	// ReadyBy — «готово к» (ЧЧ:ММ): часть этой готовки нужна раньше, в тот же день (задача 04).
+	ReadyBy string `json:"ready_by,omitempty"`
+	// WaitingPlan — блюд нет: автоплан включён, день ждёт план недели (PRD 6.1).
+	WaitingPlan bool       `json:"waiting_plan,omitempty"`
+	Dishes      []dishView `json:"dishes"`
+	Done        bool       `json:"done"`
+	Version     string     `json:"version"`
 }
 
 func mealVersion(t models.ScheduleTask) string {
@@ -83,7 +93,7 @@ func mealVersion(t models.ScheduleTask) string {
 
 func viewMeal(t models.ScheduleTask, date string) mealView {
 	v := mealView{TaskID: t.ID, Date: date, Meal: menu.MealLabel(t.Title), Time: t.Time, Servings: t.Servings, Usual: t.UsualServings, ForKid: t.ForKid,
-		Done: t.Completed, Dishes: []dishView{}, Version: mealVersion(t)}
+		ReadyBy: t.ReadyBy, Done: t.Completed, Dishes: []dishView{}, Version: mealVersion(t)}
 	if v.Servings <= 0 {
 		v.Servings = t.UsualServings
 	}
@@ -104,6 +114,10 @@ func viewMeal(t models.ScheduleTask, date string) mealView {
 			}
 		}
 		d.Twice = twiceOf(t, r.ID)
+		d.Source = sourceOf(d.Twice)
+		if d.Twice != nil {
+			d.BeforeSalt = d.Twice.BeforeSalt
+		}
 		if d.Twice != nil && d.Twice.Role == "cook" {
 			for _, x := range twicesOf(t, r.ID) {
 				if x.Role == "cook" && x.BatchID != d.Twice.BatchID {
@@ -116,7 +130,7 @@ func viewMeal(t models.ScheduleTask, date string) mealView {
 	// Пакет из запаса без рецепта (покупное): блюдо только с названием, готовое — разогреть.
 	for _, b := range t.Batches {
 		if b.Role == models.BatchEat && b.Pack && b.RecipeID == 0 && (b.State == models.BatchPlanned || b.State == models.BatchCooked) {
-			v.Dishes = append(v.Dishes, dishView{Name: b.Label, Servings: b.EatServings,
+			v.Dishes = append(v.Dishes, dishView{Name: b.Label, Servings: b.EatServings, Source: "pack", BeforeSalt: b.BeforeSalt,
 				Twice: &twice{Role: "ready", CookOn: b.CookDate, EatOn: b.EatDate, EatMeal: b.EatMeal, Place: b.Place,
 					BeforeSalt: b.BeforeSalt, Cooked: true, BatchID: b.ID}})
 		}
@@ -149,9 +163,20 @@ func twicesOf(t models.ScheduleTask, recipe uint) (out []*twice) {
 			role = "ready"
 		}
 		out = append(out, &twice{Role: role, CookOn: b.CookDate, EatOn: b.EatDate, EatMeal: b.EatMeal, Place: b.Place, BeforeSalt: b.BeforeSalt,
-			Cooked: b.State == models.BatchCooked, BatchID: b.ID})
+			Cooked: b.State == models.BatchCooked, BatchID: b.ID, Pack: b.Pack})
 	}
 	return out
+}
+
+// sourceOf — откуда блюдо еды: готовят здесь, часть другой готовки или пакет из запаса.
+func sourceOf(x *twice) string {
+	switch {
+	case x == nil || x.Role == "cook":
+		return "cook"
+	case x.Pack:
+		return "pack"
+	}
+	return "part"
 }
 
 // cancels — уберут это блюдо отсюда, и вторая часть отменится. Уже приготовленное в первый день можно менять: еда готова.
@@ -222,14 +247,33 @@ func (s *srv) meal(w *who, id uint, version string) (*models.ScheduleTask, time.
 	return t, d, nil
 }
 
-func (s *srv) mealNow(w *who, id uint, date string) *mcp.CallToolResult {
+// mealAfter — еда после правки и что стало с планом недели (закреплён слот или нужна пересборка).
+func (s *srv) mealAfter(w *who, id uint, d time.Time) *mcp.CallToolResult {
+	note := s.planNote(w, d, id)
+	v := s.mealOf(w, id, d.Format(dateFmt))
+	if v == nil {
+		return dbError()
+	}
+	if note == nil {
+		return jsonResult(v)
+	}
+	b, _ := json.Marshal(v)
+	var out map[string]any
+	_ = json.Unmarshal(b, &out)
+	out["week_plan"] = note
+	return jsonResult(out)
+}
+
+// mealOf — еда, как её показывает get_menu (nil — не прочиталась).
+func (s *srv) mealOf(w *who, id uint, date string) *mealView {
 	var t models.ScheduleTask
 	if s.db.Where("organization_id = ?", w.orgID).Preload("Recipes").Preload("Recipe").First(&t, id).Error != nil {
-		return dbError()
+		return nil
 	}
 	list := []models.ScheduleTask{t}
 	models.FillMealInfo(s.db, list)
-	return jsonResult(viewMeal(list[0], date))
+	v := viewMeal(list[0], date)
+	return &v
 }
 
 type menuInput struct {
@@ -283,7 +327,7 @@ func recipeVersion(r models.Recipe) string {
 
 func (s *srv) addMenuTools(reg *registry) {
 	tool(reg, menuRights, &mcp.Tool{Name: "get_menu", Annotations: readOnly("Menu"),
-		Description: "Meals of the next days with dishes and servings. Use task_id and version from here to change them."},
+		Description: "Meals of the next days with dishes and servings: each dish's source (cook, part, pack) and before_salt, the meal's ready_by, waiting_plan for meals that wait for the week plan, and cooking_minutes per day from the approved plan. Use task_id and version from here to change them."},
 		func(w *who, in menuInput) *mcp.CallToolResult {
 			from, e := s.day(w, in.From, false)
 			if e != nil {
@@ -293,17 +337,28 @@ func (s *srv) addMenuTools(reg *registry) {
 				return errResult(toolError{Code: "too_far", Message: "The menu is ready only for the next 7 days."})
 			}
 			out := []mealView{}
+			days := []map[string]any{}
 			for i := 0; i < in.Days; i++ {
 				d := from.AddDate(0, 0, i)
 				list, e := s.meals(w, d)
 				if e != nil {
 					return ref(e)
 				}
+				waiting := plans.Waiting(s.db, w.orgID, d)
 				for _, t := range list {
-					out = append(out, viewMeal(t, d.Format(dateFmt)))
+					v := viewMeal(t, d.Format(dateFmt))
+					v.WaitingPlan = waiting && len(v.Dishes) == 0
+					out = append(out, v)
+				}
+				if m := s.dayMinutes(w, d, false); m != nil {
+					days = append(days, m...)
 				}
 			}
-			return jsonResult(map[string]any{"meals": out})
+			res := map[string]any{"meals": out}
+			if len(days) > 0 {
+				res["cooking_minutes"] = days
+			}
+			return jsonResult(res)
 		})
 
 	tool(reg, menuRights, &mcp.Tool{Name: "set_servings", Annotations: writes("Servings for a day", true),
@@ -324,7 +379,7 @@ func (s *srv) addMenuTools(reg *registry) {
 			if e != nil {
 				return ref(e)
 			}
-			return s.mealNow(w, t.ID, d.Format(dateFmt))
+			return s.mealAfter(w, t.ID, d)
 		})
 
 	tool(reg, menuRights, &mcp.Tool{Name: "swap_dish", Annotations: writes("Replace a dish", true),
@@ -340,7 +395,7 @@ func (s *srv) addMenuTools(reg *registry) {
 			if e = s.swap(w, in.TaskID, in.From, in.To); e != nil {
 				return ref(e)
 			}
-			return s.mealNow(w, in.TaskID, d.Format(dateFmt))
+			return s.mealAfter(w, in.TaskID, d)
 		})
 
 	tool(reg, menuRights, &mcp.Tool{Name: "undo_swap", Annotations: writes("Return the replaced dish", true),
@@ -359,11 +414,11 @@ func (s *srv) addMenuTools(reg *registry) {
 			if e != nil {
 				return ref(e)
 			}
-			return s.mealNow(w, in.TaskID, d.Format(dateFmt))
+			return s.mealAfter(w, in.TaskID, d)
 		})
 
 	tool(reg, menuRights, &mcp.Tool{Name: "set_menu", Annotations: writes("Set the menu", true),
-		Description: "Set the dishes of meals by hand for the next 7 days: for each meal pass all its dishes (put, replace, add, remove). More than 5 meals: the first call returns needs_confirmation with what changes. The random pick keeps filling the rest."},
+		Description: "Set the dishes of meals by hand for the next 7 days: for each meal pass all its dishes (put, replace, add, remove). More than 5 meals: the first call returns needs_confirmation with what changes. The app keeps filling the rest (the random pick, or the week plan when autoplan is on; a meal set by hand stays pinned in the plan)."},
 		func(w *who, in setMenuInput) *mcp.CallToolResult { return s.setMenu(w, in) })
 
 	tool(reg, menuRights, &mcp.Tool{Name: "delete_recipe", Annotations: writes("Delete a recipe", true),
@@ -517,6 +572,24 @@ func (s *srv) setMenu(w *who, in setMenuInput) *mcp.CallToolResult {
 	res := map[string]any{"meals": out}
 	if len(warned) > 0 {
 		res["second_parts_cancelled"] = len(warned)
+	}
+	// План недели: по неделе — закреплены ли поставленные руками еды или нужна пересборка.
+	weeks := map[string][]uint{}
+	days := map[string]time.Time{}
+	for _, c := range changes {
+		d, _ := time.Parse(dateFmt, c.date)
+		k := plans.Monday(d).Format(dateFmt)
+		weeks[k], days[k] = append(weeks[k], c.task.ID), d
+	}
+	notes := []map[string]any{}
+	for _, k := range sortedKeys(weeks) {
+		if n := s.planNote(w, days[k], weeks[k]...); n != nil {
+			n["week"] = k
+			notes = append(notes, n)
+		}
+	}
+	if len(notes) > 0 {
+		res["week_plans"] = notes
 	}
 	return jsonResult(res)
 }
@@ -806,8 +879,23 @@ func (s *srv) deleteRecipe(w *who, in deleteRecipeInput) *mcp.CallToolResult {
 		}
 		var notes int64
 		s.db.Model(&models.RecipeComment{}).Where("recipe_id = ?", r.ID).Count(&notes)
-		return s.needsConfirmation(w, "delete_recipe", args, map[string]any{"recipe": r.Name, "in_menu": where, "notes": notes, "cooked_for_two_times": parties},
-			"The recipe will be deleted with its notes and will leave these meals; this can't be undone.")
+		summary := map[string]any{"recipe": r.Name, "in_menu": where, "notes": notes, "cooked_for_two_times": parties}
+		msg := "The recipe will be deleted with its notes and will leave these meals; this can't be undone."
+		if !w.seesMenu() {
+			return s.needsConfirmation(w, "delete_recipe", args, summary, msg)
+		}
+		if used := s.planUses(w, r.ID); len(used) > 0 {
+			summary["in_week_plans"] = used
+			msg += " Week plans with it will ask for a rebuild of those days."
+		}
+		var packs int64
+		s.db.Model(&models.Batch{}).Where("organization_id = ? AND recipe_id = ? AND best_before IS NOT NULL AND state IN ?", w.orgID, r.ID,
+			[]string{models.BatchInStock, models.BatchPlanned, models.BatchCooked}).Count(&packs)
+		if packs > 0 {
+			summary["packs_kept"] = packs
+			msg += " Its packs stay in the stock under the same name."
+		}
+		return s.needsConfirmation(w, "delete_recipe", args, summary, msg)
 	}
 	if !s.confirms.take(in.ConfirmToken, w.grantID, "delete_recipe", args, time.Now()) {
 		return errResult(confirmationExpired)
@@ -819,4 +907,13 @@ func (s *srv) deleteRecipe(w *who, in deleteRecipeInput) *mcp.CallToolResult {
 		return ref(e)
 	}
 	return jsonResult(map[string]any{"deleted": r.Name})
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
