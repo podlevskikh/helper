@@ -1,0 +1,466 @@
+// Package weekplan — ядро автоплана недели (PRD meal-plan, разделы 6.2, 6.4, 6.7, 7).
+//
+// Build — чистая детерминированная функция: по слотам недели, дням заготовки, рецептам, запасу
+// и правилам дома собирает план. Без БД, без часов и без rand: всё, что нужно, приходит во Input.
+// Перестановка входных списков на результат не влияет. Validate проверяет жёсткие правила H1–H9.
+package weekplan
+
+import (
+	"fmt"
+	"strconv"
+	"time"
+)
+
+// Date — календарный день дома: число дней от 1970-01-01. В JSON — "2006-01-02".
+type Date int32
+
+// DateOf — день по году, месяцу и числу.
+func DateOf(y int, m time.Month, d int) Date {
+	return Date(time.Date(y, m, d, 0, 0, 0, 0, time.UTC).Unix() / 86400)
+}
+
+// ParseDate разбирает "2006-01-02".
+func ParseDate(s string) (Date, error) {
+	t, err := time.Parse(time.DateOnly, s)
+	if err != nil {
+		return 0, fmt.Errorf("weekplan: date %q: %w", s, err)
+	}
+	return DateOf(t.Year(), t.Month(), t.Day()), nil
+}
+
+// Time — полночь дня в UTC (для арифметики месяцев и дня недели).
+func (d Date) Time() time.Time { return time.Unix(int64(d)*86400, 0).UTC() }
+
+func (d Date) String() string { return d.Time().Format(time.DateOnly) }
+
+// Weekday — день недели.
+func (d Date) Weekday() time.Weekday { return d.Time().Weekday() }
+
+// AddMonths — тот же день через n месяцев (как time.AddDate).
+func (d Date) AddMonths(n int) Date {
+	t := d.Time().AddDate(0, n, 0)
+	return DateOf(t.Year(), t.Month(), t.Day())
+}
+
+func (d Date) MarshalText() ([]byte, error) { return []byte(d.String()), nil }
+
+func (d *Date) UnmarshalText(b []byte) error {
+	v, err := ParseDate(string(b))
+	*d = v
+	return err
+}
+
+// Clock — время дня в минутах от полуночи. В JSON — "11:30".
+type Clock int
+
+// At — время по часам и минутам.
+func At(h, m int) Clock { return Clock(h*60 + m) }
+
+func (c Clock) String() string { return fmt.Sprintf("%02d:%02d", int(c)/60, int(c)%60) }
+
+func (c Clock) MarshalText() ([]byte, error) { return []byte(c.String()), nil }
+
+func (c *Clock) UnmarshalText(b []byte) error {
+	t, err := time.Parse("15:04", string(b))
+	if err != nil {
+		return fmt.Errorf("weekplan: clock %q: %w", b, err)
+	}
+	*c = At(t.Hour(), t.Minute())
+	return nil
+}
+
+// Halves — порции в половинках (PRD 6.3): 1 = ½ взрослой порции.
+type Halves int
+
+// SlotKey — ключ слота: одно блюдо одной еды (рутина, дата, время, номер блюда).
+type SlotKey struct {
+	RoutineID uint  `json:"routine_id"`
+	Date      Date  `json:"date"`
+	Time      Clock `json:"time"`
+	Position  int   `json:"position"`
+}
+
+func (k SlotKey) String() string {
+	return strconv.FormatUint(uint64(k.RoutineID), 10) + "/" + k.Date.String() + "/" + k.Time.String() + "/" + strconv.Itoa(k.Position)
+}
+
+func (k SlotKey) less(o SlotKey) bool {
+	if k.Date != o.Date {
+		return k.Date < o.Date
+	}
+	if k.Time != o.Time {
+		return k.Time < o.Time
+	}
+	if k.RoutineID != o.RoutineID {
+		return k.RoutineID < o.RoutineID
+	}
+	return k.Position < o.Position
+}
+
+// meal — еда слота (рутина, дата, время): H7 считает еды, а не блюда.
+func (k SlotKey) meal() SlotKey { k.Position = 0; return k }
+
+// Feed — «как кормим» (routines.feed_mode).
+type Feed string
+
+const (
+	FeedCook     Feed = "cook"      // готовить в этой еде
+	FeedStock    Feed = "stock"     // из запаса (пакет или день заготовки)
+	FeedFromMeal Feed = "from_meal" // часть «сразу» другой еды того же дня (детский ужин из семейного)
+	FeedNoCook   Feed = "nocook"    // без готовки
+)
+
+// Meal — приём пищи: нужен правилу «свежих ужинов».
+type Meal string
+
+const (
+	Breakfast Meal = "breakfast"
+	Lunch     Meal = "lunch"
+	Dinner    Meal = "dinner"
+	Snack     Meal = "snack"
+)
+
+// Slot — спрос: одно блюдо одной еды недели.
+type Slot struct {
+	Key       SlotKey `json:"key"`
+	Servings  Halves  `json:"servings"`
+	ForKid    bool    `json:"for_kid"`
+	DishTypes []uint  `json:"dish_types"` // допустимые типы блюд
+	Meal      Meal    `json:"meal,omitempty"`
+	Feed      Feed    `json:"feed"`
+	// FeedFrom — рутина, частью которой кормим (Feed = from_meal), в тот же день.
+	FeedFrom uint `json:"feed_from,omitempty"`
+	// FallbackNoCook — «из запаса → без готовки»: не нашли пакет — без готовки, без предупреждения.
+	FallbackNoCook bool `json:"fallback_nocook,omitempty"`
+	// CookID — кто готовит в этот день (уже с учётом календаря: выходной помощницы → владелица).
+	CookID uint `json:"cook_id"`
+	// Pin — закреплённый рецепт (ручная правка, «Оставить»): готовится здесь, автоплан его не меняет (H8).
+	Pin uint `json:"pin,omitempty"`
+}
+
+// PrepDay — день заготовки недели.
+type PrepDay struct {
+	Date        Date  `json:"date"`
+	Start       Clock `json:"start"`
+	DurationMin int   `json:"duration_min"`
+	PersonID    uint  `json:"person_id"`
+	Working     bool  `json:"working"` // рабочий ли день у того, кто его делает (H9)
+}
+
+func (p PrepDay) end() int64 { return moment(p.Date, p.Start+Clock(p.DurationMin)) }
+
+// Audience — для кого рецепт.
+type Audience string
+
+const (
+	Family Audience = "family"
+	Child  Audience = "child"
+)
+
+// Теги рецепта, которые знает автоплан.
+const (
+	TagHandsOn = "hands-on"
+	TagSimple  = "simple"
+)
+
+// Recipe — рецепт с полями PRD 8.4.
+type Recipe struct {
+	ID         uint `json:"id"`
+	DishTypeID uint `json:"dish_type_id"`
+	Active     bool `json:"active"` // «Сейчас готовим»
+	// ActiveMin — активные минуты; nil — неизвестно, считаем пессимистично PrepMin + CookMin.
+	ActiveMin     *int     `json:"active_min,omitempty"`
+	PrepMin       int      `json:"prep_min,omitempty"`
+	CookMin       int      `json:"cook_min,omitempty"`
+	MakeAhead     bool     `json:"make_ahead,omitempty"`
+	FridgeDays    int      `json:"fridge_days,omitempty"`
+	FreezerOK     bool     `json:"freezer_ok,omitempty"`
+	FreezerMonths int      `json:"freezer_months,omitempty"`
+	KidOK         bool     `json:"kid_ok,omitempty"`
+	Audience      Audience `json:"audience,omitempty"` // пусто = family
+	Tags          []string `json:"tags,omitempty"`
+}
+
+// Minutes — активные минуты готовки рецепта (неизвестно → подготовка + готовка).
+func (r Recipe) Minutes() int {
+	if r.ActiveMin != nil {
+		return *r.ActiveMin
+	}
+	return r.PrepMin + r.CookMin
+}
+
+func (r Recipe) has(tag string) bool {
+	for _, t := range r.Tags {
+		if t == tag {
+			return true
+		}
+	}
+	return false
+}
+
+// Place — где лежит часть или пакет.
+type Place string
+
+const (
+	Now     Place = "now"     // «сразу», в тот же день
+	Fridge  Place = "fridge"  // холодильник
+	Freezer Place = "freezer" // морозилка
+)
+
+// Pack — пакет запаса (часть без слота).
+type Pack struct {
+	ID         uint   `json:"id"`
+	RecipeID   uint   `json:"recipe_id"`
+	DishTypeID uint   `json:"dish_type_id"`
+	Halves     Halves `json:"halves"`
+	Place      Place  `json:"place"`       // fridge или freezer
+	BestBefore Date   `json:"best_before"` // «съесть до», включительно
+	CookedOn   Date   `json:"cooked_on"`
+	BeforeSalt bool   `json:"before_salt"`
+	// TakenOut — когда пакет достали из морозилки размораживаться. Малышу холодильник — только такой пакет
+	// и не дольше 24 ч после «Достать» (H3). Пусто — не размораживается.
+	TakenOut time.Time `json:"taken_out,omitzero"`
+	// ReservedFor — пакет уже отдан еде (зафиксировано, H8).
+	ReservedFor *SlotKey `json:"reserved_for,omitempty"`
+}
+
+// Served — что ели (история 4 недель).
+type Served struct {
+	RecipeID uint `json:"recipe_id"`
+	Date     Date `json:"date"`
+	ForKid   bool `json:"for_kid,omitempty"`
+}
+
+// Refusal — отметка «Не ела».
+type Refusal struct {
+	RecipeID uint `json:"recipe_id"`
+	Date     Date `json:"date"`
+}
+
+// Rules — правила дома (PRD 6.7).
+type Rules struct {
+	BudgetMin       int          `json:"budget_min"`                  // бюджет активной готовки в обычный день
+	PersonBudgetMin map[uint]int `json:"person_budget_min,omitempty"` // свой бюджет человека, если задан
+	FreshDinners    int          `json:"fresh_dinners"`               // свежих ужинов в неделю, не меньше
+	AdultMaxRepeats int          `json:"adult_max_repeats"`           // взрослые: одно блюдо за неделю
+	KidMaxRepeats   int          `json:"kid_max_repeats"`             // малыш: одно блюдо за неделю
+	KidBuffer       int          `json:"kid_buffer"`                  // буфер детских пакетов
+	RefusalWeeks    int          `json:"refusal_weeks"`               // «Не ела» убирает из детских слотов на
+	FridgeDays      int          `json:"fridge_days"`                 // общий предел холодильника («только на завтра»)
+	PrepCleanupMin  int          `json:"prep_cleanup_min"`            // уборка в конце дня заготовки (H6)
+	PrepMaxCooks    int          `json:"prep_max_cooks"`              // готовок в дне заготовки (H6)
+	KidStockEnabled bool         `json:"kid_stock_enabled"`           // детские слоты из запаса (раздел 7, до специалиста выкл)
+}
+
+// DefaultRules — правила по умолчанию (PRD 6.7, 6.4).
+func DefaultRules() Rules {
+	return Rules{BudgetMin: 60, FreshDinners: 4, AdultMaxRepeats: 2, KidMaxRepeats: 3, KidBuffer: 2,
+		RefusalWeeks: 4, FridgeDays: 1, PrepCleanupMin: 30, PrepMaxCooks: 3}
+}
+
+func (r Rules) budget(person uint) int {
+	if b, ok := r.PersonBudgetMin[person]; ok {
+		return b
+	}
+	return r.BudgetMin
+}
+
+// Input — всё, из чего собирается план (PRD 6.2).
+type Input struct {
+	Week     Date      `json:"week"` // понедельник
+	Slots    []Slot    `json:"slots"`
+	PrepDays []PrepDay `json:"prep_days"`
+	Recipes  []Recipe  `json:"recipes"`
+	Stock    []Pack    `json:"stock"`
+	// Cooks — зафиксированные готовки (приготовленные или уже идущие): переходят в план как есть (H8).
+	Cooks    []Cook    `json:"cooks,omitempty"`
+	Rules    Rules     `json:"rules"`
+	History  []Served  `json:"history,omitempty"`
+	Refusals []Refusal `json:"refusals,omitempty"`
+	// Now — момент сборки по часам дома: еды не позже него — прошедшие (H8).
+	Now      time.Time      `json:"now"`
+	Location *time.Location `json:"-"`
+	Seed     uint64         `json:"seed"`
+}
+
+// SourceKind — откуда еда слота.
+type SourceKind string
+
+const (
+	SourceCook   SourceKind = "cook"   // готовка здесь
+	SourcePart   SourceKind = "part"   // часть другой готовки
+	SourcePack   SourceKind = "pack"   // пакет запаса
+	SourceNoCook SourceKind = "nocook" // без готовки
+	SourceNone   SourceKind = "none"   // нет источника (с предупреждением)
+)
+
+// Source — источник слота.
+type Source struct {
+	Kind       SourceKind `json:"kind"`
+	CookID     string     `json:"cook_id,omitempty"`
+	PackID     uint       `json:"pack_id,omitempty"`
+	Place      Place      `json:"place,omitempty"`
+	BeforeSalt bool       `json:"before_salt,omitempty"`
+}
+
+// Reason — код причины с параметрами; тексты собирает клиент.
+type Reason struct {
+	Code   string         `json:"code"`
+	Params map[string]any `json:"params,omitempty"`
+}
+
+// SlotPlan — ответ на слот.
+type SlotPlan struct {
+	Key      SlotKey  `json:"key"`
+	Servings Halves   `json:"servings"`
+	ForKid   bool     `json:"for_kid"`
+	RecipeID uint     `json:"recipe_id,omitempty"`
+	Source   Source   `json:"source"`
+	Fixed    bool     `json:"fixed,omitempty"`
+	Reasons  []Reason `json:"reasons,omitempty"`
+}
+
+// Mode — способ готовки (structure.md).
+type Mode string
+
+const (
+	Regular Mode = "regular" // в еде на одну еду
+	Twice   Mode = "twice"   // в еде на 2–3 еды
+	Ahead   Mode = "ahead"   // в день заготовки
+	Once    Mode = "once"    // закреплено человеком
+)
+
+// Part — доля готовки для слота.
+type Part struct {
+	Slot       SlotKey `json:"slot"`
+	Halves     Halves  `json:"halves"`
+	Place      Place   `json:"place"`
+	BeforeSalt bool    `json:"before_salt,omitempty"`
+}
+
+// NewPack — пакет, который готовка кладёт в запас.
+type NewPack struct {
+	Halves     Halves `json:"halves"`
+	Place      Place  `json:"place"`
+	BestBefore Date   `json:"best_before"`
+	BeforeSalt bool   `json:"before_salt,omitempty"`
+}
+
+// Cook — одна готовка.
+type Cook struct {
+	ID       string `json:"id"`
+	RecipeID uint   `json:"recipe_id"`
+	Mode     Mode   `json:"mode"`
+	// Slot — еда, в которой готовим; nil — день заготовки (Date, Start).
+	Slot      *SlotKey  `json:"slot,omitempty"`
+	Date      Date      `json:"date"`
+	Start     Clock     `json:"start,omitempty"`
+	ReadyBy   Clock     `json:"ready_by"`
+	Total     Halves    `json:"total"`
+	ActiveMin int       `json:"active_min"`
+	PersonID  uint      `json:"person_id"`
+	Parts     []Part    `json:"parts,omitempty"`
+	Packs     []NewPack `json:"packs,omitempty"`
+	Fixed     bool      `json:"fixed,omitempty"`
+	Reasons   []Reason  `json:"reasons,omitempty"`
+}
+
+// DayMinutes — минуты готовки человека за день: в еде (бюджет) и в дне заготовки.
+type DayMinutes struct {
+	Date      Date `json:"date"`
+	PersonID  uint `json:"person_id"`
+	CookMin   int  `json:"cook_min"`
+	PrepMin   int  `json:"prep_min,omitempty"`
+	BudgetMin int  `json:"budget_min"`
+}
+
+// Purchase — покупки как проекция (шаг 8): продукты на всё количество готовки в день готовки.
+type Purchase struct {
+	Date     Date   `json:"date"`
+	CookID   string `json:"cook_id"`
+	RecipeID uint   `json:"recipe_id"`
+	Halves   Halves `json:"halves"`
+}
+
+// Plan — план недели.
+type Plan struct {
+	Week     Date         `json:"week"`
+	Seed     uint64       `json:"seed"`
+	Slots    []SlotPlan   `json:"slots"`
+	Cooks    []Cook       `json:"cooks"`
+	Minutes  []DayMinutes `json:"minutes"`
+	Warnings []Reason     `json:"warnings,omitempty"`
+}
+
+// Purchases — продукты по дням готовки: готовки на всё количество; части и пакеты продуктов не добавляют.
+func (p Plan) Purchases() []Purchase {
+	var out []Purchase
+	for _, c := range p.Cooks {
+		if !c.Fixed && c.Total > 0 {
+			out = append(out, Purchase{Date: c.Date, CookID: c.ID, RecipeID: c.RecipeID, Halves: c.Total})
+		}
+	}
+	return out
+}
+
+// Коды причин и предупреждений (тексты — на клиенте).
+const (
+	ReasonPicked          = "picked"             // {last_used_days | never}: по кругу, дольше всех не стоял
+	ReasonPinned          = "pinned"             // закреплено человеком
+	ReasonFixed           = "fixed"              // приготовлено или зарезервировано
+	ReasonPast            = "past"               // еда прошла
+	ReasonFromStock       = "from_stock"         // {pack_id, best_before}
+	ReasonFromPrep        = "from_prep"          // {cook_id, prep_date}
+	ReasonKidFromMeal     = "kid_from_meal"      // {cook_id}: детская часть до соли
+	ReasonAnchorForKid    = "anchor_for_kid"     // {from_recipe}: якорь заменён на «малышу можно»
+	ReasonMovedToPrep     = "moved_to_prep"      // {over_budget_min, prep_date}
+	ReasonTwiceFrom       = "twice_from"         // {cook_id, over_budget_min}
+	ReasonReplacedFaster  = "replaced_faster"    // {from_recipe, over_budget_min}
+	ReasonNoCook          = "nocook"             // без готовки по распорядку
+	ReasonStockEmpty      = "stock_empty"        // запаса нет → без готовки
+	ReasonKidStockOff     = "kid_stock_disabled" // детский запас выключен (раздел 7) → готовим здесь
+	ReasonRepeatOverLimit = "repeat_over_limit"  // {recipe_id, limit}
+	ReasonKidRefused      = "kid_refused"        // {recipe_id}: «Не ела» за последние недели
+	ReasonKidConsecutive  = "kid_consecutive"    // {recipe_id}: одно блюдо малышу два дня подряд
+	ReasonNoSource        = "no_source"          // {slot, why}
+	ReasonSingleKidRecipe = "prep_single_recipe" // в дне заготовки один детский рецепт вместо двух
+	ReasonBuffer          = "kid_buffer"         // {packs}: буфер детских пакетов
+
+	WarnNoSource   = "no_source"         // {slot, why}
+	WarnOverBudget = "over_budget"       // {date, person_id, min, budget_min}
+	WarnFewFresh   = "few_fresh_dinners" // {have, want}
+	WarnPrepDayOff = "prep_day_off"      // {date}: день заготовки в нерабочий день (H9)
+	WarnKidNoKidOK = "kid_anchor_not_ok" // {slot}: ужин малыша не из семейного
+)
+
+// Причины «нет источника».
+const (
+	WhyNoRecipe   = "no_recipe" // нет подходящего рецепта
+	WhyNoStock    = "no_stock"  // нет пакета и не успевает день заготовки
+	WhyNoAnchor   = "no_anchor" // нет семейной еды, частью которой кормим
+	WhyNotKidOK   = "anchor_not_kid_ok"
+	WhyAnchorFull = "anchor_full"    // готовка якоря уже кормит 3 еды (H7)
+	WhyPinNotKid  = "pin_not_kid_ok" // малышу закрепили рецепт не «малышу можно»: H4 важнее закрепления
+)
+
+func moment(d Date, c Clock) int64 { return int64(d)*1440 + int64(c) }
+
+// momentOf — момент по часам дома (минуты от эпохи в часовом поясе дома).
+func momentOf(t time.Time, loc *time.Location) int64 {
+	if loc == nil {
+		loc = time.UTC
+	}
+	t = t.In(loc)
+	return moment(DateOf(t.Year(), t.Month(), t.Day()), At(t.Hour(), t.Minute()))
+}
+
+// thawLimit — сколько размороженный пакет живёт в холодильнике для малыша (H3).
+const thawLimit = 24 * 60
+
+// takeOut — когда достать пакет из морозилки к еде (С4, WP-09): еда до 12:00 включительно — накануне в 12:00, иначе накануне в 20:00.
+func takeOut(k SlotKey) int64 {
+	if k.Time <= At(12, 0) {
+		return moment(k.Date-1, At(12, 0))
+	}
+	return moment(k.Date-1, At(20, 0))
+}
