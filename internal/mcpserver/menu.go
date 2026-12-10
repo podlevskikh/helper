@@ -113,6 +113,14 @@ func viewMeal(t models.ScheduleTask, date string) mealView {
 		}
 		v.Dishes = append(v.Dishes, d)
 	}
+	// Пакет из запаса без рецепта (покупное): блюдо только с названием, готовое — разогреть.
+	for _, b := range t.Batches {
+		if b.Role == models.BatchEat && b.Pack && b.RecipeID == 0 && (b.State == models.BatchPlanned || b.State == models.BatchCooked) {
+			v.Dishes = append(v.Dishes, dishView{Name: b.Label, Servings: b.EatServings,
+				Twice: &twice{Role: "ready", CookOn: b.CookDate, EatOn: b.EatDate, EatMeal: b.EatMeal, Place: b.Place,
+					BeforeSalt: b.BeforeSalt, Cooked: true, BatchID: b.ID}})
+		}
+	}
 	return v
 }
 
