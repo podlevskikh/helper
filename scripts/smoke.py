@@ -802,6 +802,14 @@ try:
     check("WP-12 помощник: «Съели»", s == 200 and (js or {}).get("state") == "eaten", f"({s} {js})")
     s, js, _ = call("GET", "/admin/api/stock", token=tokA, org=orgA)
     check("WP-12 съеденного в запасе нет", s == 200 and all(p.get("id") != pid for p in (js or {}).get("packs", [])), f"({s})")
+    # WP-08 (задача 14, ответ специалиста): детские пакеты включены по умолчанию; детская порция в морозилке — до 3 месяцев.
+    check("WP-08 детские пакеты по умолчанию включены", (js or {}).get("kid_stock_enabled") is True, f"({js and js.get('kid_stock_enabled')})")
+    call("PUT", f"/admin/api/recipes/{rec}", {"name": "Smoke запас", "ingredients": "Рис — 80 г", "freezer_ok": True, "freezer_months": 6}, tokA, orgA)
+    s, js, _ = call("POST", "/admin/api/stock", {"recipe_id": rec, "servings_half": 1, "place": "freezer", "before_salt": True}, tokA, orgA)
+    kid_days = (date.fromisoformat((js or {}).get("best_before") or "1970-01-01") - datetime.now(HOME_TZ).date()).days
+    check("WP-08 детская порция в морозилке — до 3 месяцев", s == 201 and 85 <= kid_days <= 93, f"({s} {js})")
+    if (js or {}).get("id"):
+        call("POST", f"/admin/api/stock/{js['id']}/close", {"state": "discarded"}, tokA, orgA)
     call("DELETE", f"/admin/api/recipes/{rec}", None, tokA, orgA)
 
     section("День заготовки")

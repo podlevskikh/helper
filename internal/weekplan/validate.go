@@ -162,7 +162,7 @@ func (v *validator) sources() {
 			}
 			if s.ForKid {
 				if pk.Place == Fridge && !thawedInTime(pk, sp.Key, v.in.Location) {
-					v.fail("H3", "kid slot %s: fridge pack %d not thawing or over 24 h", sp.Key, pk.ID)
+					v.fail("H3", "kid slot %s: pack %d thawed over 24 h ago", sp.Key, pk.ID)
 				}
 				if r, ok := v.recipes[pk.RecipeID]; !ok || !r.KidOK {
 					v.fail("H4", "kid slot %s: pack %d of recipe %d not kid_ok", sp.Key, pk.ID, pk.RecipeID)
@@ -200,11 +200,9 @@ func (v *validator) partRules(s Slot, c Cook, part Part, at int64) {
 			v.fail("H2", "slot %s: «now» part from %s", s.Key, c.Date)
 		}
 	case Fridge:
+		// Малышу так же, как взрослым (H3 после ответа специалиста 10.12.2026).
 		if days < 1 || days > min(r.FridgeDays, v.r.FridgeDays) {
 			v.fail("H2", "slot %s: fridge part %d days (recipe %d)", s.Key, days, r.ID)
-		}
-		if s.ForKid {
-			v.fail("H3", "kid slot %s: fridge part", s.Key)
 		}
 	case Freezer:
 		if !r.FreezerOK {

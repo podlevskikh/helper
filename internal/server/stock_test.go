@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -214,8 +215,9 @@ func TestStockPackEaten(t *testing.T) {
 	}
 }
 
-// WP-08 (H3, H4), флаг kid_stock_enabled: детской еде — только «до соли» из морозилки; холодильник — только
-// размороженный пакет; без флага пакеты детской еде не ставятся.
+// WP-08 (H3, H4; ответ специалиста 10.12.2026), флаг kid_stock_enabled (по умолчанию включён, выключатель на случай
+// отката): детской еде — только «до соли»; из холодильника — до завтра, как взрослым; размороженный — за 24 часа;
+// из морозилки — если «Достать» ещё успевает. Флаг выключен — пакеты детской еде не ставятся.
 func TestStockKid(t *testing.T) {
 	s := newTwice(t, "stockkid")
 	lunch := s.dishType(s.o, "Обед")
@@ -237,28 +239,33 @@ func TestStockKid(t *testing.T) {
 	kid := s.addPack(meat, "freezer", map[string]any{"before_salt": true})
 	cold := s.addPack(meat, "fridge", map[string]any{"before_salt": true})
 
+	if st := s.must("GET", "/stock", nil); st["kid_stock_enabled"] != true {
+		t.Errorf("флаг по умолчанию: %v", st["kid_stock_enabled"])
+	}
+	// Выключает и включает тот, кто ведёт дом (выключатель на случай отката).
+	flag := func(a acct, on bool) *httptest.ResponseRecorder {
+		return s.do(req{method: "PUT", path: fmt.Sprintf("/orgs/%d/settings", s.o.Org), token: a.Token, org: s.o.Org,
+			body: map[string]any{"kid_stock_enabled": on}})
+	}
+	if w := flag(s.h, false); w.Code != 403 {
+		t.Errorf("флаг помощником: %d", w.Code)
+	}
+	if m := s.json(flag(s.o, false)); m["kid_stock_enabled"] != false {
+		t.Fatalf("флаг выкл: %v", m)
+	}
 	if got := stockCode(s.put(s.o, kid, tue, 0)); got != "400 kid_stock_off" {
 		t.Errorf("без флага: %s", got)
 	}
-	if st := s.must("GET", "/stock", nil); st["kid_stock_enabled"] != false {
-		t.Errorf("флаг по умолчанию: %v", st["kid_stock_enabled"])
-	}
-	// Включает тот, кто ведёт дом (после ответа специалиста).
-	if w := s.do(req{method: "PUT", path: fmt.Sprintf("/orgs/%d/settings", s.o.Org), token: s.h.Token, org: s.o.Org,
-		body: map[string]any{"kid_stock_enabled": true}}); w.Code != 403 {
-		t.Errorf("флаг помощником: %d", w.Code)
-	}
-	if m := s.json(s.do(req{method: "PUT", path: fmt.Sprintf("/orgs/%d/settings", s.o.Org), token: s.o.Token, org: s.o.Org,
-		body: map[string]any{"kid_stock_enabled": true}})); m["kid_stock_enabled"] != true {
+	if m := s.json(flag(s.o, true)); m["kid_stock_enabled"] != true {
 		t.Fatalf("флаг: %v", m)
 	}
 	for _, c := range []struct {
 		pack, task uint
 		want       string
 	}{
-		{salty, tue, "400 salted"},    // H4
-		{cold, tue, "400 kid_fridge"}, // H3: холодильник — только размороженный
-		{kid, today, "400 thaw_late"}, // из морозилки в тот же день — не разморозить
+		{salty, tue, "400 salted"},                   // H4
+		{cold, kidOn("2026-11-18"), "400 expired"}, // H3: из холодильника малышу — до завтра, как взрослым
+		{kid, today, "400 thaw_late"},                // из морозилки в тот же день — не разморозить
 	} {
 		if got := stockCode(s.put(s.o, c.pack, c.task, 0)); got != c.want {
 			t.Errorf("пакет %d в еду %d: %s, ждали %s", c.pack, c.task, got, c.want)
@@ -297,6 +304,40 @@ func TestStockKid(t *testing.T) {
 	}
 	if r := s.put(s.o, kid, tue, 0); r["_code"] != 200 {
 		t.Errorf("размороженный малышу на завтра: %v", r)
+	}
+	// H3 (ответ специалиста): пакет «до соли» в холодильнике со вчерашней готовки — малышу на завтра можно.
+	s.cancel(s.batch(tue)["id"])
+	if r := s.put(s.o, cold, tue, 0); r["_code"] != 200 {
+		t.Errorf("из холодильника малышу на завтра: %v", r)
+	}
+}
+
+// WP-08: детские порции в морозилке — до 3 месяцев, даже если рецепт держится дольше; меньше у рецепта — меньше
+// (ответ специалиста 10.12.2026). Взрослым — срок рецепта.
+func TestStockKidFreezer3Months(t *testing.T) {
+	s := newTwice(t, "stockkid3m")
+	long := s.recipe("Тефтели", "Фарш — 100 г")
+	short := s.recipe("Рыбные котлеты", "Рыба — 100 г")
+	s.freezable(long, short)
+	s.db.Model(&models.Recipe{}).Where("id = ?", long).Update("freezer_months", 6)
+	s.db.Model(&models.Recipe{}).Where("id = ?", short).Update("freezer_months", 2)
+	for _, c := range []struct {
+		recipe uint
+		kid    bool
+		want   string
+	}{
+		{long, true, "2027-02-16"},  // 3 месяца, а не 6
+		{long, false, "2027-05-16"}, // взрослым — срок рецепта
+		{short, true, "2027-01-16"}, // у рецепта меньше — меньше
+	} {
+		id := s.addPack(c.recipe, "freezer", map[string]any{"before_salt": c.kid})
+		if got := s.packByID(id)["best_before"]; got != c.want {
+			t.Errorf("рецепт %d, малышу %v: до %v, ждали %s", c.recipe, c.kid, got, c.want)
+		}
+	}
+	if got := stockCode(s.pack(s.o, map[string]any{"recipe_id": long, "servings_half": 1, "place": "freezer", "before_salt": true,
+		"best_before": "2027-03-16"})); got != "400 freezer_too_long" {
+		t.Errorf("малышу дольше 3 месяцев: %s", got)
 	}
 }
 
@@ -399,6 +440,7 @@ func TestStockFeedMode(t *testing.T) {
 	kidBody := map[string]any{"kind": "food", "title": "Обед малыша", "repeat_kind": "weekdays", "weekdays": []int{1, 2},
 		"time_mode": "exact", "times": []string{"11:30"}, "assigned_to_user_id": s.h.UserID, "for_kid": true, "feed_mode": "stock",
 		"dishes": []map[string]any{{"dish_type_id": lunch}}}
+	s.db.Model(&models.Organization{}).Where("id = ?", s.o.Org).Update("kid_stock_enabled", false)
 	off := s.routine(s.o, kidBody)
 	if packIn(mealOn("2026-11-17", "Обед малыша")) != 0 {
 		t.Errorf("без флага пакет малышу")

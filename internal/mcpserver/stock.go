@@ -23,7 +23,7 @@ type addStockInput struct {
 	Servings   float64 `json:"servings" jsonschema:"servings in the pack, 0.5 to 20 in halves (0.5 — a child's serving)"`
 	Place      string  `json:"place" jsonschema:"freezer or fridge"`
 	BestBefore string  `json:"best_before,omitempty" jsonschema:"eat by YYYY-MM-DD; empty — the longest the app's rules allow"`
-	BeforeSalt bool    `json:"before_salt,omitempty" jsonschema:"set aside before salt: fits the toddler"`
+	BeforeSalt bool    `json:"before_salt,omitempty" jsonschema:"set aside before salt: fits the toddler; such a pack keeps in the freezer up to 3 months"`
 }
 
 type updateStockInput struct {
@@ -43,7 +43,6 @@ var stockMessages = map[string]string{
 	"expired":          "The pack is past its date: it can only be discarded.",
 	"kid_stock_off":    "Kid meals from the stock are off in this home.",
 	"salted":           "The pack is salted: it doesn't fit a kid meal.",
-	"kid_fridge":       "A kid meal gets a fridge pack only if it was thawed from the freezer.",
 	"thaw_late":        "It must be taken out of the freezer the evening before: too late for this meal.",
 	"pack_taken":       "The pack is already in another meal.",
 	"pack_in_meal":     "The pack stands in a meal: change the meal instead.",

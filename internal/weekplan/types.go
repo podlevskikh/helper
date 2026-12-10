@@ -219,8 +219,8 @@ type Pack struct {
 	BestBefore Date   `json:"best_before"` // «съесть до», включительно
 	CookedOn   Date   `json:"cooked_on"`
 	BeforeSalt bool   `json:"before_salt"`
-	// TakenOut — когда пакет достали из морозилки размораживаться. Малышу холодильник — только такой пакет
-	// и не дольше 24 ч после «Достать» (H3). Пусто — не размораживается.
+	// TakenOut — когда пакет достали из морозилки размораживаться: малышу — не дольше 24 ч после «Достать» (H3).
+	// Пусто — не размораживается (в холодильнике срок — BestBefore, H2).
 	TakenOut time.Time `json:"taken_out,omitzero"`
 	// ReservedFor — пакет уже отдан еде (зафиксировано, H8).
 	ReservedFor *SlotKey `json:"reserved_for,omitempty"`
@@ -266,7 +266,7 @@ type Rules struct {
 	FridgeDays      int          `json:"fridge_days"`                 // общий предел холодильника («только на завтра»)
 	PrepCleanupMin  int          `json:"prep_cleanup_min"`            // уборка в конце дня заготовки (H6)
 	PrepMaxCooks    int          `json:"prep_max_cooks"`              // готовок в дне заготовки (H6)
-	KidStockEnabled bool         `json:"kid_stock_enabled"`           // детские слоты из запаса (раздел 7, до специалиста выкл)
+	KidStockEnabled bool         `json:"kid_stock_enabled"`           // детские слоты из запаса (раздел 7; выключатель на случай отката)
 }
 
 // DefaultRules — правила по умолчанию (PRD 6.7, 6.4).
@@ -476,6 +476,9 @@ func momentOf(t time.Time, loc *time.Location) int64 {
 
 // thawLimit — сколько размороженный пакет живёт в холодильнике для малыша (H3).
 const thawLimit = 24 * 60
+
+// KidFreezerMonths — детские порции в морозилке не дольше стольких месяцев (ответ специалиста 10.12.2026).
+const KidFreezerMonths = 3
 
 // takeOut — когда достать пакет из морозилки к еде (С4, WP-09): еда до 12:00 включительно — накануне в 12:00, иначе накануне в 20:00.
 func takeOut(k SlotKey) int64 {

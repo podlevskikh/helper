@@ -13,8 +13,8 @@ import (
 // задача 06). Жёсткие правила хранения — здесь, в одном месте: их проверяют и ручная раскладка (batches), и
 // заведение дня «из запаса» (routines).
 //
-// ПОСЛЕ СПЕЦИАЛИСТА: сроки (холодильник «только на завтра», морозилка по умолчанию 3 месяца, 24 часа после
-// «Достать») и правила для малыша — черновик до ответа специалиста (этап 0, PRD 7, 14.1).
+// Правила для малыша — по ответу специалиста 10.12.2026 (PRD 7, helper/docs/work/meal-prep/food-safety.md): детские
+// порции в морозилке до 3 месяцев, разморозка в холодильнике и съесть за 24 часа, из холодильника — до завтра, как взрослым.
 
 // Ошибки правил — машинные коды ответа.
 var (
@@ -23,7 +23,6 @@ var (
 	ErrExpired        = errors.New("expired")          // срок вышел к этой еде (H5); у размороженного — 24 часа
 	ErrKidStockOff    = errors.New("kid_stock_off")    // детской еде пакеты пока не ставим (kid_stock_enabled)
 	ErrSalted         = errors.New("salted")           // малышу — только пакет «до соли» (H4)
-	ErrKidFridge      = errors.New("kid_fridge")       // малышу из холодильника — только размороженный пакет (H3)
 	ErrThawLate       = errors.New("thaw_late")        // малышу из морозилки в тот же день: разморозить в холодильнике не успеть
 	ErrPackTaken      = errors.New("pack_taken")       // пакет уже в другой еде, съеден или выброшен (H5: целиком, один раз)
 	ErrFreezerNotOK   = errors.New("freezer_not_ok")   // у рецепта нет «можно заморозить»: морозилка закрыта (ответ Тани, 10.12.2026)
@@ -32,10 +31,15 @@ var (
 // FreezerMonthsDefault — сколько пакет лежит в морозилке, если у рецепта срок не задан.
 const FreezerMonthsDefault = 3
 
+// KidFreezerMonths — детская порция («до соли») в морозилке не дольше стольких месяцев, даже если рецепт держится
+// дольше (ответ специалиста 10.12.2026).
+const KidFreezerMonths = 3
+
 // ThawHours — после «Достать» пакет съесть за столько часов (H3).
 const ThawHours = 24
 
-// KidStockOn — можно ли детской еде ставить пакеты. KID_STOCK_ENABLED=1 — общий выключатель после ответа специалиста:
+// KidStockOn — можно ли детской еде ставить пакеты (и детские части в морозилку). По умолчанию включено во всех домах
+// (ответ специалиста 10.12.2026); kid_stock_enabled = false — выключатель на случай отката. KID_STOCK_ENABLED=1
 // включает всем домам сразу и сильнее настройки дома (выключить одному дому при нём нельзя).
 func KidStockOn(db *gorm.DB, org uint) bool {
 	if v := os.Getenv("KID_STOCK_ENABLED"); v == "1" || v == "true" {
@@ -46,8 +50,9 @@ func KidStockOn(db *gorm.DB, org uint) bool {
 }
 
 // PackLimit — до какого дня пакет может лежать, если положили его в день made (H2): холодильник — меньшее из срока
-// рецепта и «только на завтра», морозилка — срок рецепта или FreezerMonthsDefault.
-func PackLimit(place string, made time.Time, r Recipe) time.Time {
+// рецепта и «только на завтра», морозилка — срок рецепта или FreezerMonthsDefault; детская порция (beforeSalt) — не
+// дольше KidFreezerMonths.
+func PackLimit(place string, made time.Time, r Recipe, beforeSalt bool) time.Time {
 	if place == PlaceFridge {
 		days := FridgeDays
 		if r.FridgeDays != nil && *r.FridgeDays > 0 && *r.FridgeDays < days {
@@ -58,6 +63,9 @@ func PackLimit(place string, made time.Time, r Recipe) time.Time {
 	months := FreezerMonthsDefault
 	if r.FreezerMonths != nil && *r.FreezerMonths > 0 {
 		months = *r.FreezerMonths
+	}
+	if beforeSalt {
+		months = min(months, KidFreezerMonths)
 	}
 	return made.AddDate(0, months, 0)
 }
@@ -72,11 +80,11 @@ func CheckPlace(place string, r Recipe) error {
 }
 
 // CheckBestBefore — «съесть до» в пределах правил хранения: не в прошлом и не дальше PackLimit.
-func CheckBestBefore(place string, made, bestBefore time.Time, r Recipe) error {
+func CheckBestBefore(place string, made, bestBefore time.Time, r Recipe, beforeSalt bool) error {
 	switch {
 	case bestBefore.Before(made):
 		return ErrExpired
-	case !bestBefore.After(PackLimit(place, made, r)):
+	case !bestBefore.After(PackLimit(place, made, r, beforeSalt)):
 		return nil
 	case place == PlaceFridge:
 		return ErrFridgeTooLong
@@ -106,7 +114,8 @@ func (m PackMeal) At() time.Time {
 	return time.Date(m.Date.Year(), m.Date.Month(), m.Date.Day(), h, mm, 0, 0, loc)
 }
 
-// PackFits — можно ли поставить пакет в эту еду (H3–H5). today — сегодня в доме, kidOn — KidStockOn.
+// PackFits — можно ли поставить пакет в эту еду (H3–H5). today — сегодня в доме, kidOn — KidStockOn. Малышу из
+// холодильника — как взрослым, до «съесть до» (H3 после ответа специалиста 10.12.2026), размороженный — за 24 часа.
 func PackFits(b Batch, m PackMeal, now time.Time, kidOn bool) error {
 	if b.BestBefore == nil {
 		return ErrPackTaken
@@ -122,10 +131,8 @@ func PackFits(b Batch, m PackMeal, now time.Time, kidOn bool) error {
 		return ErrKidStockOff
 	case !b.BeforeSalt:
 		return ErrSalted
-	case b.ThawedAt != nil:
+	case b.Place == PlaceFridge: // размороженный тоже в холодильнике: 24 часа проверены выше
 		return nil
-	case b.Place == PlaceFridge:
-		return ErrKidFridge
 	case now.After(m.ThawBy()):
 		return ErrThawLate // «Достать» накануне уже прошло: за ночь в холодильнике не разморозится
 	}

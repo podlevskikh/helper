@@ -74,9 +74,9 @@ type Organization struct {
 	// С какого дня начинается неделя в ленте дней (ISO: 1 = Пн, 6 = Сб, 7 = Вс); 0 — по часовому поясу
 	// (calendar.WeekStartFor: Залив и Иордания — с воскресенья).
 	WeekStart int `gorm:"default:0" json:"week_start"`
-	// Детской еде можно ставить пакеты запаса (PRD автоплана 7). Выключено, пока специалист не подтвердил
-	// морозилку для детских порций; KID_STOCK_ENABLED=1 включает во всех домах (KidStockOn).
-	KidStockEnabled bool      `gorm:"not null;default:false" json:"kid_stock_enabled"`
+	// Детской еде можно ставить пакеты запаса и детские части в морозилку (PRD автоплана 7). Включено во всех домах
+	// после ответа специалиста 10.12.2026; false — выключатель на случай отката. KID_STOCK_ENABLED=1 — всем (KidStockOn).
+	KidStockEnabled bool      `gorm:"not null;default:true" json:"kid_stock_enabled"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
 }

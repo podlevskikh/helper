@@ -111,7 +111,16 @@ func dataMigrations(st migrationsState) []dataMigration {
 			return tx.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_week_plans_draft ON week_plans (organization_id, week) WHERE state = 'draft';
 				CREATE UNIQUE INDEX IF NOT EXISTS idx_week_plans_approved ON week_plans (organization_id, week) WHERE state = 'approved'`).Error
 		}},
+		// Детские пакеты из запаса — во всех домах (ответ специалиста 10.12.2026, задача 14); флаг остаётся выключателем.
+		{id: "2026-12-kid-stock-on", run: kidStockOn},
 	}
+}
+
+// kidStockOn — детские пакеты включены у всех домов и по умолчанию у новых. Откат кода на выкатку 17 не мешает:
+// она тоже читает этот флаг (детские пакеты при нём работают по её правилам).
+func kidStockOn(tx *gorm.DB) error {
+	return tx.Exec(`ALTER TABLE organizations ALTER COLUMN kid_stock_enabled SET DEFAULT true;
+		UPDATE organizations SET kid_stock_enabled = true WHERE NOT kid_stock_enabled`).Error
 }
 
 // runMigrations выполняет шаги, которых ещё нет в schema_migrations.

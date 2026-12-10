@@ -121,7 +121,7 @@ func AddPrepCook(tx *gorm.DB, org, taskID uint, in PrepCookIn, actor *uint) (*mo
 	return c, retotalPrep(tx, c)
 }
 
-// addPrepPart — часть готовки дня заготовки в еду eatID: только после конца сессии (H1), детской — в тот же день (H3) и
+// addPrepPart — часть готовки дня заготовки в еду eatID: только после конца сессии (H1), детской — по kidDayOK (H3) и
 // до соли (H4). Встаёт на место блюда того же типа (иначе — первого блюда): еду не готовят, в ней готовое.
 func addPrepPart(tx *gorm.DB, prep *models.ScheduleTask, c *models.Cook, rec models.Recipe, eatID uint, end time.Time, actor *uint) error {
 	eat, err := loadMeal(tx, c.OrganizationID, eatID)
@@ -224,7 +224,7 @@ func RemovePrepCook(tx *gorm.DB, org, id uint) error {
 }
 
 // PrepOptions — в какие еды можно положить часть готовки recipe дня заготовки taskID: после конца сессии, в ближайшие
-// дни; детские — только в тот же день, солёное малышу — с пометкой Salty.
+// дни; детские — по kidDayOK (H3), солёное малышу — с пометкой Salty.
 func PrepOptions(db *gorm.DB, org, taskID, recipe uint) (*models.ScheduleTask, []Option, error) {
 	prep, day, err := loadPrep(db, org, taskID)
 	if err != nil {
@@ -242,6 +242,7 @@ func PrepOptions(db *gorm.DB, org, taskID, recipe uint) (*models.ScheduleTask, [
 		return nil, nil, err
 	}
 	end, loc := prepEnd(db, org, prep, day), clock.OrgLocation(db, org)
+	kidStock := models.KidStockOn(db, org)
 	out := []Option{}
 	for i := range tasks {
 		t := &tasks[i]
@@ -253,7 +254,7 @@ func PrepOptions(db *gorm.DB, org, taskID, recipe uint) (*models.ScheduleTask, [
 		if err != nil {
 			return nil, nil, err
 		}
-		if !models.AfterPrep(end, d, t.Time, loc) || (kid && !d.Equal(day)) {
+		if !models.AfterPrep(end, d, t.Time, loc) || (kid && !kidDayOK(day, d, kidStock)) {
 			continue
 		}
 		at, err := prepSlot(db, t, rec)
@@ -326,7 +327,7 @@ func PrepDone(tx *gorm.DB, org, id uint, yield *models.Halves) (*models.Cook, er
 			}
 			continue
 		}
-		best := models.PackLimit(b.Place, c.Date, rec)
+		best := models.PackLimit(b.Place, c.Date, rec, b.BeforeSalt)
 		if err := tx.Model(&models.Batch{}).Where("id = ?", b.ID).
 			Updates(map[string]any{"state": models.BatchInStock, "best_before": best, "servings_half": b.Servings}).Error; err != nil {
 			return nil, err
@@ -461,8 +462,8 @@ func PrepUndo(tx *gorm.DB, org, id uint) (*models.Cook, error) {
 // ── Перенос дня заготовки ────────────────────────────────────────────────────
 
 // FollowPrep — день заготовки регулярной routineID перенесли («Перенести на завтра») или вернули: задуманные готовки
-// задач from переходят в его задачу в день date. Части на еду раньше конца новой сессии (H1) и детские не в тот же день
-// (H3) отменяются — там снова своё блюдо. Задачи в этот день нет — готовки остаются как были (Sync их отменит).
+// задач from переходят в его задачу в день date. Части на еду раньше конца новой сессии (H1) и детские, которым новый
+// день не подходит (kidDayOK, H3), отменяются — там снова своё блюдо. Задачи в этот день нет — готовки остаются как были (Sync их отменит).
 func FollowPrep(tx *gorm.DB, org, routineID uint, from []uint, date time.Time) error {
 	if len(from) == 0 {
 		return nil
@@ -483,6 +484,7 @@ func FollowPrep(tx *gorm.DB, org, routineID uint, from []uint, date time.Time) e
 		return err
 	}
 	end, loc := prepEnd(tx, org, &prep, date), clock.OrgLocation(tx, org)
+	kidStock := models.KidStockOn(tx, org)
 	for i := range cooks {
 		c := &cooks[i]
 		c.TaskID, c.Date = prep.ID, date
@@ -511,7 +513,7 @@ func FollowPrep(tx *gorm.DB, org, routineID uint, from []uint, date time.Time) e
 					return err
 				}
 			}
-			if eat == nil || !models.AfterPrep(end, b.EatDate, eat.Time, loc) || (kid && !b.EatDate.Equal(date)) {
+			if eat == nil || !models.AfterPrep(end, b.EatDate, eat.Time, loc) || (kid && !kidDayOK(date, b.EatDate, kidStock)) {
 				if err := cancel(tx, b); err != nil {
 					return err
 				}

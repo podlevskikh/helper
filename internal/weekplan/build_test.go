@@ -359,7 +359,8 @@ func TestBuild_AllRecipesLong(t *testing.T) {
 	}
 }
 
-// WP-22: истекающие пакеты первыми, просроченные и пакеты не «до соли» малышу не ставятся.
+// WP-22: истекающие пакеты первыми, просроченные и пакеты не «до соли» малышу не ставятся. Пакет «до соли» из
+// холодильника малышу можно (H3, ответ специалиста 10.12.2026): срок в нём — «до завтра».
 func TestBuild_StockExpiringFirst(t *testing.T) {
 	in := week()
 	in.PrepDays = nil
@@ -368,18 +369,19 @@ func TestBuild_StockExpiringFirst(t *testing.T) {
 		{ID: 11, RecipeID: 303, DishTypeID: tMain, Halves: 1, Place: wp.Freezer, BestBefore: mon + 2, CookedOn: mon - 20, BeforeSalt: true},
 		{ID: 12, RecipeID: 301, DishTypeID: tMain, Halves: 1, Place: wp.Freezer, BestBefore: mon - 1, CookedOn: mon - 40, BeforeSalt: true}, // просрочен
 		{ID: 13, RecipeID: 203, DishTypeID: tMain, Halves: 1, Place: wp.Freezer, BestBefore: mon + 90, CookedOn: mon - 5},                   // солёный
-		{ID: 14, RecipeID: 304, DishTypeID: tMain, Halves: 1, Place: wp.Fridge, BestBefore: mon + 3, CookedOn: mon - 1, BeforeSalt: true},   // холодильник, не размораживается
+		{ID: 14, RecipeID: 304, DishTypeID: tMain, Halves: 1, Place: wp.Fridge, BestBefore: mon, CookedOn: mon - 1, BeforeSalt: true},       // холодильник до завтра
+		{ID: 15, RecipeID: 203, DishTypeID: tMain, Halves: 1, Place: wp.Fridge, BestBefore: mon, CookedOn: mon - 1},                         // холодильник, солёный
 	}
 	p := wp.Build(in)
 	mustValid(t, in, p)
-	want := map[wp.Date]uint{mon: 11, mon + 1: 10}
+	want := map[wp.Date]uint{mon: 14, mon + 1: 11, mon + 2: 10}
 	for d, id := range want {
 		if s := slotOf(t, p, key(rKidLunch, d, 11, 30)); s.Source.PackID != id {
 			t.Errorf("kid lunch %s: want pack %d, got %+v", d, id, s.Source)
 		}
 	}
 	for _, s := range p.Slots {
-		if s.Source.Kind == wp.SourcePack && s.ForKid && (s.Source.PackID == 12 || s.Source.PackID == 13 || s.Source.PackID == 14) {
+		if s.Source.Kind == wp.SourcePack && s.ForKid && (s.Source.PackID == 12 || s.Source.PackID == 13 || s.Source.PackID == 15) {
 			t.Errorf("kid slot %s got pack %d", s.Key, s.Source.PackID)
 		}
 	}
@@ -406,6 +408,55 @@ func TestBuild_KidThawedPackWithin24h(t *testing.T) {
 		if s.ForKid && s.Source.PackID == 21 {
 			t.Errorf("kid slot %s got a pack thawed more than 24 h ago", s.Key)
 		}
+	}
+}
+
+// H3 (ответ специалиста 10.12.2026): детская часть дня заготовки лежит в холодильнике до завтра, как у взрослых
+// (не больше срока рецепта); дальше — морозилка.
+func TestBuild_KidFridgePartNextDay(t *testing.T) {
+	in := week()
+	in.Stock = nil
+	in.PrepDays = []wp.PrepDay{{Date: mon, Start: wp.At(9, 0), DurationMin: 90, PersonID: lucia, Working: true}}
+	for i := range in.Recipes {
+		if in.Recipes[i].Audience == wp.Child {
+			in.Recipes[i].FridgeDays = 2
+		}
+	}
+	p := wp.Build(in)
+	mustValid(t, in, p)
+	tue := slotOf(t, p, key(rKidLunch, mon+1, 11, 30))
+	if tue.Source.Kind != wp.SourcePart || tue.Source.Place != wp.Fridge || !tue.Source.BeforeSalt {
+		t.Fatalf("tuesday kid lunch: want fridge part before salt, got %+v", tue.Source)
+	}
+	if c := cookOf(t, p, tue.Source.CookID); c.Slot != nil || c.Date != mon {
+		t.Errorf("tuesday kid lunch: cook %+v is not the monday prep", c)
+	}
+	if wed := slotOf(t, p, key(rKidLunch, mon+2, 11, 30)); wed.Source.Kind != wp.SourcePart || wed.Source.Place != wp.Freezer {
+		t.Errorf("wednesday kid lunch: want frozen part (fridge only until tomorrow), got %+v", wed.Source)
+	}
+}
+
+// Детские порции в морозилке — до 3 месяцев, даже если рецепт держится дольше (ответ специалиста 10.12.2026).
+func TestBuild_KidBufferPacksUpTo3Months(t *testing.T) {
+	in := week()
+	for i := range in.Recipes {
+		if in.Recipes[i].Audience == wp.Child {
+			in.Recipes[i].FreezerMonths = 6
+		}
+	}
+	p := wp.Build(in)
+	mustValid(t, in, p)
+	n := 0
+	for _, c := range p.Cooks {
+		for _, pk := range c.Packs {
+			n++
+			if pk.BestBefore > c.Date.AddMonths(3) {
+				t.Errorf("cook %s: kid pack until %s, more than 3 months", c.ID, pk.BestBefore)
+			}
+		}
+	}
+	if n == 0 {
+		t.Fatal("no buffer packs")
 	}
 }
 
