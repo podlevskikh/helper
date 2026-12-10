@@ -4,6 +4,8 @@ DELETE /admin/api/comments/:id
 DELETE /admin/api/custom-tasks/:id
 DELETE /admin/api/dish-types/:id
 DELETE /admin/api/mealtimes/:id
+DELETE /admin/api/prep-cooks/:id
+DELETE /admin/api/prep-cooks/:id/done
 DELETE /admin/api/recipe-imports/:id
 DELETE /admin/api/recipes/:id
 DELETE /admin/api/recipes/:id/photos/:photo_id
@@ -52,6 +54,8 @@ GET /admin/api/stock/:id/meals
 GET /admin/api/tasks/:id
 GET /admin/api/tasks/:id/batch-days
 GET /admin/api/tasks/:id/packs
+GET /admin/api/tasks/:id/prep
+GET /admin/api/tasks/:id/prep/meals
 GET /admin/api/zones
 GET /admin/api/zones/:id
 GET /admin2/
@@ -140,6 +144,7 @@ POST /admin/api/childcare
 POST /admin/api/custom-tasks
 POST /admin/api/dish-types
 POST /admin/api/mealtimes
+POST /admin/api/prep-cooks/:id/done
 POST /admin/api/recipe-imports
 POST /admin/api/recipe-imports/csv
 POST /admin/api/recipes
@@ -151,6 +156,7 @@ POST /admin/api/regenerate-schedule
 POST /admin/api/routines
 POST /admin/api/stock
 POST /admin/api/stock/:id/close
+POST /admin/api/tasks/:id/prep/cooks
 POST /admin/api/tasks/:id/recipes
 POST /admin/api/tasks/:id/swap
 POST /admin/api/tasks/:id/swap/undo

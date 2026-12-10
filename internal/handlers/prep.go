@@ -39,6 +39,10 @@ func (h *AdminHandler) prepView(c *gin.Context, id uint) (*models.PrepView, bool
 		batchError(c, err)
 		return nil, false
 	}
+	if hiddenFromMember(c, &t) {
+		batchError(c, gorm.ErrRecordNotFound)
+		return nil, false
+	}
 	v, err := models.PrepViewOf(h.db, t)
 	if err != nil {
 		serverError(c, err)
@@ -88,6 +92,9 @@ func (h *AdminHandler) prepMoveDate(c *gin.Context, id uint) string {
 
 // PrepMeals — GET /admin/api/tasks/:id/prep/meals?recipe_id=: в какие еды можно положить часть этой готовки.
 func (h *AdminHandler) PrepMeals(c *gin.Context) {
+	if _, ok := h.prepView(c, middleware.ID(c, "id")); !ok { // чужой дом — 404 раньше разбора запроса
+		return
+	}
 	recipe, err := strconv.ParseUint(c.Query("recipe_id"), 10, 32)
 	if err != nil || recipe == 0 {
 		bad(c, "bad_input", "recipe_id is required")
@@ -163,6 +170,9 @@ func (h *AdminHandler) PrepCookDone(c *gin.Context) {
 	var ck *models.Cook
 	if err := h.batchTx(c, func(tx *gorm.DB) error {
 		var err error
+		if err := mayMarkPrep(c, tx, org, middleware.ID(c, "id")); err != nil {
+			return err
+		}
 		ck, err = batches.PrepDone(tx, org, middleware.ID(c, "id"), in.Yield)
 		return err
 	}); err != nil {
@@ -183,6 +193,9 @@ func (h *AdminHandler) PrepCookUndo(c *gin.Context) {
 	var ck *models.Cook
 	if err := h.batchTx(c, func(tx *gorm.DB) error {
 		var err error
+		if err := mayMarkPrep(c, tx, org, middleware.ID(c, "id")); err != nil {
+			return err
+		}
 		ck, err = batches.PrepUndo(tx, org, middleware.ID(c, "id"))
 		return err
 	}); err != nil {
@@ -190,4 +203,20 @@ func (h *AdminHandler) PrepCookUndo(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"id": ck.ID, "state": ck.State})
+}
+
+// mayMarkPrep — отмечает готовку тот, у кого день заготовки на экране: исполнитель или тот, кто ведёт расписание.
+func mayMarkPrep(c *gin.Context, tx *gorm.DB, org, id uint) error {
+	var ck models.Cook
+	if err := tx.Where("organization_id = ? AND prep", org).First(&ck, id).Error; err != nil {
+		return err
+	}
+	var t models.ScheduleTask
+	if err := tx.Where("organization_id = ?", org).First(&t, ck.TaskID).Error; err != nil {
+		return err
+	}
+	if hiddenFromMember(c, &t) {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }

@@ -113,6 +113,9 @@ var routePolicy = map[string]policy{
 	// Запас (задача 06): видят все; положить и закрыть пакет — manage_stock (и помощник); в еду — manage_schedule.
 	"GET /admin/api/stock": org(all), "POST /admin/api/stock": org(all), "POST /admin/api/stock/:id/close": org(all),
 	"GET /admin/api/stock/:id/meals": org(schedule), "PUT /admin/api/stock/:id/meal": org(schedule), "GET /admin/api/tasks/:id/packs": org(schedule),
+	// День заготовки (07): видят и отмечают все (помощник — свой день); готовки задумывает manage_schedule.
+	"GET /admin/api/tasks/:id/prep": org(all), "GET /admin/api/tasks/:id/prep/meals": org(schedule), "POST /admin/api/tasks/:id/prep/cooks": org(schedule),
+	"DELETE /admin/api/prep-cooks/:id": org(schedule), "POST /admin/api/prep-cooks/:id/done": org(all), "DELETE /admin/api/prep-cooks/:id/done": org(all),
 	"POST /admin/api/tasks/:id/zones": org(schedule), "DELETE /admin/api/tasks/:id/zones/:zone_id": org(schedule),
 	"POST /admin/api/custom-tasks": org(schedule), "DELETE /admin/api/custom-tasks/:id": org(schedule),
 	// «Ритм дома»

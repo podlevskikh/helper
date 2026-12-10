@@ -62,8 +62,19 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// День заготовки (07) с готовкой: чужой дом не видит и не отмечает.
+	prepTask := models.ScheduleTask{ScheduleID: sched.ID, OrganizationID: a.Org, TaskType: models.TaskPrep, Title: "Заготовка"}
+	e.db.Create(&prepTask)
+	prepCook := models.Cook{OrganizationID: a.Org, RecipeID: recipe.ID, RecipeName: recipe.Name, TaskID: prepTask.ID, Prep: true,
+		Date: day, Total: 2, State: models.CookPlanned}
+	e.db.Create(&prepCook)
+
 	idFor := func(path string) string {
 		switch {
+		case strings.Contains(path, "/prep-cooks/:id"):
+			return fmt.Sprint(prepCook.ID)
+		case strings.Contains(path, "/prep"):
+			return fmt.Sprint(prepTask.ID)
 		case strings.Contains(path, "/stock/:id"):
 			return fmt.Sprint(pack.ID)
 		case strings.Contains(path, "/recipe-imports/:id"):

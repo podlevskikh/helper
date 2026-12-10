@@ -242,6 +242,14 @@ func TestPrepDay(t *testing.T) {
 
 	// Отметка готовки (помощница): пакеты в запас с датами, части — приготовлены.
 	soupID := s.cookID(prep, "Суп с чечевицей")
+	// Другая помощница этого дома чужой день заготовки не видит и не отмечает.
+	other := s.member(s.o, "helper", "prep-day-2")
+	if r := s.api(other, "GET", fmt.Sprintf("/tasks/%d/prep", prep), nil); r["_code"] != 404 {
+		t.Errorf("чужой день заготовки виден: %v", r["_code"])
+	}
+	if r := s.api(other, "POST", fmt.Sprintf("/prep-cooks/%d/done", soupID), map[string]any{}); r["_code"] != 404 {
+		t.Errorf("чужую готовку отметили: %v", r["_code"])
+	}
 	if r := s.api(s.h, "POST", fmt.Sprintf("/prep-cooks/%d/done", soupID), map[string]any{}); r["_code"] != 200 {
 		t.Fatalf("отметка: %v", r)
 	}
@@ -514,5 +522,30 @@ func TestPrepMoveOnWorkday(t *testing.T) {
 	s.db.Model(&models.Cook{}).Where("task_id IN ? AND state <> ?", []uint{mon, tueID}, models.CookCancelled).Count(&n)
 	if n != 0 {
 		t.Errorf("готовок осталось: %d", n)
+	}
+}
+
+// PREP-09, MCP: create_routine kind prep с duration_min, правка длительности, list_routines; get_menu — без заготовки.
+func TestMCPPrepRoutine(t *testing.T) {
+	x := newMCPHome(t, "mcpPrep", "tasks", "kitchen")
+	all := []int{1, 2, 3, 4, 5, 6, 7}
+	x.fail("bad_duration", "create_routine", map[string]any{"request_id": "p0", "kind": "prep", "title": "Заготовка", "weekdays": all,
+		"person_id": x.h.UserID, "time_mode": "exact", "times": []string{"12:00"}, "duration_min": 500})
+	p := x.ok("create_routine", map[string]any{"request_id": "p1", "kind": "prep", "title": "Заготовка", "weekdays": all,
+		"person_id": x.h.UserID, "time_mode": "exact", "times": []string{"12:00"}, "duration_min": 120})
+	if p["kind"] != "prep" || p["duration_min"] != 120.0 || p["dishes"] != nil {
+		t.Fatalf("день заготовки: %v", p)
+	}
+	// Правка названия — длительность та же.
+	_, upd := x.confirm("update_routine", map[string]any{"id": p["id"], "version": p["version"], "title": "Заготовка впрок"})
+	if upd["duration_min"] != 120.0 {
+		t.Errorf("правка стёрла длительность: %v", upd)
+	}
+	_, upd = x.confirm("update_routine", map[string]any{"id": p["id"], "version": upd["version"], "duration_min": 45})
+	if upd["duration_min"] != 45.0 {
+		t.Errorf("правка длительности: %v", upd)
+	}
+	for _, m := range x.ok("get_menu", map[string]any{"from": x.day(1), "days": 1})["meals"].([]any) {
+		t.Errorf("заготовка в меню: %v", m)
 	}
 }
