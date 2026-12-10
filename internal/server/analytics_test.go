@@ -315,7 +315,8 @@ func TestAnalyticsIDsDeviceOptOut(t *testing.T) {
 		"X-App-Device": "build=42&osv=18.2&model=iPhone15%2C2&tz=Europe%2FMoscow&screen=393x852&dlang=ru-RU&evil=1.2.3.4"}
 	e.expect("события", e.do(req{method: "POST", path: "/events", token: o.Token, org: o.Org, headers: dev, body: map[string]any{"events": []map[string]any{
 		{"name": "usage_summary", "days": 1, "recipe_opened": 3, "recipe_from_task": 2, "items_added": 5, "menu_opened": 4000,
-			"rated_in_day": 2, "rated_on_card": 1, "early_check_tapped": 2, "items_from_recipe": 3, "recipe_photo_viewed": 4, "dept_changed": 2, "shopping_by_dept": 1}, // ANL-18, ANL-19, ANL-20, ANL-21, ANL-23
+			"rated_in_day": 2, "rated_on_card": 1, "early_check_tapped": 2, "items_from_recipe": 3, "recipe_photo_viewed": 4, "dept_changed": 2, "shopping_by_dept": 1,
+			"parts_same_day": 2, "parts_kid": 1}, // ANL-18, ANL-19, ANL-20, ANL-21, ANL-23, ANL-24
 		{"name": "support_opened", "place": "settings"},
 		{"name": "history_exported", "people": 2},
 	}}}), 204)
@@ -329,7 +330,8 @@ func TestAnalyticsIDsDeviceOptOut(t *testing.T) {
 	if p["build"] != "42" || p["os_version"] != "18.2" || p["device_model"] != "iPhone15,2" || p["tz"] != "Europe/Moscow" ||
 		p["screen"] != "393x852" || p["device_lang"] != "ru-RU" || p["evil"] != nil || p["recipe_opened"] != 3.0 || p["menu_opened"] != nil ||
 		p["rated_in_day"] != 2.0 || p["rated_on_card"] != 1.0 || p["early_check_tapped"] != 2.0 ||
-		p["items_from_recipe"] != 3.0 || p["recipe_photo_viewed"] != 4.0 || p["dept_changed"] != 2.0 || p["shopping_by_dept"] != 1.0 {
+		p["items_from_recipe"] != 3.0 || p["recipe_photo_viewed"] != 4.0 || p["dept_changed"] != 2.0 || p["shopping_by_dept"] != 1.0 ||
+		p["parts_same_day"] != 2.0 || p["parts_kid"] != 1.0 {
 		t.Errorf("usage_summary: %s", row.Props)
 	}
 	for _, name := range []string{"support_opened", "history_exported"} {
