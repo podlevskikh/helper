@@ -94,9 +94,18 @@ func TestMCPTwice(t *testing.T) {
 		return nil
 	}
 	ms := menu()
-	if a, b := str(ms[mon.ID]["dishes"]), str(ms[fri.ID]["dishes"]); !strings.Contains(a, `"role":"cook"`) || !strings.Contains(b, `"role":"ready"`) || !strings.Contains(b, `"cook_on":"2026-11-16"`) {
+	if a, b := str(ms[mon.ID]["dishes"]), str(ms[fri.ID]["dishes"]); !strings.Contains(a, `"role":"cook"`) || !strings.Contains(b, `"role":"ready"`) ||
+		!strings.Contains(b, `"cook_on":"2026-11-16"`) || !strings.Contains(a, `"place":"freezer"`) || strings.Contains(a, "more_parts") {
 		t.Fatalf("партия в меню: %s / %s", a, b)
 	}
+	// Задача 04: вторая часть той же готовки — во вторник; в меню понедельника обе.
+	tue := s.meal(1, "Ужин", fish, 2)
+	s.setParts(mon.ID, beef, tue.ID, fri.ID)
+	if a := str(menu()[mon.ID]["dishes"]); !strings.Contains(a, `"more_parts"`) || !strings.Contains(a, `"place":"fridge"`) || !strings.Contains(a, `"place":"freezer"`) {
+		t.Fatalf("две части в меню: %s", a)
+	}
+	s.setParts(mon.ID, beef, fri.ID)
+	ms = menu()
 	// «Достать из морозилки»: видно, через ИИ не правится и не удаляется, передать можно, перенести нельзя.
 	th := thaw()
 	if th == nil {
