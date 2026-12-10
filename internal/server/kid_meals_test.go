@@ -79,13 +79,13 @@ func TestKidMeals(t *testing.T) {
 		t.Errorf("часть ужина: %v %v", r["feed_mode"], r["feed_from_routine_id"])
 	}
 	for name, b := range map[string]map[string]any{
-		"без еды-источника":      from("from_meal", nil),
-		"сама из себя":           from("from_meal", kidDinner),
-		"чужой дом":              from("from_meal", foreign),
-		"не еда":                 from("from_meal", clean),
-		"неизвестный способ":     from("microwave", nil),
-		"чужой совместимый тип":  meal("Ужин малыша", "17:30", map[string]any{"dish_type_id": soup, "dish_types": []any{soup, otherSoup}}, nil),
-		"детское у уборки":       {"kind": "clean", "title": "Кухня", "repeat_kind": "weekdays", "weekdays": []int{1}, "time_mode": "any", "assigned_to_user_id": hm.h.UserID, "for_kid": true},
+		"без еды-источника":       from("from_meal", nil),
+		"сама из себя":            from("from_meal", kidDinner),
+		"чужой дом":               from("from_meal", foreign),
+		"не еда":                  from("from_meal", clean),
+		"неизвестный способ":      from("microwave", nil),
+		"чужой совместимый тип":   meal("Ужин малыша", "17:30", map[string]any{"dish_type_id": soup, "dish_types": []any{soup, otherSoup}}, nil),
+		"детское у уборки":        {"kind": "clean", "title": "Кухня", "repeat_kind": "weekdays", "weekdays": []int{1}, "time_mode": "any", "assigned_to_user_id": hm.h.UserID, "for_kid": true},
 		"шесть совместимых типов": meal("Ужин малыша", "17:30", map[string]any{"dish_type_id": soup, "dish_types": []any{soup, breakfast, snack, soup + 1000, soup + 1001, soup + 1002}}, nil),
 	} {
 		if code := put(kidDinner, b); code != 400 {
