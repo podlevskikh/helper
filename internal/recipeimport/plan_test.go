@@ -73,36 +73,55 @@ func TestParsePlanValues(t *testing.T) {
 	cases := []struct {
 		line   string
 		check  func(it Item) bool
-		errFld string
+		unread string // поле, значение которого не поняли: строка в описании и предупреждение
 	}{
 		{"Freezer: yes", func(it Item) bool { return *it.FreezerOK && it.FreezerMonths == nil }, ""},
 		{"Freezer: 3 мес", func(it Item) bool { return *it.FreezerOK && *it.FreezerMonths == 3 }, ""},
-		{"Freezer: 6 weeks", func(it Item) bool { return *it.FreezerOK && *it.FreezerMonths == 2 }, ""},
+		{"Freezer: 6 weeks", func(it Item) bool { return *it.FreezerOK && *it.FreezerMonths == 1 }, ""},
+		{"Freezer: 2-3 months", func(it Item) bool { return *it.FreezerOK && *it.FreezerMonths == 2 }, ""},
+		{"Freezer: 1 year", func(it Item) bool { return *it.FreezerOK && *it.FreezerMonths == 12 }, ""},
 		{"Freezer: 1 month", func(it Item) bool { return *it.FreezerOK && *it.FreezerMonths == 1 }, ""},
+		{"Freezer: no", func(it Item) bool { return !*it.FreezerOK && it.FreezerMonths == nil }, ""},
 		{"Fridge: 4", func(it Item) bool { return *it.FridgeDays == 4 }, ""},
-		{"Fridge: no", func(it Item) bool { return *it.FridgeDays == 0 }, ""},
+		{"Fridge: 3-4 days", func(it Item) bool { return *it.FridgeDays == 3 }, ""},
+		{"Fridge: 1 week", func(it Item) bool { return *it.FridgeDays == 7 }, ""},
 		{"Active: 1 h", func(it Item) bool { return *it.ActiveMin == 60 }, ""},
 		{"Audience: child", func(it Item) bool { return *it.Audience == AudienceChild }, ""},
 		{"Audience: Toddler", func(it Item) bool { return *it.Audience == AudienceChild }, ""},
 		{"Для кого: для всех", func(it Item) bool { return *it.Audience == AudienceFamily }, ""},
+		{"Для кого: для всей семьи", func(it Item) bool { return *it.Audience == AudienceFamily }, ""},
 		{"Audience: grandma", nil, "audience"},
+		{"Fridge: no", nil, "fridge"},
 		{"Fridge: 40 days", nil, "fridge"},
 		{"Freezer: 30 months", nil, "freezer"},
+		{"Freezer: 2 days", nil, "freezer"},
 		{"Freezer: maybe", nil, "freezer"},
+		{"Freeze: portion and freeze flat", nil, "freezer"},
 		{"Active: soon", nil, "active"},
-		{"Make ahead: perhaps", nil, "make_ahead"},
-		{"Kid ok: sometimes", nil, "kid_ok"},
+		{"Active: 11 h", nil, "active"},
+		{"Make ahead: prepare the sauce 2 days in advance.", nil, "make_ahead"},
+		{"Малышу: без соли", nil, "kid_ok"},
 	}
 	for _, c := range cases {
 		it := Parse("## Soup\n" + c.line + "\nIngredients:\nCarrot — 1 pc\n")[0]
-		if c.errFld != "" {
-			if it.OK() || it.Errors[0].Field != c.errFld {
-				t.Errorf("%q: ждали ошибку поля %s, получили %+v", c.line, c.errFld, it.Errors)
+		if !it.OK() {
+			t.Errorf("%q: ошибки вместо предупреждения: %+v", c.line, it.Errors)
+			continue
+		}
+		if c.unread != "" {
+			var w *Issue
+			for i := range it.Warnings {
+				if it.Warnings[i].Code == WarnPlanValue {
+					w = &it.Warnings[i]
+				}
+			}
+			if w == nil || w.Field != c.unread || it.Description != c.line {
+				t.Errorf("%q: ждали предупреждение %s и строку в описании, получили %+v, описание %q", c.line, c.unread, it.Warnings, it.Description)
 			}
 			continue
 		}
-		if !it.OK() || !c.check(it) {
-			t.Errorf("%q: %+v, ошибки %+v", c.line, it.Plan, it.Errors)
+		if !c.check(it) {
+			t.Errorf("%q: %+v", c.line, it.Plan)
 		}
 	}
 }

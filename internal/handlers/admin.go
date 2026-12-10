@@ -144,7 +144,10 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	}
 	// Поля автоплана: проверить; «для кого» от старого приложения (family_member) — в audience.
 	plan := recipeimport.Plan{ActiveMin: recipe.ActiveMin, MakeAhead: &recipe.MakeAhead, FridgeDays: recipe.FridgeDays,
-		FreezerOK: &recipe.FreezerOK, FreezerMonths: recipe.FreezerMonths, KidOK: &recipe.KidOK}
+		FreezerMonths: recipe.FreezerMonths, KidOK: &recipe.KidOK}
+	if recipe.FreezerOK { // «нет» по умолчанию не спорит со сроком: срок без «можно» включает морозилку, как в правке
+		plan.FreezerOK = &recipe.FreezerOK
+	}
 	if recipe.Audience != "" {
 		plan.Audience = &recipe.Audience
 	}

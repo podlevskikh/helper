@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 	"testing"
 
@@ -43,6 +44,15 @@ func TestRecipePlanFields(t *testing.T) {
 	}
 	e.expect("неизвестная аудитория", e.do(req{method: "POST", path: "/admin/api/recipes", token: o.Token, org: o.Org,
 		body: map[string]any{"name": "X", "audience": "grandma"}}), 400)
+	// Срок морозилки без «можно заморозить» — значит можно (как в правке и у Claude).
+	frozen := e.do(req{method: "POST", path: "/admin/api/recipes", token: o.Token, org: o.Org,
+		body: map[string]any{"name": "Суп-пюре", "servings": 1, "freezer_months": 3}})
+	e.expect("только срок морозилки", frozen, 201)
+	if f := recipe(e.json(frozen)["id"].(float64)); !f.FreezerOK || *f.FreezerMonths != 3 {
+		t.Fatalf("срок морозилки при создании: %+v", f)
+	}
+	e.expect("активно больше 600", e.do(req{method: "POST", path: "/admin/api/recipes", token: o.Token, org: o.Org,
+		body: map[string]any{"name": "Y", "active_min": 601}}), 400)
 
 	// Старый клиент шлёт всё без новых полей — они не стираются.
 	path := fmt.Sprintf("/admin/api/recipes/%.0f", id)
@@ -128,6 +138,7 @@ func TestRecipePlanFields(t *testing.T) {
 		for _, x := range list {
 			out = append(out, x["name"].(string))
 		}
+		sort.Strings(out) // порядок имён зависит от сортировки базы
 		return strings.Join(out, ",")
 	}
 	// Тефтели: активно 25. Каша: неизвестно → пессимистично подготовка + готовка = 15.
@@ -137,7 +148,7 @@ func TestRecipePlanFields(t *testing.T) {
 	if got := names(map[string]any{"max_active_min": 10}); got != "" {
 		t.Fatalf("max_active_min 10 (неизвестное считается как подготовка + готовка): %q", got)
 	}
-	if got := names(map[string]any{"freezer_ok": true}); got != "Тефтели" {
+	if got := names(map[string]any{"freezer_ok": true}); got != "Суп-пюре,Тефтели" {
 		t.Fatalf("freezer_ok: %q", got)
 	}
 	if got := names(map[string]any{"make_ahead": true, "kid_ok": true}); got != "Каша,Тефтели" {

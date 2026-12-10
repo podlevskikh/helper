@@ -8,9 +8,6 @@ import (
 	"podlevskikh/awesomeProject/internal/recipeimport"
 )
 
-// Пределы полей автоплана — как в загрузке списком.
-const maxActiveMin = 24 * 60
-
 // ApplyPlan — проверить поля автоплана (PRD 8.4) и перенести в рецепт: nil — не трогаем, 0 у чисел — «неизвестно».
 // Срок в морозилке без «можно заморозить: нет» включает морозилку; «нельзя» убирает срок.
 func ApplyPlan(r *models.Recipe, p recipeimport.Plan) *Error {
@@ -26,7 +23,7 @@ func checkPlan(p recipeimport.Plan) *Error {
 		v     *int
 		max   int
 		field string
-	}{{p.ActiveMin, maxActiveMin, "active_min"}, {p.FridgeDays, recipeimport.MaxFridgeDays, "fridge_days"},
+	}{{p.ActiveMin, recipeimport.MaxActiveMin, "active_min"}, {p.FridgeDays, recipeimport.MaxFridgeDays, "fridge_days"},
 		{p.FreezerMonths, recipeimport.MaxFreezerMonths, "freezer_months"}} {
 		if n.v != nil && (*n.v < 0 || *n.v > n.max) {
 			return fail(http.StatusBadRequest, "bad_number", fmt.Sprintf("%s must be 0–%d", n.field, n.max))

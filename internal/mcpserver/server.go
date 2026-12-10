@@ -335,7 +335,7 @@ type findInput struct {
 	Unrated    bool   `json:"unrated,omitempty" jsonschema:"only recipes the family hasn't rated yet (rating 0)"`
 	MakeAhead  *bool  `json:"make_ahead,omitempty" jsonschema:"true — only recipes that can be cooked ahead on a prep day, false — only those that can't"`
 	FreezerOK  *bool  `json:"freezer_ok,omitempty" jsonschema:"true — only recipes that can be frozen, false — only those that can't"`
-	KidOK      *bool  `json:"kid_ok,omitempty" jsonschema:"true — only family recipes where the toddler's portion can be set aside before salt"`
+	KidOK      *bool  `json:"kid_ok,omitempty" jsonschema:"true — only recipes where the baby's portion can be set aside before salt"`
 	MaxActive  int    `json:"max_active_min,omitempty" jsonschema:"only recipes with at most this many hands-on minutes; unknown active time counts as prep + cooking time (60 if both are empty)"`
 	Audience   string `json:"audience,omitempty" jsonschema:"family — dishes everyone eats, child — dishes only for the toddler"`
 	Offset     int    `json:"offset,omitempty" jsonschema:"skip this many results: if you got 200, call again with offset 200 for the next ones"`
@@ -390,7 +390,7 @@ type updateInput struct {
 	DishTypeID   *uint     `json:"dish_type_id,omitempty" jsonschema:"dish type id; 0 — no type"`
 	IsActive     *bool     `json:"is_active,omitempty" jsonschema:"whether the recipe is in the menu rotation (cooking now)"`
 	// Поля автоплана недели (PRD 8.4).
-	ActiveMin     *int    `json:"active_min,omitempty" jsonschema:"hands-on minutes (0–1440) — when the cook's hands are busy, not the whole time; 0 — unknown"`
+	ActiveMin     *int    `json:"active_min,omitempty" jsonschema:"hands-on minutes (0–600) — when the cook's hands are busy, not the whole time; 0 — unknown"`
 	MakeAhead     *bool   `json:"make_ahead,omitempty" jsonschema:"can be cooked ahead on a prep day"`
 	FridgeDays    *int    `json:"fridge_days,omitempty" jsonschema:"days it keeps in the fridge (0–30); 0 — unknown"`
 	FreezerOK     *bool   `json:"freezer_ok,omitempty" jsonschema:"can be frozen; false also removes freezer_months"`

@@ -58,6 +58,9 @@ const (
 	WarnBadLink        = "bad_link"        // ссылка не http(s) — не сохраним
 	// Раздел после рецепта («### For the toddler», «### Storage») — не рецепт и не сохраняется. Value — его заголовок.
 	WarnDroppedSection = "dropped_section"
+	// Значение поля автоплана не поняли («Make ahead: prepare the sauce 2 days in advance»): строка осталась
+	// в описании, поле не заполнено. Field — какое поле, Value — что написано.
+	WarnPlanValue = "plan_value"
 
 	// Названия, с которыми список покупок неудобен (Names — какие строки). Рецепт сохраняется.
 	WarnFatPercent   = "fat_percent"      // «Сметана 10%»: жирность выбирает тот, кто покупает
@@ -185,15 +188,15 @@ func lookupKey(line string) (key, string, bool) {
 }
 
 // metaParts — «Servings: 1 · Prep: 10 min · Cooking: 15 min» → пары; nil, если хоть одна часть не подпись.
-func metaParts(line string) [][2]string {
+func metaParts(line string) [][3]string {
 	parts := regexp.MustCompile(`\s+[·|•]\s+`).Split(line, -1)
-	var out [][2]string
+	var out [][3]string
 	for _, p := range parts {
 		k, v, ok := lookupKey(strings.TrimSpace(p))
 		if !ok {
 			return nil
 		}
-		out = append(out, [2]string{strconv.Itoa(int(k)), v})
+		out = append(out, [3]string{strconv.Itoa(int(k)), v, strings.TrimSpace(p)})
 	}
 	return out
 }
@@ -203,6 +206,7 @@ type block struct {
 	name     string
 	isRecipe bool // была хоть одна подпись или раздел — иначе это заголовок документа, пропускаем
 	meta     map[key]string
+	raw      map[key]string // строка подписи как в тексте: непонятное значение поля автоплана уходит в описание
 	desc     []string
 	ings     []string
 	steps    []string
@@ -310,7 +314,7 @@ func Parse(text string) []Item {
 	return items
 }
 
-func applyMeta(b *block, parts [][2]string) {
+func applyMeta(b *block, parts [][3]string) {
 	for _, p := range parts {
 		k, _ := strconv.Atoi(p[0])
 		kk := key(k)
@@ -324,6 +328,10 @@ func applyMeta(b *block, parts [][2]string) {
 			continue
 		}
 		b.meta[kk] = p[1]
+		if b.raw == nil {
+			b.raw = map[key]string{}
+		}
+		b.raw[kk] = p[2]
 	}
 }
 
