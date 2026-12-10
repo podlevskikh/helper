@@ -98,8 +98,8 @@ func TestDayGroupsStorage(t *testing.T) {
 	if err := json.Unmarshal([]byte(v.(string)), &stored); err != nil {
 		t.Fatal(err)
 	}
-	if s := stored[0]["servings"].([]any); s[0] != 3.0 || s[1] != 1.0 {
-		t.Errorf("servings для старого сервера (вверх до целого): %v", s)
+	if _, ok := stored[0]["servings"]; ok {
+		t.Errorf("после contract старое поле servings не пишется: %v", stored[0])
 	}
 	if s := stored[0]["servings_half"].([]any); s[0] != 5.0 || s[1] != 1.0 {
 		t.Errorf("servings_half: %v", s)
