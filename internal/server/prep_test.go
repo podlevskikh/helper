@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -369,6 +370,36 @@ func TestPrepLess(t *testing.T) {
 	}
 	s.wantDishes("перекус снова свой", snack.ID, "Курица")
 	s.wantDishes("полдник малыша из заготовки", kidSnack, "Каша")
+
+	// ANL-26: prep_cook_added — числа пакетов и еды, prep_cook_done — full | less; ошибка (bad_yield) событий не пишет;
+	// в метках ни названий, ни номеров.
+	props := func(name string, keys ...string) []string {
+		var evs []models.AppEvent
+		s.db.Where("name = ? AND organization_id = ?", name, s.o.Org).Order("id").Find(&evs)
+		out := []string{}
+		for _, ev := range evs {
+			low := strings.ToLower(ev.Props)
+			for _, bad := range []string{"рагу", "каша", "тефтели", "recipe", "task"} {
+				if strings.Contains(low, bad) {
+					t.Errorf("%s: в метках лишнее: %s", name, ev.Props)
+				}
+			}
+			var m map[string]any
+			_ = json.Unmarshal([]byte(ev.Props), &m)
+			vals := []string{}
+			for _, k := range keys {
+				vals = append(vals, fmt.Sprint(m[k]))
+			}
+			out = append(out, strings.Join(vals, "/"))
+		}
+		return out
+	}
+	if got := strings.Join(props("prep_cook_added", "packs", "meals"), " "); got != "2/3 1/1 0/2" {
+		t.Errorf("prep_cook_added: %s", got)
+	}
+	if got := strings.Join(props("prep_cook_done", "how"), " "); got != "full less less less" {
+		t.Errorf("prep_cook_done: %s", got)
+	}
 }
 
 func cookByName(s *twice, prep uint, name string) map[string]any {
