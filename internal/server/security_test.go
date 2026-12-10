@@ -156,7 +156,7 @@ func TestPushTokenTakeover(t *testing.T) {
 func TestSecurityHeaders(t *testing.T) {
 	e := newEnv(t, 1000)
 	w := e.do(req{method: "GET", path: "/auth/me"})
-	for k, v := range map[string]string{"X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "frame-ancestors 'none'"} {
+	for k, v := range map[string]string{"X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"} {
 		if got := w.Header().Get(k); got != v {
 			t.Errorf("%s = %q, ждали %q", k, got, v)
 		}

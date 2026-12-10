@@ -237,6 +237,34 @@ func TestRefreshDoesNotOutliveEnd(t *testing.T) {
 	})
 }
 
+// SEC-33: повтор уже ротированного refresh-токена. В пределах grace — просто 401, цепочка входа жива
+// (потерянный ответ сети, вторая вкладка со старым токеном). Позже — это повтор украденного: вся цепочка обрывается.
+func TestRefreshReuseRevokesChainAfterGrace(t *testing.T) {
+	e := newEnv(t, 1000)
+	a := e.owner("reuse")
+	// Один вход, одна ротация: used — отданный (теперь отозванный) токен, next — выданный ему на смену (живой).
+	rotate := func() (used, next string) {
+		s := e.login(a)
+		w := e.do(req{method: "POST", path: "/auth/refresh", body: map[string]string{"refresh": s.Refresh}})
+		e.expect("ротация", w, 200)
+		return s.Refresh, e.json(w)["refresh"].(string)
+	}
+
+	t.Run("в пределах grace — цепочка жива", func(t *testing.T) {
+		used, next := rotate()
+		e.expect("повтор отклонён", e.do(req{method: "POST", path: "/auth/refresh", body: map[string]string{"refresh": used}}), 401)
+		e.expect("новый токен жив", e.do(req{method: "POST", path: "/auth/refresh", body: map[string]string{"refresh": next}}), 200)
+	})
+
+	t.Run("за пределами grace — цепочка обрывается", func(t *testing.T) {
+		used, next := rotate()
+		// Как будто ротация была давно: сдвигаем revoked_at назад за grace — тогда повтор считается кражей.
+		e.db.Exec("UPDATE refresh_tokens SET revoked_at = ? WHERE token_hash = ?", time.Now().Add(-time.Minute), auth.HashToken(used))
+		e.expect("повтор украденного", e.do(req{method: "POST", path: "/auth/refresh", body: map[string]string{"refresh": used}}), 401)
+		e.expect("цепочка оборвана", e.do(req{method: "POST", path: "/auth/refresh", body: map[string]string{"refresh": next}}), 401)
+	})
+}
+
 // SEC-31: частая регистрация устройства не мешает сбросу пароля и удалению аккаунта (раньше — взаимная блокировка).
 func TestDeviceLoopDoesNotBlockReset(t *testing.T) {
 	e := newEnv(t, 1000)

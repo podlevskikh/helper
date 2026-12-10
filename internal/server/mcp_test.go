@@ -329,7 +329,14 @@ func TestMCPConnector(t *testing.T) {
 	if l := e.jsonList(w); len(l) != 1 || l[0]["source"] != "mcp" || l[0]["via"] != "Claude" {
 		t.Fatalf("недавние загрузки: %v", l)
 	}
+	// undo_recipe_import удаляет созданные импортом рецепты — как и другие удаляющие инструменты, за подтверждением.
 	txt, isErr = e.tool(access, "undo_recipe_import", map[string]any{"import_id": res["import_id"]})
+	var undo map[string]any
+	_ = json.Unmarshal([]byte(txt), &undo)
+	if isErr || undo["status"] != "needs_confirmation" || undo["confirm_token"] == nil {
+		t.Fatalf("отмена без подтверждения: %s", txt)
+	}
+	txt, isErr = e.tool(access, "undo_recipe_import", map[string]any{"import_id": res["import_id"], "confirm_token": undo["confirm_token"]})
 	if isErr || !strings.Contains(txt, `"deleted": 1`) {
 		t.Fatalf("отмена: %s", txt)
 	}

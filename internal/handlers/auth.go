@@ -31,6 +31,10 @@ func NewAuthHandler(db *gorm.DB) *AuthHandler {
 	return &AuthHandler{db: db}
 }
 
+// refreshReuseGrace — повтор только что ротированного refresh-токена в эти секунды считаем потерянным ответом
+// сети или второй вкладкой, а не кражей: цепочку входа не обрываем. Как RefreshGrace в internal/oauth.
+const refreshReuseGrace = 30 * time.Second
+
 // --- DTO ---
 
 type registerRequest struct {
@@ -288,8 +292,11 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 	if err != nil {
 		// Токен недействителен. Если он есть в базе, но уже отозван (ротирован) — это повтор украденного токена:
 		// обрываем всю цепочку входа, чтобы перестали работать и вор, и прежняя сессия (как в OAuth, oauth.go).
+		// Но повтор только что ротированного токена в пределах grace — это потерянный ответ сети или вторая
+		// вкладка со старым токеном, а не кража: отдаём 401, цепочку не трогаем (как RefreshGrace в oauth.go).
 		var old models.RefreshToken
-		if h.db.Where("token_hash = ?", hash).First(&old).Error == nil && old.RevokedAt != nil && old.SessionID != "" {
+		if h.db.Where("token_hash = ?", hash).First(&old).Error == nil && old.RevokedAt != nil && old.SessionID != "" &&
+			time.Since(*old.RevokedAt) > refreshReuseGrace {
 			now := time.Now()
 			h.db.Model(&models.RefreshToken{}).
 				Where("session_id = ? AND revoked_at IS NULL", old.SessionID).
