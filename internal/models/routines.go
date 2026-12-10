@@ -423,9 +423,22 @@ func fillRoutineDishes(db *gorm.DB, tasks []ScheduleTask, ids []uint, idx map[ui
 		for _, id := range kids {
 			kid[id] = true
 		}
+		kidTasks := []uint{}
 		for _, id := range ids {
 			if t := &tasks[idx[id]]; t.RoutineID != nil {
 				t.ForKid = kid[*t.RoutineID]
+				if t.ForKid {
+					kidTasks = append(kidTasks, t.ID)
+				}
+			}
+		}
+		if len(kidTasks) > 0 {
+			var refs []KidRefusal
+			db.Select("task_id", "recipe_id").Where("task_id IN ?", kidTasks).Order("id").Find(&refs)
+			for _, r := range refs {
+				if i, ok := idx[r.TaskID]; ok {
+					tasks[i].Refused = append(tasks[i].Refused, r.RecipeID)
+				}
 			}
 		}
 		// У «других дней» свои порции: «обычно» — по дню недели задачи дня.

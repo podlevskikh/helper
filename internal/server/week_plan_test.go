@@ -134,6 +134,10 @@ func TestWeekPlanProjection(t *testing.T) {
 			t.Errorf("RT-68 %s: показан %q, в плане %v", d, name, sl)
 		}
 	}
+	// Название еды в слоте (экран недели, у помощницы нет права читать рутины).
+	if sl := slotOf(p, "2026-11-18"); sl == nil || sl["title"] == "" || sl["title"] == nil {
+		t.Errorf("слот без названия еды: %v", sl)
+	}
 	// Пересборка той же недели — показанное не меняется; старая версия — 409.
 	if r := s.api(s.o, "POST", "/week-plans/build", map[string]any{"week": "2026-11-16", "version": 7}); r["_code"] != 409 || r["code"] != "version_conflict" || r["version"] != 1.0 {
 		t.Errorf("пересборка со старой версией: %v", r)
@@ -504,6 +508,12 @@ func TestWeekPlanKid(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		if r := s.api(s.h, "POST", fmt.Sprintf("/tasks/%d/refused", kidTask), map[string]any{"recipe_id": kid[refused]}); r["_code"] != 200 || r["refusals"] != 1.0 {
 			t.Fatalf("«Не ела»: %v", r)
+		}
+	}
+	// Отметка видна в дне (refused у задачи): «Малыш сегодня» помощницы.
+	for _, x := range s.dayTasks(s.h, "2026-11-17") {
+		if x["title"] == "Ужин малыша" && fmt.Sprint(x["refused"]) != fmt.Sprintf("[%d]", kid[refused]) {
+			t.Errorf("refused у детской еды: %v", x["refused"])
 		}
 	}
 	p := s.build("2026-11-23", 0)
