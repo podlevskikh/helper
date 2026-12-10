@@ -422,6 +422,7 @@ func forgetAuthor(tx *gorm.DB, userID uint) error {
 		"UPDATE recipe_changes SET actor_user_id = NULL WHERE actor_user_id = ?",
 		"UPDATE batches SET created_by_user_id = NULL WHERE created_by_user_id = ?",
 		"UPDATE batches SET thaw_user_id = NULL WHERE thaw_user_id = ?",
+		"UPDATE cooks SET created_by_user_id = NULL WHERE created_by_user_id = ?",
 		"UPDATE staff_day_overrides SET created_by = 0 WHERE created_by = ?",
 		"UPDATE staff_day_events SET created_by = 0 WHERE created_by = ?",
 		"UPDATE routine_day_decisions SET decided_by = 0 WHERE decided_by = ?",

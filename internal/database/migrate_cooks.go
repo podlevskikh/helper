@@ -15,7 +15,8 @@ import (
 //   - прежние колонки batches (cook_task_id, cook_date, cooked_at, answered) остаются для сервера прошлой версии
 //     (выкатка с перекрытием, откат). Их держат триггеры:
 //     batches_cooks_sync — вставка без cook_id (сервер прошлой версии) заводит готовку, вставка с cook_id берёт
-//     прежние колонки из готовки, правка прежних колонок старым сервером переносится в готовку;
+//     прежние колонки из готовки, правка прежних колонок старым сервером переносится в готовку (и снятый автор
+//     при удалении аккаунта);
 //     cooks_batches_sync — правка готовки (сервер этой версии) переписывает прежние колонки её частей;
 //     batches_cooks_gone — старый сервер удаляет партии (рецепт, дом): уходит и готовка без частей.
 //
@@ -35,8 +36,8 @@ RETURNS bigint LANGUAGE sql STABLE AS $fn$
 $fn$`, models.DefaultMealServings)
 
 // cooksFromBatch заводит готовку по строке batches старого вида и отвечает её id.
-// Состояние: отменённая — отменена; отметили готовку — приготовлена; иначе задумана (съеденная без отметки тоже:
-// так её понимает и сверка, когда отметку «сделано» снимают).
+// Состояние: отменённая — отменена; отметили готовку или часть лежит готовой — приготовлена; иначе задумана
+// (съеденная без отметки тоже: так её понимает и сверка, когда отметку «сделано» снимают).
 const cooksFromBatch = `CREATE OR REPLACE FUNCTION cooks_from_batch(b batches) RETURNS bigint LANGUAGE plpgsql AS $fn$
 DECLARE
 	id bigint;
@@ -46,7 +47,7 @@ BEGIN
 	VALUES (b.organization_id, b.recipe_id, COALESCE((SELECT r.name FROM recipes r WHERE r.id = b.recipe_id), ''),
 		b.cook_task_id, b.cook_date, '',
 		cooks_legacy_total(b.cook_task_id, b.recipe_id, COALESCE(b.servings_half, b.servings * 2)),
-		CASE WHEN b.state = 'cancelled' THEN 'cancelled' WHEN b.cooked_at IS NOT NULL THEN 'cooked' ELSE 'planned' END,
+		CASE WHEN b.state = 'cancelled' THEN 'cancelled' WHEN b.cooked_at IS NOT NULL OR b.state = 'cooked' THEN 'cooked' ELSE 'planned' END,
 		COALESCE(b.answered, false), b.cooked_at, b.created_by_user_id, COALESCE(b.created_at, now()), COALESCE(b.updated_at, now()))
 	RETURNING cooks.id INTO id;
 	RETURN id;
@@ -67,8 +68,11 @@ BEGIN
 			IF COALESCE(NEW.label, '') = '' THEN
 				NEW.label := COALESCE((SELECT r.name FROM recipes r WHERE r.id = NEW.recipe_id), '');
 			END IF;
-		ELSE -- сервер этой версии: прежние колонки — из готовки
-			SELECT * INTO c FROM cooks WHERE cooks.id = NEW.cook_id;
+		ELSE -- сервер этой версии: прежние колонки — из готовки того же дома
+			SELECT * INTO c FROM cooks WHERE cooks.id = NEW.cook_id AND cooks.organization_id = NEW.organization_id;
+			IF NOT FOUND THEN
+				RAISE EXCEPTION 'batches: cook % not found in organization %', NEW.cook_id, NEW.organization_id;
+			END IF;
 			NEW.cook_task_id := c.task_id;
 			NEW.cook_date := c.date;
 			NEW.cooked_at := c.cooked_at;
@@ -79,13 +83,22 @@ BEGIN
 	-- Правка. Прежние колонки меняет только сервер прошлой версии: этот пишет их через готовку.
 	IF NEW.cooked_at IS DISTINCT FROM OLD.cooked_at OR NEW.answered IS DISTINCT FROM OLD.answered THEN
 		UPDATE cooks SET cooked_at = NEW.cooked_at, answered = COALESCE(NEW.answered, false), updated_at = now(),
-			state = CASE WHEN state = 'cancelled' THEN state WHEN NEW.cooked_at IS NOT NULL THEN 'cooked' ELSE 'planned' END
-		WHERE cooks.id = NEW.cook_id;
+			state = CASE WHEN state = 'cancelled' THEN state WHEN NEW.cooked_at IS NOT NULL OR NEW.state = 'cooked' THEN 'cooked' ELSE 'planned' END
+		WHERE cooks.id = NEW.cook_id AND cooks.organization_id = NEW.organization_id;
+	ELSIF NEW.state IS DISTINCT FROM OLD.state AND NEW.state IN ('planned', 'cooked') THEN
+		-- Часть снова задумана или снова лежит готовой (сверка после снятой отметки) — так же и готовка.
+		UPDATE cooks SET state = NEW.state, updated_at = now()
+		WHERE cooks.id = NEW.cook_id AND cooks.organization_id = NEW.organization_id AND state NOT IN ('cancelled', NEW.state);
+	END IF;
+	-- Удалили аккаунт (forgetAuthor старого сервера): номера автора не остаётся и у готовки.
+	IF NEW.created_by_user_id IS NULL AND OLD.created_by_user_id IS NOT NULL THEN
+		UPDATE cooks SET created_by_user_id = NULL WHERE cooks.id = NEW.cook_id AND created_by_user_id = OLD.created_by_user_id;
 	END IF;
 	-- Отменили последнюю часть — отменена и готовка (так же делает и сервер этой версии).
 	IF NEW.state = 'cancelled' AND OLD.state IS DISTINCT FROM 'cancelled' AND NOT EXISTS (
 		SELECT 1 FROM batches x WHERE x.cook_id = NEW.cook_id AND x.id <> NEW.id AND x.state <> 'cancelled') THEN
-		UPDATE cooks SET state = 'cancelled', updated_at = now() WHERE cooks.id = NEW.cook_id AND state <> 'cancelled';
+		UPDATE cooks SET state = 'cancelled', updated_at = now()
+		WHERE cooks.id = NEW.cook_id AND cooks.organization_id = NEW.organization_id AND state <> 'cancelled';
 	END IF;
 	RETURN NEW;
 END
@@ -101,7 +114,7 @@ BEGIN
 	IF NEW.task_id IS DISTINCT FROM OLD.task_id OR NEW.date IS DISTINCT FROM OLD.date
 		OR NEW.cooked_at IS DISTINCT FROM OLD.cooked_at OR NEW.answered IS DISTINCT FROM OLD.answered THEN
 		UPDATE batches SET cook_task_id = NEW.task_id, cook_date = NEW.date, cooked_at = NEW.cooked_at, answered = NEW.answered
-		WHERE cook_id = NEW.id;
+		WHERE cook_id = NEW.id AND organization_id = NEW.organization_id;
 	END IF;
 	RETURN NULL;
 END

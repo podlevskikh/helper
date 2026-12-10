@@ -71,6 +71,8 @@ func TestCooksStep(t *testing.T) {
 	cooked := legacy(cookMeal, models.BatchCooked, &cookedAt, true)
 	eaten := legacy(plainMeal, models.BatchDone, nil, false)
 	cancelled := legacy(999999, models.BatchCancelled, nil, false) // еду готовки давно удалили
+	// Сверка старого сервера вернула съеденную в «лежит» без отметки готовки (еда готовки отмечена).
+	lying := legacy(cookMeal, models.BatchCooked, nil, false)
 	// Вторую часть поставили на место блюда «Распорядка» номер 2.
 	DB.Create(&models.TaskDish{TaskID: eatMeal, Position: 2, RecipeID: &recipe.ID, BatchID: &planned})
 
@@ -110,6 +112,17 @@ func TestCooksStep(t *testing.T) {
 	if _, c := part(cancelled); c.State != models.CookCancelled || c.TaskID != 999999 {
 		t.Errorf("отменённая: готовка %+v", c)
 	}
+	if _, c := part(lying); c.State != models.CookCooked || c.CookedAt != nil {
+		t.Errorf("лежит без отметки: готовка %+v", c)
+	}
+	exec("UPDATE batches SET state = 'planned' WHERE id = ?", lying) // старый сервер: готовку отметили по ошибке
+	if _, c := part(lying); c.State != models.CookPlanned {
+		t.Errorf("снова задумана старым сервером: готовка %s", c.State)
+	}
+	exec("UPDATE batches SET state = 'cooked' WHERE id = ?", lying)
+	if _, c := part(lying); c.State != models.CookCooked {
+		t.Errorf("снова лежит старым сервером: готовка %s", c.State)
+	}
 
 	// Сервер прошлой версии после обновления: его вставка заводит готовку, отметка «приготовили» и отмена доходят до неё.
 	old := legacy(cookMeal, models.BatchPlanned, nil, false)
@@ -126,6 +139,10 @@ func TestCooksStep(t *testing.T) {
 	if _, c = part(old); c.State != models.CookPlanned || c.CookedAt != nil || c.Answered {
 		t.Errorf("снятая отметка старого сервера: готовка %+v", c)
 	}
+	exec("UPDATE batches SET created_by_user_id = NULL WHERE id = ?", old) // forgetAuthor старого сервера
+	if _, c = part(old); c.CreatedByUserID != nil {
+		t.Errorf("автор после удаления аккаунта старым сервером: %v", *c.CreatedByUserID)
+	}
 	exec("UPDATE batches SET state = 'cancelled' WHERE id = ?", old)
 	if _, c = part(old); c.State != models.CookCancelled {
 		t.Errorf("отмена старого сервера: готовка %+v", c)
@@ -139,6 +156,12 @@ func TestCooksStep(t *testing.T) {
 		Servings: 4, Place: models.PlaceFreezer, State: models.BatchPlanned}
 	if err := DB.Create(&np).Error; err != nil {
 		t.Fatal(err)
+	}
+	other := models.Organization{Name: "cooks step other"}
+	DB.Create(&other)
+	if err := DB.Create(&models.Batch{OrganizationID: other.ID, CookID: nc.ID, RecipeID: recipe.ID, EatTaskID: eatMeal, EatDate: wed,
+		Place: models.PlaceFreezer, State: models.BatchPlanned}).Error; err == nil {
+		t.Error("часть чужого дома прицепилась к готовке")
 	}
 	type legacyCols struct {
 		CookTaskID uint
