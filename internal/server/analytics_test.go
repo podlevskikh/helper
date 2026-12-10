@@ -316,7 +316,7 @@ func TestAnalyticsIDsDeviceOptOut(t *testing.T) {
 	e.expect("события", e.do(req{method: "POST", path: "/events", token: o.Token, org: o.Org, headers: dev, body: map[string]any{"events": []map[string]any{
 		{"name": "usage_summary", "days": 1, "recipe_opened": 3, "recipe_from_task": 2, "items_added": 5, "menu_opened": 4000,
 			"rated_in_day": 2, "rated_on_card": 1, "early_check_tapped": 2, "items_from_recipe": 3, "recipe_photo_viewed": 4, "dept_changed": 2, "shopping_by_dept": 1,
-			"parts_same_day": 2, "parts_kid": 1}, // ANL-18, ANL-19, ANL-20, ANL-21, ANL-23, ANL-24
+			"parts_same_day": 2, "parts_kid": 1}, // ANL-18, ANL-19, ANL-20, ANL-21, ANL-23, ANL-25
 		{"name": "support_opened", "place": "settings"},
 		{"name": "history_exported", "people": 2},
 	}}}), 204)
