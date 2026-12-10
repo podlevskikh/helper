@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -290,8 +291,15 @@ func TestWeekPlanSync(t *testing.T) {
 	s.must("PUT", fmt.Sprintf("/routines/%.0f", s.routine), map[string]any{"kind": "food", "title": "Ужин", "repeat_kind": "weekdays",
 		"weekdays": []int{1, 2, 3, 4, 5, 6}, "start_date": "2026-11-16", "time_mode": "exact", "times": []string{"20:00"},
 		"assigned_to_user_id": s.h.UserID, "dishes": []map[string]any{{"dish_type_id": s.dinner, "servings": 2}}})
+	// Ужин с ручной заменой (чт) остаётся в 19:00 рядом с новым 20:00 (решение 6 задачи 09): блюдо — в одном из ужинов дня.
 	for d, name := range shown {
-		if _, got := s.dinnerOn(d); got != name {
+		var got []string
+		for _, x := range s.dayTasks(s.o, d) {
+			if x["title"] == "Ужин" {
+				got = append(got, s.dishes(uint(x["id"].(float64))))
+			}
+		}
+		if !slices.Contains(got, name) {
 			t.Errorf("смена времени %s: %q, было %q (тихая отмена)", d, got, name)
 		}
 	}

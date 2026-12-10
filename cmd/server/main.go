@@ -165,7 +165,8 @@ func main() {
 					return
 				case <-trips.C:
 					handlers.RunShopping(db)
-					plans.Tick(db) // «день заготовки не состоялся» без ответа 2 часа; досверка утверждённых недель (09)
+					sched.RunWeekPlans(jobCtx) // сборка и утверждение плана недели по «Кухне», напоминание накануне дня заготовки (10)
+					plans.Tick(db)             // «день заготовки не состоялся» без ответа 2 часа; досверка утверждённых недель (09)
 				case <-ticker.C:
 					handlers.RunAuthJobs(db, socialLogin)
 					handlers.RunRetention(db)

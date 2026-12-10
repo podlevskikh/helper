@@ -178,7 +178,7 @@ LANGUAGE sql STABLE AS $f$
     SELECT e.name, 1 WHERE e.name IN ('translate_used', 'history_exported', 'support_opened', 'language_changed', 'time_off_set',
       'recipes_imported', 'mcp_connected', 'push_opened', 'recipe_photo_added', 'stock_pack_added', 'stock_pack_closed',
       'stock_pack_to_meal', 'prep_cook_added', 'prep_cook_done', 'pantry_from_trip', 'pantry_item_changed', 'pantry_swap_warned',
-      'week_plan_action')
+      'week_plan_built', 'week_plan_approved', 'week_plan_action')
   ) x
   WHERE e.created_at >= date_trunc('week', now()) - make_interval(weeks => weeks)
     AND coalesce(e.props::jsonb ->> 'internal', '') <> 'true'

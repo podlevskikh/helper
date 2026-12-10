@@ -473,3 +473,45 @@ func TestMealTimeKeptText(t *testing.T) {
 		t.Error("вид пуша: не выключается, канал задач")
 	}
 }
+
+// WP-28, WP-28a, WP-28b (задача 10 автоплана): «План готов», «Встал сам, изменилось», накануне дня заготовки, гости —
+// на всех языках, без длинного тире; не выключаются, канал задач.
+func TestWeekPlanScheduleTexts(t *testing.T) {
+	for _, c := range []struct {
+		kind        Kind
+		p           Params
+		title, body string
+	}{
+		{KindPlanReady, Params{PrepDays: 2, Cooks: 6, DayMin: 40, Warnings: 1}, "План недели готов",
+			"Дней заготовки: 2 · готовок в днях: 6 · ~40 мин в обычный день · предупреждений: 1. Посмотрите. Если ничего не делать, план встанет сам."},
+		{KindPlanReady, Params{Cooks: 5}, "План недели готов",
+			"Дней заготовки: 0 · готовок в днях: 5. Посмотрите. Если ничего не делать, план встанет сам."},
+		{KindPlanAuto, Params{Count: 3, Items: []string{"Суп", "Плов", "Рагу"}}, "План на неделю встал сам",
+			"Изменилось с черновика: «Суп», «Плов» и ещё 1."},
+		{KindPlanAuto, Params{Count: 2}, "План на неделю встал сам", "Изменилось блюд с черновика: 2."},
+		{KindPlanAuto, Params{}, "План на неделю встал сам", "С черновика ничего не изменилось."},
+		{KindPrepEve, Params{Day: "tomorrow"}, "Завтра день заготовки", "Проверьте покупки к нему: «Взять из меню» покажет, что купить."},
+		{KindPlanGuests, Params{}, "Порций стало больше", "Список покупок сам не меняется. Добавьте продукты через «Взять из меню»."},
+	} {
+		title, body := Render(c.kind, "ru", c.p)
+		if title != c.title || body != c.body {
+			t.Errorf("%s: %q %q", c.kind, title, body)
+		}
+		if prefKey(c.kind) != "" || channel(c.kind) != "tasks" {
+			t.Errorf("%s: вид пуша — не выключается, канал задач", c.kind)
+		}
+		for l := range catalogs {
+			title, body := Render(c.kind, l, c.p)
+			if title == "" || body == "" || strings.Contains(title+body, "—") || strings.Contains(title+body, "{") {
+				t.Errorf("%s %s: %q %q", c.kind, l, title, body)
+			}
+		}
+	}
+	for l := range catalogs {
+		for _, k := range []string{"plan.menu", "plan_ready.title", "plan_auto.same", "prep_eve.body", "plan_guests.body"} {
+			if _, ok := catalogs[l][k]; !ok {
+				t.Errorf("%s: нет %s", l, k)
+			}
+		}
+	}
+}
