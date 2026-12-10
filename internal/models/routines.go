@@ -1,7 +1,9 @@
 package models
 
 import (
+	"database/sql/driver"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"gorm.io/gorm"
@@ -46,6 +48,26 @@ const (
 // MaxRoutineDishes — сколько блюд может быть в приёме пищи.
 const MaxRoutineDishes = 5
 
+// MaxDishTypes — сколько совместимых типов у одного блюда (вместе с основным).
+const MaxDishTypes = 5
+
+// «Как кормим» (Routine.FeedMode).
+const (
+	FeedCook     = "cook"      // готовить
+	FeedStock    = "stock"     // из запаса
+	FeedFromMeal = "from_meal" // часть другой еды (FeedFromRoutineID)
+	FeedNoCook   = "nocook"    // без готовки и без покупок
+)
+
+// ValidFeedMode — известный способ «как кормим».
+func ValidFeedMode(m string) bool {
+	switch m {
+	case FeedCook, FeedStock, FeedFromMeal, FeedNoCook:
+		return true
+	}
+	return false
+}
+
 type Routine struct {
 	ID             uint   `gorm:"primaryKey" json:"id"`
 	OrganizationID uint   `gorm:"index;not null" json:"organization_id"`
@@ -68,6 +90,14 @@ type Routine struct {
 	// «Другие дни» (только «по дням недели»): в эти дни недели своё время и свои порции блюд.
 	// Weekdays — все дни задачи, вместе с этими; остальные дни идут по Times и порциям блюд.
 	DayGroups DayGroups `gorm:"type:text" json:"day_groups"`
+
+	// Еда «для малыша» (PRD автоплана, раздел 4): порции детские, по умолчанию ½. Не путать с Kind = kid
+	// (распорядок ребёнка: купание, сон).
+	ForKid bool `gorm:"not null;default:false" json:"for_kid"`
+	// «Как кормим» (FeedCook…): пока только хранится и правится в форме, поведение — в задачах 04, 06, 09.
+	FeedMode string `gorm:"type:varchar(12);not null;default:'cook'" json:"feed_mode"`
+	// Для FeedFromMeal — еда этого дома, частью которой кормим (детский ужин из семейного). Иначе nil.
+	FeedFromRoutineID *uint `gorm:"index" json:"feed_from_routine_id"`
 
 	AssignedToUserID uint `gorm:"index;not null" json:"assigned_to_user_id"`
 	// Задача из онбординга для человека, которого ещё нет в доме: стоит на том, кто собирал день, с меткой.
@@ -192,6 +222,81 @@ type RoutineDish struct {
 	Position   int    `gorm:"not null" json:"position"` // 1..5
 	DishTypeID uint   `gorm:"not null" json:"dish_type_id"`
 	Servings   Halves `gorm:"column:servings_half" json:"servings"` // в половинках
+	// Совместимые типы кроме основного (детский завтрак: «Завтрак» или «Перекус»): рецепт подбирается среди
+	// всех. В API — DishTypes() полем dish_types, основной первым.
+	ExtraDishTypes IDList `gorm:"type:jsonb" json:"-"`
+}
+
+// DishTypes — все типы блюда: основной и совместимые.
+func (d RoutineDish) DishTypes() []uint {
+	out := []uint{d.DishTypeID}
+	for _, id := range d.ExtraDishTypes {
+		if id != d.DishTypeID {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// MarshalJSON — блюдо в API с dish_types.
+func (d RoutineDish) MarshalJSON() ([]byte, error) {
+	type plain RoutineDish
+	return json.Marshal(struct {
+		plain
+		DishTypes []uint `json:"dish_types"`
+	}{plain(d), d.DishTypes()})
+}
+
+// UnmarshalJSON — блюдо из ответа API (MCP читает ответ обработчика): dish_types → ExtraDishTypes.
+func (d *RoutineDish) UnmarshalJSON(b []byte) error {
+	type plain RoutineDish
+	var in struct {
+		plain
+		DishTypes []uint `json:"dish_types"`
+	}
+	if err := json.Unmarshal(b, &in); err != nil {
+		return err
+	}
+	*d = RoutineDish(in.plain)
+	d.ExtraDishTypes = nil
+	for _, id := range in.DishTypes {
+		if id != d.DishTypeID {
+			d.ExtraDishTypes = append(d.ExtraDishTypes, id)
+		}
+	}
+	return nil
+}
+
+// IDList — список id в колонке jsonb ([3,7]); пусто — NULL.
+type IDList []uint
+
+// Scan — из jsonb.
+func (l *IDList) Scan(v any) error {
+	*l = nil
+	var b []byte
+	switch x := v.(type) {
+	case nil:
+		return nil
+	case []byte:
+		b = x
+	case string:
+		b = []byte(x)
+	default:
+		return fmt.Errorf("IDList: unexpected %T", v)
+	}
+	if len(b) == 0 {
+		return nil
+	}
+	return json.Unmarshal(b, (*[]uint)(l))
+}
+
+// Value — в jsonb.
+func (l IDList) Value() (driver.Value, error) {
+	if len(l) == 0 {
+		return nil, nil
+	}
+	b, err := json.Marshal([]uint(l))
+	return string(b), err
 }
 
 // RoutineChecklistItem — пункт «Что входит».
@@ -294,6 +399,17 @@ func fillRoutineDishes(db *gorm.DB, tasks []ScheduleTask, ids []uint, idx map[ui
 		by := map[uint][]RoutineDish{}
 		for _, d := range rd {
 			by[d.RoutineID] = append(by[d.RoutineID], d)
+		}
+		var kids []uint
+		db.Model(&Routine{}).Where("id IN ? AND for_kid = ?", routineIDs, true).Pluck("id", &kids)
+		kid := map[uint]bool{}
+		for _, id := range kids {
+			kid[id] = true
+		}
+		for _, id := range ids {
+			if t := &tasks[idx[id]]; t.RoutineID != nil {
+				t.ForKid = kid[*t.RoutineID]
+			}
 		}
 		// У «других дней» свои порции: «обычно» — по дню недели задачи дня.
 		var rs []Routine

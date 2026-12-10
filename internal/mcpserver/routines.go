@@ -20,7 +20,8 @@ import (
 type routineDish struct {
 	DishTypeID uint    `json:"dish_type_id" jsonschema:"list_dish_types in recipes, or dishes of an existing meal"`
 	DishType   string  `json:"dish_type,omitempty" jsonschema:"read only"`
-	Servings   float64 `json:"servings" jsonschema:"0.5 to 20, in halves (0.5 — a child's serving, half of an adult one)"`
+	Servings   float64 `json:"servings,omitempty" jsonschema:"0.5 to 20, in halves (0.5 — a child's serving, half of an adult one); 0 or omitted for a meal for_kid — 0.5"`
+	DishTypes  []uint  `json:"dish_types,omitempty" jsonschema:"compatible dish types, dish_type_id first: a recipe of any of them can be picked (a child's breakfast: Breakfast or Snack); omitted — kept"`
 }
 
 type routineView struct {
@@ -41,7 +42,11 @@ type routineView struct {
 	// Дни недели, где у задачи своё время и свои порции блюд (по номерам блюд). Меняются только в приложении,
 	// правка задачи здесь их сохраняет.
 	OtherDays []models.DayGroup `json:"other_days,omitempty"`
-	Version   string            `json:"version"`
+	// Только у еды: «для малыша» и «как кормим».
+	ForKid   bool   `json:"for_kid,omitempty"`
+	FeedMode string `json:"feed_mode,omitempty"`
+	FeedFrom *uint  `json:"feed_from_routine_id,omitempty"`
+	Version  string `json:"version"`
 }
 
 type routineFields struct {
@@ -56,6 +61,9 @@ type routineFields struct {
 	PersonID  *uint          `json:"person_id,omitempty" jsonschema:"who does it (list_people)"`
 	Dishes    *[]routineDish `json:"dishes,omitempty" jsonschema:"meals only: 1 to 5 dishes"`
 	Includes  *[]string      `json:"includes,omitempty" jsonschema:"not for meals: what it includes, up to 15 short items"`
+	ForKid    *bool          `json:"for_kid,omitempty" jsonschema:"meals only: a child's meal (servings 0.5 by default)"`
+	FeedMode  *string        `json:"feed_mode,omitempty" jsonschema:"meals only, how it is fed: cook (default), stock (from the freezer or fridge stock), from_meal (a part of another meal: feed_from_routine_id), nocook (no cooking, no shopping)"`
+	FeedFrom  *uint          `json:"feed_from_routine_id,omitempty" jsonschema:"for feed_mode from_meal: the routine id of the meal it is a part of"`
 }
 
 type createRoutineInput struct {
@@ -109,7 +117,10 @@ func (s *srv) routineView(w *who, r models.Routine, types map[uint]string) routi
 		v.EveryN = r.EveryN
 	}
 	for _, d := range r.Dishes {
-		v.Dishes = append(v.Dishes, routineDish{DishTypeID: d.DishTypeID, DishType: types[d.DishTypeID], Servings: d.Servings.Servings()})
+		v.Dishes = append(v.Dishes, routineDish{DishTypeID: d.DishTypeID, DishType: types[d.DishTypeID], Servings: d.Servings.Servings(), DishTypes: d.DishTypes()})
+	}
+	if r.Kind == models.RoutineFood {
+		v.ForKid, v.FeedMode, v.FeedFrom = r.ForKid, r.FeedMode, r.FeedFromRoutineID
 	}
 	for _, c := range r.Checklist {
 		v.Includes = append(v.Includes, c.Text)
@@ -178,6 +189,15 @@ func routineBody(v routineView, f routineFields) map[string]any {
 	if f.Includes != nil {
 		v.Includes = *f.Includes
 	}
+	if f.ForKid != nil {
+		v.ForKid = *f.ForKid
+	}
+	if f.FeedMode != nil {
+		v.FeedMode = *f.FeedMode
+	}
+	if f.FeedFrom != nil {
+		v.FeedFrom = f.FeedFrom
+	}
 	repeat := models.RepeatWeekdays
 	if v.EveryN != 0 {
 		repeat = models.RepeatEveryN
@@ -188,7 +208,7 @@ func routineBody(v routineView, f routineFields) map[string]any {
 	}
 	return map[string]any{"kind": v.Kind, "title": v.Title, "description": v.Comment, "priority": prio, "repeat_kind": repeat, "weekdays": v.Weekdays,
 		"every_n": v.EveryN, "start_date": v.StartDate, "time_mode": v.TimeMode, "times": v.Times, "assigned_to_user_id": v.Person.ID,
-		"dishes": dishesBody(v.Dishes), "checklist": v.Includes}
+		"dishes": dishesBody(v.Dishes), "checklist": v.Includes, "for_kid": v.ForKid, "feed_mode": v.FeedMode, "feed_from_routine_id": v.FeedFrom}
 }
 
 // dishesBody — блюда для обработчика приложения: порции в servings_half, чтобы 3 вместо 2½ было правкой,
@@ -196,7 +216,14 @@ func routineBody(v routineView, f routineFields) map[string]any {
 func dishesBody(ds []routineDish) []map[string]any {
 	out := make([]map[string]any, 0, len(ds))
 	for _, d := range ds {
-		out = append(out, map[string]any{"dish_type_id": d.DishTypeID, "servings_half": int(models.HalvesOf(d.Servings))})
+		m := map[string]any{"dish_type_id": d.DishTypeID}
+		if d.Servings != 0 { // нет — у детской еды ½, у остальной ошибка обработчика
+			m["servings_half"] = int(models.HalvesOf(d.Servings))
+		}
+		if d.DishTypes != nil {
+			m["dish_types"] = d.DishTypes
+		}
+		out = append(out, m)
 	}
 	return out
 }

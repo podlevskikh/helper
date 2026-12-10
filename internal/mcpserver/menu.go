@@ -56,6 +56,7 @@ type mealView struct {
 	Time     string        `json:"time,omitempty"`
 	Servings models.Halves `json:"servings"`
 	Usual    models.Halves `json:"usual_servings,omitempty"`
+	ForKid   bool          `json:"for_kid,omitempty"` // еда «для малыша»
 	Dishes   []dishView    `json:"dishes"`
 	Done     bool          `json:"done"`
 	Version  string        `json:"version"`
@@ -75,7 +76,7 @@ func mealVersion(t models.ScheduleTask) string {
 }
 
 func viewMeal(t models.ScheduleTask, date string) mealView {
-	v := mealView{TaskID: t.ID, Date: date, Meal: menu.MealLabel(t.Title), Time: t.Time, Servings: t.Servings, Usual: t.UsualServings,
+	v := mealView{TaskID: t.ID, Date: date, Meal: menu.MealLabel(t.Title), Time: t.Time, Servings: t.Servings, Usual: t.UsualServings, ForKid: t.ForKid,
 		Done: t.Completed, Dishes: []dishView{}, Version: mealVersion(t)}
 	if v.Servings <= 0 {
 		v.Servings = t.UsualServings

@@ -538,9 +538,10 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 // или дважды за день. Свежие — рецепты этого типа, которых нет ни в одном приёме пищи дома в пределах
 // max(рецептов, 7) дней до и после даты (дни вперёд уже бывают заведены). Свежих нет — берём тот,
 // что ближе всего стоит дальше всех от даты.
+// Тип блюда — основной и совместимые (dish_types блюда распорядка): детский завтрак берёт и перекус.
 func PickRecipe(db *gorm.DB, r models.Routine, d models.RoutineDish, date time.Time, exclude map[uint]bool) *models.Recipe {
 	var recipes []models.Recipe
-	db.Where("organization_id = ? AND dish_type_id = ? AND is_active = ?", r.OrganizationID, d.DishTypeID, true).
+	db.Where("organization_id = ? AND dish_type_id IN ? AND is_active = ?", r.OrganizationID, dishTypes(db, r, d), true).
 		Order("id").Find(&recipes)
 	pool := recipes[:0:0]
 	for _, rec := range recipes {
@@ -608,6 +609,20 @@ func PickRecipe(db *gorm.DB, r models.Routine, d models.RoutineDish, date time.T
 	}
 	chosen := fresh[rand.Intn(len(fresh))]
 	return &chosen
+}
+
+// dishTypes — типы, среди которых подбирается рецепт блюда. Блюдо дня знает только основной тип: совместимые —
+// у блюда распорядка с тем же номером и основным типом.
+func dishTypes(db *gorm.DB, r models.Routine, d models.RoutineDish) []uint {
+	if len(d.ExtraDishTypes) > 0 || r.ID == 0 {
+		return d.DishTypes()
+	}
+	var rd models.RoutineDish
+	db.Where("routine_id = ? AND position = ? AND dish_type_id = ?", r.ID, d.Position, d.DishTypeID).Limit(1).Find(&rd)
+	if rd.ID == 0 {
+		return d.DishTypes()
+	}
+	return rd.DishTypes()
 }
 
 // Unpin снимает «составили руками» с будущих несделанных дней регулярной задачи; swaps — и замены блюд.
