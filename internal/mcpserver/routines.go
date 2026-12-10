@@ -63,7 +63,7 @@ type routineFields struct {
 	Includes  *[]string      `json:"includes,omitempty" jsonschema:"not for meals: what it includes, up to 15 short items"`
 	ForKid    *bool          `json:"for_kid,omitempty" jsonschema:"meals only: a child's meal (servings 0.5 by default)"`
 	FeedMode  *string        `json:"feed_mode,omitempty" jsonschema:"meals only, how it is fed: cook (default), stock (from the freezer or fridge stock), from_meal (a part of another meal: feed_from_routine_id), nocook (no cooking, no shopping)"`
-	FeedFrom  *uint          `json:"feed_from_routine_id,omitempty" jsonschema:"for feed_mode from_meal: the routine id of the meal it is a part of"`
+	FeedFrom  *uint          `json:"feed_from_routine_id,omitempty" jsonschema:"the routine id of the meal it is a part of (sets feed_mode from_meal); that meal can't be from_meal itself"`
 }
 
 type createRoutineInput struct {
@@ -197,6 +197,9 @@ func routineBody(v routineView, f routineFields) map[string]any {
 	}
 	if f.FeedFrom != nil {
 		v.FeedFrom = f.FeedFrom
+		if f.FeedMode == nil { // назвали, частью какой еды кормим, — значит, «часть другой еды»
+			v.FeedMode = models.FeedFromMeal
+		}
 	}
 	repeat := models.RepeatWeekdays
 	if v.EveryN != 0 {

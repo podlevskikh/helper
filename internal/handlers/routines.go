@@ -257,7 +257,7 @@ func (h *AdminHandler) buildRoutine(c *gin.Context, in routineInput, r *models.R
 }
 
 // feeding — «для малыша» и «как кормим». Только у еды; нет полей (старое приложение) — прежние. Часть другой еды —
-// еда этого дома, не она сама.
+// еда этого дома, не она сама и не сама часть другой (без цепочек, см. dropFeedLinks).
 func (h *AdminHandler) feeding(c *gin.Context, in routineInput, r *models.Routine) (bool, string, *uint, bool) {
 	if in.Kind != models.RoutineFood {
 		if in.ForKid != nil && *in.ForKid || in.FeedMode != nil && *in.FeedMode != "" && *in.FeedMode != models.FeedCook {
@@ -290,7 +290,8 @@ func (h *AdminHandler) feeding(c *gin.Context, in routineInput, r *models.Routin
 	}
 	var n int64
 	if in.FeedFromRoutineID != nil && (r.ID == 0 || *in.FeedFromRoutineID != r.ID) {
-		h.db.Model(&models.Routine{}).Where("id = ? AND organization_id = ? AND kind = ?", *in.FeedFromRoutineID, h.orgID(c), models.RoutineFood).Count(&n)
+		h.db.Model(&models.Routine{}).Where("id = ? AND organization_id = ? AND kind = ? AND feed_mode <> ?",
+			*in.FeedFromRoutineID, h.orgID(c), models.RoutineFood, models.FeedFromMeal).Count(&n)
 	}
 	if n == 0 {
 		bad(c, "bad_feed_from", "feed_from_routine_id: another meal of this home")
@@ -298,6 +299,13 @@ func (h *AdminHandler) feeding(c *gin.Context, in routineInput, r *models.Routin
 	}
 	from := *in.FeedFromRoutineID
 	return forKid, mode, &from, true
+}
+
+// dropFeedLinks — еда, которую кормили частью r, снова готовится сама: r удалили, она больше не еда или сама стала
+// частью другой еды (иначе ссылка на неё не прошла бы проверку feeding при следующей правке).
+func dropFeedLinks(tx *gorm.DB, r models.Routine) error {
+	return tx.Model(&models.Routine{}).Where("organization_id = ? AND feed_from_routine_id = ?", r.OrganizationID, r.ID).
+		Updates(map[string]any{"feed_mode": models.FeedCook, "feed_from_routine_id": nil}).Error
 }
 
 // maxDayGroups — «других дней» у задачи не больше, чем дней в неделе без обычных.
@@ -535,6 +543,11 @@ func (h *AdminHandler) UpdateRoutine(c *gin.Context) {
 		if err := tx.Omit("Dishes", "Checklist").Save(r).Error; err != nil {
 			return err
 		}
+		if r.Kind != models.RoutineFood || r.FeedMode == models.FeedFromMeal {
+			if err := dropFeedLinks(tx, *r); err != nil {
+				return err
+			}
+		}
 		return saveParts(tx, r.ID, dishes, items)
 	})
 	if err != nil {
@@ -594,9 +607,7 @@ func (h *AdminHandler) DeleteRoutine(c *gin.Context) {
 	_ = routines.ClearFuture(db, r.OrganizationID, r.ID)
 	_ = routines.ClearPinned(db, r.OrganizationID, r.ID)
 	err := h.db.Transaction(func(tx *gorm.DB) error {
-		// Еда, которую кормили частью этой, — снова готовится сама.
-		if err := tx.Model(&models.Routine{}).Where("organization_id = ? AND feed_from_routine_id = ?", r.OrganizationID, r.ID).
-			Updates(map[string]any{"feed_mode": models.FeedCook, "feed_from_routine_id": nil}).Error; err != nil {
+		if err := dropFeedLinks(tx, *r); err != nil {
 			return err
 		}
 		for _, m := range []any{&models.RoutineDish{}, &models.RoutineChecklistItem{}, &models.RoutineSkip{}, &models.RoutineDayDecision{}} {

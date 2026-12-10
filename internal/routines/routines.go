@@ -486,7 +486,7 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 				if d.Servings != std {
 					td.Servings = d.Servings
 				}
-				rec := carried(tx, r, schedule.ID, date, d.DishTypeID, used)
+				rec := carried(tx, r, schedule.ID, date, d.DishTypes(), used)
 				if rec != nil {
 					carry[len(dishes)] = true
 				} else {

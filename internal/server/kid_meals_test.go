@@ -230,3 +230,77 @@ func TestMCPKidMeals(t *testing.T) {
 		}
 	}
 }
+
+// WP-04, RT-68: правка задачи еды не меняет уже стоящие рецепты совместимого типа (перекус в детском завтраке).
+func TestKidMealsKeepRecipes(t *testing.T) {
+	e := newEnv(t, 1000)
+	hm := rtSetup(e, "kidkeep")
+	withNow(t, "2026-11-16T06:00:00Z")
+	breakfast, snack := e.dishType(hm.o, "Завтрак"), e.dishType(hm.o, "Перекус")
+	for _, n := range []string{"Пюре", "Йогурт", "Банан", "Груша", "Творог"} {
+		e.recipe(hm.o, n, snack)
+	}
+	body := map[string]any{"kind": "food", "title": "Завтрак малыша", "repeat_kind": "weekdays", "weekdays": []int{1, 2, 3, 4, 5, 6, 7},
+		"time_mode": "exact", "times": []string{"07:30"}, "assigned_to_user_id": hm.h.UserID, "for_kid": true,
+		"dishes": []map[string]any{{"dish_type_id": breakfast, "dish_types": []any{breakfast, snack}}}}
+	id := e.routine(hm.o, body)
+	days := []string{"2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19"}
+	recipes := func() []any {
+		var out []any
+		for _, d := range days {
+			task := findTask(e.dayTasks(hm.o, d), "Завтрак малыша")
+			if task == nil {
+				t.Fatalf("%s: нет завтрака", d)
+			}
+			out = append(out, task["dishes"].([]any)[0].(map[string]any)["recipe_id"])
+		}
+		return out
+	}
+	before := recipes()
+	body["feed_mode"] = "nocook"
+	e.expect("правка", e.do(req{method: "PUT", path: fmt.Sprintf("/admin/api/routines/%v", id), token: hm.o.Token, org: hm.o.Org, body: body}), 200)
+	if after := recipes(); fmt.Sprint(after) != fmt.Sprint(before) {
+		t.Errorf("рецепты поменялись после правки: %v → %v", before, after)
+	}
+}
+
+// WP-04: «часть другой еды» без цепочек; источник перестал быть обычной едой — зависимая снова «готовить».
+func TestKidMealsFeedSource(t *testing.T) {
+	e := newEnv(t, 1000)
+	hm := rtSetup(e, "kidsrc")
+	withNow(t, "2026-11-16T06:00:00Z")
+	soup := e.dishType(hm.o, "Суп")
+	meal := func(title string, extra map[string]any) map[string]any {
+		b := map[string]any{"kind": "food", "title": title, "repeat_kind": "weekdays", "weekdays": []int{1},
+			"time_mode": "exact", "times": []string{"18:00"}, "assigned_to_user_id": hm.h.UserID,
+			"dishes": []map[string]any{{"dish_type_id": soup, "servings_half": 2}}}
+		for k, v := range extra {
+			b[k] = v
+		}
+		return b
+	}
+	path := func(id any) string { return fmt.Sprintf("/admin/api/routines/%v", id) }
+	get := func(id any) map[string]any {
+		return e.json(e.do(req{method: "GET", path: path(id), token: hm.o.Token, org: hm.o.Org}))
+	}
+	dinner := e.routine(hm.o, meal("Ужин", nil))
+	lunch := e.routine(hm.o, meal("Обед", nil))
+	kid := e.routine(hm.o, meal("Ужин малыша", map[string]any{"for_kid": true, "feed_mode": "from_meal", "feed_from_routine_id": dinner}))
+	// Цепочка: источник сам — часть другой еды.
+	e.expect("цепочка", e.do(req{method: "POST", path: "/admin/api/routines", token: hm.o.Token, org: hm.o.Org,
+		body: meal("Перекус", map[string]any{"feed_mode": "from_meal", "feed_from_routine_id": kid})}), 400)
+	// Источник стал частью другой еды — зависимая готовится сама.
+	e.expect("ужин — часть обеда", e.do(req{method: "PUT", path: path(dinner), token: hm.o.Token, org: hm.o.Org,
+		body: meal("Ужин", map[string]any{"feed_mode": "from_meal", "feed_from_routine_id": lunch})}), 200)
+	if r := get(kid); r["feed_mode"] != "cook" || r["feed_from_routine_id"] != nil {
+		t.Errorf("источник стал частью: %v %v", r["feed_mode"], r["feed_from_routine_id"])
+	}
+	// Источник перестал быть едой — то же.
+	e.expect("снова из ужина", e.do(req{method: "PUT", path: path(kid), token: hm.o.Token, org: hm.o.Org,
+		body: meal("Ужин малыша", map[string]any{"feed_mode": "from_meal", "feed_from_routine_id": lunch})}), 200)
+	e.expect("обед стал уборкой", e.do(req{method: "PUT", path: path(lunch), token: hm.o.Token, org: hm.o.Org,
+		body: map[string]any{"kind": "other", "title": "Обед", "repeat_kind": "weekdays", "weekdays": []int{1}, "time_mode": "any", "assigned_to_user_id": hm.h.UserID}}), 200)
+	if r := get(kid); r["feed_mode"] != "cook" || r["feed_from_routine_id"] != nil {
+		t.Errorf("источник не еда: %v %v", r["feed_mode"], r["feed_from_routine_id"])
+	}
+}
