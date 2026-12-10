@@ -101,6 +101,12 @@ func ViewOf(db *gorm.DB, p *Plan) (*View, error) {
 	for _, c := range p.Core.Cooks {
 		ids = append(ids, c.RecipeID)
 	}
+	for _, sp := range p.Core.Slots {
+		ids = append(ids, fromRecipes(sp.Reasons)...)
+	}
+	for _, c := range p.Core.Cooks {
+		ids = append(ids, fromRecipes(c.Reasons)...)
+	}
 	names := map[uint]string{}
 	var recs []models.Recipe
 	db.Select("id", "name").Where("organization_id = ? AND id IN ?", p.Row.OrganizationID, ids).Find(&recs)
@@ -132,7 +138,7 @@ func ViewOf(db *gorm.DB, p *Plan) (*View, error) {
 	for _, sp := range p.Core.Slots {
 		s := SlotView{Key: sp.Key, At: p.at(sp.Key), Servings: models.Halves(sp.Servings), ForKid: sp.ForKid,
 			RecipeID: sp.RecipeID, RecipeName: names[sp.RecipeID], Title: titles[sp.Key.RoutineID], Source: sp.Source, Fixed: sp.Fixed,
-			Pinned: p.Pinned[sp.Key], Reasons: orNone(sp.Reasons)}
+			Pinned: p.Pinned[sp.Key], Reasons: withRecipeNames(sp.Reasons, names)}
 		if m := ds.meals[mealKey{sp.Key.RoutineID, sp.Key.Date, s.At}]; m != nil {
 			s.TaskID = m.task.ID
 		}
@@ -141,7 +147,7 @@ func ViewOf(db *gorm.DB, p *Plan) (*View, error) {
 	for _, c := range p.Core.Cooks {
 		cv := CookView{ID: c.ID, RecipeID: c.RecipeID, RecipeName: names[c.RecipeID], Mode: c.Mode, Slot: c.Slot,
 			Date: c.Date, ReadyBy: c.ReadyBy, Total: models.Halves(c.Total), ActiveMin: c.ActiveMin, PersonID: c.PersonID,
-			Parts: []PartView{}, Packs: []PackView{}, Fixed: c.Fixed, Reasons: orNone(c.Reasons)}
+			Parts: []PartView{}, Packs: []PackView{}, Fixed: c.Fixed, Reasons: withRecipeNames(c.Reasons, names)}
 		if c.Slot == nil {
 			cv.Start = c.Start.String()
 		}
@@ -154,6 +160,48 @@ func ViewOf(db *gorm.DB, p *Plan) (*View, error) {
 		v.Cooks = append(v.Cooks, cv)
 	}
 	return v, nil
+}
+
+// fromRecipes — рецепты, которые причины называют заменёнными («вместо …»): их в плане уже нет.
+func fromRecipes(rs []weekplan.Reason) []uint {
+	var ids []uint
+	for _, r := range rs {
+		if id, ok := recipeParam(r.Params["from_recipe"]); ok {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+// withRecipeNames — копия причин, где у «вместо …» есть from_recipe_name: экрану недели и MCP не по чему иначе
+// назвать заменённый рецепт. Причины ядра не меняются.
+func withRecipeNames(rs []weekplan.Reason, names map[uint]string) []weekplan.Reason {
+	out := orNone(nil)
+	for _, r := range rs {
+		if id, ok := recipeParam(r.Params["from_recipe"]); ok && names[id] != "" {
+			params := make(map[string]any, len(r.Params)+1)
+			for k, v := range r.Params {
+				params[k] = v
+			}
+			params["from_recipe_name"] = names[id]
+			r.Params = params
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// recipeParam — номер рецепта из параметра причины: uint у свежего плана, float64 у прочитанного из JSON.
+func recipeParam(v any) (uint, bool) {
+	switch x := v.(type) {
+	case uint:
+		return x, x > 0
+	case float64:
+		return uint(x), x > 0
+	case int:
+		return uint(x), x > 0
+	}
+	return 0, false
 }
 
 func orNone(r []weekplan.Reason) []weekplan.Reason {
