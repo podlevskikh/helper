@@ -140,18 +140,29 @@ func main() {
 			pushDone := make(chan struct{})
 			go func() { defer close(pushDone); pushWorker.Run(jobCtx) }()
 			defer func() { <-pushDone }() // ведущим перестаём, только когда очередь пушей остановилась
+			// guard — паника в одном шаге фоновых работ не должна ронять весь процесс (и API вместе с ним).
+			guard := func(step string, f func()) {
+				defer func() {
+					if r := recover(); r != nil {
+						log.Printf("recovered panic in scheduled job %q: %v", step, r)
+					}
+				}()
+				f()
+			}
 			log.Println("Generating initial schedules...")
-			if err := sched.GenerateScheduleForNextDays(7); err != nil {
-				log.Printf("Warning: Failed to generate initial schedules: %v", err)
-			}
-			handlers.RunAuthJobs(db, socialLogin)
-			handlers.RunRetention(db)
-			handlers.RunShopping(db)
-			if s3, ok := photos.(*photostore.S3); ok {
-				ensurePhotosCORS(jobCtx, s3)
-			}
-			photoSweep()
-			costWatch.Check(jobCtx)
+			guard("initial", func() {
+				if err := sched.GenerateScheduleForNextDays(7); err != nil {
+					log.Printf("Warning: Failed to generate initial schedules: %v", err)
+				}
+				handlers.RunAuthJobs(db, socialLogin)
+				handlers.RunRetention(db)
+				handlers.RunShopping(db)
+				if s3, ok := photos.(*photostore.S3); ok {
+					ensurePhotosCORS(jobCtx, s3)
+				}
+				photoSweep()
+				costWatch.Check(jobCtx)
+			})
 			// Забытые походы в магазин заканчиваются сами — проверяем чаще, чем раз в час.
 			trips := time.NewTicker(10 * time.Minute)
 			defer trips.Stop()
@@ -164,25 +175,29 @@ func main() {
 				case <-jobCtx.Done():
 					return
 				case <-trips.C:
-					handlers.RunShopping(db)
-					sched.RunWeekPlans(jobCtx) // сборка и утверждение плана недели по «Кухне», напоминание накануне дня заготовки (10)
-					plans.Tick(db)             // «день заготовки не состоялся» без ответа 2 часа; досверка утверждённых недель (09)
+					guard("trips", func() {
+						handlers.RunShopping(db)
+						sched.RunWeekPlans(jobCtx) // сборка и утверждение плана недели по «Кухне», напоминание накануне дня заготовки (10)
+						plans.Tick(db)             // «день заготовки не состоялся» без ответа 2 часа; досверка утверждённых недель (09)
+					})
 				case <-ticker.C:
-					handlers.RunAuthJobs(db, socialLogin)
-					handlers.RunRetention(db)
-					handlers.RunHomeDaySummaries(db) // ночная сводка дома (метрики, план аналитики §2)
-					handlers.RunToolMail(db)
-					photoSweep()
-					costWatch.Check(jobCtx)
-					calendar.CloseAll(db)
-					// Копии задач, которые могла поставить версия без блокировки дня (во время выкатки).
-					if _, err := database.DedupeRoutineTasks(db, time.Now().AddDate(0, 0, -2)); err != nil {
-						log.Printf("dedupe routine tasks: %v", err)
-					}
-					log.Println("Running daily schedule generation...")
-					if err := sched.GenerateScheduleForNextDays(7); err != nil {
-						log.Printf("Error in daily schedule generation: %v", err)
-					}
+					guard("hourly", func() {
+						handlers.RunAuthJobs(db, socialLogin)
+						handlers.RunRetention(db)
+						handlers.RunHomeDaySummaries(db) // ночная сводка дома (метрики, план аналитики §2)
+						handlers.RunToolMail(db)
+						photoSweep()
+						costWatch.Check(jobCtx)
+						calendar.CloseAll(db)
+						// Копии задач, которые могла поставить версия без блокировки дня (во время выкатки).
+						if _, err := database.DedupeRoutineTasks(db, time.Now().AddDate(0, 0, -2)); err != nil {
+							log.Printf("dedupe routine tasks: %v", err)
+						}
+						log.Println("Running daily schedule generation...")
+						if err := sched.GenerateScheduleForNextDays(7); err != nil {
+							log.Printf("Error in daily schedule generation: %v", err)
+						}
+					})
 				}
 			}
 		})

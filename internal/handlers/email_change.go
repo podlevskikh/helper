@@ -389,6 +389,11 @@ func (h *AuthHandler) ConfirmEmailChange(c *gin.Context) {
 		if err := tx.Where("user_id = ? AND used_at IS NULL", user.ID).Delete(&models.PasswordReset{}).Error; err != nil {
 			return err
 		}
+		// Смена почты меняет, по какому адресу восстанавливают доступ, — обрываем и подключения ИИ-приложений
+		// (как при откате смены и сбросе пароля), чтобы старый доступ по OAuth не пережил смену.
+		if err := models.RevokeAllOAuthGrants(tx, user.ID); err != nil {
+			return err
+		}
 		return endSessions(tx, user.ID, now)
 	})
 	switch {

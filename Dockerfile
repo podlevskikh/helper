@@ -44,6 +44,10 @@ COPY secrets.sealed.json ./
 # Expose port
 EXPOSE 8080
 
+# Запуск не от root: отдельный непривилегированный пользователь (порт 8080 непривилегированный, файлы читаемы).
+RUN addgroup -S app && adduser -S -G app app
+USER app
+
 # Run the application
 CMD ["./server"]
 

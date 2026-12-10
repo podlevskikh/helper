@@ -92,6 +92,11 @@ func NewRouter(d Deps) *gin.Engine {
 	// После CORS: и отказ браузер должен прочитать.
 	router.Use(middleware.NumericIDs())
 
+	// Глобальный предел тела запроса (защита от OOM на публичных маршрутах без своего лимита:
+	// /auth/*, /invites/*, /orgs/*). Легитимные запросы малы: /admin/api и /helper/api дополнительно
+	// режут до apiMaxBody, у /mcp и загрузки рецептов свои пределы. Фото грузятся прямо в бакет, не сюда.
+	router.Use(middleware.MaxBody(1 << 20))
+
 	// Load HTML templates from both web and web2 directories
 	router.LoadHTMLGlob("web*/templates/*")
 
@@ -160,8 +165,14 @@ func NewRouter(d Deps) *gin.Engine {
 	// или повторный клик не съедают попытки входа у всех за тем же адресом.
 	linkLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 20, Per: 15 * time.Minute, OnlyFailures: true})
 
+	// Обновление и выход: не вход, но без лимита их можно слать потоком (DoS/лог-шум). Запас большой для живого клиента.
+	refreshLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 120, Per: 15 * time.Minute})
+
 	// Вход через Apple, Google и код из письма (internal/handlers/social.go, email_code.go).
 	codeLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 10, Per: 15 * time.Minute})
+	// Потолок на весь сервер для маршрутов, шлющих письма посторонним адресам (коды входа, сброс пароля):
+	// с ротацией IP можно исчерпать общую квоту почты и спамить чужие ящики. Запас много выше реальной нагрузки.
+	emailGlobalLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 2000, Per: time.Hour, Global: true})
 	nonceLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute})
 
 	// Подключение ИИ-приложений: OAuth (вход и согласие) и MCP-сервер /mcp (docs/work/recipes-mcp/PRD.md).
@@ -182,8 +193,8 @@ func NewRouter(d Deps) *gin.Engine {
 	{
 		authGroup.POST("/register", registerLimit, authHandler.Register)
 		authGroup.POST("/login", loginLimit, authHandler.Login)
-		authGroup.POST("/refresh", authHandler.Refresh)
-		authGroup.POST("/logout", authHandler.Logout)
+		authGroup.POST("/refresh", refreshLimit, authHandler.Refresh)
+		authGroup.POST("/logout", refreshLimit, authHandler.Logout)
 		authGroup.GET("/me", authMw, authHandler.Me)
 		authGroup.PATCH("/me", authMw, authHandler.UpdateMe)
 		authGroup.DELETE("/me", authMw, loginLimit, authHandler.DeleteMe)
@@ -201,7 +212,7 @@ func NewRouter(d Deps) *gin.Engine {
 		authGroup.GET("/providers", authHandler.Providers)
 		authGroup.POST("/nonce", nonceLimit, authHandler.Nonce)
 		authGroup.POST("/social/:provider", loginLimit, authHandler.SocialSignIn)
-		authGroup.POST("/code", codeLimit, authHandler.RequestCode)
+		authGroup.POST("/code", emailGlobalLimit, codeLimit, authHandler.RequestCode)
 		authGroup.POST("/code/verify", loginLimit, authHandler.VerifyCode)
 		authGroup.POST("/ticket/signup", loginLimit, authHandler.TicketSignup)
 		authGroup.POST("/ticket/link", loginLimit, authHandler.TicketLink)
@@ -212,7 +223,7 @@ func NewRouter(d Deps) *gin.Engine {
 		authGroup.POST("/reauth/password", authMw, loginLimit, authHandler.ReauthPassword)
 		authGroup.POST("/reauth/code", authMw, codeLimit, authHandler.ReauthCode)
 		authGroup.POST("/reauth/code/verify", authMw, loginLimit, authHandler.ReauthCodeVerify)
-		authGroup.POST("/password/forgot", forgotLimit, authHandler.ForgotPassword)
+		authGroup.POST("/password/forgot", emailGlobalLimit, forgotLimit, authHandler.ForgotPassword)
 		authGroup.POST("/password/reset", loginLimit, authHandler.ResetPassword)
 		authGroup.POST("/password/reset/check", loginLimit, authHandler.CheckResetToken)
 	}
@@ -532,7 +543,8 @@ func NewRouter(d Deps) *gin.Engine {
 
 				// Generate new schedules
 				if err := sched.GenerateScheduleForOrgNextDays(orgID, days); err != nil {
-					c.JSON(500, gin.H{"error": err.Error()})
+					log.Printf("regenerate schedule for org %d: %v", orgID, err)
+					c.JSON(500, gin.H{"error": "internal server error"})
 					return
 				}
 				c.JSON(200, gin.H{"message": "Schedule regenerated successfully"})
@@ -626,9 +638,13 @@ func securityHeaders() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		h := c.Writer.Header()
 		h.Set("X-Frame-Options", "DENY")
-		h.Set("Content-Security-Policy", "frame-ancestors 'none'")
+		// frame-ancestors — против кликджекинга; object-src/base-uri/form-action — безопасная защита
+		// в глубину от внедрения (не ломают инлайновые скрипты SPA). Строгий script-src потребует хэшей/nonce
+		// в сборке /app — отдельная задача; XSS в /tool/ закрыт в самом коде (экранирование + whitelist языков).
+		h.Set("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()")
 		if c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https" {
 			h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 		}

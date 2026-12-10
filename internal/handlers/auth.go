@@ -286,6 +286,15 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 	var rt models.RefreshToken
 	err := h.db.Where("token_hash = ? AND revoked_at IS NULL AND expires_at > ?", hash, time.Now()).First(&rt).Error
 	if err != nil {
+		// Токен недействителен. Если он есть в базе, но уже отозван (ротирован) — это повтор украденного токена:
+		// обрываем всю цепочку входа, чтобы перестали работать и вор, и прежняя сессия (как в OAuth, oauth.go).
+		var old models.RefreshToken
+		if h.db.Where("token_hash = ?", hash).First(&old).Error == nil && old.RevokedAt != nil && old.SessionID != "" {
+			now := time.Now()
+			h.db.Model(&models.RefreshToken{}).
+				Where("session_id = ? AND revoked_at IS NULL", old.SessionID).
+				Update("revoked_at", &now)
+		}
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid or expired refresh token"})
 		return
 	}

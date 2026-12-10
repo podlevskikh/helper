@@ -240,7 +240,7 @@ func (h *HelperHandler) GetTodaySchedule(c *gin.Context) {
 		}
 		schedule.Tasks = []models.ScheduleTask{}
 	} else if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 
@@ -323,7 +323,7 @@ func (h *HelperHandler) GetUpcomingSchedules(c *gin.Context) {
 	if err := h.orgDB(c).Preload("Tasks", h.taskPreload(c)).
 		Where("date >= ? AND date < ?", startDate, endDate).
 		Order("date").Find(&schedules).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 
@@ -441,7 +441,7 @@ func (h *HelperHandler) GetTodayChildcare(c *gin.Context) {
 	var schedules []models.ChildcareSchedule
 	if err := h.orgDB(c).Where("date >= ? AND date < ?", todayStart, nextDay).
 		Order("start_time").Find(&schedules).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 
@@ -479,13 +479,13 @@ func (h *HelperHandler) SaveTodayChildcare(c *gin.Context) {
 		}
 
 		if err := h.db.Create(&schedule).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			serverError(c, err)
 			return
 		}
 
 		c.JSON(http.StatusCreated, schedule)
 	} else if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	} else {
 		// Update existing schedule
@@ -494,7 +494,7 @@ func (h *HelperHandler) SaveTodayChildcare(c *gin.Context) {
 		existing.Notes = input.Notes
 
 		if err := h.db.Save(&existing).Error; err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			serverError(c, err)
 			return
 		}
 
@@ -510,7 +510,7 @@ func (h *HelperHandler) DeleteTodayChildcare(c *gin.Context) {
 	// Find and delete childcare schedule for today
 	if err := h.orgDB(c).Where("date >= ? AND date < ?", todayStart, nextDay).
 		Delete(&models.ChildcareSchedule{}).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 

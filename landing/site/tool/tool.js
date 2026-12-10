@@ -8,6 +8,10 @@
   var SHEET = window.TOOL_SHEET || {};
   var PAGE_LANG = document.documentElement.lang || 'en';
   var LANGS = ['en', 'es', 'ar', 'id', 'ru', 'fil', 'uk', 'ne', 'si', 'el'];
+  // Код языка попадает в разметку (атрибут lang="…"), поэтому из недоверенного ввода
+  // (ссылка #s= от постороннего, localStorage) берём только известные коды. Иначе — язык по умолчанию.
+  function okLang(l) { return LANGS.indexOf(l) >= 0; }
+  function cleanLang(l, dflt) { return okLang(l) ? l : dflt; }
   var HELPER_FIRST = ['ne', 'fil', 'si', 'id', 'en'];
   var RTL = { ar: 1 };
   var KEY = 'hd_tool';
@@ -59,7 +63,11 @@
   function load() {
     try {
       var s = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (s && s.v === 1) { var f = fresh(); for (var k in f) if (!(k in s)) s[k] = f[k]; return s; }
+      if (s && s.v === 1) {
+        var f = fresh(); for (var k in f) if (!(k in s)) s[k] = f[k];
+        s.lang = cleanLang(s.lang, 'en'); s.hl = s.hl ? cleanLang(s.hl, '') : '';
+        return s;
+      }
     } catch (e) { /* битое — начинаем заново */ }
     return null;
   }
@@ -215,14 +223,14 @@
 
   // ── лист A4 ───────────────────────────────────────────────────────────────────────────────────────────────
   function dir(l) { return RTL[l] ? ' dir="rtl"' : ''; }
-  function cell(l, html, cls) { return '<div class="c ' + (cls || '') + '" lang="' + l + '"' + dir(l) + '>' + html + '</div>'; }
+  function cell(l, html, cls) { return '<div class="c ' + (cls || '') + '" lang="' + esc(l) + '"' + dir(l) + '>' + html + '</div>'; }
   function row(langs, fn, extra) {
     return '<div class="r' + (langs.length > 1 ? ' two' : '') + '">' + (extra || '') +
       langs.map(function (l) { return cell(l, fn(l)); }).join('') + '</div>';
   }
   function title(langs, key, vars) {
     return '<h2 class="sh">' + langs.map(function (l) {
-      return '<span lang="' + l + '"' + dir(l) + '>' + esc(L(l, key, vars)) + '</span>';
+      return '<span lang="' + esc(l) + '"' + dir(l) + '>' + esc(L(l, key, vars)) + '</span>';
     }).join('<span class="dot"> · </span>') + '</h2>';
   }
   function qr(big) {
@@ -234,32 +242,32 @@
   }
   function sheetHTML() {
     var P = pair(), A = P[0], name = st.helper.trim();
-    var head = '<header class="shd"><div><b>' + esc(L(A, 'sheet_title')) + '</b>' + (P[1] ? '<span lang="' + P[1] + '"' + dir(P[1]) +
+    var head = '<header class="shd"><div><b>' + esc(L(A, 'sheet_title')) + '</b>' + (P[1] ? '<span lang="' + esc(P[1]) + '"' + dir(P[1]) +
       '>' + esc(L(P[1], 'sheet_title')) + '</span>' : '') + '</div><span class="who">' +
       esc([st.owner.trim(), name].filter(Boolean).join(' · ')) + '</span></header>';
 
     // стр. 1: договорённости и телефоны
     var p1 = head + title(P, 'agreements');
     chosenAgreements().forEach(function (g) {
-      p1 += '<h3 class="gh">' + P.map(function (l) { return '<span lang="' + l + '"' + dir(l) + '>' +
+      p1 += '<h3 class="gh">' + P.map(function (l) { return '<span lang="' + esc(l) + '"' + dir(l) + '>' +
         esc(L(l, g.g === 'child' && !st.care ? 'grp_food' : 'grp_' + g.g)) + '</span>'; }).join('<span class="dot"> · </span>') + '</h3>';
       g.items.forEach(function (i) { p1 += row(P, function (l) { return esc(agreeText(l, i.k)); }); });
     });
     var own = ownLines();
     if (own.length) {
-      p1 += '<h3 class="gh">' + P.map(function (l) { return '<span lang="' + l + '"' + dir(l) + '>' + esc(L(l, 'grp_own')) + '</span>'; })
+      p1 += '<h3 class="gh">' + P.map(function (l) { return '<span lang="' + esc(l) + '"' + dir(l) + '>' + esc(L(l, 'grp_own')) + '</span>'; })
         .join('<span class="dot"> · </span>') + '</h3>';
       own.forEach(function (o) {
         p1 += row(P, function (l) {
           if (l === st.lang) return esc(o.text);
-          return o.tr && o.tr.trim() ? esc(o.tr) : '<span class="orig" lang="' + st.lang + '">' + esc(o.text) + '</span>';
+          return o.tr && o.tr.trim() ? esc(o.tr) : '<span class="orig" lang="' + esc(st.lang) + '">' + esc(o.text) + '</span>';
         });
       });
     }
     p1 += title(P, 'phones') + '<div class="phones">' + ['ph_us', 'ph_backup', 'ph_doctor', 'ph_emergency'].filter(function (k) {
       return k !== 'ph_doctor' || st.care;
     }).map(function (k) {
-      return '<div class="ph">' + P.map(function (l) { return '<span lang="' + l + '"' + dir(l) + '>' + esc(L(l, k)) + '</span>'; })
+      return '<div class="ph">' + P.map(function (l) { return '<span lang="' + esc(l) + '"' + dir(l) + '>' + esc(L(l, k)) + '</span>'; })
         .join(' · ') + '</div>';
     }).join('') + '</div>' + footer(P, 1);
 
@@ -318,7 +326,7 @@
     }
     p3 += title(P, 'notes') + '<div class="lines"><i></i><i></i><i></i><i></i><i></i><i></i></div>';
     p3 += '<div class="qrcard">' + qr(true) + '<div><b>' + esc(L(A, 'plan_title')) + '</b>' + P.map(function (l) {
-      return '<p lang="' + l + '"' + dir(l) + '>' + esc(L(l, 'plan_text')) + '</p>';
+      return '<p lang="' + esc(l) + '"' + dir(l) + '>' + esc(L(l, 'plan_text')) + '</p>';
     }).join('') + '<span>helperday.app/tool</span></div></div>' + footer(P, 3);
 
     return [p1, p2, p3].map(function (p) { return '<section class="page">' + p + '</section>'; }).join('');
@@ -358,7 +366,7 @@
       field(T('your_name'), 'owner', st.owner, 'autocomplete="given-name" maxlength="40"') +
       field(T('helper_name'), 'helper', st.helper, 'maxlength="40"') +
       '<fieldset><legend>' + esc(T('helper_lang')) + '</legend><div class="chips">' +
-      langs.map(function (l) { return chip(st.hl === l, 'hl', l, '<span lang="' + l + '">' + esc(langName(l)) + '</span>'); }).join('') +
+      langs.map(function (l) { return chip(st.hl === l, 'hl', l, '<span lang="' + esc(l) + '">' + esc(langName(l)) + '</span>'); }).join('') +
       (st.moreLangs ? '' : '<button type="button" class="chip ghost" data-act="more">' + esc(T('more_langs', { n: LANGS.length - HELPER_FIRST.length })) + '</button>') +
       '</div></fieldset>' +
       '<div class="note">' + esc(T('your_lang')) + ' <select data-m="lang" aria-label="' + esc(T('your_lang')) + '">' +
@@ -453,7 +461,7 @@
       return '<div class="own"><div class="add"><input data-m="own.' + i + '.text" value="' + esc(o.text) + '" maxlength="200">' +
         '<button type="button" class="x" data-act="delown" data-v="' + i + '" aria-label="' + esc(T('remove')) + '">×</button></div>' +
         (other ? '<label class="f small"><span>' + esc(T('own_tr', { lang: langName(other) })) + '</span><input data-m="own.' + i + '.tr" value="' +
-          esc(o.tr || '') + '" maxlength="300" lang="' + other + '"' + dir(other) + '></label><a class="link" target="_blank" rel="noopener" href="' +
+          esc(o.tr || '') + '" maxlength="300" lang="' + esc(other) + '"' + dir(other) + '></label><a class="link" target="_blank" rel="noopener" href="' +
           esc(gtranslate(o.text, other)) + '">' + esc(T('translate')) + '</a>' : '') + '</div>';
     }).join('') + '</div>' +
       (st.own.length < 6 ? '<div class="add"><input data-m="_newown" placeholder="' + esc(T('own_ph')) + '" maxlength="200">' +
@@ -636,7 +644,11 @@
   function readShared() {
     var m = /^#s=([A-Za-z0-9_-]+)$/.exec(location.hash);
     if (!m) return null;
-    try { var s = JSON.parse(unb64(m[1])); var f = fresh(); for (var k in s) if (k in f) f[k] = s[k]; return f; } catch (e) { return null; }
+    try {
+      var s = JSON.parse(unb64(m[1])); var f = fresh(); for (var k in s) if (k in f) f[k] = s[k];
+      f.lang = cleanLang(f.lang, 'en'); f.hl = f.hl ? cleanLang(f.hl, '') : '';
+      return f;
+    } catch (e) { return null; }
   }
 
   // ── события ───────────────────────────────────────────────────────────────────────────────────────────────

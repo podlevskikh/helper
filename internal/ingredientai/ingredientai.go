@@ -31,9 +31,10 @@ const (
 	Model   = "claude-haiku-5-5"
 	inUSD   = 0.10 / 1e6
 	outUSD  = 0.50 / 1e6
-	chunk   = 50               // строк в одном запросе
-	maxLine = 200              // длиннее — это не название продукта, не спрашиваем
-	timeout = 20 * time.Second // на все запросы одной загрузки вместе: дольше импорт не ждёт
+	chunk    = 50               // строк в одном запросе
+	maxLine  = 200              // длиннее — это не название продукта, не спрашиваем
+	maxNames = 100              // неизвестных названий за один импорт: больше модели не шлём (цена и защита от исчерпания бюджета)
+	timeout  = 20 * time.Second // на все запросы одной загрузки вместе: дольше импорт не ждёт
 )
 
 // Config — ключ и лимит в долларах за календарный месяц (UTC).
@@ -88,6 +89,9 @@ func suggest(ctx context.Context, db *gorm.DB, cfg Config, names []string) map[s
 	}
 	if len(lines) == 0 {
 		return nil
+	}
+	if len(lines) > maxNames { // ограничиваем цену одного импорта и защищаемся от исчерпания месячного бюджета для всех
+		lines = lines[:maxNames]
 	}
 	out := map[string]string{}
 	var cached []models.IngredientFix
@@ -153,9 +157,17 @@ func put(out map[string]string, line, fix string) {
 }
 
 // clean — ответ модели в одну строку разумной длины; пусто или мусор — без подсказки.
+//
+// Подсказка показывается другим людям (предпросмотр импорта), а кэш общий, поэтому ответ модели — недоверенные
+// данные: мы приводим его к виду «название продукта» и отвергаем всё, что похоже на ссылку, разметку или
+// инструкцию (защита от подмены подсказки/prompt injection между домами). Иначе подсказки нет (берём строку как есть).
 func clean(fix, line string) string {
 	fix = strings.Join(strings.Fields(fix), " ")
-	if fix == "" || len(fix) > maxLine {
+	if fix == "" || len(fix) > maxLine || len(fix) > len(line)+20 {
+		return line
+	}
+	if strings.ContainsAny(fix, "<>{}|`\\\"") || strings.ContainsRune(fix, ':') ||
+		strings.Contains(strings.ToLower(fix), "http") {
 		return line
 	}
 	return fix

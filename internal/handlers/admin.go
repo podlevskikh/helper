@@ -56,7 +56,7 @@ func (h *AdminHandler) orgID(c *gin.Context) uint {
 func (h *AdminHandler) GetRecipes(c *gin.Context) {
 	var recipes []models.Recipe
 	if err := h.orgDB(c).Preload("MealTimes").Order("created_at DESC").Find(&recipes).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	// Фото всех рецептов дома — одним запросом, не по запросу на рецепт.
@@ -168,7 +168,7 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	if err := h.tagged(c, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeAdd, func(tx *gorm.DB) error {
 		return tx.Create(&recipe).Error
 	}); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 
@@ -316,7 +316,7 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 	if err := h.tagged(c, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeEdit, func(tx *gorm.DB) error {
 		return tx.Save(&recipe).Error
 	}); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 
@@ -361,7 +361,7 @@ func (h *AdminHandler) SetRecipeRating(c *gin.Context) {
 	// Сначала — есть ли рецепт в этом доме: чужой номер — 404 при любом теле (как у остальных маршрутов с :id).
 	var n int64
 	if err := h.orgDB(c).Model(&models.Recipe{}).Where("id = ?", id).Count(&n).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	if n == 0 {
@@ -399,7 +399,7 @@ func (h *AdminHandler) DeleteRecipe(c *gin.Context) {
 		return
 	}
 	if err := h.tagged(c, recipelog.CauseRecipeDelete, recipelog.ReasonRecipeGone, func(tx *gorm.DB) error { return recipestore.Delete(tx, recipe) }); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Recipe deleted"})
@@ -410,7 +410,7 @@ func (h *AdminHandler) DeleteRecipe(c *gin.Context) {
 func (h *AdminHandler) GetMealTimes(c *gin.Context) {
 	var mealTimes []models.MealTime
 	if err := h.orgDB(c).Preload("Recipes").Order("default_time").Find(&mealTimes).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, mealTimes)
@@ -438,7 +438,7 @@ func (h *AdminHandler) CreateMealTime(c *gin.Context) {
 	mealTime.OrganizationID = h.orgID(c)
 
 	if err := h.db.Create(&mealTime).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 
@@ -469,7 +469,7 @@ func (h *AdminHandler) UpdateMealTime(c *gin.Context) {
 	input.MealTime.ID, input.MealTime.Recipes = mealTime.ID, nil // вложенное из тела не пишем; связи — recipe_ids
 	input.MealTime.OrganizationID = mealTime.OrganizationID
 	if err := h.db.Save(&input.MealTime).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 
@@ -515,7 +515,7 @@ func (h *AdminHandler) DeleteMealTime(c *gin.Context) {
 func (h *AdminHandler) GetCleaningZones(c *gin.Context) {
 	var zones []models.CleaningZone
 	if err := h.orgDB(c).Order("priority DESC").Find(&zones).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	// days — в какие дни недели (ISO 1..7) зона попадёт в расписание; workdays — рабочие дни дома.
@@ -586,7 +586,7 @@ func (h *AdminHandler) CreateCleaningZone(c *gin.Context) {
 		Priority:         in.Priority,
 	}
 	if err := h.db.Create(&zone).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	if h.FillDays != nil {
@@ -612,7 +612,7 @@ func (h *AdminHandler) UpdateCleaningZone(c *gin.Context) {
 	}
 	zone.Name, zone.Description, zone.FrequencyPerWeek, zone.Priority = in.Name, in.Description, in.FrequencyPerWeek, in.Priority
 	if err := h.db.Save(&zone).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	if h.RefreshCleaning != nil {
@@ -639,7 +639,7 @@ func (h *AdminHandler) DeleteCleaningZone(c *gin.Context) {
 	}
 
 	if err := h.db.Delete(&models.CleaningZone{}, id).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	if h.RefreshCleaning != nil {
@@ -659,7 +659,7 @@ func (h *AdminHandler) GetChildcareSchedules(c *gin.Context) {
 
 	if err := h.orgDB(c).Where("date >= ? AND date < ?", startDate, endDate).
 		Order("date, start_time").Find(&schedules).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, schedules)
@@ -687,7 +687,7 @@ func (h *AdminHandler) CreateChildcareSchedule(c *gin.Context) {
 	schedule.OrganizationID = h.orgID(c)
 
 	if err := h.db.Create(&schedule).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 
@@ -710,7 +710,7 @@ func (h *AdminHandler) UpdateChildcareSchedule(c *gin.Context) {
 	schedule.ID, schedule.OrganizationID = keepID, keepOrg
 
 	if err := h.db.Save(&schedule).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 
@@ -756,7 +756,7 @@ func (h *AdminHandler) GetRecipeComments(c *gin.Context) {
 	}
 	var comments []models.RecipeComment
 	if err := h.orgDB(c).Where("recipe_id = ?", recipeID).Order("created_at DESC").Find(&comments).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, comments)
@@ -788,7 +788,7 @@ func (h *AdminHandler) CreateRecipeComment(c *gin.Context) {
 	}
 
 	if err := h.db.Create(&comment).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, comment)
@@ -922,7 +922,7 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Task not found"})
 		return
 	case err != nil:
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	if err := h.db.First(&task, task.ID).Error; err != nil {
@@ -947,7 +947,7 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 	// Перечитываем в чистую структуру: First в заполненную оставил бы прежние блюда.
 	saved := models.ScheduleTask{}
 	if err := h.db.Preload("Recipes").Preload("Recipe").First(&saved, task.ID).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	list := []models.ScheduleTask{saved}
@@ -1045,13 +1045,13 @@ func (h *AdminHandler) AddRecipeToTask(c *gin.Context) {
 		}
 		return syncShopping(c, tx, task.OrganizationID)
 	}); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 
 	// Reload task with recipes
 	if err := h.db.Preload("Recipes").First(&task, taskID).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 
@@ -1090,13 +1090,13 @@ func (h *AdminHandler) RemoveRecipeFromTask(c *gin.Context) {
 		}
 		return syncShopping(c, tx, task.OrganizationID)
 	}); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 
 	// Reload task with recipes
 	if err := h.db.Preload("Recipes").First(&task, taskID).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 
@@ -1138,13 +1138,13 @@ func (h *AdminHandler) AddZoneToTask(c *gin.Context) {
 
 	// Add zone to task using Association
 	if err := h.db.Model(&task).Association("Zones").Append(&zone); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 
 	// Reload task with zones
 	if err := h.db.Preload("Zones").First(&task, taskID).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 
@@ -1172,13 +1172,13 @@ func (h *AdminHandler) RemoveZoneFromTask(c *gin.Context) {
 
 	// Remove zone from task
 	if err := h.db.Model(&task).Association("Zones").Delete(&zone); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 
 	// Reload task with zones
 	if err := h.db.Preload("Zones").First(&task, taskID).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 
@@ -1244,7 +1244,7 @@ func (h *AdminHandler) CreateCustomTask(c *gin.Context) {
 	// Человека выбрали на его выходной — так и задумано, переходить задаче не нужно.
 	task.RestKept = input.AssignedToUserID != nil && routines.HelperRests(h.db, h.orgID(c), *input.AssignedToUserID, date)
 	if err := h.db.Create(&task).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	notify.TaskCreated(h.db, currentUserID(c), &task)
@@ -1316,7 +1316,7 @@ func (h *AdminHandler) DeleteCustomTask(c *gin.Context) {
 		return
 	}
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		serverError(c, err)
 		return
 	}
 	notify.TaskDeleted(h.db, currentUserID(c), &task)

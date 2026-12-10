@@ -373,7 +373,8 @@ type importInput struct {
 }
 
 type undoInput struct {
-	ImportID uint `json:"import_id" jsonschema:"import_id returned by import_recipes"`
+	ImportID     uint   `json:"import_id" jsonschema:"import_id returned by import_recipes"`
+	ConfirmToken string `json:"confirm_token,omitempty" jsonschema:"from needs_confirmation, after the user agreed"`
 }
 
 type bulkInput struct {
@@ -648,8 +649,19 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 		})
 
 	tool(reg, recipeRights, &mcp.Tool{Name: "undo_recipe_import", Annotations: writes("Undo a recipe import", true),
-		Description: "Delete the recipes created by an import (within 24 hours). Recipes that the import replaced stay as they are now."},
+		Description: "Delete the recipes created by an import (within 24 hours). Recipes that the import replaced stay as they are now. Can't be undone; the first call returns needs_confirmation."},
 		func(w *who, in undoInput) *mcp.CallToolResult {
+			args := []any{in.ImportID}
+			if in.ConfirmToken == "" {
+				return s.needsConfirmation(w, "undo_recipe_import", args, map[string]any{"import_id": in.ImportID},
+					"The recipes created by this import will be deleted; this can't be undone.")
+			}
+			if !s.confirms.take(in.ConfirmToken, w.grantID, "undo_recipe_import", args, time.Now()) {
+				return errResult(confirmationExpired)
+			}
+			if b := s.limited(w, limitDeletes); b != nil {
+				return b
+			}
 			deleted, replaced, e := recipestore.UndoImport(s.rdb(w, recipelog.CauseRecipeEdit), w.orgID, in.ImportID)
 			if e != nil {
 				return storeErr(e)
