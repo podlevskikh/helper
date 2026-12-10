@@ -13,6 +13,7 @@ import (
 	"podlevskikh/awesomeProject/internal/batches"
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/routines"
 	"podlevskikh/awesomeProject/internal/shopping"
@@ -144,6 +145,7 @@ func Sync(db *gorm.DB, org uint, date time.Time) error {
 		return nil
 	}
 	var raised bool
+	var grew []weekplan.Date
 	err = db.Transaction(func(tx *gorm.DB) error {
 		if err := shopping.LockLive(tx, org); err != nil {
 			return err
@@ -165,7 +167,8 @@ func Sync(db *gorm.DB, org uint, date time.Time) error {
 			return err
 		}
 		before := p.Row.NeedsRebuild
-		changed, err := apply(tx, org, p, date)
+		var changed bool
+		changed, grew, err = apply(tx, org, p, date)
 		if err != nil || !changed {
 			return err
 		}
@@ -178,7 +181,27 @@ func Sync(db *gorm.DB, org uint, date time.Time) error {
 	if err == nil && raised {
 		notifyRebuild(db, org, p.Row.Week)
 	}
+	if err == nil {
+		notifyGuests(db, org, grew)
+	}
 	return err
+}
+
+// notifyGuests — порций стало больше после утверждения (гости, PRD 6.6), а продукты дня готовки уже в списке: список
+// сам не растёт (SHOP-48), владелице — добавить продукты «Взять из меню». Не собирали — «Взять из меню» и так покажет.
+func notifyGuests(db *gorm.DB, org uint, days []weekplan.Date) {
+	seen := map[weekplan.Date]bool{}
+	for _, d := range days {
+		if seen[d] {
+			continue
+		}
+		seen[d] = true
+		var n int64
+		db.Model(&models.ShoppingMenuDish{}).Where("organization_id = ? AND date = ?", org, d.String()).Count(&n)
+		if n > 0 {
+			notify.PlanGuests(db, org, d.String())
+		}
+	}
 }
 
 // action — что сверка сделает со слотом.
@@ -386,17 +409,24 @@ func (p *Plan) times(*gorm.DB) times {
 	return times(p.atOf)
 }
 
-// apply — сверка дня под замками. changed — план изменился (закрепили слот, пометили, порции).
-func apply(tx *gorm.DB, org uint, p *Plan, date time.Time) (bool, error) {
+// apply — сверка дня под замками. changed — план изменился (закрепили слот, пометили, порции); grew — дни готовок,
+// у которых порций стало больше (для уведомления о гостях).
+func apply(tx *gorm.DB, org uint, p *Plan, date time.Time) (changed bool, grew []weekplan.Date, err error) {
 	ds, err := loadDays(tx, org, date, date)
 	if err != nil {
-		return false, err
+		return false, nil, err
 	}
-	changed := false
 	for _, a := range diff(tx, org, p, ds, date) {
 		switch a.kind {
 		case "servings":
 			if sp := p.slotPlan(a.slot); sp != nil {
+				if weekplan.Halves(a.sv) > sp.Servings {
+					day := sp.Key.Date
+					if c := p.cook(sp.Source.CookID); c != nil {
+						day = c.Date // продукты покупают к дню готовки
+					}
+					grew = append(grew, day)
+				}
 				sp.Servings = weekplan.Halves(a.sv)
 				changed = true
 			}
@@ -408,7 +438,7 @@ func apply(tx *gorm.DB, org uint, p *Plan, date time.Time) (bool, error) {
 			changed = true
 		case "pick":
 			if err := pick(tx, a.meal, a.slot, date); err != nil {
-				return false, err
+				return false, nil, err
 			}
 		case "fill":
 			// Каждый слот — своя точка сохранения: не встал (пакет взяли, день заготовки отмечен) — остальное встаёт,
@@ -421,7 +451,7 @@ func apply(tx *gorm.DB, org uint, p *Plan, date time.Time) (bool, error) {
 			}
 		}
 	}
-	return changed, nil
+	return changed, grew, nil
 }
 
 // errCode — код ошибки проекции для клиента (без текста базы).

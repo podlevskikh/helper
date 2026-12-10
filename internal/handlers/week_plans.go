@@ -8,9 +8,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"podlevskikh/awesomeProject/internal/analytics"
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/plans"
 	"podlevskikh/awesomeProject/internal/recipelog"
+	"podlevskikh/awesomeProject/internal/scheduler"
 	"podlevskikh/awesomeProject/internal/weekplan"
 )
 
@@ -129,7 +131,19 @@ func (h *AdminHandler) BuildWeekPlan(c *gin.Context) {
 		planError(c, err, cur)
 		return
 	}
+	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "week_plan_built", map[string]any{"how": "manual"})
 	h.sendPlan(c, p)
+}
+
+// Сборка и утверждение по расписанию (internal/scheduler, задача 10) пишут те же события с how = auto: без человека,
+// «свой аккаунт» — по владельцу дома, как ночная сводка.
+func init() {
+	scheduler.TrackEvent = func(db *gorm.DB, org uint, name string, props map[string]any) {
+		var internal bool
+		db.Raw(`SELECT COALESCE(u.is_internal, false) FROM organizations o LEFT JOIN users u ON u.id = o.owner_user_id
+			WHERE o.id = ?`, org).Scan(&internal)
+		trackEvent(db, eventWho{home: org, day: true, common: &analytics.Common{Internal: internal}}, name, props)
+	}
 }
 
 // loadPlan — план дома по :id (чужой — 404).
@@ -171,6 +185,7 @@ func (h *AdminHandler) ApproveWeekPlan(c *gin.Context) {
 		// Утверждён, а день не встал целиком: сверка пометила «нужно пересобрать» — показываем план как есть.
 		_ = c.Error(err)
 	}
+	trackEvent(h.db, eventWho{c: c, home: h.orgID(c), role: memberRole(c), day: true}, "week_plan_approved", map[string]any{"how": "manual"})
 	h.sendPlan(c, out)
 }
 

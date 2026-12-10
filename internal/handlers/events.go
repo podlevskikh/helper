@@ -82,6 +82,9 @@ var serverEvents = map[string]bool{
 	"pantry_from_trip":    true, // items — сколько записей «дома» дал поход
 	"pantry_item_changed": true, // action added | use_soon | edited | closed, via app | mcp
 	"pantry_swap_warned":  true, // days — сколько дней предложили для купленного блюда
+	// План недели (задачи 09, 10 автоплана): собрали и утвердили — сами по расписанию или руками.
+	"week_plan_built":    true, // how auto | manual
+	"week_plan_approved": true, // how auto | manual; changes — сколько блюд встало не как в черновике (только auto)
 }
 
 func set(v ...string) map[string]bool {

@@ -33,6 +33,11 @@ type Params struct {
 	Reason    string   `json:"reason,omitempty"` // почему помощник отдыхает: weekly | holiday | vacation | day_off
 	Own       bool     `json:"own,omitempty"`    // план: дом ведут несколько, это задачи получателя («На вас сегодня…»)
 	Leads     bool     `json:"leads,omitempty"`  // вступил тот, кто ведёт дом (админ, участник), а не помощник
+	// Итог черновика недели (задача 10 автоплана): дней заготовки, готовок в днях, минут в обычный день, предупреждений.
+	PrepDays int `json:"prep_days,omitempty"`
+	Cooks    int `json:"cooks,omitempty"`
+	DayMin   int `json:"day_min,omitempty"`
+	Warnings int `json:"warnings,omitempty"`
 }
 
 const maxTitle = 60
@@ -124,6 +129,9 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 	l := Lang(locale)
 	task := clip(TaskTitle(p.TaskType, p.Title, locale), maxTitle)
 	tomorrow := p.Day == "tomorrow"
+	if t, b, ok := renderSchedule(kind, l, p); ok {
+		return clip(t, 90), clip(b, 180)
+	}
 	switch kind {
 	case KindMorning:
 		title = tr(l, "morning.title", "name", p.Name)
