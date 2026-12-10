@@ -16,7 +16,6 @@ import (
 // и без «съесть до»; отметили готовку — лежат в запасе с датами. Части в еды — как «на два раза»: в еде готовое.
 
 var (
-	ErrNotPrep   = errors.New("not_prep")    // задача — не день заготовки
 	ErrDuplicate = errors.New("duplicate")   // этот рецепт в дне заготовки уже готовят
 	ErrBadParts  = errors.New("bad_parts")   // некуда разложить: ни пакетов, ни еды; или слишком много
 	ErrBadYield  = errors.New("bad_yield")   // «вышло» — от ½
@@ -76,7 +75,9 @@ func AddPrepCook(tx *gorm.DB, org, taskID uint, in PrepCookIn, actor *uint) (*mo
 			eats = append(eats, id)
 		}
 	}
-	if in.Packs < 0 || (in.Packs > 0 && !models.ValidServings(in.PackServings)) || in.Packs+len(eats) == 0 ||
+	// Каждое число — до предела раньше суммы: огромное packs иначе переполняет её и проходит проверку.
+	if in.Packs < 0 || in.Packs > models.MaxPrepParts || len(eats) > models.MaxPrepParts ||
+		(in.Packs > 0 && !models.ValidServings(in.PackServings)) || in.Packs+len(eats) == 0 ||
 		in.Packs+len(eats) > models.MaxPrepParts {
 		return nil, ErrBadParts
 	}

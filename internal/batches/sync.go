@@ -199,8 +199,12 @@ func prepStep(db *gorm.DB, org uint, today time.Time, b models.Batch, c models.C
 			return nil, err
 		case prep.Completed:
 			return []step{{b, c, func(tx *gorm.DB, _ *models.Batch, c *models.Cook) error {
-				_, err := PrepDone(tx, org, c.ID, nil)
-				return err
+				// Отметили всю задачу — готовки приготовлены. День «ещё не настал» (сменился пояс дома) не должен
+				// валить сверку всего дома: пропускаем шаг, готовка остаётся задуманной.
+				if _, err := PrepDone(tx, org, c.ID, nil); err != nil && !errors.Is(err, ErrNotPrepOK) {
+					return err
+				}
+				return nil
 			}}}, nil
 		}
 	}

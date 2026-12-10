@@ -22,7 +22,7 @@ import (
 
 // prepError — ответ на ошибку дня заготовки: 400 с кодом.
 func prepError(c *gin.Context, err error) {
-	for _, known := range []error{batches.ErrNotPrep, batches.ErrDuplicate, batches.ErrBadParts, batches.ErrBadYield,
+	for _, known := range []error{batches.ErrDuplicate, batches.ErrBadParts, batches.ErrBadYield,
 		batches.ErrPackUsed, batches.ErrPartial, batches.ErrNotPrepOK, batches.ErrBadPlace} {
 		if errors.Is(err, known) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": known.Error(), "code": known.Error()})

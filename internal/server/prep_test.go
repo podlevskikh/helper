@@ -182,6 +182,8 @@ func TestPrepDay(t *testing.T) {
 		"солёное до соли":     {map[string]any{"recipe_id": salty, "packs": 2, "pack_servings": 1, "before_salt": true}, "salty"},
 		"ничего не разложили": {map[string]any{"recipe_id": soup}, "bad_parts"},
 		"холодильник надолго": {map[string]any{"recipe_id": soup, "packs": 1, "pack_servings": 2, "place": "shelf"}, "bad_place"},
+		// Ревью безопасности: огромное число пакетов не переполняет сумму с едами.
+		"пакетов без меры": {map[string]any{"recipe_id": soup, "packs": int64(9223372036854775807), "pack_servings": 1, "eat_task_ids": []uint{tue.ID}}, "bad_parts"},
 	} {
 		if r := s.addCook(s.o, prep, c.body); r["code"] != c.code {
 			t.Errorf("%s: %v", name, r)
