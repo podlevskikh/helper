@@ -68,11 +68,11 @@ func setPlan(r *models.Recipe, p recipeimport.Plan) {
 		r.FreezerOK = *p.FreezerOK
 	}
 	num(p.FreezerMonths, &r.FreezerMonths)
-	if r.FreezerMonths != nil {
-		r.FreezerOK = true
-	}
-	if !r.FreezerOK {
+	switch {
+	case !r.FreezerOK && p.FreezerOK != nil: // «нельзя» убирает и прежний срок
 		r.FreezerMonths = nil
+	case r.FreezerMonths != nil: // срок без «можно» — значит можно
+		r.FreezerOK = true
 	}
 	if p.Audience != nil {
 		r.Audience, _ = recipeimport.Audience(*p.Audience)
