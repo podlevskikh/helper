@@ -113,7 +113,9 @@ func ViewOf(db *gorm.DB, p *Plan) (*View, error) {
 		rids = append(rids, sp.Key.RoutineID)
 	}
 	var rts []models.Routine
-	db.Select("id", "title").Where("organization_id = ? AND id IN ?", p.Row.OrganizationID, rids).Find(&rts)
+	if err := db.Select("id", "title").Where("organization_id = ? AND id IN ?", p.Row.OrganizationID, rids).Find(&rts).Error; err != nil {
+		return nil, err
+	}
 	for _, r := range rts {
 		titles[r.ID] = r.Title
 	}

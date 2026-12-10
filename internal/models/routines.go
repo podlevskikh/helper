@@ -434,7 +434,10 @@ func fillRoutineDishes(db *gorm.DB, tasks []ScheduleTask, ids []uint, idx map[ui
 		}
 		if len(kidTasks) > 0 {
 			var refs []KidRefusal
-			db.Select("task_id", "recipe_id").Where("task_id IN ?", kidTasks).Order("id").Find(&refs)
+			// Ответ API дополняется по возможности, как замены в FillMealInfo: не прочли — задача без «не ела».
+			if db.Select("task_id", "recipe_id").Where("task_id IN ?", kidTasks).Order("id").Find(&refs).Error != nil {
+				refs = nil
+			}
 			for _, r := range refs {
 				if i, ok := idx[r.TaskID]; ok {
 					tasks[i].Refused = append(tasks[i].Refused, r.RecipeID)
