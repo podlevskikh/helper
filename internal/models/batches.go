@@ -30,6 +30,10 @@ const (
 	BatchCooked    = "cooked"    // приготовлено, вторая часть лежит
 	BatchDone      = "done"      // вторую часть съели или её день прошёл
 	BatchCancelled = "cancelled" // отменили: на втором дне снова обычное блюдо
+	// Пакет запаса (06): лежит без еды; съели или выбросили — отметили на экране «Запас».
+	BatchInStock   = "in_stock"
+	BatchEaten     = "eaten"
+	BatchDiscarded = "discarded"
 )
 
 // ReheatMinutes — за сколько до еды начинать, если блюдо только разогреть.
@@ -48,8 +52,9 @@ type Batch struct {
 	// Название, когда отложили: подпись пакета (06).
 	Label string `gorm:"type:varchar(255);not null;default:''" json:"label"`
 	// Для какой еды отложено и вместо чего. EatAdded — блюда с таким номером там не было, добавили.
-	// Пустая еда — пакет запаса (06); пока всегда заполнена.
-	EatTaskID    uint      `gorm:"index" json:"eat_task_id"`
+	// 0 — пакет лежит в запасе без еды (в базе NULL: default:null не пишет ноль при создании).
+	// EatDate у такого пакета — день, когда его положили.
+	EatTaskID    uint      `gorm:"index;default:null" json:"eat_task_id"`
 	EatDate      time.Time `gorm:"type:date;not null" json:"eat_date"`
 	PrevRecipeID *uint     `json:"prev_recipe_id,omitempty"`
 	EatAdded     bool      `gorm:"default:false" json:"eat_added"`
@@ -59,8 +64,13 @@ type Batch struct {
 	Servings Halves `gorm:"column:servings_half" json:"servings"` // в половинках
 	Place    string `gorm:"type:varchar(8);not null" json:"place"`
 	State    string `gorm:"type:varchar(12);index;not null" json:"state"`
-	// Детская часть: откладывают до соли и острых специй (H4). Ставится, когда часть идёт в детскую еду.
-	BeforeSalt bool `gorm:"not null;default:false" json:"before_salt"`
+	// Пакет запаса (06, PRD 8.2): есть «съесть до» — это пакет. Он кормит одну еду целиком; снятый с еды
+	// возвращается в запас, удаление рецепта его не удаляет (название — в Label). Части «на два раза» без срока.
+	BestBefore *time.Time `gorm:"type:date" json:"best_before,omitempty"`
+	BeforeSalt bool       `gorm:"not null;default:false" json:"before_salt"` // отложен до соли и специй: пакет можно малышу, часть идёт в детскую еду (H4)
+	Manual     bool       `gorm:"not null;default:false" json:"manual"`      // положили руками (+ Пакет), а не из готовки
+	// Когда достали из морозилки (отметили «Достать»): дальше он в холодильнике и съесть его — за 24 часа.
+	ThawedAt *time.Time `json:"thawed_at,omitempty"`
 	// Задача «Достать из морозилки» накануне и кому мы её дали (поменяли руками — не трогаем).
 	ThawTaskID      *uint     `json:"thaw_task_id,omitempty"`
 	ThawUserID      *uint     `json:"-"`
@@ -90,9 +100,14 @@ type BatchView struct {
 	EatDate      string `json:"eat_date"`
 	EatTime      string `json:"eat_time,omitempty"`
 	EatMeal      string `json:"eat_meal"`
-	// Детская часть: отложить до соли и специй.
-	BeforeSalt bool `json:"before_salt,omitempty"`
+	// Пакет из запаса (06): «съесть до». До соли — пакет или детская часть готовки.
+	Pack       bool   `json:"pack,omitempty"`
+	BestBefore string `json:"best_before,omitempty"`
+	BeforeSalt bool   `json:"before_salt,omitempty"`
 }
+
+// IsPack — пакет запаса, а не часть «на два раза».
+func (b Batch) IsPack() bool { return b.BestBefore != nil }
 
 // Роли партии в задаче.
 const (
@@ -205,7 +220,10 @@ func BatchViews(db *gorm.DB, taskIDs []uint) map[uint][]BatchView {
 			EatTaskID: b.EatTaskID, EatDate: b.EatDate.Format("2006-01-02"), EatTime: eat.Time, EatMeal: MealTitle(eat.Title),
 			CookServings: servingsIn(ct, own[cook.TaskID], b.RecipeID),
 			EatServings:  b.Servings}
-		if b.State == BatchPlanned { // до готовки — сколько нужно этой еде сейчас
+		if b.IsPack() {
+			v.Pack, v.BestBefore, v.BeforeSalt, v.CookServings = true, b.BestBefore.Format("2006-01-02"), b.BeforeSalt, 0
+		}
+		if b.State == BatchPlanned { // до готовки — сколько нужно второй еде сейчас
 			v.EatServings = servingsIn(eat, own[b.EatTaskID], b.RecipeID)
 		}
 		if total[b.CookID] == 0 {

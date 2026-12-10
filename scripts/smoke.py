@@ -779,6 +779,24 @@ try:
           s == 200 and (wash.get("task_category") or {}).get("system_key") == "custom", f"({s} {wash})")
     call("DELETE", f"/admin/api/routines/{rid}", None, tokA, orgA)
 
+    section("Запас")
+    # WP-08, WP-12, WP-13, ANL-24: пакет руками (и помощник), холодильник дальше завтра — 400, помощник «В еду…» — 403, «Съели».
+    s, js, _ = call("POST", "/admin/api/recipes", {"name": "Smoke запас", "ingredients": "Рис — 80 г", "family_member": "all"}, tokA, orgA)
+    rec = (js or {}).get("id")
+    s, js, _ = call("POST", "/admin/api/stock", {"recipe_id": rec, "servings_half": 2, "place": "freezer"}, tokH, orgA)
+    check("WP-13 помощник кладёт пакет", s == 201 and (js or {}).get("state") == "in_stock", f"({s} {js})")
+    pid = (js or {}).get("id")
+    far = (datetime.now(HOME_TZ) + timedelta(days=5)).strftime("%Y-%m-%d")
+    s, js, _ = call("POST", "/admin/api/stock", {"recipe_id": rec, "servings_half": 2, "place": "fridge", "best_before": far}, tokA, orgA)
+    check("WP-08 холодильник дальше завтра — 400", s == 400 and (js or {}).get("code") == "fridge_too_long", f"({s} {js})")
+    s, _, _ = call("GET", f"/admin/api/stock/{pid}/meals", token=tokH, org=orgA)
+    expect("WP-13 помощник «В еду…» — нет", s, 403)
+    s, js, _ = call("POST", f"/admin/api/stock/{pid}/close", {"state": "eaten"}, tokH, orgA)
+    check("WP-12 помощник: «Съели»", s == 200 and (js or {}).get("state") == "eaten", f"({s} {js})")
+    s, js, _ = call("GET", "/admin/api/stock", token=tokA, org=orgA)
+    check("WP-12 съеденного в запасе нет", s == 200 and all(p.get("id") != pid for p in (js or {}).get("packs", [])), f"({s})")
+    call("DELETE", f"/admin/api/recipes/{rec}", None, tokA, orgA)
+
     section("Онбординг")
     # Дом заводят без названия дома, день — на послезавтра (в любом поясе дома это будущее), задачи няни — с меткой.
     s, tokO, orgO = register("onb")

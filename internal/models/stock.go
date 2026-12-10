@@ -1,0 +1,207 @@
+package models
+
+import (
+	"errors"
+	"os"
+	"time"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+// Запас: пакеты без еды в холодильнике и морозилке (PRD автоплана: словарь «Пакет запаса», H2–H5, 7, 10 «Запас»;
+// задача 06). Жёсткие правила хранения — здесь, в одном месте: их проверяют и ручная раскладка (batches), и
+// заведение дня «из запаса» (routines).
+//
+// ПОСЛЕ СПЕЦИАЛИСТА: сроки (холодильник «только на завтра», морозилка по умолчанию 3 месяца, 24 часа после
+// «Достать») и правила для малыша — черновик до ответа специалиста (этап 0, PRD 7, 14.1).
+
+// Ошибки правил — машинные коды ответа.
+var (
+	ErrFridgeTooLong  = errors.New("fridge_too_long")  // в холодильнике — только до завтра (H2): дольше — в морозилку
+	ErrFreezerTooLong = errors.New("freezer_too_long") // дольше срока рецепта в морозилке
+	ErrExpired        = errors.New("expired")          // срок вышел к этой еде (H5); у размороженного — 24 часа
+	ErrKidStockOff    = errors.New("kid_stock_off")    // детской еде пакеты пока не ставим (kid_stock_enabled)
+	ErrSalted         = errors.New("salted")           // малышу — только пакет «до соли» (H4)
+	ErrKidFridge      = errors.New("kid_fridge")       // малышу из холодильника — только размороженный пакет (H3)
+	ErrThawLate       = errors.New("thaw_late")        // малышу из морозилки в тот же день: разморозить в холодильнике не успеть
+	ErrPackTaken      = errors.New("pack_taken")       // пакет уже в другой еде, съеден или выброшен (H5: целиком, один раз)
+)
+
+// FreezerMonthsDefault — сколько пакет лежит в морозилке, если у рецепта срок не задан.
+const FreezerMonthsDefault = 3
+
+// ThawHours — после «Достать» пакет съесть за столько часов (H3).
+const ThawHours = 24
+
+// KidStockOn — можно ли детской еде ставить пакеты. KID_STOCK_ENABLED=1 — общий выключатель после ответа специалиста:
+// включает всем домам сразу и сильнее настройки дома (выключить одному дому при нём нельзя).
+func KidStockOn(db *gorm.DB, org uint) bool {
+	if v := os.Getenv("KID_STOCK_ENABLED"); v == "1" || v == "true" {
+		return true
+	}
+	var o Organization
+	return db.Select("id", "kid_stock_enabled").First(&o, org).Error == nil && o.KidStockEnabled
+}
+
+// PackLimit — до какого дня пакет может лежать, если положили его в день made (H2): холодильник — меньшее из срока
+// рецепта и «только на завтра», морозилка — срок рецепта или FreezerMonthsDefault.
+func PackLimit(place string, made time.Time, r Recipe) time.Time {
+	if place == PlaceFridge {
+		days := FridgeDays
+		if r.FridgeDays != nil && *r.FridgeDays > 0 && *r.FridgeDays < days {
+			days = *r.FridgeDays
+		}
+		return made.AddDate(0, 0, days)
+	}
+	months := FreezerMonthsDefault
+	if r.FreezerMonths != nil && *r.FreezerMonths > 0 {
+		months = *r.FreezerMonths
+	}
+	return made.AddDate(0, months, 0)
+}
+
+// CheckBestBefore — «съесть до» в пределах правил хранения: не в прошлом и не дальше PackLimit.
+func CheckBestBefore(place string, made, bestBefore time.Time, r Recipe) error {
+	switch {
+	case bestBefore.Before(made):
+		return ErrExpired
+	case !bestBefore.After(PackLimit(place, made, r)):
+		return nil
+	case place == PlaceFridge:
+		return ErrFridgeTooLong
+	default:
+		return ErrFreezerTooLong
+	}
+}
+
+// PackMeal — еда, в которую ставят пакет. Date — день (полночь UTC), Time — «ЧЧ:ММ», Loc — пояс дома.
+type PackMeal struct {
+	Date   time.Time
+	Time   string
+	ForKid bool
+	Loc    *time.Location
+}
+
+// At — когда еда, как момент времени.
+func (m PackMeal) At() time.Time {
+	loc := m.Loc
+	if loc == nil {
+		loc = time.UTC
+	}
+	h, mm := 23, 59
+	if t, err := time.Parse("15:04", m.Time); err == nil {
+		h, mm = t.Hour(), t.Minute()
+	}
+	return time.Date(m.Date.Year(), m.Date.Month(), m.Date.Day(), h, mm, 0, 0, loc)
+}
+
+// PackFits — можно ли поставить пакет в эту еду (H3–H5). today — сегодня в доме, kidOn — KidStockOn.
+func PackFits(b Batch, m PackMeal, now time.Time, kidOn bool) error {
+	if b.BestBefore == nil {
+		return ErrPackTaken
+	}
+	if m.Date.After(*b.BestBefore) || (b.ThawedAt != nil && m.At().After(b.ThawedAt.Add(ThawHours*time.Hour))) {
+		return ErrExpired
+	}
+	if !m.ForKid {
+		return nil
+	}
+	switch {
+	case !kidOn:
+		return ErrKidStockOff
+	case !b.BeforeSalt:
+		return ErrSalted
+	case b.ThawedAt != nil:
+		return nil
+	case b.Place == PlaceFridge:
+		return ErrKidFridge
+	case now.After(m.ThawBy()):
+		return ErrThawLate // «Достать» накануне уже прошло: за ночь в холодильнике не разморозится
+	}
+	return nil
+}
+
+// ThawBy — когда пакет для этой еды надо достать из морозилки: накануне в ThawAt (12:00 или 20:00), время дома.
+func (m PackMeal) ThawBy() time.Time {
+	loc := m.Loc
+	if loc == nil {
+		loc = time.UTC
+	}
+	h, mm := 20, 0
+	if ThawAt(m.Time) == "12:00" {
+		h = 12
+	}
+	d := m.Date.AddDate(0, 0, -1)
+	return time.Date(d.Year(), d.Month(), d.Day(), h, mm, 0, 0, loc)
+}
+
+// PackExpired — срок пакета вышел сейчас: «съесть до» раньше сегодняшнего дня дома или прошло 24 часа после «Достать».
+// Одно правило для экрана «Запас» и «Съели» (просроченный — только «Выбросили»).
+func PackExpired(b Batch, now time.Time, loc *time.Location) bool {
+	if loc == nil {
+		loc = time.UTC
+	}
+	if b.BestBefore != nil && b.BestBefore.Format(time.DateOnly) < now.In(loc).Format(time.DateOnly) {
+		return true
+	}
+	return b.ThawedAt != nil && now.After(b.ThawedAt.Add(ThawHours*time.Hour))
+}
+
+// ThawAt — во сколько накануне напоминаем достать из морозилки: еда до 12:00 (12:00 тоже) — в 12:00, позже — в 20:00.
+func ThawAt(mealTime string) string {
+	if mealTime != "" && mealTime <= "12:00" {
+		return "12:00"
+	}
+	return "20:00"
+}
+
+// ClaimPack — самый старый подходящий пакет для блюда еды «из запаса» (feed_mode = stock): тип рецепта из types,
+// порядок «съесть до» ↑, приготовлено ↑, id ↑ (PRD 6.4, фаза Б, шаг 1). Строка выбранного пакета блокируется до конца
+// транзакции (занятые другими пропускаем); отдать его еде — TakePack в той же транзакции. nil — подходящего нет.
+func ClaimPack(tx *gorm.DB, org uint, types []uint, m PackMeal, now time.Time, kidOn bool, skip map[uint]bool) (*Batch, error) {
+	if len(types) == 0 || (m.ForKid && !kidOn) {
+		return nil, nil
+	}
+	q := tx.Model(&Batch{}).Select("batches.*").
+		Joins("JOIN recipes r ON r.id = batches.recipe_id AND r.organization_id = batches.organization_id").
+		Joins("LEFT JOIN cooks c ON c.id = batches.cook_id").
+		Where("batches.organization_id = ? AND batches.state = ? AND batches.best_before >= ? AND r.dish_type_id IN ?",
+			org, BatchInStock, m.Date, types)
+	if m.ForKid {
+		q = q.Where("batches.before_salt")
+	}
+	var list []Batch
+	if err := q.Order("batches.best_before, c.date, batches.id").Find(&list).Error; err != nil {
+		return nil, err
+	}
+	// Блокируем только выбранный: занятый другой транзакцией («Съели», «В еду», соседний день) — пропускаем.
+	for i := range list {
+		if skip[list[i].RecipeID] || PackFits(list[i], m, now, kidOn) != nil {
+			continue
+		}
+		var got []Batch
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
+			Where("id = ? AND state = ?", list[i].ID, BatchInStock).Find(&got).Error; err != nil {
+			return nil, err
+		}
+		if len(got) == 1 {
+			return &got[0], nil
+		}
+	}
+	return nil, nil
+}
+
+// TakePack отдаёт пакет блюду номер pos еды task (день date): пакет — «готовое» в этой еде.
+func TakePack(tx *gorm.DB, b *Batch, task uint, date time.Time, pos int) error {
+	res := tx.Model(&Batch{}).Where("id = ? AND state = ?", b.ID, BatchInStock).Updates(map[string]any{
+		"eat_task_id": task, "eat_date": date, "position": pos, "prev_recipe_id": nil, "eat_added": false, "state": BatchCooked})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return ErrPackTaken
+	}
+	b.EatTaskID, b.EatDate, b.Position, b.State = task, date, &pos, BatchCooked
+	return nil
+}

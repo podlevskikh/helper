@@ -492,7 +492,11 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 			task.Checklist = string(raw)
 		}
 		var dishes []models.TaskDish
-		carry := map[int]bool{} // блюда, где встал рецепт, стоявший до пересборки
+		carry := map[int]bool{}          // блюда, где встал рецепт, стоявший до пересборки
+		packs := map[int]*models.Batch{} // блюда «из запаса»: какой пакет
+		if r.FeedMode != models.FeedStock {
+			packs = nil
+		}
 		if r.Kind == models.RoutineFood && len(r.Dishes) > 0 {
 			// У «других дней» свои порции.
 			day := r.DishesOn(r.Dishes, date)
@@ -507,11 +511,16 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 				if d.Servings != std {
 					td.Servings = d.Servings
 				}
-				rec := carried(tx, r, schedule.ID, date, d.DishTypes(), used)
-				if rec != nil {
-					carry[len(dishes)] = true
-				} else {
-					rec = PickRecipe(tx, r, d, date, used)
+				rec, err := stockPack(tx, r, d, date, s.from, used, packs, len(dishes))
+				if err != nil {
+					return err
+				}
+				if rec == nil {
+					if rec = carried(tx, r, schedule.ID, date, d.DishTypes(), used); rec != nil {
+						carry[len(dishes)] = true
+					} else {
+						rec = PickRecipe(tx, r, d, date, used)
+					}
 				}
 				if rec != nil {
 					rid := rec.ID
@@ -534,6 +543,12 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 		created = task.ID
 		for i := range dishes {
 			dishes[i].TaskID = task.ID
+			if p := packs[i]; p != nil {
+				dishes[i].BatchID = &p.ID
+				if err := models.TakePack(tx, p, task.ID, date, dishes[i].Position); err != nil {
+					return err
+				}
+			}
 			if err := tx.Create(&dishes[i]).Error; err != nil {
 				return err
 			}
@@ -554,6 +569,28 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 		return nil
 	})
 	return created, err
+}
+
+// stockPack — еда «из запаса» (feed_mode = stock): блюду при заведении дня — самый старый подходящий пакет (детской еде —
+// только «до соли» и только при kid_stock_enabled; PRD 6.4 фаза Б шаг 1, задача 06). Пакета нет — блюдо готовят,
+// как обычно. Пакет запоминается в packs[i], отдаётся еде, когда она создана.
+func stockPack(tx *gorm.DB, r models.Routine, d models.RoutineDish, date time.Time, at string, used map[uint]bool,
+	packs map[int]*models.Batch, i int) (*models.Recipe, error) {
+	if packs == nil {
+		return nil, nil
+	}
+	m := models.PackMeal{Date: date, Time: at, ForKid: r.ForKid, Loc: clock.OrgLocation(tx, r.OrganizationID)}
+	p, err := models.ClaimPack(tx, r.OrganizationID, dishTypes(tx, r, d), m, clock.Now(),
+		models.KidStockOn(tx, r.OrganizationID), used)
+	if err != nil || p == nil {
+		return nil, err
+	}
+	var rec models.Recipe
+	if err := tx.First(&rec, p.RecipeID).Error; err != nil {
+		return nil, err
+	}
+	packs[i] = p
+	return &rec, nil
 }
 
 // PickRecipe — рецепт типа блюда по кругу без повторов. Смотрим весь дом, а не одну регулярную задачу:

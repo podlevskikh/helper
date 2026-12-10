@@ -305,7 +305,8 @@ func (h *OrgHandler) GetOrgSettings(c *gin.Context) {
 		week = calendar.WeekStartFor(tz)
 	}
 	c.JSON(http.StatusOK, gin.H{"name": org.Name, "high_priority_limit": limit, "timezone": tz,
-		"week_start": week, "week_start_auto": org.WeekStart == 0})
+		"week_start": week, "week_start_auto": org.WeekStart == 0,
+		"kid_stock_enabled": models.KidStockOn(h.db, org.ID)})
 }
 
 // UpdateOrgSettings — изменить настройки организации.
@@ -316,6 +317,8 @@ func (h *OrgHandler) UpdateOrgSettings(c *gin.Context) {
 		HighPriorityLimit *int    `json:"high_priority_limit"`
 		Timezone          *string `json:"timezone"`
 		WeekStart         *int    `json:"week_start"` // 1, 6, 7 или 0 — по часовому поясу
+		// Детской еде — пакеты запаса (задача 06): включать после ответа специалиста (PRD автоплана 7).
+		KidStockEnabled *bool `json:"kid_stock_enabled"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -344,6 +347,9 @@ func (h *OrgHandler) UpdateOrgSettings(c *gin.Context) {
 			return
 		}
 		h.db.Model(&models.Organization{}).Where("id = ?", m.OrganizationID).Update("week_start", *input.WeekStart)
+	}
+	if input.KidStockEnabled != nil {
+		h.db.Model(&models.Organization{}).Where("id = ?", m.OrganizationID).Update("kid_stock_enabled", *input.KidStockEnabled)
 	}
 	h.GetOrgSettings(c)
 }
