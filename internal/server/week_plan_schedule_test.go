@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"sync"
 	"testing"
@@ -22,7 +23,7 @@ func (s *wp) runPlans(n int) {
 		go func() {
 			defer wg.Done()
 			<-start
-			sched.RunWeekPlans()
+			sched.RunWeekPlans(context.Background())
 		}()
 	}
 	close(start)

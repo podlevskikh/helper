@@ -1,6 +1,7 @@
 package scheduler
 
 import (
+	"context"
 	"errors"
 	"log"
 	"sort"
@@ -38,8 +39,9 @@ const (
 	staleRetry = time.Hour
 )
 
-// RunWeekPlans — обход домов с включённым автопланом.
-func (s *Scheduler) RunWeekPlans() {
+// RunWeekPlans — обход домов с включённым автопланом. ctx отменён (перестали быть ведущим, остановка) — следующий
+// дом не начинаем.
+func (s *Scheduler) RunWeekPlans(ctx context.Context) {
 	var orgs []uint
 	// Грубый отбор по тексту, точный — LoadRules (испорченная строка правил одного дома не валит обход остальных).
 	if err := s.db.Model(&models.KitchenRules{}).Where("rules LIKE ?", `%"autoplan":true%`).Order("organization_id").
@@ -48,8 +50,37 @@ func (s *Scheduler) RunWeekPlans() {
 		return
 	}
 	for _, org := range orgs {
+		if ctx.Err() != nil {
+			return
+		}
 		s.weekPlansOf(org)
 	}
+}
+
+// failRetry — сборка или утверждение недели дома не удались (ошибка, паника): следующая попытка не раньше.
+const failRetry = time.Hour
+
+// failedRecently — у недели дома недавно был сбой: не повторяем полную сборку каждые 10 минут. Память экземпляра:
+// после перезапуска одна лишняя попытка — не беда.
+func (s *Scheduler) failedRecently(org uint, week time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	at, ok := s.failed[failKey{org, week}]
+	return ok && clock.Now().Sub(at) < failRetry
+}
+
+func (s *Scheduler) fail(org uint, week time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.failed == nil {
+		s.failed = map[failKey]time.Time{}
+	}
+	s.failed[failKey{org, week}] = clock.Now()
+}
+
+type failKey struct {
+	org  uint
+	week time.Time
 }
 
 // weekPlansOf — один дом. Паника в ядре плана на данных одного дома не роняет сервер (фоновая работа идёт вне
@@ -70,6 +101,9 @@ func (s *Scheduler) weekPlansOf(org uint) {
 	for _, week := range []time.Time{plans.Monday(today), plans.Monday(today).AddDate(0, 0, 7)} {
 		build := BuildMoment(week, r, loc)
 		if now.Before(build) {
+			continue
+		}
+		if s.failedRecently(org, week) {
 			continue
 		}
 		s.weekPlan(org, week, ApproveMoment(build, r, loc), now)
@@ -114,6 +148,12 @@ func hm(s string) (int, int) {
 
 // weekPlan — неделя, чей день сборки прошёл: нет плана — собрать; черновик к дню утверждения не утвердили — утвердить.
 func (s *Scheduler) weekPlan(org uint, week, approveAt, now time.Time) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("week plans: org %d week %s: panic: %v", org, week.Format(time.DateOnly), r)
+			s.fail(org, week)
+		}
+	}()
 	draft, approved, err := plans.Week(s.db, org, week)
 	if err != nil {
 		log.Printf("week plans: org %d week %s: %v", org, week.Format(time.DateOnly), err)
@@ -129,6 +169,7 @@ func (s *Scheduler) weekPlan(org uint, week, approveAt, now time.Time) {
 		}
 		if err != nil {
 			log.Printf("week plans: build org %d week %s: %v", org, week.Format(time.DateOnly), err)
+			s.fail(org, week)
 			return
 		}
 		if len(p.Core.Slots) > 0 {
@@ -154,8 +195,10 @@ func (s *Scheduler) weekPlan(org uint, week, approveAt, now time.Time) {
 // autoApprove — черновик встаёт сам. Разошёлся с днями так, что не дособрать (ErrStale), — пересобрать и утвердить.
 // Пересборка — не чаще раза в staleRetry (сборка ставит built_at): черновик, который не сходится и после неё, не
 // перемалывается каждые 10 минут, а владелица получает «план нужно пересобрать».
+// Утверждаем ровно тот черновик, что видели (версия): владелица пересобрала его в эту минуту — утвердим на следующем
+// обходе, с её версией и честным «изменилось».
 func (s *Scheduler) autoApprove(org uint, week time.Time, draft *plans.Plan, now time.Time) {
-	p, err := plans.Approve(s.db, org, draft.Row.ID, 0, nil, true)
+	p, err := plans.Approve(s.db, org, draft.Row.ID, draft.Row.Version, nil, true)
 	if errors.Is(err, plans.ErrStale) {
 		if now.Sub(draft.Row.BuiltAt) < staleRetry {
 			notify.PlanRebuild(s.db, org, week)
@@ -165,13 +208,20 @@ func (s *Scheduler) autoApprove(org uint, week time.Time, draft *plans.Plan, now
 		if cur, _, werr := plans.Week(s.db, org, week); werr != nil || cur == nil || cur.Row.ID != draft.Row.ID {
 			return
 		}
-		if _, err = plans.Build(s.db, org, week, draft.Row.Version); err == nil {
-			p, err = plans.Approve(s.db, org, draft.Row.ID, 0, nil, true)
+		var rebuilt *plans.Plan
+		if rebuilt, err = plans.Build(s.db, org, week, draft.Row.Version); err == nil {
+			p, err = plans.Approve(s.db, org, draft.Row.ID, rebuilt.Row.Version, nil, true)
+			if errors.Is(err, plans.ErrStale) {
+				notify.PlanRebuild(s.db, org, week) // не сходится и после пересборки: пусть владелица посмотрит
+			}
 		}
 	}
 	if err != nil && (p == nil || p.Row.State != models.PlanApproved) {
 		if !errors.Is(err, plans.ErrState) && !errors.Is(err, plans.ErrVersion) { // иначе утвердил другой экземпляр или владелица
 			log.Printf("week plans: approve org %d week %s: %v", org, week.Format(time.DateOnly), err)
+			if !errors.Is(err, plans.ErrStale) {
+				s.fail(org, week)
+			}
 		}
 		return
 	}
