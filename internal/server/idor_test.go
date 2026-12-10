@@ -57,7 +57,7 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 	photo := models.RecipePhoto{OrganizationID: a.Org, RecipeID: recipe.ID, Key: "org/a/x.jpg", ThumbKey: "org/a/x_thumb.jpg"}
 	e.db.Create(&photo)
 
-	pack, err := batches.AddPack(e.db, a.Org, batches.PackIn{RecipeID: recipe.ID, Servings: 2, Place: models.PlaceFreezer}, nil)
+	pack, err := batches.AddPack(e.db, a.Org, batches.PackIn{RecipeID: recipe.ID, Servings: 2, Place: models.PlaceFridge}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

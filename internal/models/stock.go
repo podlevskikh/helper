@@ -26,6 +26,7 @@ var (
 	ErrKidFridge      = errors.New("kid_fridge")       // малышу из холодильника — только размороженный пакет (H3)
 	ErrThawLate       = errors.New("thaw_late")        // малышу из морозилки в тот же день: разморозить в холодильнике не успеть
 	ErrPackTaken      = errors.New("pack_taken")       // пакет уже в другой еде, съеден или выброшен (H5: целиком, один раз)
+	ErrFreezerNotOK   = errors.New("freezer_not_ok")   // у рецепта нет «можно заморозить»: морозилка закрыта (ответ Тани, 10.12.2026)
 )
 
 // FreezerMonthsDefault — сколько пакет лежит в морозилке, если у рецепта срок не задан.
@@ -59,6 +60,15 @@ func PackLimit(place string, made time.Time, r Recipe) time.Time {
 		months = *r.FreezerMonths
 	}
 	return made.AddDate(0, months, 0)
+}
+
+// CheckPlace — пакет рецепта r можно положить в place: в морозилку — только рецепт «можно заморозить».
+// Пакет без рецепта (покупное, r пустой) — в любое место.
+func CheckPlace(place string, r Recipe) error {
+	if place == PlaceFreezer && r.ID != 0 && !r.FreezerOK {
+		return ErrFreezerNotOK
+	}
+	return nil
 }
 
 // CheckBestBefore — «съесть до» в пределах правил хранения: не в прошлом и не дальше PackLimit.

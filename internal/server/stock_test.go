@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"podlevskikh/awesomeProject/internal/batches"
 	"podlevskikh/awesomeProject/internal/models"
 )
 
@@ -49,6 +50,12 @@ func (s *twice) put(a acct, pack, task uint, replace uint) map[string]any {
 	return s.api(a, "PUT", fmt.Sprintf("/stock/%d/meal", pack), map[string]any{"task_id": task, "replace_recipe_id": replace})
 }
 
+// freezable — «можно заморозить» у рецептов: без него морозилка закрыта (ответ Тани, 10.12.2026).
+func (s *twice) freezable(ids ...uint) {
+	s.t.Helper()
+	s.db.Model(&models.Recipe{}).Where("id IN ?", ids).Update("freezer_ok", true)
+}
+
 func orEmpty(v any) string {
 	if v == nil {
 		return ""
@@ -70,6 +77,7 @@ func TestStockPacks(t *testing.T) {
 	s := newTwice(t, "stock")
 	beef := s.recipe("Говядина", "Говядина — 200 г")
 	fish := s.recipe("Рыба", "Рыба — 100 г")
+	s.freezable(beef, fish)
 	tue := s.meal(1, "Ужин", fish, 2)
 	wed := s.meal(2, "Ужин", fish, 2)
 	thu := s.meal(3, "Ужин", fish, 2)
@@ -192,6 +200,7 @@ func TestStockPackEaten(t *testing.T) {
 	s := newTwice(t, "stockeat")
 	beef := s.recipe("Говядина", "Говядина — 200 г")
 	fish := s.recipe("Рыба", "Рыба — 100 г")
+	s.freezable(beef, fish)
 	mon := s.meal(0, "Ужин", fish, 2)
 	p := s.addPack(beef, "fridge", nil)
 	s.must("PUT", fmt.Sprintf("/stock/%d/meal", p), map[string]any{"task_id": mon.ID, "replace_recipe_id": fish})
@@ -212,6 +221,7 @@ func TestStockKid(t *testing.T) {
 	lunch := s.dishType(s.o, "Обед")
 	meat := uint(s.recipeOfType("Тефтели", "Фарш — 100 г", uint(lunch)))
 	soup := uint(s.recipeOfType("Суп", "Овощи — 100 г", uint(lunch)))
+	s.freezable(meat, soup)
 	s.routine(s.o, map[string]any{"kind": "food", "title": "Обед малыша", "repeat_kind": "weekdays", "weekdays": []int{1, 2, 3, 4, 5, 6, 7},
 		"time_mode": "exact", "times": []string{"11:30"}, "assigned_to_user_id": s.h.UserID, "for_kid": true,
 		"dishes": []map[string]any{{"dish_type_id": lunch}}})
@@ -298,6 +308,7 @@ func TestStockThawTime(t *testing.T) {
 		token: s.o.Token, org: s.o.Org, body: map[string]any{"holiday_country": "-", "days_off": []int{3, 7}}}), 200)
 	beef := s.recipe("Говядина", "Говядина — 200 г")
 	fish := s.recipe("Рыба", "Рыба — 100 г")
+	s.freezable(beef, fish)
 	at := func(day int, tm string) uint {
 		m := s.meal(day, "Еда "+tm, fish, 2)
 		s.db.Model(&models.ScheduleTask{}).Where("id = ?", m.ID).Updates(map[string]any{"time": tm, "assigned_to_user_id": s.h.UserID})
@@ -353,6 +364,7 @@ func TestStockFeedMode(t *testing.T) {
 	lunch := s.dishType(s.o, "Обед")
 	meat := uint(s.recipeOfType("Тефтели", "Фарш — 100 г", uint(lunch)))
 	soup := uint(s.recipeOfType("Суп", "Овощи — 100 г", uint(lunch)))
+	s.freezable(meat, soup)
 	_ = soup
 	late := s.addPack(meat, "freezer", nil)
 	early := s.addPack(meat, "freezer", map[string]any{"best_before": "2027-01-10"})
@@ -406,6 +418,7 @@ func TestStockRoles(t *testing.T) {
 	s := newTwice(t, "stockroles")
 	beef := s.recipe("Говядина", "Говядина — 200 г")
 	fish := s.recipe("Рыба", "Рыба — 100 г")
+	s.freezable(beef, fish)
 	tue := s.meal(1, "Ужин", fish, 2)
 	if r := s.api(s.h, "GET", "/stock", nil); r["_code"] != 200 {
 		t.Errorf("помощник видит: %v", r)
@@ -458,5 +471,112 @@ func TestStockRoles(t *testing.T) {
 	}
 	if r := s.api(s.h, "POST", fmt.Sprintf("/stock/%d/close", id2), map[string]any{"state": "eaten"}); r["_code"] != 400 {
 		t.Errorf("закрыть второй раз: %v", r)
+	}
+}
+
+// Доработка 06: морозилка — только рецептам «можно заморозить»; пакет без рецепта (покупное) — в любое место.
+func TestStockFreezerOK(t *testing.T) {
+	s := newTwice(t, "stockfreeze")
+	beef := s.recipe("Говядина", "Говядина — 200 г")
+	if got := stockCode(s.pack(s.o, map[string]any{"recipe_id": beef, "servings_half": 2, "place": "freezer"})); got != "400 freezer_not_ok" {
+		t.Errorf("морозилка без «можно заморозить»: %s", got)
+	}
+	s.addPack(beef, "fridge", nil)
+	s.freezable(beef)
+	s.addPack(beef, "freezer", nil)
+	if got := stockCode(s.pack(s.o, map[string]any{"label": "Пельмени", "servings_half": 2, "place": "freezer"})); got != "201 <nil>" {
+		t.Errorf("покупное в морозилку: %s", got)
+	}
+}
+
+// Доработка 06: пакет «просто с названием» (покупное, без рецепта) — в запасе, в еде отдельным блюдом, обратно в запас.
+func TestStockNamedPack(t *testing.T) {
+	s := newTwice(t, "stocknamed")
+	fish := s.recipe("Рыба", "Рыба — 100 г")
+	tue := s.meal(1, "Ужин", fish, 2)
+	wed := s.meal(2, "Ужин", fish, 2)
+	for _, c := range []struct {
+		body map[string]any
+		want string
+	}{
+		{map[string]any{"servings_half": 2, "place": "freezer"}, "400 bad_input"},
+		{map[string]any{"label": "   ", "servings_half": 2, "place": "freezer"}, "400 bad_input"},
+		{map[string]any{"label": "Пюре", "servings_half": 2, "place": "fridge", "best_before": "2026-11-18"}, "400 fridge_too_long"},
+	} {
+		if got := stockCode(s.pack(s.o, c.body)); got != c.want {
+			t.Errorf("%v: %s, ждали %s", c.body, got, c.want)
+		}
+	}
+	puree := s.addPack(0, "freezer", map[string]any{"label": " Пюре тыквенное ", "before_salt": true})
+	if p := s.packByID(puree); p["label"] != "Пюре тыквенное" || p["recipe_id"] != 0.0 || p["recipe_gone"] != nil || p["best_before"] != "2027-02-16" {
+		t.Errorf("пакет без рецепта: %v", p)
+	}
+	// «В еду…» вместо рыбы: рыбы в еде нет, пакет — блюдо без рецепта на её месте.
+	if r := s.put(s.o, puree, tue.ID, fish); r["_code"] != 200 {
+		t.Fatalf("в еду: %v", r)
+	}
+	s.wantDishes("вторник", tue.ID, "")
+	if b := s.batch(tue.ID); b["label"] != "Пюре тыквенное" || b["pack"] != true || b["recipe_id"] != 0.0 {
+		t.Errorf("пакет во вторнике: %v", b)
+	}
+	if ds := objs(s.task(tue.ID)["dishes"]); len(ds) != 1 || ds[0]["batch_id"] != float64(puree) || ds[0]["recipe_id"] != nil {
+		t.Errorf("блюда вторника: %v", ds)
+	}
+	var th models.ScheduleTask
+	if s.db.Where("thaw_batch_id = ?", puree).First(&th).Error != nil || !strings.Contains(th.Description, "Пюре тыквенное") {
+		t.Errorf("«Достать» для пакета без рецепта: %+v", th)
+	}
+	s.collect(s.o, 5)
+	if got := sortedList(s.list(s.o)); got != sortedList("Рыба 200 г") {
+		t.Errorf("покупки: %s", got)
+	}
+	// Сверка не принимает блюдо без рецепта за убранное.
+	batches.SyncNow(s.db, s.o.Org)
+	if p := s.packByID(puree); p["state"] != "cooked" || p["eat_task_id"] != float64(tue.ID) {
+		t.Errorf("после сверки: %v", p)
+	}
+	// Второй пакет в ту же еду встаёт рядом, а не на место пакета без рецепта.
+	beef := s.recipe("Говядина", "Говядина — 200 г")
+	stew := s.addPack(beef, "fridge", nil)
+	if r := s.put(s.o, stew, tue.ID, 0); r["_code"] != 200 {
+		t.Fatalf("второй пакет: %v", r)
+	}
+	s.wantDishes("вторник с двумя пакетами", tue.ID, "Говядина")
+	if p := s.packByID(puree); p["eat_task_id"] != float64(tue.ID) {
+		t.Errorf("пакет без рецепта после второго: %v", p)
+	}
+	s.must("POST", fmt.Sprintf("/stock/%d/close", stew), map[string]any{"state": "eaten"})
+	// «Вернуть в запас»: во вторнике снова рыба.
+	var pureeBatch any
+	for _, b := range objs(s.task(tue.ID)["batches"]) {
+		if b["id"] == float64(puree) {
+			pureeBatch = b["id"]
+		}
+	}
+	s.cancel(pureeBatch)
+	s.wantDishes("вторник после возврата", tue.ID, "Рыба")
+	if p := s.packByID(puree); p["state"] != "in_stock" || p["eat_task_id"] != nil {
+		t.Errorf("пакет после возврата: %v", p)
+	}
+	// Без замены — добавится к рыбе; еду отметили — съеден, сняли отметку — снова в еде.
+	if r := s.put(s.o, puree, wed.ID, 0); r["_code"] != 200 {
+		t.Fatalf("в среду: %v", r)
+	}
+	s.wantDishes("среда", wed.ID, "Рыба")
+	if ps := objs(s.must("GET", fmt.Sprintf("/tasks/%d/packs", tue.ID), nil)["packs"]); len(ps) != 0 {
+		t.Errorf("«Из запаса» во вторнике: %v", ps)
+	}
+	s.complete(wed.ID, true)
+	if st := s.packState(puree).State; st != models.BatchDone {
+		t.Errorf("съели в среду: %s", st)
+	}
+	s.complete(wed.ID, false)
+	if st := s.packState(puree).State; st != models.BatchCooked {
+		t.Errorf("отметку сняли: %s", st)
+	}
+	s.cancel(s.batch(wed.ID)["id"])
+	s.wantDishes("среда после возврата", wed.ID, "Рыба")
+	if ds := objs(s.task(wed.ID)["dishes"]); len(ds) != 0 {
+		t.Errorf("блюда среды после возврата: %v", ds)
 	}
 }
