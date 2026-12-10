@@ -185,9 +185,11 @@ type ScheduleTask struct {
 	// Заполняет FillMealInfo.
 	UsualServings Halves `gorm:"-" json:"usual_servings,omitempty"`
 	// Еда «для малыша» (Routine.ForKid): значок в дне и меню.
-	ForKid bool           `gorm:"-" json:"for_kid,omitempty"`
-	Dishes []TaskDishView `gorm:"-" json:"dishes,omitempty"`
-	Swaps  []MealSwapView `gorm:"-" json:"swaps,omitempty"`
+	ForKid bool `gorm:"-" json:"for_kid,omitempty"`
+	// Детская еда: рецепты, у которых отметили «Не ела» (KidRefusal), — отметка в «Малыш сегодня».
+	Refused []uint         `gorm:"-" json:"refused,omitempty"`
+	Dishes  []TaskDishView `gorm:"-" json:"dishes,omitempty"`
+	Swaps   []MealSwapView `gorm:"-" json:"swaps,omitempty"`
 	// На два раза: партии, в которых участвует еда, и что достать из морозилки (FillBatches).
 	Batches []BatchView `gorm:"-" json:"batches,omitempty"`
 	Thaw    *ThawView   `gorm:"-" json:"thaw,omitempty"`

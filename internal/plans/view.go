@@ -31,6 +31,7 @@ type View struct {
 type SlotView struct {
 	Key        weekplan.SlotKey  `json:"key"`
 	At         string            `json:"at"`
+	Title      string            `json:"title"` // название еды (рутины): экрану недели и помощнице, у которой нет права читать рутины
 	Servings   models.Halves     `json:"servings"`
 	ForKid     bool              `json:"for_kid"`
 	RecipeID   uint              `json:"recipe_id,omitempty"`
@@ -106,6 +107,18 @@ func ViewOf(db *gorm.DB, p *Plan) (*View, error) {
 	for _, r := range recs {
 		names[r.ID] = r.Name
 	}
+	titles := map[uint]string{}
+	rids := []uint{}
+	for _, sp := range p.Core.Slots {
+		rids = append(rids, sp.Key.RoutineID)
+	}
+	var rts []models.Routine
+	if err := db.Select("id", "title").Where("organization_id = ? AND id IN ?", p.Row.OrganizationID, rids).Find(&rts).Error; err != nil {
+		return nil, err
+	}
+	for _, r := range rts {
+		titles[r.ID] = r.Title
+	}
 	v := &View{ID: p.Row.ID, Week: week.Format(dateFormat), State: p.Row.State, Version: p.Row.Version,
 		BuiltAt: p.Row.BuiltAt, ApprovedAt: p.Row.ApprovedAt, AutoApproved: p.Row.AutoApproved,
 		NeedsRebuild: p.Row.NeedsRebuild, Rebuild: orNone(p.Rebuild), Pending: p.Pending, Warnings: orNone(p.Core.Warnings),
@@ -118,7 +131,7 @@ func ViewOf(db *gorm.DB, p *Plan) (*View, error) {
 	}
 	for _, sp := range p.Core.Slots {
 		s := SlotView{Key: sp.Key, At: p.at(sp.Key), Servings: models.Halves(sp.Servings), ForKid: sp.ForKid,
-			RecipeID: sp.RecipeID, RecipeName: names[sp.RecipeID], Source: sp.Source, Fixed: sp.Fixed,
+			RecipeID: sp.RecipeID, RecipeName: names[sp.RecipeID], Title: titles[sp.Key.RoutineID], Source: sp.Source, Fixed: sp.Fixed,
 			Pinned: p.Pinned[sp.Key], Reasons: orNone(sp.Reasons)}
 		if m := ds.meals[mealKey{sp.Key.RoutineID, sp.Key.Date, s.At}]; m != nil {
 			s.TaskID = m.task.ID
