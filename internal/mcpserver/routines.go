@@ -428,6 +428,9 @@ func (s *srv) addRoutineTools(reg *registry) {
 			if e != nil {
 				return ref(e)
 			}
+			if r.Kind == models.RoutinePrep { // убрать день заготовки — значит потерять его готовки (PRD 6.6, С5)
+				return errResult(toolError{Code: "is_prep_day", Message: "A prep day is not removed this way: its cooking would be lost. Move it with decide_day_off (action move), or, on a day off, decide_day_off with skip — then the week plan asks to move or rebuild."})
+			}
 			tasks, e := s.builtDay(w, d) // и далёкий день: собираем, чтобы было что убрать
 			if e != nil {
 				return ref(e)
@@ -445,7 +448,7 @@ func (s *srv) addRoutineTools(reg *registry) {
 			if len(ids) == 0 {
 				return errResult(toolError{Code: "not_due", Message: "The routine is not scheduled on this day."})
 			}
-			if r := s.askBatches(w, "skip_routine_day", []any{in.RoutineID, in.Date}, ids, in.ConfirmToken); r != nil {
+			if r := s.askBatches(w, "skip_routine_day", []any{in.RoutineID, in.Date}, ids, in.ConfirmToken, s.mealPlanWarning(w, r, d)); r != nil {
 				return r
 			}
 			for _, id := range ids {
@@ -485,19 +488,27 @@ func (s *srv) routineDayTasks(w *who, routineID uint, d time.Time) ([]uint, *too
 	return ids, nil
 }
 
-// askBatches — еду на день убирают, а она в готовке «на два раза»: сначала предупредить. nil — можно делать.
-func (s *srv) askBatches(w *who, tool string, args []any, tasks []uint, token string) *mcp.CallToolResult {
+// askBatches — еду на день убирают, а она в готовке «на несколько раз» или в плане недели (plan — предупреждение плана,
+// nil — нет): сначала предупредить. nil — можно делать.
+func (s *srv) askBatches(w *who, tool string, args []any, tasks []uint, token string, plan map[string]any) *mcp.CallToolResult {
 	if len(tasks) == 0 {
 		return nil
 	}
 	list := s.batchIDs(w, tasks)
-	if len(list) == 0 {
+	warnings := []any{}
+	if len(list) > 0 {
+		warnings = append(warnings, map[string]any{"code": "cooked_for_two_times",
+			"message": "A dish of this meal is cooked for several meals: its other parts and their reminders will be cancelled too."})
+	}
+	if plan != nil {
+		warnings = append(warnings, plan)
+	}
+	if len(warnings) == 0 {
 		return nil
 	}
-	args = append(args, list)
+	args = append(args, list, plan != nil)
 	if token == "" {
-		return s.needsConfirmation(w, tool, args, map[string]any{"warnings": []any{map[string]any{"code": "cooked_for_two_times",
-			"message": "A dish of this meal is cooked for several meals: its other parts and their reminders will be cancelled too."}}}, "Check this with the user.")
+		return s.needsConfirmation(w, tool, args, map[string]any{"warnings": warnings}, "Check this with the user.")
 	}
 	if !s.confirms.take(token, w.grantID, tool, args, time.Now()) {
 		return errResult(confirmationExpired)
@@ -509,6 +520,18 @@ func (s *srv) askBatches(w *who, tool string, args []any, tasks []uint, token st
 func (s *srv) limited(w *who, l limit) *mcp.CallToolResult {
 	if wait, ok := s.limits.take(w.grantID, time.Now(), l); !ok {
 		return errResult(toolError{Code: "daily_limit", Message: "Too many such changes in a day, the rest can be done in the app.", Seconds: seconds(wait)})
+	}
+	return nil
+}
+
+// askOnly — одно предупреждение без партий: первый шаг спрашивает, второй с кодом проходит. nil — можно делать.
+func (s *srv) askOnly(w *who, tool string, args []any, token string, warning map[string]any) *mcp.CallToolResult {
+	args = append(args, warning["code"])
+	if token == "" {
+		return s.needsConfirmation(w, tool, args, map[string]any{"warnings": []any{warning}}, "Check this with the user.")
+	}
+	if !s.confirms.take(token, w.grantID, tool, args, time.Now()) {
+		return errResult(confirmationExpired)
 	}
 	return nil
 }

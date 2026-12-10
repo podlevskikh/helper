@@ -23,6 +23,8 @@ var (
 	limitDeletes   = limit{"delete-day", 10, 24 * time.Hour}
 	limitTasksGone = limit{"tasks-gone-day", 50, 24 * time.Hour}
 	limitTeam      = limit{"team-day", 20, 24 * time.Hour}
+	// Сборка и утверждение плана недели — по вызову, сколько бы еды они ни меняли (PRD 9): сборка — работа ядра.
+	limitPlans = limit{"plans-day", 30, 24 * time.Hour}
 )
 
 type bucket struct {
