@@ -18,10 +18,12 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/oauth"
+	"podlevskikh/awesomeProject/internal/pantry"
 	"podlevskikh/awesomeProject/internal/recipeimport"
 	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/recipestore"
@@ -207,6 +209,9 @@ func instructionsFor(rights []string) string {
 	if hasAny(rights, shoppingRights) {
 		out += "\n" + instructionsShopping
 	}
+	if hasAny(rights, pantryRights) {
+		out += "\n" + instructionsPantry
+	}
 	return out
 }
 
@@ -338,6 +343,7 @@ type findInput struct {
 	KidOK      *bool  `json:"kid_ok,omitempty" jsonschema:"true — only recipes where the baby's portion can be set aside before salt"`
 	MaxActive  int    `json:"max_active_min,omitempty" jsonschema:"only recipes with at most this many hands-on minutes; unknown active time counts as prep + cooking time (60 if both are empty)"`
 	Audience   string `json:"audience,omitempty" jsonschema:"family — dishes everyone eats, child — dishes only for the toddler"`
+	Uses       string `json:"uses,omitempty" jsonschema:"products, comma-separated (e.g. Champignons, Dill): only recipes that use at least one of them; uses in the answer lists which"`
 	Offset     int    `json:"offset,omitempty" jsonschema:"skip this many results: if you got 200, call again with offset 200 for the next ones"`
 }
 
@@ -494,7 +500,7 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 		})
 
 	tool(reg, recipeRights, &mcp.Tool{Name: "find_recipes", Annotations: readOnly("Find recipes"),
-		Description: "Find the home's recipes by name or ingredient, dish type, cooking now, missing calories, the family's rating and week-plan fields (make ahead, freezer, kid ok, hands-on minutes, audience) (up to 200 per call, more with offset). Use it before adding recipes to avoid duplicates. kcal — per serving, 0 if unknown. rating — how much the family liked the dish, 1–5 stars, 0 — not rated yet; it is set in the app only. photos — how many photos of the finished dish the recipe has (added in the app only)."},
+		Description: "Find the home's recipes by name or ingredient, dish type, cooking now, missing calories, the family's rating, week-plan fields (make ahead, freezer, kid ok, hands-on minutes, audience) and products they use (uses — e.g. what is at home, see get_pantry) (up to 200 per call, more with offset). Use it before adding recipes to avoid duplicates. kcal — per serving, 0 if unknown. rating — how much the family liked the dish, 1–5 stars, 0 — not rated yet; it is set in the app only. photos — how many photos of the finished dish the recipe has (added in the app only)."},
 		func(w *who, in findInput) *mcp.CallToolResult {
 			if in.Offset < 0 {
 				return errResult(toolError{Code: "bad_input", Message: "offset can't be negative"})
@@ -546,7 +552,25 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 				q = q.Where(`(LOWER(name) LIKE ? ESCAPE '\' OR LOWER(ingredients) LIKE ? ESCAPE '\')`, like, like)
 			}
 			var rs []models.Recipe
-			if q.Order("name, id").Offset(in.Offset).Limit(findLimit).Find(&rs).Error != nil { // «ничего не нашлось» после сбоя привело бы к дублям
+			uses := map[uint][]string{}
+			if utf8.RuneCountInString(in.Uses) > 600 || len(splitList(in.Uses)) > 30 {
+				return errResult(toolError{Code: "bad_input", Message: "uses: up to 30 products"})
+			}
+			if products := splitList(in.Uses); len(products) > 0 {
+				// Продукты сравниваются по названию для покупок (как список и «Дома»): фильтр в Go, потом страница.
+				if q.Order("name, id").Find(&rs).Error != nil {
+					return dbError()
+				}
+				kept := rs[:0]
+				for _, r := range rs {
+					if m := pantry.Matches(r, products); len(m) > 0 {
+						uses[r.ID] = m
+						kept = append(kept, r)
+					}
+				}
+				from := min(in.Offset, len(kept))
+				rs = kept[from : from+min(findLimit, len(kept)-from)]
+			} else if q.Order("name, id").Offset(in.Offset).Limit(findLimit).Find(&rs).Error != nil { // «ничего не нашлось» после сбоя привело бы к дублям
 				return dbError()
 			}
 			types := s.typeNames(w.orgID)
@@ -561,6 +585,9 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 					"cooking_now": r.IsActive, "servings": r.Servings, "kcal": r.Kcal, "minutes": r.PrepTime + r.CookTime,
 					"rating": int(r.Rating), "photos": photos[r.ID], "active_min": r.ActiveMin, "make_ahead": r.MakeAhead,
 					"freezer_ok": r.FreezerOK, "kid_ok": r.KidOK, "audience": r.Audience})
+				if u := uses[r.ID]; len(u) > 0 {
+					out[len(out)-1]["uses"] = u
+				}
 			}
 			return jsonResult(out)
 		})
@@ -665,6 +692,7 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 	s.addRoutineTools(reg)
 	s.addMenuTools(reg)
 	s.addShoppingTools(reg)
+	s.addPantryTools(reg)
 	s.addTeamTools(reg)
 	return reg.closed
 }

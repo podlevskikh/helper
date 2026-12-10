@@ -116,6 +116,9 @@ var routePolicy = map[string]policy{
 	// День заготовки (07): видят и отмечают все (помощник — свой день); готовки задумывает manage_schedule.
 	"GET /admin/api/tasks/:id/prep": org(all), "GET /admin/api/tasks/:id/prep/meals": org(schedule), "POST /admin/api/tasks/:id/prep/cooks": org(schedule),
 	"DELETE /admin/api/prep-cooks/:id": org(schedule), "POST /admin/api/prep-cooks/:id/done": org(all), "DELETE /admin/api/prep-cooks/:id/done": org(all),
+	// «Дома» (задача 13): видят и правят все (помощник тоже); подсказка перед заменой — manage_schedule.
+	"GET /admin/api/pantry": org(all), "POST /admin/api/pantry": org(all), "PUT /admin/api/pantry/:id": org(all),
+	"GET /admin/api/tasks/:id/pantry": org(schedule),
 	"POST /admin/api/tasks/:id/zones": org(schedule), "DELETE /admin/api/tasks/:id/zones/:zone_id": org(schedule),
 	"POST /admin/api/custom-tasks": org(schedule), "DELETE /admin/api/custom-tasks/:id": org(schedule),
 	// «Ритм дома»

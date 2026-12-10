@@ -831,6 +831,21 @@ try:
     expect("WP-10 убрать готовку", s, 200)
     call("DELETE", f"/admin/api/routines/{prid}", None, tokA, orgA)
     call("DELETE", f"/admin/api/recipes/{rec}", None, tokA, orgA)
+    section("Есть дома")
+    # WP-32, ANL-26: помощник добавляет продукт руками («на этой неделе»), срок ставит сервер; кривое количество — 400;
+    # «Закончилось» — записи нет.
+    s, js, _ = call("POST", "/admin/api/pantry", {"product": "Smoke шампиньоны", "quantity": "500 г", "use_soon": True}, tokH, orgA)
+    check("WP-32 помощник добавляет продукт", s == 201 and (js or {}).get("source") == "manual" and (js or {}).get("use_soon") is True
+          and bool((js or {}).get("use_by")) and (js or {}).get("amount") == 500, f"({s} {js})")
+    iid = (js or {}).get("id")
+    s, js, _ = call("POST", "/admin/api/pantry", {"product": "Smoke укроп", "quantity": "много-много"}, tokA, orgA)
+    check("WP-32 кривое количество — 400", s == 400 and (js or {}).get("code") == "bad_quantity", f"({s} {js})")
+    s, js, _ = call("GET", "/admin/api/pantry", token=tokA, org=orgA)
+    check("WP-32 продукт виден дома", s == 200 and any(i.get("id") == iid for i in (js or {}).get("items", [])), f"({s})")
+    s, js, _ = call("PUT", f"/admin/api/pantry/{iid}", {"closed": True}, tokH, orgA)
+    expect("WP-32 «Закончилось»", s, 200)
+    s, js, _ = call("GET", "/admin/api/pantry", token=tokA, org=orgA)
+    check("WP-32 закончившегося дома нет", s == 200 and all(i.get("id") != iid for i in (js or {}).get("items", [])), f"({s})")
 
     section("Онбординг")
     # Дом заводят без названия дома, день — на послезавтра (в любом поясе дома это будущее), задачи няни — с меткой.

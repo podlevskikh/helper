@@ -381,6 +381,9 @@ func (h *HelperHandler) CompleteTask(c *gin.Context) {
 		return
 	}
 	batches.SyncNow(h.db, task.OrganizationID) // готовку на два раза отметили: вторая часть лежит
+	if !wasDone && task.TaskType == "meal" {
+		h.usePantry(&task, true)
+	}
 	if !wasDone {
 		recordTaskMark(c, h.db, &task, true, date)
 		notify.TaskCompleted(h.db, currentUserID(c), &task)
@@ -408,6 +411,7 @@ func (h *HelperHandler) UncompleteTask(c *gin.Context) {
 	}
 	if wasDone {
 		recordTaskMark(c, h.db, &task, false, time.Time{})
+		h.usePantry(&task, false)
 	}
 	batches.SyncNow(h.db, task.OrganizationID)
 

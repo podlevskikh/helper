@@ -411,6 +411,16 @@ func TestStartAtReadyBy(t *testing.T) {
 	if got := StartAt(kid); got != "" {
 		t.Errorf("часть «сразу»: %s", got)
 	}
+	// WP-16: часть ждала готовку дольше двух часов — её убрали в холодильник, греют за 20 минут.
+	supper := &models.ScheduleTask{TaskType: "meal", Time: "19:00", Recipes: []models.Recipe{{ID: 1, PrepTime: 15, CookTime: 45}},
+		Batches: []models.BatchView{{Role: models.BatchEat, RecipeID: 1, Place: models.PlaceNow, CookTime: "13:00", EatTime: "19:00"}}}
+	if got := StartAt(supper); got != "18:40" {
+		t.Errorf("часть ждала 6 часов: %s", got)
+	}
+	supper.Batches[0].CookTime = "17:00" // ровно два часа — горячее
+	if got := StartAt(supper); got != "" {
+		t.Errorf("часть ждала 2 часа: %s", got)
+	}
 }
 
 // NOTIF-47: ни в одном пуше ни на одном языке нет длинного тире (голос бренда, docs/brand/voice.md фронта).
@@ -449,7 +459,7 @@ func TestThawNoteHalves(t *testing.T) {
 // TWICE-09, PRD автоплана 6.6: время еды сменили, готовку «на два раза» оставили — пуш на всех языках.
 func TestMealTimeKeptText(t *testing.T) {
 	title, body := Render(KindMealTimeKept, "ru", Params{Meal: "Ужин", Time: "20:30", Count: 2})
-	if title != "Ужин теперь в 20:30" || body != "Блюда «на два раза» остались как были. Проверьте, что готовка успевает." {
+	if title != "Ужин теперь в 20:30" || body != "Блюда «на несколько раз» остались как были. Проверьте, что готовка успевает." {
 		t.Errorf("%q %q", title, body)
 	}
 	for l := range catalogs {

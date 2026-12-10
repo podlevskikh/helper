@@ -291,13 +291,22 @@ func FillBatches(db *gorm.DB, tasks []ScheduleTask) {
 	}
 }
 
-// ReadyRecipes — блюда задачи, которые здесь готовые: рецепт → где часть ждала (нужен FillBatches).
-func (t *ScheduleTask) ReadyRecipes() map[uint]string {
-	out := map[uint]string{}
-	for _, b := range t.Batches {
-		if b.Role == BatchEat {
-			out[b.RecipeID] = b.Place
-		}
+// HotMaxMinutes — сколько готовое стоит без холодильника (правило двух часов, food-safety.md фронта).
+const HotMaxMinutes = 120
+
+// Waits — часть «сразу» ждала готовку дольше двух часов (CookTime → EatTime): её убирают в холодильник и перед
+// едой греют (решение владелицы 10.12.2026, WP-16).
+func (v BatchView) Waits() bool {
+	c, okc := hhmm(v.CookTime)
+	e, oke := hhmm(v.EatTime)
+	return okc && oke && e-c > HotMaxMinutes
+}
+
+// hhmm — «ЧЧ:ММ» в минуты от полуночи.
+func hhmm(s string) (int, bool) {
+	if len(s) != 5 || s[2] != ':' {
+		return 0, false
 	}
-	return out
+	h, m := int(s[0]-'0')*10+int(s[1]-'0'), int(s[3]-'0')*10+int(s[4]-'0')
+	return h*60 + m, h >= 0 && h < 24 && m >= 0 && m < 60
 }

@@ -42,6 +42,7 @@ type builder struct {
 	keep    map[string]bool // готовки, которые не меняются: приготовленные и вне компоненты Replan
 	pinned  map[string]bool // готовки закреплённых слотов: рецепт и место не меняются
 	history []Served
+	onHand  []onHandItem // продукты «дома» (6.8), по ключу
 }
 
 func newBuilder(in Input, frozen *Plan) *builder {
@@ -90,6 +91,7 @@ func newBuilder(in Input, frozen *Plan) *builder {
 		return moment(b.preps[i].Date, b.preps[i].Start) < moment(b.preps[j].Date, b.preps[j].Start)
 	})
 	b.history = slices.Clone(in.History)
+	b.onHand = onHandItems(in.OnHand, Date(b.now/1440))
 	b.lock(frozen)
 	return b
 }
@@ -412,20 +414,33 @@ func (b *builder) costFor(s *slotState, recipe uint, also []*slotState) []Reason
 	return pen
 }
 
-// pick — по кругу, как PickRecipe: меньше штрафов, дальше всех от даты, случайно с seed, id.
-// also — другие слоты той же готовки (детская часть): их штрафы тоже считаются.
+// pick — по кругу, как PickRecipe: меньше штрафов за вычетом бонуса «дома» (6.8), дальше всех от даты,
+// случайно с seed, id. also — другие слоты той же готовки (детская часть): их штрафы тоже считаются.
 func (b *builder) pick(s *slotState, cands []Recipe, also ...*slotState) (*Recipe, []Reason) {
+	return b.pickOn(s.Key.Date, s, cands, also...)
+}
+
+// pickOn — pick для готовки в день day (день заготовки раньше еды): продукты «дома» тратятся в день готовки.
+func (b *builder) pickOn(day Date, s *slotState, cands []Recipe, also ...*slotState) (*Recipe, []Reason) {
 	type ranked struct {
-		r    Recipe
-		pen  []Reason
-		near int
-		rnd  uint64
+		r     Recipe
+		pen   []Reason
+		score int
+		home  []Reason
+		near  int
+		rnd   uint64
+	}
+	own := ""
+	if s.out.Source.Kind == SourceCook {
+		own = s.out.Source.CookID
 	}
 	var best *ranked
 	for _, r := range cands {
 		c := ranked{r: r, pen: b.costFor(s, r.ID, also), near: b.near(s, r.ID), rnd: mix(b.in.Seed, s.Key, r.ID)}
-		if best == nil || cost(c.pen) < cost(best.pen) ||
-			cost(c.pen) == cost(best.pen) && (c.near > best.near || c.near == best.near && (c.rnd < best.rnd || c.rnd == best.rnd && c.r.ID < best.r.ID)) {
+		bonus, home := b.onHandBonus(day, r, own)
+		c.score, c.home = cost(c.pen)-bonus, home
+		if best == nil || c.score < best.score ||
+			c.score == best.score && (c.near > best.near || c.near == best.near && (c.rnd < best.rnd || c.rnd == best.rnd && c.r.ID < best.r.ID)) {
 			cc := c
 			best = &cc
 		}
@@ -437,7 +452,7 @@ func (b *builder) pick(s *slotState, cands []Recipe, also ...*slotState) (*Recip
 	if best.near < never {
 		picked.Params = map[string]any{"last_used_days": best.near}
 	}
-	return &best.r, append([]Reason{picked}, best.pen...)
+	return &best.r, append(append([]Reason{picked}, best.home...), best.pen...)
 }
 
 const never = 1 << 30
@@ -447,7 +462,7 @@ func repicked(old, why []Reason) []Reason {
 	var out []Reason
 	for _, r := range old {
 		switch r.Code {
-		case ReasonPicked, ReasonRepeatOverLimit, ReasonKidRefused, ReasonKidConsecutive:
+		case ReasonPicked, ReasonRepeatOverLimit, ReasonKidRefused, ReasonKidConsecutive, ReasonUsesOnHand:
 		default:
 			out = append(out, r)
 		}
@@ -670,7 +685,7 @@ func (b *builder) fillPrep(p *PrepDay, group []*slotState, last bool) {
 				fit = append(fit, r)
 			}
 		}
-		r, w := b.pick(head, fit)
+		r, w := b.pickOn(p.Date, head, fit)
 		if r == nil {
 			break
 		}
@@ -817,8 +832,11 @@ func (b *builder) reduce(d dayPerson, over int) bool {
 		}
 		return cands[i].ID < cands[j].ID
 	})
-	for _, act := range []func(*Cook, int) bool{b.moveToPrep, b.makeTwice, b.faster} {
+	for i, act := range []func(*Cook, int) bool{b.moveToPrep, b.makeTwice, b.faster} {
 		for _, c := range cands {
+			if i > 0 && b.holdsHardOnHand(c) {
+				continue // рыба «дома» до завтра: рецепт не меняем и еду другой готовке не отдаём (F-P3)
+			}
 			if act(c, over) {
 				return true
 			}
@@ -908,7 +926,7 @@ func (b *builder) makeTwice(c *Cook, over int) bool {
 	best.Parts = append(best.Parts, Part{Slot: s.Key, Halves: s.Servings, Place: bestPlace})
 	s.out.Source = Source{Kind: SourcePart, CookID: best.ID, Place: bestPlace}
 	s.out.RecipeID = best.RecipeID
-	s.out.Reasons = append(s.out.Reasons, Reason{Code: ReasonTwiceFrom, Params: map[string]any{"cook_id": best.ID, "over_budget_min": over}})
+	s.out.Reasons = append(dropOnHand(s.out.Reasons), Reason{Code: ReasonTwiceFrom, Params: map[string]any{"cook_id": best.ID, "over_budget_min": over}})
 	return true
 }
 

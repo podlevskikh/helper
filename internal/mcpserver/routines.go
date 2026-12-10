@@ -497,7 +497,7 @@ func (s *srv) askBatches(w *who, tool string, args []any, tasks []uint, token st
 	args = append(args, list)
 	if token == "" {
 		return s.needsConfirmation(w, tool, args, map[string]any{"warnings": []any{map[string]any{"code": "cooked_for_two_times",
-			"message": "A dish of this meal is cooked for two times: the second part and its reminder will be cancelled too."}}}, "Check this with the user.")
+			"message": "A dish of this meal is cooked for several meals: its other parts and their reminders will be cancelled too."}}}, "Check this with the user.")
 	}
 	if !s.confirms.take(token, w.grantID, tool, args, time.Now()) {
 		return errResult(confirmationExpired)

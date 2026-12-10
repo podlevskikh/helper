@@ -11,6 +11,7 @@ import (
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/menu"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/pantry"
 )
 
 // TripIdle — без новых отметок поход заканчивается сам.
@@ -21,6 +22,8 @@ type Finished struct {
 	TripID *uint `json:"trip_id"`
 	Bought int   `json:"bought"`
 	Total  int   `json:"total"`
+	// Pantry — сколько купленного стало записями «Дома» (автоплан 6.8).
+	Pantry int `json:"pantry,omitempty"`
 
 	UserID *uint `json:"-"`
 }
@@ -181,6 +184,8 @@ func (s *Session) finish(who *uint, at time.Time) (Finished, error) {
 	if err := s.tx.Create(&l).Error; err != nil {
 		return f, err
 	}
+	loc := clock.OrgLocation(s.tx, s.Org)
+	home := make([]pantry.Bought, 0, len(mine))
 	for _, it := range mine {
 		it.ListID = &l.ID
 		if err := s.save(it); err != nil {
@@ -191,7 +196,13 @@ func (s *Session) finish(who *uint, at time.Time) (Finished, error) {
 				return f, err
 			}
 		}
+		home = append(home, pantry.Bought{ItemID: it.ID, Name: it.Item, Key: s.productKeys(it)[0], Quantity: it.Quantity, Category: it.Category})
 		s.drop(it)
+	}
+	// Купленное скоропортящееся — в «Дома» со сроком по отделу (F-P1). День — день похода дома.
+	var err error
+	if f.Pantry, err = pantry.FromTrip(s.tx, s.Org, home, clock.Day(at.In(loc))); err != nil {
+		return f, err
 	}
 	// «Не куплено, осталось в списке» — копии: сам пункт живёт дальше.
 	for _, it := range sorted(left) {
