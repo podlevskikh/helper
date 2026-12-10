@@ -2,9 +2,11 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -32,6 +34,9 @@ var hhmm = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
 // routineDishInput — блюдо: тип и порции (servings_half или servings числом — models.ServingsIn).
 type routineDishInput struct {
 	DishTypeID uint `json:"dish_type_id"`
+	// Совместимые типы, основной первым (детский завтрак: «Завтрак» или «Перекус»). Нет поля (старое приложение,
+	// прежний MCP) — остаются прежние у блюда с тем же номером и основным типом.
+	DishTypes *[]uint `json:"dish_types"`
 	models.ServingsIn
 }
 
@@ -53,6 +58,10 @@ type routineInput struct {
 	Checklist        []string           `json:"checklist"`
 	// «Другие дни»: нет поля (старое приложение, MCP) — прежние остаются, без дней, которых в задаче больше нет.
 	DayGroups *[]models.DayGroup `json:"day_groups"`
+	// Еда «для малыша» и «как кормим» (только у еды). Нет поля (старое приложение) — прежнее значение.
+	ForKid            *bool   `json:"for_kid"`
+	FeedMode          *string `json:"feed_mode"`
+	FeedFromRoutineID *uint   `json:"feed_from_routine_id"` // для feed_mode = from_meal
 }
 
 func bad(c *gin.Context, code, msg string) {
@@ -153,6 +162,10 @@ func (h *AdminHandler) buildRoutine(c *gin.Context, in routineInput, r *models.R
 	if !checkTaskRefs(c, h.db, orgID, in.TaskCategoryID, nil) {
 		return nil, nil, false
 	}
+	forKid, feedMode, feedFrom, ok := h.feeding(c, in, r)
+	if !ok {
+		return nil, nil, false
+	}
 	// Еда: блюда 1..5 с типом и порциями
 	var dishes []models.RoutineDish
 	if in.Kind == models.RoutineFood {
@@ -161,23 +174,44 @@ func (h *AdminHandler) buildRoutine(c *gin.Context, in routineInput, r *models.R
 			return nil, nil, false
 		}
 		for i, d := range in.Dishes {
-			var cur models.Halves // порции этого блюда сейчас (номер и тип те же): старое приложение округляет ½ (ServingsIn)
+			if d.DishTypeID == 0 && d.DishTypes != nil && len(*d.DishTypes) > 0 {
+				d.DishTypeID = (*d.DishTypes)[0]
+			}
+			// Это блюдо сейчас (номер и тип те же): старое приложение округляет ½ (ServingsIn) и не знает dish_types.
+			var cur models.RoutineDish
 			for _, old := range r.Dishes {
 				if old.Position == i+1 && old.DishTypeID == d.DishTypeID {
-					cur = old.Servings
+					cur = old
 				}
 			}
-			sv, _ := d.Resolve(cur)
+			sv, given := d.Resolve(cur.Servings)
+			if !given && sv == 0 && forKid {
+				sv = 1 // детская порция — ½
+			}
 			if !models.ValidServings(sv) {
 				bad(c, "bad_servings", "servings must be 0.5..20")
 				return nil, nil, false
 			}
-			h.db.Model(&models.DishType{}).Where("id = ? AND organization_id = ?", d.DishTypeID, orgID).Count(&n)
-			if n == 0 {
+			extra := cur.ExtraDishTypes
+			if d.DishTypes != nil {
+				extra = nil
+				for _, id := range *d.DishTypes {
+					if id != d.DishTypeID && !slices.Contains(extra, id) {
+						extra = append(extra, id)
+					}
+				}
+			}
+			types := models.RoutineDish{DishTypeID: d.DishTypeID, ExtraDishTypes: extra}.DishTypes()
+			if len(types) > models.MaxDishTypes {
+				bad(c, "bad_dish_types", "up to 5 dish types for a dish")
+				return nil, nil, false
+			}
+			h.db.Model(&models.DishType{}).Where("id IN ? AND organization_id = ?", types, orgID).Count(&n)
+			if int(n) != len(types) {
 				bad(c, "bad_dish_type", "unknown dish_type_id")
 				return nil, nil, false
 			}
-			dishes = append(dishes, models.RoutineDish{Position: i + 1, DishTypeID: d.DishTypeID, Servings: sv})
+			dishes = append(dishes, models.RoutineDish{Position: i + 1, DishTypeID: d.DishTypeID, Servings: sv, ExtraDishTypes: extra})
 		}
 	}
 	// Что входит
@@ -215,10 +249,63 @@ func (h *AdminHandler) buildRoutine(c *gin.Context, in routineInput, r *models.R
 		r.AssigneeKey, r.AssigneeLabel = "", "" // задачу отдали другому — метка онбординга («няня») больше не про неё
 	}
 	r.AssignedToUserID = in.AssignedToUserID
+	r.ForKid, r.FeedMode, r.FeedFromRoutineID = forKid, feedMode, feedFrom
 	if in.Active != nil {
 		r.Active = *in.Active
 	}
 	return dishes, items, true
+}
+
+// feeding — «для малыша» и «как кормим». Только у еды; нет полей (старое приложение) — прежние. Часть другой еды —
+// еда этого дома, не она сама и не сама часть другой (без цепочек, см. dropFeedLinks).
+func (h *AdminHandler) feeding(c *gin.Context, in routineInput, r *models.Routine) (bool, string, *uint, bool) {
+	if in.Kind != models.RoutineFood {
+		if in.ForKid != nil && *in.ForKid || in.FeedMode != nil && *in.FeedMode != "" && *in.FeedMode != models.FeedCook {
+			bad(c, "bad_feed", "for_kid and feed_mode are for meals only")
+			return false, "", nil, false
+		}
+		return false, models.FeedCook, nil, true
+	}
+	forKid := r.ForKid
+	if in.ForKid != nil {
+		forKid = *in.ForKid
+	}
+	if in.FeedMode == nil {
+		mode := r.FeedMode
+		if mode == "" {
+			mode = models.FeedCook
+		}
+		return forKid, mode, r.FeedFromRoutineID, true
+	}
+	mode := *in.FeedMode
+	if mode == "" {
+		mode = models.FeedCook
+	}
+	if !models.ValidFeedMode(mode) {
+		bad(c, "bad_feed_mode", "feed_mode must be cook|stock|from_meal|nocook")
+		return false, "", nil, false
+	}
+	if mode != models.FeedFromMeal {
+		return forKid, mode, nil, true
+	}
+	var n int64
+	if in.FeedFromRoutineID != nil && (r.ID == 0 || *in.FeedFromRoutineID != r.ID) {
+		h.db.Model(&models.Routine{}).Where("id = ? AND organization_id = ? AND kind = ? AND feed_mode <> ?",
+			*in.FeedFromRoutineID, h.orgID(c), models.RoutineFood, models.FeedFromMeal).Count(&n)
+	}
+	if n == 0 {
+		bad(c, "bad_feed_from", "feed_from_routine_id: another meal of this home")
+		return false, "", nil, false
+	}
+	from := *in.FeedFromRoutineID
+	return forKid, mode, &from, true
+}
+
+// dropFeedLinks — еда, которую кормили частью r, снова готовится сама: r удалили, она больше не еда или сама стала
+// частью другой еды (иначе ссылка на неё не прошла бы проверку feeding при следующей правке).
+func dropFeedLinks(tx *gorm.DB, r models.Routine) error {
+	return tx.Model(&models.Routine{}).Where("organization_id = ? AND feed_from_routine_id = ?", r.OrganizationID, r.ID).
+		Updates(map[string]any{"feed_mode": models.FeedCook, "feed_from_routine_id": nil}).Error
 }
 
 // maxDayGroups — «других дней» у задачи не больше, чем дней в неделе без обычных.
@@ -456,6 +543,11 @@ func (h *AdminHandler) UpdateRoutine(c *gin.Context) {
 		if err := tx.Omit("Dishes", "Checklist").Save(r).Error; err != nil {
 			return err
 		}
+		if r.Kind != models.RoutineFood || r.FeedMode == models.FeedFromMeal {
+			if err := dropFeedLinks(tx, *r); err != nil {
+				return err
+			}
+		}
 		return saveParts(tx, r.ID, dishes, items)
 	})
 	if err != nil {
@@ -515,6 +607,9 @@ func (h *AdminHandler) DeleteRoutine(c *gin.Context) {
 	_ = routines.ClearFuture(db, r.OrganizationID, r.ID)
 	_ = routines.ClearPinned(db, r.OrganizationID, r.ID)
 	err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := dropFeedLinks(tx, *r); err != nil {
+			return err
+		}
 		for _, m := range []any{&models.RoutineDish{}, &models.RoutineChecklistItem{}, &models.RoutineSkip{}, &models.RoutineDayDecision{}} {
 			if err := tx.Where("routine_id = ?", r.ID).Delete(m).Error; err != nil {
 				return err
@@ -542,20 +637,43 @@ func (h *AdminHandler) GetDishTypes(c *gin.Context) {
 	c.JSON(http.StatusOK, list)
 }
 
-func dishTypeName(c *gin.Context) (string, bool) {
-	var in struct {
-		Name string `json:"name"`
-	}
+type dishTypeInput struct {
+	Name string `json:"name"`
+	// Только при создании: такой тип уже есть (то же имя или то же обычное слово на другом языке: Snack и
+	// «Перекус») — вернуть его вместо 409.
+	Reuse bool `json:"reuse"`
+}
+
+func dishTypeName(c *gin.Context) (dishTypeInput, bool) {
+	var in dishTypeInput
 	if err := c.ShouldBindJSON(&in); err != nil {
 		bad(c, "bad_json", err.Error())
-		return "", false
+		return in, false
 	}
-	name := strings.TrimSpace(in.Name)
-	if name == "" || utf8.RuneCountInString(name) > 40 {
+	in.Name = strings.TrimSpace(in.Name)
+	if in.Name == "" || utf8.RuneCountInString(in.Name) > 40 {
 		bad(c, "bad_name", "name is required, up to 40 characters")
-		return "", false
+		return in, false
 	}
-	return name, true
+	return in, true
+}
+
+// sameDishType — тип дома с тем же именем или тем же обычным словом (models.StandardDishType); nil — нет.
+func (h *AdminHandler) sameDishType(orgID uint, name string) *models.DishType {
+	var list []models.DishType
+	h.db.Where("organization_id = ?", orgID).Order("position, id").Find(&list)
+	std := models.StandardDishType(name)
+	for i, t := range list {
+		if strings.EqualFold(t.Name, name) {
+			return &list[i]
+		}
+	}
+	for i, t := range list {
+		if std != "" && models.StandardDishType(t.Name) == std {
+			return &list[i]
+		}
+	}
+	return nil
 }
 
 func (h *AdminHandler) dishTypeTaken(orgID uint, name string, except uint) bool {
@@ -566,11 +684,18 @@ func (h *AdminHandler) dishTypeTaken(orgID uint, name string, except uint) bool 
 
 // POST /admin/api/dish-types {name}
 func (h *AdminHandler) CreateDishType(c *gin.Context) {
-	name, ok := dishTypeName(c)
+	in, ok := dishTypeName(c)
 	if !ok {
 		return
 	}
+	name := in.Name
 	orgID := h.orgID(c)
+	if in.Reuse {
+		if t := h.sameDishType(orgID, name); t != nil {
+			c.JSON(http.StatusOK, t)
+			return
+		}
+	}
 	if h.dishTypeTaken(orgID, name, 0) {
 		c.JSON(http.StatusConflict, gin.H{"error": "dish type exists", "code": "dish_type_exists"})
 		return
@@ -592,10 +717,11 @@ func (h *AdminHandler) UpdateDishType(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Dish type not found"})
 		return
 	}
-	name, ok := dishTypeName(c)
+	in, ok := dishTypeName(c)
 	if !ok {
 		return
 	}
+	name := in.Name
 	if h.dishTypeTaken(t.OrganizationID, name, t.ID) {
 		c.JSON(http.StatusConflict, gin.H{"error": "dish type exists", "code": "dish_type_exists"})
 		return
@@ -616,7 +742,7 @@ func (h *AdminHandler) DeleteDishType(c *gin.Context) {
 	}
 	var a, b int64
 	h.db.Model(&models.Recipe{}).Where("dish_type_id = ?", t.ID).Count(&a)
-	h.db.Model(&models.RoutineDish{}).Where("dish_type_id = ?", t.ID).Count(&b)
+	h.db.Model(&models.RoutineDish{}).Where("dish_type_id = ? OR extra_dish_types @> ?::jsonb", t.ID, fmt.Sprintf("[%d]", t.ID)).Count(&b)
 	if a+b > 0 {
 		c.JSON(http.StatusConflict, gin.H{"error": "dish type is used by recipes or routines", "code": "dish_type_in_use"})
 		return

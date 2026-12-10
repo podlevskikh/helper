@@ -43,8 +43,10 @@ func fillRecipes(tx *gorm.DB, orgID uint) error {
 		JOIN daily_schedules ds ON ds.id = st.schedule_id
 		WHERE st.organization_id = ? AND st.task_type = 'meal' AND st.routine_id IS NOT NULL AND st.completed = false
 		  AND ds.date >= ? AND td.recipe_id IS NULL AND td.batch_id IS NULL AND td.dish_type_id IS NOT NULL
-		  AND EXISTS (SELECT 1 FROM recipes r WHERE r.organization_id = st.organization_id
-		              AND r.dish_type_id = td.dish_type_id AND r.is_active = true)
+		  AND EXISTS (SELECT 1 FROM recipes r WHERE r.organization_id = st.organization_id AND r.is_active = true
+		              AND (r.dish_type_id = td.dish_type_id OR EXISTS (SELECT 1 FROM routine_dishes rd
+		                   WHERE rd.routine_id = st.routine_id AND rd.position = td.position AND rd.dish_type_id = td.dish_type_id
+		                     AND rd.extra_dish_types @> to_jsonb(r.dish_type_id))))
 		  AND (ds.date > ? OR `+notEmptied+`)
 		ORDER BY ds.date, st.time, st.id, td.position`, orgID, today, today).Scan(&rows).Error; err != nil {
 		return err
