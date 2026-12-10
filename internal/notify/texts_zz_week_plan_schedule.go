@@ -35,7 +35,7 @@ type PlanSummary struct {
 func PlanReady(db *gorm.DB, orgID uint, week time.Time, s PlanSummary) {
 	day := week.Format("2006-01-02")
 	for _, m := range activeMembers(db, orgID, models.RoleOwner) {
-		Enqueue(db, Item{OrgID: orgID, UserID: m.UserID, Kind: KindPlanReady, DedupKey: fmt.Sprintf("plan-ready:%d:%s", m.UserID, day),
+		Enqueue(db, Item{OrgID: orgID, UserID: m.UserID, Kind: KindPlanReady, DedupKey: fmt.Sprintf("plan-ready:%d:%d:%s", orgID, m.UserID, day),
 			Params: Params{PrepDays: s.PrepDays, Cooks: s.Cooks, DayMin: s.DayMin, Warnings: s.Warnings}, URL: "/week?week=" + day})
 	}
 }
@@ -44,7 +44,7 @@ func PlanReady(db *gorm.DB, orgID uint, week time.Time, s PlanSummary) {
 func PlanAuto(db *gorm.DB, orgID uint, week time.Time, changed int, dishes []string) {
 	day := week.Format("2006-01-02")
 	for _, m := range activeMembers(db, orgID, models.RoleOwner) {
-		Enqueue(db, Item{OrgID: orgID, UserID: m.UserID, Kind: KindPlanAuto, DedupKey: fmt.Sprintf("plan-auto:%d:%s", m.UserID, day),
+		Enqueue(db, Item{OrgID: orgID, UserID: m.UserID, Kind: KindPlanAuto, DedupKey: fmt.Sprintf("plan-auto:%d:%d:%s", orgID, m.UserID, day),
 			Params: Params{Count: changed, Items: dishes}, URL: "/week?week=" + day})
 	}
 }
@@ -52,7 +52,7 @@ func PlanAuto(db *gorm.DB, orgID uint, week time.Time, changed int, dishes []str
 // PrepEve — завтра (date, ГГГГ-ММ-ДД) день заготовки: проверить покупки к нему.
 func PrepEve(db *gorm.DB, orgID uint, date string) {
 	for _, m := range activeMembers(db, orgID, models.RoleOwner) {
-		Enqueue(db, Item{OrgID: orgID, UserID: m.UserID, Kind: KindPrepEve, DedupKey: fmt.Sprintf("prep-eve:%d:%s", m.UserID, date),
+		Enqueue(db, Item{OrgID: orgID, UserID: m.UserID, Kind: KindPrepEve, DedupKey: fmt.Sprintf("prep-eve:%d:%d:%s", orgID, m.UserID, date),
 			Params: Params{Day: "tomorrow"}, URL: "/shopping-menu"})
 	}
 }
@@ -61,7 +61,7 @@ func PrepEve(db *gorm.DB, orgID uint, date string) {
 func PlanGuests(db *gorm.DB, orgID uint, date string) {
 	for _, m := range activeMembers(db, orgID, models.RoleOwner) {
 		Enqueue(db, Item{OrgID: orgID, UserID: m.UserID, Kind: KindPlanGuests,
-			DedupKey: fmt.Sprintf("plan-guests:%d:%s:%d", m.UserID, date, Now().Unix()/3600), URL: "/shopping-menu"})
+			DedupKey: fmt.Sprintf("plan-guests:%d:%d:%s:%d", orgID, m.UserID, date, Now().Unix()/3600), URL: "/shopping-menu"})
 	}
 }
 

@@ -34,6 +34,8 @@ const (
 	lateApprove = 2 * time.Hour
 	// prepEveHour — с этого часа (по часам дома) накануне дня заготовки — напоминание о покупках.
 	prepEveHour = 17
+	// staleRetry — черновик не сходится с днями и после пересборки: следующая попытка не раньше.
+	staleRetry = time.Hour
 )
 
 // RunWeekPlans — обход домов с включённым автопланом.
@@ -46,22 +48,33 @@ func (s *Scheduler) RunWeekPlans() {
 		return
 	}
 	for _, org := range orgs {
-		r := plans.LoadRules(s.db, org)
-		if !r.Autoplan {
+		s.weekPlansOf(org)
+	}
+}
+
+// weekPlansOf — один дом. Паника в ядре плана на данных одного дома не роняет сервер (фоновая работа идёт вне
+// gin.Recovery) и не мешает остальным домам.
+func (s *Scheduler) weekPlansOf(org uint) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("week plans: org %d: panic: %v", org, r)
+		}
+	}()
+	r := plans.LoadRules(s.db, org)
+	if !r.Autoplan {
+		return
+	}
+	loc := clock.OrgLocation(s.db, org)
+	now := clock.Now().In(loc)
+	today := clock.OrgToday(s.db, org)
+	for _, week := range []time.Time{plans.Monday(today), plans.Monday(today).AddDate(0, 0, 7)} {
+		build := BuildMoment(week, r, loc)
+		if now.Before(build) {
 			continue
 		}
-		loc := clock.OrgLocation(s.db, org)
-		now := clock.Now().In(loc)
-		today := clock.OrgToday(s.db, org)
-		for _, week := range []time.Time{plans.Monday(today), plans.Monday(today).AddDate(0, 0, 7)} {
-			build := BuildMoment(week, r, loc)
-			if now.Before(build) {
-				continue
-			}
-			s.weekPlan(org, week, ApproveMoment(build, r, loc), now)
-		}
-		s.prepEve(org, today, now)
+		s.weekPlan(org, week, ApproveMoment(build, r, loc), now)
 	}
+	s.prepEve(org, today, now)
 }
 
 // BuildMoment — когда собирается неделя week (понедельник): последний день сборки в 7 днях до неё, в build_at по часам дома.
@@ -126,18 +139,32 @@ func (s *Scheduler) weekPlan(org uint, week, approveAt, now time.Time) {
 	}
 	due := approveAt
 	if draft.Row.BuiltAt.After(approveAt) {
+		// Собран позже дня утверждения (догон или руками «посмотреть»): владелица знает, что он встанет сам.
 		due = draft.Row.BuiltAt.Add(lateApprove)
+		if len(draft.Core.Slots) > 0 {
+			notify.PlanReady(s.db, org, week, Summary(draft)) // ключ повтора: собрал планировщик — второго не будет
+		}
 	}
 	if now.Before(due) {
 		return
 	}
-	s.autoApprove(org, week, draft)
+	s.autoApprove(org, week, draft, now)
 }
 
 // autoApprove — черновик встаёт сам. Разошёлся с днями так, что не дособрать (ErrStale), — пересобрать и утвердить.
-func (s *Scheduler) autoApprove(org uint, week time.Time, draft *plans.Plan) {
+// Пересборка — не чаще раза в staleRetry (сборка ставит built_at): черновик, который не сходится и после неё, не
+// перемалывается каждые 10 минут, а владелица получает «план нужно пересобрать».
+func (s *Scheduler) autoApprove(org uint, week time.Time, draft *plans.Plan, now time.Time) {
 	p, err := plans.Approve(s.db, org, draft.Row.ID, 0, nil, true)
 	if errors.Is(err, plans.ErrStale) {
+		if now.Sub(draft.Row.BuiltAt) < staleRetry {
+			notify.PlanRebuild(s.db, org, week)
+			return
+		}
+		// Тот же черновик под версией, которую мы видели: владелица успела утвердить или пересобрать — не трогаем.
+		if cur, _, werr := plans.Week(s.db, org, week); werr != nil || cur == nil || cur.Row.ID != draft.Row.ID {
+			return
+		}
 		if _, err = plans.Build(s.db, org, week, draft.Row.Version); err == nil {
 			p, err = plans.Approve(s.db, org, draft.Row.ID, 0, nil, true)
 		}
