@@ -783,9 +783,16 @@ try:
     # WP-08, WP-12, WP-13, ANL-24: пакет руками (и помощник), холодильник дальше завтра — 400, помощник «В еду…» — 403, «Съели».
     s, js, _ = call("POST", "/admin/api/recipes", {"name": "Smoke запас", "ingredients": "Рис — 80 г", "family_member": "all"}, tokA, orgA)
     rec = (js or {}).get("id")
-    s, js, _ = call("POST", "/admin/api/stock", {"recipe_id": rec, "servings_half": 2, "place": "freezer"}, tokH, orgA)
+    s, js, _ = call("POST", "/admin/api/stock", {"recipe_id": rec, "servings_half": 2, "place": "freezer"}, tokA, orgA)
+    check("WP-08 без «можно заморозить» — не в морозилку", s == 400 and (js or {}).get("code") == "freezer_not_ok", f"({s} {js})")
+    s, js, _ = call("POST", "/admin/api/stock", {"recipe_id": rec, "servings_half": 2, "place": "fridge"}, tokH, orgA)
     check("WP-13 помощник кладёт пакет", s == 201 and (js or {}).get("state") == "in_stock", f"({s} {js})")
     pid = (js or {}).get("id")
+    s, js, _ = call("POST", "/admin/api/stock", {"label": "Smoke пельмени", "servings_half": 2, "place": "freezer"}, tokH, orgA)
+    check("WP-12 пакет без рецепта (покупное)", s == 201 and (js or {}).get("label") == "Smoke пельмени" and not (js or {}).get("recipe_id"), f"({s} {js})")
+    named = (js or {}).get("id")
+    if named:
+        call("POST", f"/admin/api/stock/{named}/close", {"state": "discarded"}, tokA, orgA)
     far = (datetime.now(HOME_TZ) + timedelta(days=5)).strftime("%Y-%m-%d")
     s, js, _ = call("POST", "/admin/api/stock", {"recipe_id": rec, "servings_half": 2, "place": "fridge", "best_before": far}, tokA, orgA)
     check("WP-08 холодильник дальше завтра — 400", s == 400 and (js or {}).get("code") == "fridge_too_long", f"({s} {js})")

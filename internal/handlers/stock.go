@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -24,7 +25,7 @@ func stockError(c *gin.Context, err error) {
 		return
 	}
 	for _, known := range []error{models.ErrFridgeTooLong, models.ErrFreezerTooLong, models.ErrExpired, models.ErrKidStockOff,
-		models.ErrSalted, models.ErrKidFridge, models.ErrThawLate, models.ErrPackTaken,
+		models.ErrSalted, models.ErrKidFridge, models.ErrThawLate, models.ErrPackTaken, models.ErrFreezerNotOK,
 		batches.ErrRecipeGone, batches.ErrBadPlace, batches.ErrBadState} {
 		if errors.Is(err, known) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": known.Error(), "code": known.Error()})
@@ -46,7 +47,8 @@ func (h *AdminHandler) GetStock(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"packs": list, "kid_stock_enabled": models.KidStockOn(h.db, org)})
 }
 
-// AddPack — POST /admin/api/stock {recipe_id, servings_half, place, best_before?, before_salt, label?}: «+ Пакет».
+// AddPack — POST /admin/api/stock {recipe_id?, servings_half, place, best_before?, before_salt, label?}: «+ Пакет».
+// Без рецепта (покупное) — только с названием label.
 func (h *AdminHandler) AddPack(c *gin.Context) {
 	var in struct {
 		RecipeID uint `json:"recipe_id"`
@@ -56,8 +58,8 @@ func (h *AdminHandler) AddPack(c *gin.Context) {
 		BeforeSalt bool   `json:"before_salt"`
 		Label      string `json:"label"`
 	}
-	if err := c.ShouldBindJSON(&in); err != nil || in.RecipeID == 0 {
-		bad(c, "bad_input", "recipe_id is required")
+	if err := c.ShouldBindJSON(&in); err != nil || (in.RecipeID == 0 && strings.TrimSpace(in.Label) == "") {
+		bad(c, "bad_input", "recipe_id or label is required")
 		return
 	}
 	n, given := in.Resolve(0)
@@ -65,6 +67,7 @@ func (h *AdminHandler) AddPack(c *gin.Context) {
 		bad(c, "bad_servings", "servings_half must be 1..40")
 		return
 	}
+	in.Label = strings.TrimSpace(in.Label)
 	if len([]rune(in.Label)) > 120 {
 		bad(c, "bad_label", "label is too long")
 		return
