@@ -395,6 +395,24 @@ func TestStartAtReady(t *testing.T) {
 	}
 }
 
+// WP-05: часть готовки нужна раньше в тот же день — «начать готовить» от «готово к»; часть «сразу» не греют.
+func TestStartAtReadyBy(t *testing.T) {
+	dinner := &models.ScheduleTask{TaskType: "meal", Time: "18:30", ReadyBy: "17:30",
+		Recipes: []models.Recipe{{ID: 1, PrepTime: 15, CookTime: 45}}}
+	if got := StartAt(dinner); got != "16:30" {
+		t.Errorf("готово к 17:30: %s", got)
+	}
+	dinner.ReadyBy = ""
+	if got := StartAt(dinner); got != "17:30" {
+		t.Errorf("ко времени еды: %s", got)
+	}
+	kid := &models.ScheduleTask{TaskType: "meal", Time: "17:30", Recipes: []models.Recipe{{ID: 1, PrepTime: 15, CookTime: 45}},
+		Batches: []models.BatchView{{Role: models.BatchEat, RecipeID: 1, Place: models.PlaceNow}}}
+	if got := StartAt(kid); got != "" {
+		t.Errorf("часть «сразу»: %s", got)
+	}
+}
+
 // NOTIF-47: ни в одном пуше ни на одном языке нет длинного тире (голос бренда, docs/brand/voice.md фронта).
 // Регрессия 05.12.2026: «{task} — завтра в {time}» и другие в 8 языках.
 func TestPushTextsNoLongDash(t *testing.T) {

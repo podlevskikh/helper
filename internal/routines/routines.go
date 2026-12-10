@@ -200,31 +200,44 @@ func LockDay(tx *gorm.DB, orgID uint, date time.Time) error {
 	return tx.Exec("SELECT pg_advisory_xact_lock(?::int, ?::int)", int32(orgID), key).Error
 }
 
+// FeedKids — детские еды «часть другой еды» (FeedFromMeal), которые только что встали в день, берут часть из своей
+// еды (batches.FeedFromMeal; пакет batches ставит его сам — он импортирует этот). Зовётся после сборки дня, вне её
+// блокировки (порядок блокировок: покупки → партии → день).
+var FeedKids func(db *gorm.DB, orgID uint, date time.Time, kids []uint)
+
 // MaterializeDay ставит в день дома задачи из регулярных. Возвращает true, если что-то создано.
 // Идёт под LockDay; всё нужное для дня читается пачкой (несколько запросов на день, а не на задачу).
+// Внутри чужой транзакции (решения на день) детскую еду из семейного не собирает: та держит блокировку дня, а части
+// берут блокировку партий раньше неё. Такой день останется со своим детским блюдом.
 func MaterializeDay(db *gorm.DB, orgID uint, schedule *models.DailySchedule, date time.Time) bool {
 	date = day(date)
 	created := false
+	var kids []uint
 	err := db.Transaction(func(tx *gorm.DB) error {
 		if err := LockDay(tx, orgID, date); err != nil {
 			return err
 		}
-		created = materializeLocked(tx, orgID, schedule, date)
+		created, kids = materializeLocked(tx, orgID, schedule, date)
 		return nil
 	})
 	if err != nil {
 		log.Printf("routines: day %s for org %d: %v", date.Format("2006-01-02"), orgID, err)
+		return created
+	}
+	if committer, inTx := db.Statement.ConnPool.(gorm.TxCommitter); len(kids) > 0 && FeedKids != nil && !(inTx && committer != nil) {
+		FeedKids(db, orgID, date, kids)
 	}
 	return created
 }
 
-func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, date time.Time) bool {
+// materializeLocked — сборка дня; kids — новые задачи детских еды «часть другой еды».
+func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, date time.Time) (bool, []uint) {
 	var list []models.Routine
 	if err := db.Preload("Dishes", func(q *gorm.DB) *gorm.DB { return q.Order("position") }).
 		Preload("Checklist", func(q *gorm.DB) *gorm.DB { return q.Order("position") }).
 		Where("organization_id = ? AND active = ? AND start_date <= ?", orgID, true, date).
 		Find(&list).Error; err != nil || len(list) == 0 {
-		return false
+		return false, nil
 	}
 	moved := movedHere(db, orgID, date)
 	var due []models.Routine
@@ -236,7 +249,7 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 		}
 	}
 	if len(due) == 0 {
-		return false
+		return false, nil
 	}
 
 	// Пропуски, решения на день и уже стоящие задачи — по одному запросу на всё.
@@ -296,6 +309,7 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 		return w
 	}
 
+	var kids []uint
 	created := fillEmptyDishes(db, schedule, date, due) // день изменился — вызывающий перечитает задачи
 	for _, r := range due {
 		if skipped[r.ID] {
@@ -326,15 +340,19 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 					continue
 				}
 			}
-			if err := createTask(db, r, schedule, date, s, who); err != nil {
+			id, err := createTask(db, r, schedule, date, s, who)
+			if err != nil {
 				log.Printf("routines: routine %d, %s: %v", r.ID, date.Format("2006-01-02"), err)
 				continue
+			}
+			if r.ForKid && r.FeedMode == models.FeedFromMeal {
+				kids = append(kids, id)
 			}
 			have[slotKey(r.ID, s.from)] = true
 			created = true
 		}
 	}
-	return created
+	return created, kids
 }
 
 // fillEmptyDishes — блюда без рецепта в уже стоящих приёмах пищи дня получают рецепт, если рецепты этого типа появились.
@@ -443,8 +461,9 @@ func categoryFor(db *gorm.DB, r models.Routine) *uint {
 	return nil
 }
 
-func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, date time.Time, s slot, who uint) error {
-	return db.Transaction(func(tx *gorm.DB) error {
+func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, date time.Time, s slot, who uint) (uint, error) {
+	var created uint
+	err := db.Transaction(func(tx *gorm.DB) error {
 		id := r.ID
 		uid := who
 		task := models.ScheduleTask{
@@ -511,6 +530,7 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 		if err := tx.Create(&task).Error; err != nil {
 			return err
 		}
+		created = task.ID
 		for i := range dishes {
 			dishes[i].TaskID = task.ID
 			if err := tx.Create(&dishes[i]).Error; err != nil {
@@ -532,6 +552,7 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 		}
 		return nil
 	})
+	return created, err
 }
 
 // PickRecipe — рецепт типа блюда по кругу без повторов. Смотрим весь дом, а не одну регулярную задачу:
