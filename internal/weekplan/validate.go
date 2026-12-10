@@ -161,6 +161,9 @@ func (v *validator) sources() {
 				v.fail("H1", "slot %s: pack %d cannot thaw in time", sp.Key, pk.ID)
 			}
 			if s.ForKid {
+				if !v.r.KidStockEnabled {
+					v.fail("H3", "kid slot %s: pack %d while kid stock is off", sp.Key, pk.ID)
+				}
 				if pk.Place == Fridge && !thawedInTime(pk, sp.Key, v.in.Location) {
 					v.fail("H3", "kid slot %s: pack %d thawed over 24 h ago", sp.Key, pk.ID)
 				}
@@ -207,6 +210,9 @@ func (v *validator) partRules(s Slot, c Cook, part Part, at int64) {
 	case Freezer:
 		if !r.FreezerOK {
 			v.fail("H2", "slot %s: recipe %d cannot be frozen", s.Key, r.ID)
+		}
+		if s.ForKid && !v.r.KidStockEnabled {
+			v.fail("H3", "kid slot %s: freezer part while kid stock is off", s.Key)
 		}
 		if takeOut(s.Key) < ready {
 			v.fail("H1", "slot %s: frozen part ready after take-out", s.Key)

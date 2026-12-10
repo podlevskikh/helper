@@ -21,7 +21,7 @@ var (
 	ErrFridgeTooLong  = errors.New("fridge_too_long")  // в холодильнике — только до завтра (H2): дольше — в морозилку
 	ErrFreezerTooLong = errors.New("freezer_too_long") // дольше срока рецепта в морозилке
 	ErrExpired        = errors.New("expired")          // срок вышел к этой еде (H5); у размороженного — 24 часа
-	ErrKidStockOff    = errors.New("kid_stock_off")    // детской еде пакеты пока не ставим (kid_stock_enabled)
+	ErrKidStockOff    = errors.New("kid_stock_off")    // детские пакеты выключены (kid_stock_enabled — выключатель)
 	ErrSalted         = errors.New("salted")           // малышу — только пакет «до соли» (H4)
 	ErrThawLate       = errors.New("thaw_late")        // малышу из морозилки в тот же день: разморозить в холодильнике не успеть
 	ErrPackTaken      = errors.New("pack_taken")       // пакет уже в другой еде, съеден или выброшен (H5: целиком, один раз)

@@ -119,8 +119,12 @@ func dataMigrations(st migrationsState) []dataMigration {
 // kidStockOn — детские пакеты включены у всех домов и по умолчанию у новых. Откат кода на выкатку 17 не мешает:
 // она тоже читает этот флаг (детские пакеты при нём работают по её правилам).
 func kidStockOn(tx *gorm.DB) error {
+	// Пакеты до соли, положенные по сроку рецепта (до 6 месяцев), — детские порции: не дольше 3 месяцев со дня,
+	// когда положили (models.KidFreezerMonths).
 	return tx.Exec(`ALTER TABLE organizations ALTER COLUMN kid_stock_enabled SET DEFAULT true;
-		UPDATE organizations SET kid_stock_enabled = true WHERE NOT kid_stock_enabled`).Error
+		UPDATE organizations SET kid_stock_enabled = true WHERE NOT kid_stock_enabled;
+		UPDATE batches SET best_before = (eat_date + interval '3 months')::date
+			WHERE before_salt AND place = 'freezer' AND state = 'in_stock' AND best_before > (eat_date + interval '3 months')::date`).Error
 }
 
 // runMigrations выполняет шаги, которых ещё нет в schema_migrations.

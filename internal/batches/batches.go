@@ -360,9 +360,15 @@ func cancelAll(tx *gorm.DB, list []models.Batch) error {
 }
 
 // kidDayOK — детской еде дня eat можно часть готовки дня cook (H3 после ответа специалиста 10.12.2026): «сразу» в тот
-// же день и из холодильника на завтра — всегда, из морозилки — пока включены детские пакеты (kidStock = KidStockOn).
-func kidDayOK(cook, eat time.Time, kidStock bool) bool {
-	return !eat.Before(cook) && (models.PlaceFor(cook, eat) != models.PlaceFreezer || kidStock)
+// же день и из холодильника на завтра — всегда, из морозилки — пока включены детские пакеты и блюдо можно морозить
+// (freezer = kidFreezer).
+func kidDayOK(cook, eat time.Time, freezer bool) bool {
+	return !eat.Before(cook) && (models.PlaceFor(cook, eat) != models.PlaceFreezer || freezer)
+}
+
+// kidFreezer — детскую часть блюда rec можно класть в морозилку: детские пакеты включены и блюдо морозится.
+func kidFreezer(tx *gorm.DB, org uint, rec models.Recipe) bool {
+	return rec.FreezerOK && models.KidStockOn(tx, org)
 }
 
 // forKid — еда детская (Routine.ForKid).
@@ -453,7 +459,7 @@ func Options(db *gorm.DB, org, taskID, recipe uint, sameDay bool) (*models.Sched
 		return nil, nil, err
 	}
 	out := []Option{}
-	kidStock := models.KidStockOn(db, org)
+	freezer := kidFreezer(db, org, rec)
 	for i := range tasks {
 		t := &tasks[i]
 		d, err := dateOf(db, t.ScheduleID)
@@ -464,7 +470,7 @@ func Options(db *gorm.DB, org, taskID, recipe uint, sameDay bool) (*models.Sched
 		if err != nil {
 			return nil, nil, err
 		}
-		if kid && !kidDayOK(day, d, kidStock) {
+		if kid && !kidDayOK(day, d, freezer) {
 			continue
 		}
 		s, ok, err := spot(db, from, t, recipe, mine)
@@ -607,7 +613,7 @@ func addPart(tx *gorm.DB, cook *models.ScheduleTask, c *models.Cook, rec models.
 		return err
 	}
 	switch {
-	case kid && !kidDayOK(c.Date, eatDay, models.KidStockOn(tx, org)): // H3
+	case kid && !kidDayOK(c.Date, eatDay, kidFreezer(tx, org, rec)): // H3
 		return ErrBadDay
 	case kid && !rec.FeedsKid():
 		return ErrSalty

@@ -254,7 +254,11 @@ func TestPartsKid(t *testing.T) {
 		t.Errorf("готово к после отмены: %s", got)
 	}
 
-	// H3: детская часть до соли на завтра — из холодильника; на послезавтра — из морозилки.
+	// H3: детская часть до соли на завтра — из холодильника; на послезавтра — из морозилки, только если блюдо морозится.
+	if r := s.setParts(tue.ID, ragu, thuKid.ID); r["code"] != "bad_day" {
+		t.Errorf("малышу в морозилку блюдо, которое не морозят: %v", r)
+	}
+	s.db.Model(&models.Recipe{}).Where("id = ?", ragu).Update("freezer_ok", true)
 	if r := s.setParts(tue.ID, ragu, wedKid.ID, thuKid.ID); r["_code"] != 200 {
 		t.Fatalf("малышу на завтра и послезавтра: %v", r)
 	}

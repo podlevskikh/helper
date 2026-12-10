@@ -392,10 +392,14 @@ func (g *gathered) recipes(db *gorm.DB, org uint) error {
 		if r.DishTypeID != nil {
 			w.DishTypeID = *r.DishTypeID
 		}
+		// Срок не задан — как у пакета (models.PackLimit): общий предел холодильника. Ядро читает 0 как «не в
+		// холодильник», а заготовка (models.PlaceFor) кладёт часть на завтра в холодильник: без этого план и день расходятся.
+		w.FridgeDays = models.FridgeDays
 		if r.FridgeDays != nil {
 			w.FridgeDays = *r.FridgeDays
 		}
-		if r.FreezerMonths != nil {
+		w.FreezerMonths = models.FreezerMonthsDefault // и морозилка — как у пакета
+		if r.FreezerMonths != nil && *r.FreezerMonths > 0 {
 			w.FreezerMonths = *r.FreezerMonths
 		}
 		for _, t := range strings.Split(r.Tags, ",") {

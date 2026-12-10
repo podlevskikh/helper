@@ -120,6 +120,19 @@ func TestValidate_KidThawedPackOver24h(t *testing.T) {
 	}
 }
 
+// Детские пакеты выключены (выключатель): план с детским пакетом из запаса — нарушение H3.
+func TestValidate_KidPackWithStockOff(t *testing.T) {
+	in := week()
+	p := wp.Build(in)
+	if s := slotOfPlan(p, key(rKidLunch, mon, 11, 30)); s.Source.PackID != 2 {
+		t.Fatalf("monday kid lunch: want pack 2, got %+v", s.Source)
+	}
+	in.Rules.KidStockEnabled = false
+	if err := wp.Validate(in, p); err == nil || !strings.Contains(err.Error(), "H3:") {
+		t.Fatalf("want H3 violation, got %v", err)
+	}
+}
+
 func slotOfPlan(p wp.Plan, k wp.SlotKey) wp.SlotPlan {
 	for _, s := range p.Slots {
 		if s.Key == k {

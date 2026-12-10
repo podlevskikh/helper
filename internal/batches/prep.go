@@ -242,7 +242,7 @@ func PrepOptions(db *gorm.DB, org, taskID, recipe uint) (*models.ScheduleTask, [
 		return nil, nil, err
 	}
 	end, loc := prepEnd(db, org, prep, day), clock.OrgLocation(db, org)
-	kidStock := models.KidStockOn(db, org)
+	freezer := kidFreezer(db, org, rec)
 	out := []Option{}
 	for i := range tasks {
 		t := &tasks[i]
@@ -254,7 +254,7 @@ func PrepOptions(db *gorm.DB, org, taskID, recipe uint) (*models.ScheduleTask, [
 		if err != nil {
 			return nil, nil, err
 		}
-		if !models.AfterPrep(end, d, t.Time, loc) || (kid && !kidDayOK(day, d, kidStock)) {
+		if !models.AfterPrep(end, d, t.Time, loc) || (kid && !kidDayOK(day, d, freezer)) {
 			continue
 		}
 		at, err := prepSlot(db, t, rec)
@@ -487,6 +487,11 @@ func FollowPrep(tx *gorm.DB, org, routineID uint, from []uint, date time.Time) e
 	kidStock := models.KidStockOn(tx, org)
 	for i := range cooks {
 		c := &cooks[i]
+		var rec models.Recipe
+		if err := tx.Where("organization_id = ?", org).Limit(1).Find(&rec, c.RecipeID).Error; err != nil {
+			return err
+		}
+		freezer := kidStock && rec.FreezerOK
 		c.TaskID, c.Date = prep.ID, date
 		if err := saveCook(tx, c.ID, map[string]any{"task_id": prep.ID, "date": date}); err != nil {
 			return err
@@ -513,7 +518,7 @@ func FollowPrep(tx *gorm.DB, org, routineID uint, from []uint, date time.Time) e
 					return err
 				}
 			}
-			if eat == nil || !models.AfterPrep(end, b.EatDate, eat.Time, loc) || (kid && !kidDayOK(date, b.EatDate, kidStock)) {
+			if eat == nil || !models.AfterPrep(end, b.EatDate, eat.Time, loc) || (kid && !kidDayOK(date, b.EatDate, freezer)) {
 				if err := cancel(tx, b); err != nil {
 					return err
 				}
