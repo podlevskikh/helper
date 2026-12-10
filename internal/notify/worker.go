@@ -417,7 +417,8 @@ func sortByTime(ts []models.ScheduleTask) {
 }
 
 // StartAt — «начать готовить примерно в»: «готово к» (часть готовки нужна раньше в тот же день, иначе время еды) минус
-// самое долгое приготовление. Готовое разогреть — ReheatMinutes; часть «сразу» берут из готовки, своего времени нет.
+// самое долгое приготовление. Готовое разогреть — ReheatMinutes; часть «сразу» берут из готовки горячей, своего
+// времени нет, а если она ждала дольше двух часов (в холодильнике) — тоже разогреть.
 func StartAt(t *models.ScheduleTask) string {
 	if t.TaskType != "meal" || t.Time == "" || t.EndTime != "" {
 		return ""
@@ -427,12 +428,17 @@ func StartAt(t *models.ScheduleTask) string {
 		at = t.ReadyBy
 	}
 	prep := 0
-	ready := t.ReadyRecipes()
+	eat := map[uint]models.BatchView{}
+	for _, b := range t.Batches {
+		if b.Role == models.BatchEat {
+			eat[b.RecipeID] = b
+		}
+	}
 	for _, r := range t.Recipes {
 		v := r.PrepTime + r.CookTime
-		if place, ok := ready[r.ID]; ok {
+		if b, ok := eat[r.ID]; ok {
 			v = models.ReheatMinutes
-			if place == models.PlaceNow {
+			if b.Place == models.PlaceNow && !b.Waits() { // горячее из готовки; ждала дольше двух часов — греют
 				v = 0
 			}
 		}
