@@ -72,8 +72,8 @@ func view(it models.PantryItem, today time.Time) View {
 // Key — ключ продукта для сопоставления с рецептами.
 func Key(product string) string { return menu.Key(product) }
 
-// parseQty — «370 г», «1,5 кг», «2 шт» → количество в базовой единице; пусто — неизвестно. Без числа («пучок») —
-// количество неизвестно.
+// parseQty — «370 г», «1,5 кг», «2 шт», «10» → количество в базовой единице; пусто — неизвестно. Без числа
+// («пучок») — количество неизвестно.
 func parseQty(q string) (*float64, string, error) {
 	q = strings.TrimSpace(q)
 	if q == "" {
@@ -82,14 +82,14 @@ func parseQty(q string) (*float64, string, error) {
 	if utf8.RuneCountInString(q) > 40 {
 		return nil, "", ErrBadQuantity
 	}
-	for _, p := range quantity.Parse(q) {
-		if b := quantity.Base(p); b.Amount > 0 {
-			if b.Amount > 1e6 {
-				return nil, "", ErrBadQuantity
-			}
-			a := b.Amount
-			return &a, b.Unit, nil
+	// Единицы — как у рецептов (menu.Parts): «Яйца 10» — штуки, ложки — сокращениями; иначе списание не сравнит
+	// «10» с «2 шт» и закроет запись целиком.
+	for _, b := range menu.Parts(q) {
+		if b.Amount > 1e6 {
+			return nil, "", ErrBadQuantity
 		}
+		a := b.Amount
+		return &a, b.Unit, nil
 	}
 	return nil, "", nil
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/middleware"
@@ -147,6 +148,15 @@ func (h *AdminHandler) TaskPantry(c *gin.Context) {
 // Это подсказка: сбой не мешает отметке (только в журнал).
 func (h *HelperHandler) usePantry(task *models.ScheduleTask, done bool) {
 	err := h.db.Transaction(func(tx *gorm.DB) error {
+		// Строка задачи под замком: две отметки подряд (двойное нажатие, повтор запроса) или «отметили — сняли»
+		// вперемешку идут по очереди, и решает итоговое состояние задачи, а не то, что видел каждый запрос.
+		var cur models.ScheduleTask
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id", "completed").First(&cur, task.ID).Error; err != nil {
+			return err
+		}
+		if cur.Completed != done {
+			return nil
+		}
 		if !done {
 			return pantry.UndoTask(tx, task.OrganizationID, task.ID, clock.Now())
 		}

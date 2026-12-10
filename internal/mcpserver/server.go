@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/models"
@@ -552,6 +553,9 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 			}
 			var rs []models.Recipe
 			uses := map[uint][]string{}
+			if utf8.RuneCountInString(in.Uses) > 600 || len(splitList(in.Uses)) > 30 {
+				return errResult(toolError{Code: "bad_input", Message: "uses: up to 30 products"})
+			}
 			if products := splitList(in.Uses); len(products) > 0 {
 				// Продукты сравниваются по названию для покупок (как список и «Дома»): фильтр в Go, потом страница.
 				if q.Order("name, id").Find(&rs).Error != nil {
@@ -564,7 +568,8 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 						kept = append(kept, r)
 					}
 				}
-				rs = kept[min(in.Offset, len(kept)):min(in.Offset+findLimit, len(kept))]
+				from := min(in.Offset, len(kept))
+				rs = kept[from : from+min(findLimit, len(kept)-from)]
 			} else if q.Order("name, id").Offset(in.Offset).Limit(findLimit).Find(&rs).Error != nil { // «ничего не нашлось» после сбоя привело бы к дублям
 				return dbError()
 			}

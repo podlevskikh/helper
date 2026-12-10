@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -102,6 +103,31 @@ func TestPantryCookWriteOff(t *testing.T) {
 	s.complete(mon.ID, false)
 	if it := s.pantryItem("Шампиньоны"); it["amount"] != 400.0 {
 		t.Fatalf("сняли отметку пн: %v", it)
+	}
+
+	// Две отметки одновременно (двойное нажатие, повтор запроса) списывают один раз.
+	lunch := s.meal(0, "Обед", zrazy, 2)
+	var wg sync.WaitGroup
+	for range 2 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			s.do(req{method: "POST", path: fmt.Sprintf("/helper/api/tasks/%d/complete", lunch.ID), token: s.h.Token, org: s.h.Org})
+		}()
+	}
+	wg.Wait()
+	if it := s.pantryItem("Шампиньоны"); it == nil || it["amount"] != 200.0 {
+		t.Fatalf("две отметки сразу: %v", it)
+	}
+
+	// «Яйца 10» без единицы — штуки, как в рецептах: «2 шт» на порцию списывают 4, а не закрывают запись.
+	omelet := s.recipe("Омлет", "Яйца — 2 шт")
+	if m := s.api(s.o, "POST", "/pantry", map[string]any{"product": "Яйца", "quantity": "10"}); m["_code"] != 201 || m["quantity"] != "10 шт" {
+		t.Fatalf("яйца: %v", m)
+	}
+	s.complete(s.meal(0, "Завтрак", omelet, 2).ID, true)
+	if it := s.pantryItem("Яйца"); it == nil || it["amount"] != 6.0 {
+		t.Fatalf("яйца после омлета: %v", it)
 	}
 }
 
