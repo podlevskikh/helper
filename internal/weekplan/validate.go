@@ -51,6 +51,7 @@ func Validate(in Input, p Plan) error {
 	v.cookRules()
 	v.prepDays()
 	v.fixed()
+	v.onHand()
 	return errors.Join(v.errs...)
 }
 
@@ -315,5 +316,40 @@ func (v *validator) fixed() {
 		if past && !sp.Fixed {
 			v.fail("H8", "past slot %s not fixed", sp.Key)
 		}
+	}
+}
+
+// onHand — F-P3: продукт «дома» с жёстким сроком готовится не позже «использовать до».
+func (v *validator) onHand() {
+	check := func(where string, c Cook, rs []Reason) {
+		for _, r := range rs {
+			if r.Code != ReasonUsesOnHand || r.Params["hard"] != true {
+				continue
+			}
+			by, err := ParseDate(fmt.Sprint(r.Params["use_by"]))
+			if err != nil {
+				v.fail("FP3", "%s: uses_on_hand without use_by: %v", where, r.Params)
+				continue
+			}
+			if c.Date > by {
+				v.fail("FP3", "%s: %v cooked %s, use by %s", where, r.Params["product"], c.Date, by)
+			}
+		}
+	}
+	for _, c := range v.p.Cooks {
+		if !c.Fixed {
+			check("cook "+c.ID, c, c.Reasons)
+		}
+	}
+	for _, sp := range v.p.Slots {
+		if sp.Fixed || !hasHard(sp.Reasons) {
+			continue
+		}
+		c, ok := v.cooks[sp.Source.CookID]
+		if !ok || (sp.Source.Kind != SourceCook && sp.Source.Kind != SourcePart) {
+			v.fail("FP3", "slot %s: uses_on_hand without a cook", sp.Key)
+			continue
+		}
+		check("slot "+sp.Key.String(), c, sp.Reasons)
 	}
 }

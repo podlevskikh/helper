@@ -169,6 +169,13 @@ func shuffled(in wp.Input, rnd *rand.Rand) wp.Input {
 	out.PrepDays = append([]wp.PrepDay(nil), in.PrepDays...)
 	out.History = append([]wp.Served(nil), in.History...)
 	out.Cooks = append([]wp.Cook(nil), in.Cooks...)
+	out.OnHand = append([]wp.OnHand(nil), in.OnHand...)
+	rnd.Shuffle(len(out.OnHand), func(i, j int) { out.OnHand[i], out.OnHand[j] = out.OnHand[j], out.OnHand[i] })
+	for i := range out.Recipes {
+		ps := append([]string(nil), out.Recipes[i].Products...)
+		rnd.Shuffle(len(ps), func(a, b int) { ps[a], ps[b] = ps[b], ps[a] })
+		out.Recipes[i].Products = ps
+	}
 	rnd.Shuffle(len(out.Slots), func(i, j int) { out.Slots[i], out.Slots[j] = out.Slots[j], out.Slots[i] })
 	rnd.Shuffle(len(out.Recipes), func(i, j int) { out.Recipes[i], out.Recipes[j] = out.Recipes[j], out.Recipes[i] })
 	rnd.Shuffle(len(out.Stock), func(i, j int) { out.Stock[i], out.Stock[j] = out.Stock[j], out.Stock[i] })
@@ -690,7 +697,20 @@ func randomWeek(rnd *rand.Rand) wp.Input {
 	in.Rules.KidStockEnabled = rnd.IntN(4) != 0
 	in.Rules.BudgetMin = 20 + rnd.IntN(60)
 	in.Rules.FreshDinners = rnd.IntN(8)
-	// Случайные рецепты.
+	// Случайные рецепты и продукты «дома» (6.8).
+	products := []string{"шампиньоны", "треска", "фарш", "укроп", "кабачок"}
+	in.OnHand = nil
+	for _, pr := range products {
+		if rnd.IntN(2) == 0 {
+			continue
+		}
+		bought := mon - wp.Date(rnd.IntN(5))
+		item := wp.OnHand{Product: pr, Amount: float64(100 + rnd.IntN(500)), Unit: "г", Bought: bought, UseSoon: rnd.IntN(4) == 0}
+		if rnd.IntN(5) != 0 {
+			item.UseBy = bought + wp.Date(1+rnd.IntN(7))
+		}
+		in.OnHand = append(in.OnHand, item)
+	}
 	in.Recipes = nil
 	for id := uint(1); id <= uint(rnd.IntN(25)); id++ {
 		r := wp.Recipe{ID: id, DishTypeID: uint(1 + rnd.IntN(3)), Active: rnd.IntN(8) != 0, MakeAhead: rnd.IntN(2) == 0,
@@ -704,6 +724,11 @@ func randomWeek(rnd *rand.Rand) wp.Input {
 		}
 		if rnd.IntN(5) == 0 {
 			r.Tags = []string{wp.TagHandsOn}
+		}
+		for _, pr := range products {
+			if rnd.IntN(4) == 0 {
+				r.Products = append(r.Products, pr)
+			}
 		}
 		in.Recipes = append(in.Recipes, r)
 	}
