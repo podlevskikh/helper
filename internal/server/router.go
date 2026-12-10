@@ -407,6 +407,14 @@ func NewRouter(d Deps) *gin.Engine {
 			api.PUT("/tasks/:id/batch", middleware.Require(middleware.CapManageSchedule), adminHandler.SetBatch)
 			api.DELETE("/batches/:id", middleware.Require(middleware.CapManageSchedule), adminHandler.CancelBatch)
 			api.POST("/batches/:id/answer", middleware.Require(middleware.CapViewSchedule), adminHandler.AnswerBatch) // помощник — о своей еде, когда настал второй день
+			// Запас (задача 06 автоплана): видят все; положить, «Съели», «Выбросили» — manage_stock (и помощник);
+			// отдать в еду — manage_schedule.
+			api.GET("/stock", middleware.Require(middleware.CapViewSchedule), adminHandler.GetStock)
+			api.POST("/stock", middleware.Require(middleware.CapManageStock), adminHandler.AddPack)
+			api.POST("/stock/:id/close", middleware.Require(middleware.CapManageStock), adminHandler.ClosePack)
+			api.GET("/stock/:id/meals", middleware.Require(middleware.CapManageSchedule), adminHandler.PackMeals)
+			api.PUT("/stock/:id/meal", middleware.Require(middleware.CapManageSchedule), adminHandler.PutPack)
+			api.GET("/tasks/:id/packs", middleware.Require(middleware.CapManageSchedule), adminHandler.TaskPacks)
 			api.DELETE("/tasks/:id/recipes/:recipe_id", middleware.Require(middleware.CapManageSchedule), adminHandler.RemoveRecipeFromTask)
 			api.POST("/tasks/:id/zones", middleware.Require(middleware.CapManageSchedule), adminHandler.AddZoneToTask)
 			api.DELETE("/tasks/:id/zones/:zone_id", middleware.Require(middleware.CapManageSchedule), adminHandler.RemoveZoneFromTask)

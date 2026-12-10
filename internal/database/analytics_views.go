@@ -176,7 +176,8 @@ LANGUAGE sql STABLE AS $f$
       WHERE e.name = 'usage_summary' AND j.key IN ('recipe_opened', 'recipe_from_task', 'menu_opened', 'shopping_opened', 'items_added', 'history_opened', 'early_check_tapped', 'items_from_recipe', 'recipe_photo_viewed', 'dept_changed', 'shopping_by_dept')
     UNION ALL
     SELECT e.name, 1 WHERE e.name IN ('translate_used', 'history_exported', 'support_opened', 'language_changed', 'time_off_set',
-      'recipes_imported', 'mcp_connected', 'push_opened', 'recipe_photo_added')
+      'recipes_imported', 'mcp_connected', 'push_opened', 'recipe_photo_added', 'stock_pack_added', 'stock_pack_closed',
+      'stock_pack_to_meal')
   ) x
   WHERE e.created_at >= date_trunc('week', now()) - make_interval(weeks => weeks)
     AND coalesce(e.props::jsonb ->> 'internal', '') <> 'true'

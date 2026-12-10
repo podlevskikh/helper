@@ -573,6 +573,9 @@ func saveCook(tx *gorm.DB, c *models.Cook) error {
 }
 
 func cancel(tx *gorm.DB, b *models.Batch) error {
+	if b.IsPack() { // пакет запаса не пропадает: снова лежит в запасе (PRD 6.6)
+		return release(tx, b)
+	}
 	eat, err := loadMeal(tx, b.OrganizationID, b.EatTaskID)
 	if err != nil {
 		return err
@@ -675,7 +678,8 @@ func BeforeReplace(tx *gorm.DB, taskID, from uint) (uint, bool, error) {
 }
 
 // DropRecipe — рецепт удаляют: его партии отменяются и уходят вместе с готовками, вместо удалённого на второй день
-// возвращать нечего.
+// возвращать нечего. Пакеты запаса остаются с названием-снимком (PRD 6.6, 15): еда в морозилке настоящая; отданный
+// в еду пакет возвращается в запас.
 func DropRecipe(tx *gorm.DB, recipe uint) error {
 	var list []models.Batch
 	if err := active(tx).Where("recipe_id = ?", recipe).Find(&list).Error; err != nil {
@@ -686,10 +690,11 @@ func DropRecipe(tx *gorm.DB, recipe uint) error {
 			return err
 		}
 	}
-	if err := tx.Where("recipe_id = ?", recipe).Delete(&models.Batch{}).Error; err != nil {
+	if err := tx.Where("recipe_id = ? AND best_before IS NULL", recipe).Delete(&models.Batch{}).Error; err != nil {
 		return err
 	}
-	if err := tx.Where("recipe_id = ?", recipe).Delete(&models.Cook{}).Error; err != nil {
+	if err := tx.Where("recipe_id = ? AND NOT EXISTS (SELECT 1 FROM batches b WHERE b.cook_id = cooks.id)", recipe).
+		Delete(&models.Cook{}).Error; err != nil {
 		return err
 	}
 	return tx.Model(&models.Batch{}).Where("prev_recipe_id = ?", recipe).Update("prev_recipe_id", nil).Error

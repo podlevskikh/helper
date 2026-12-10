@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"podlevskikh/awesomeProject/internal/batches"
 	"podlevskikh/awesomeProject/internal/models"
 )
 
@@ -56,8 +57,15 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 	photo := models.RecipePhoto{OrganizationID: a.Org, RecipeID: recipe.ID, Key: "org/a/x.jpg", ThumbKey: "org/a/x_thumb.jpg"}
 	e.db.Create(&photo)
 
+	pack, err := batches.AddPack(e.db, a.Org, batches.PackIn{RecipeID: recipe.ID, Servings: 2, Place: models.PlaceFreezer}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	idFor := func(path string) string {
 		switch {
+		case strings.Contains(path, "/stock/:id"):
+			return fmt.Sprint(pack.ID)
 		case strings.Contains(path, "/recipe-imports/:id"):
 			return fmt.Sprint(imp.ID)
 		case strings.Contains(path, "/comments/:id"):
@@ -94,7 +102,7 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 		var parts []string
 		for _, tbl := range []string{"recipes", "recipe_comments", "meal_times", "cleaning_zones", "childcare_schedules",
 			"schedule_tasks", "recurring_tasks", "task_categories", "shopping_lists", "shopping_list_items", "shopping_trips", "shopping_ops", "shopping_needs", "staff_day_overrides", "staff_days", "staff_day_events", "staff_formers", "staff_former_days",
-			"routines", "dish_types", "recipe_imports", "task_day_decisions", "recipe_photos", "recipe_photo_uploads"} {
+			"routines", "dish_types", "recipe_imports", "task_day_decisions", "recipe_photos", "recipe_photo_uploads", "cooks", "batches"} {
 			var h string
 			e.db.Raw(fmt.Sprintf("SELECT coalesce(md5(string_agg(t::text, ',' ORDER BY t.id)), '') FROM %s t WHERE t.organization_id = ?", tbl), a.Org).Scan(&h)
 			parts = append(parts, tbl+"="+h)
