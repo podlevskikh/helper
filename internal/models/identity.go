@@ -73,9 +73,12 @@ type Organization struct {
 	Timezone string `gorm:"default:'Europe/Nicosia'" json:"timezone"`
 	// С какого дня начинается неделя в ленте дней (ISO: 1 = Пн, 6 = Сб, 7 = Вс); 0 — по часовому поясу
 	// (calendar.WeekStartFor: Залив и Иордания — с воскресенья).
-	WeekStart int       `gorm:"default:0" json:"week_start"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	WeekStart int `gorm:"default:0" json:"week_start"`
+	// Детской еде можно ставить пакеты запаса (PRD автоплана 7). Выключено, пока специалист не подтвердил
+	// морозилку для детских порций; KID_STOCK_ENABLED=1 включает во всех домах (KidStockOn).
+	KidStockEnabled bool      `gorm:"not null;default:false" json:"kid_stock_enabled"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 }
 
 // Membership — связь User ↔ Organization с ролью. Через неё скоупятся все данные и проверяются права.

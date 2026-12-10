@@ -16,9 +16,6 @@ import (
 	"podlevskikh/awesomeProject/internal/shopping"
 )
 
-// ThawTime — когда вечером накануне напоминаем достать из морозилки.
-const ThawTime = "20:00"
-
 // step — что сделать с частью и её готовкой, чтобы они отвечали задачам.
 type step struct {
 	b  models.Batch
@@ -104,6 +101,8 @@ func plan(db *gorm.DB, org uint) ([]step, error) {
 			add(markCooked)
 		case b.State == models.BatchCooked && !c.Answered && cook != nil && !cook.Completed && has(cook, b.RecipeID):
 			add(setState(models.BatchPlanned)) // готовку отметили по ошибке
+		case b.IsPack() && b.ThawedAt == nil && thawDone(db, &b) != nil:
+			add(onPart(markThawed))
 		default:
 			if b.State == models.BatchPlanned {
 				// До готовки часть — сколько нужно второй еде, готовка — своя еда и часть.
@@ -175,6 +174,7 @@ func SyncNow(db *gorm.DB, org uint) {
 // thaw — какой должна быть задача накануне.
 type thaw struct {
 	date time.Time
+	at   string // ЧЧ:ММ: еда до 12:00 — в 12:00, иначе в 20:00 (models.ThawAt)
 	who  *uint
 	desc string
 	has  *models.ScheduleTask
@@ -182,7 +182,7 @@ type thaw struct {
 
 // wantThaw — что поправить в задаче накануне (nil — всё как надо). Убранную руками не возвращаем.
 func wantThaw(db *gorm.DB, b *models.Batch) (*thaw, error) {
-	if b.Place != models.PlaceFreezer || (b.State != models.BatchPlanned && b.State != models.BatchCooked) {
+	if b.Place != models.PlaceFreezer || (b.State != models.BatchPlanned && b.State != models.BatchCooked) || b.EatTaskID == 0 || b.ThawedAt != nil {
 		return nil, nil
 	}
 	w := &thaw{date: b.EatDate.AddDate(0, 0, -1)}
@@ -215,7 +215,9 @@ func wantThaw(db *gorm.DB, b *models.Batch) (*thaw, error) {
 		return nil, err
 	}
 	w.desc = notify.ThawNote(locale(db, b), rec.Name, int(b.Servings))
-	if w.has != nil && w.has.Description == w.desc && (same(w.has.AssignedToUserID, w.who) || !same(w.has.AssignedToUserID, b.ThawUserID)) {
+	w.at = models.ThawAt(eat.Time)
+	if w.has != nil && w.has.Description == w.desc && w.has.Time == w.at &&
+		(same(w.has.AssignedToUserID, w.who) || !same(w.has.AssignedToUserID, b.ThawUserID)) {
 		return nil, nil
 	}
 	return w, nil
@@ -280,7 +282,7 @@ func syncThaw(tx *gorm.DB, b *models.Batch) error {
 		return err
 	}
 	if w.has != nil {
-		upd := map[string]any{"description": w.desc}
+		upd := map[string]any{"description": w.desc, "time": w.at}
 		if same(w.has.AssignedToUserID, b.ThawUserID) {
 			upd["assigned_to_user_id"] = w.who
 			b.ThawUserID = w.who
@@ -294,7 +296,7 @@ func syncThaw(tx *gorm.DB, b *models.Batch) error {
 	if err != nil {
 		return err
 	}
-	t := models.ScheduleTask{OrganizationID: b.OrganizationID, ScheduleID: day.ID, TaskType: "custom", Time: ThawTime,
+	t := models.ScheduleTask{OrganizationID: b.OrganizationID, ScheduleID: day.ID, TaskType: "custom", Time: w.at,
 		Title: notify.ThawTitle(locale(tx, b)), Description: w.desc, AssignedToUserID: w.who, ThawBatchID: &b.ID}
 	var cat models.TaskCategory
 	if tx.Where("organization_id = ? AND system_key = 'meal'", b.OrganizationID).First(&cat).Error == nil {
@@ -305,6 +307,38 @@ func syncThaw(tx *gorm.DB, b *models.Batch) error {
 	}
 	b.ThawTaskID, b.ThawUserID = &t.ID, w.who
 	return save(tx, b)
+}
+
+// thawDone — задача «Достать» пакета отмечена: когда (nil — ещё нет).
+func thawDone(db *gorm.DB, b *models.Batch) *time.Time {
+	if b.ThawTaskID == nil {
+		return nil
+	}
+	var t models.ScheduleTask
+	if db.Select("id", "completed", "completed_at").First(&t, *b.ThawTaskID).Error != nil || !t.Completed {
+		return nil
+	}
+	now := clock.Now()
+	if t.CompletedAt != nil && t.CompletedAt.Before(now) {
+		return t.CompletedAt
+	}
+	return &now
+}
+
+// markThawed — пакет достали из морозилки: он в холодильнике, съесть — за 24 часа (H3, H5).
+func markThawed(tx *gorm.DB, b *models.Batch) error {
+	at := thawDone(tx, b)
+	if at == nil {
+		return nil
+	}
+	b.ThawedAt, b.Place = at, models.PlaceFridge
+	best := clock.Day(at.In(clock.OrgLocation(tx, b.OrganizationID)).Add(models.ThawHours * time.Hour))
+	if b.BestBefore != nil && best.After(*b.BestBefore) {
+		best = *b.BestBefore
+	}
+	b.BestBefore = &best
+	return tx.Model(&models.Batch{}).Where("id = ?", b.ID).Updates(map[string]any{"thawed_at": at, "place": models.PlaceFridge,
+		"best_before": best}).Error
 }
 
 // dropOrphanThaws — страховка: решение по выходному могло вернуть «Достать» партии, которую в этот момент отменили.

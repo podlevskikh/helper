@@ -47,8 +47,11 @@ GET /admin/api/recurring-tasks
 GET /admin/api/routines
 GET /admin/api/routines/:id
 GET /admin/api/routines/day-off
+GET /admin/api/stock
+GET /admin/api/stock/:id/meals
 GET /admin/api/tasks/:id
 GET /admin/api/tasks/:id/batch-days
+GET /admin/api/tasks/:id/packs
 GET /admin/api/zones
 GET /admin/api/zones/:id
 GET /admin2/
@@ -146,6 +149,8 @@ POST /admin/api/recipes/:id/photos/uploads
 POST /admin/api/recurring-tasks
 POST /admin/api/regenerate-schedule
 POST /admin/api/routines
+POST /admin/api/stock
+POST /admin/api/stock/:id/close
 POST /admin/api/tasks/:id/recipes
 POST /admin/api/tasks/:id/swap
 POST /admin/api/tasks/:id/swap/undo
@@ -224,6 +229,7 @@ PUT /admin/api/recipes/:id
 PUT /admin/api/recipes/:id/rating
 PUT /admin/api/routines/:id
 PUT /admin/api/routines/:id/day-decision
+PUT /admin/api/stock/:id/meal
 PUT /admin/api/tasks/:id
 PUT /admin/api/tasks/:id/batch
 PUT /admin/api/tasks/:id/day-decision

@@ -26,6 +26,9 @@ const (
 	CapManageTeam     Capability = "manage_team"
 	CapManageSettings Capability = "manage_settings"
 	CapManageBilling  Capability = "manage_billing"
+	// CapManageStock — запас (задача 06 автоплана): положить пакет, «Съели», «Выбросили». Есть и у помощника.
+	// Отдать пакет в еду — это правка блюда дня (CapManageSchedule).
+	CapManageStock Capability = "manage_stock"
 	// CapOwnHome — только основной админ (owner): передать роль другому админу, удалить дом.
 	CapOwnHome Capability = "own_home"
 )
@@ -35,24 +38,24 @@ var roleCapabilities = map[models.Role][]Capability{
 	models.RoleOwner: {
 		CapViewSchedule, CapManageSchedule, CapManageRoutines,
 		CapViewRecipes, CapEditRecipes, CapManageRecipes,
-		CapViewShopping, CapManageShopping,
+		CapViewShopping, CapManageShopping, CapManageStock,
 		CapManageTeam, CapManageSettings, CapManageBilling, CapOwnHome,
 	},
 	models.RoleAdmin: {
 		CapViewSchedule, CapManageSchedule, CapManageRoutines,
 		CapViewRecipes, CapEditRecipes, CapManageRecipes,
-		CapViewShopping, CapManageShopping,
+		CapViewShopping, CapManageShopping, CapManageStock,
 		CapManageTeam, CapManageSettings,
 	},
 	models.RoleManager: {
 		CapViewSchedule, CapManageSchedule,
 		CapViewRecipes, CapEditRecipes,
-		CapViewShopping, CapManageShopping,
+		CapViewShopping, CapManageShopping, CapManageStock,
 	},
 	models.RoleHelper: {
 		CapViewSchedule,
 		CapViewRecipes, CapEditRecipes,
-		CapViewShopping, CapManageShopping,
+		CapViewShopping, CapManageShopping, CapManageStock,
 	},
 }
 
