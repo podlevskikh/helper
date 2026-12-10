@@ -110,7 +110,7 @@ func plan(db *gorm.DB, org uint) ([]step, error) {
 		}
 		cooked := cook != nil && cook.Completed && has(cook, b.RecipeID)
 		switch {
-		case eat == nil || !has(eat, b.RecipeID): // еду части убрали или в ней уже другое
+		case eat == nil || !holds(db, eat, &b): // еду части убрали или в ней уже другое
 			if b.State != models.BatchDone {
 				add(onPart(cancel))
 			}
@@ -382,9 +382,11 @@ func wantThaw(db *gorm.DB, b *models.Batch) (*thaw, error) {
 	if w.who, err = thawUser(db, eat, b, w.date); err != nil {
 		return nil, err
 	}
-	var rec models.Recipe
-	if err := db.Select("id", "name").First(&rec, b.RecipeID).Error; err != nil {
-		return nil, err
+	rec := models.Recipe{Name: b.Label} // пакет без рецепта — по названию
+	if b.RecipeID != 0 {
+		if err := db.Select("id", "name").First(&rec, b.RecipeID).Error; err != nil {
+			return nil, err
+		}
 	}
 	w.desc = notify.ThawNote(locale(db, b), rec.Name, int(b.Servings))
 	w.at = models.ThawAt(eat.Time)

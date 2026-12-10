@@ -102,6 +102,7 @@ type BatchView struct {
 	EatMeal      string `json:"eat_meal"`
 	// Пакет из запаса (06): «съесть до». До соли — пакет или детская часть готовки.
 	Pack       bool   `json:"pack,omitempty"`
+	Label      string `json:"label,omitempty"` // название пакета (у пакета без рецепта — единственное)
 	BestBefore string `json:"best_before,omitempty"`
 	BeforeSalt bool   `json:"before_salt,omitempty"`
 }
@@ -221,7 +222,7 @@ func BatchViews(db *gorm.DB, taskIDs []uint) map[uint][]BatchView {
 			CookServings: servingsIn(ct, own[cook.TaskID], b.RecipeID),
 			EatServings:  b.Servings}
 		if b.IsPack() {
-			v.Pack, v.BestBefore, v.BeforeSalt, v.CookServings = true, b.BestBefore.Format("2006-01-02"), b.BeforeSalt, 0
+			v.Pack, v.Label, v.BestBefore, v.BeforeSalt, v.CookServings = true, b.Label, b.BestBefore.Format("2006-01-02"), b.BeforeSalt, 0
 		}
 		if cook.Prep { // у дня заготовки своей еды нет
 			v.CookServings = 0
@@ -273,7 +274,12 @@ func FillBatches(db *gorm.DB, tasks []ScheduleTask) {
 	for _, b := range list {
 		var eat ScheduleTask
 		var rec Recipe
-		if db.Select("id", "title").First(&eat, b.EatTaskID).Error != nil || db.Select("id", "name").First(&rec, b.RecipeID).Error != nil {
+		if db.Select("id", "title").First(&eat, b.EatTaskID).Error != nil {
+			continue
+		}
+		if b.RecipeID == 0 { // пакет без рецепта — по названию
+			rec.Name = b.Label
+		} else if db.Select("id", "name").First(&rec, b.RecipeID).Error != nil {
 			continue
 		}
 		v := &ThawView{BatchID: b.ID, Recipe: rec.Name, Servings: b.Servings, EatDate: b.EatDate.Format("2006-01-02"), EatMeal: MealTitle(eat.Title)}

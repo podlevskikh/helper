@@ -77,6 +77,16 @@ func has(t *models.ScheduleTask, recipe uint) bool {
 	return false
 }
 
+// holds — пакет или часть b стоит в еде t: у части — её рецепт среди блюд, у пакета без рецепта — его строка блюда.
+func holds(tx *gorm.DB, t *models.ScheduleTask, b *models.Batch) bool {
+	if b.RecipeID != 0 {
+		return has(t, b.RecipeID)
+	}
+	var n int64
+	tx.Model(&models.TaskDish{}).Where("task_id = ? AND batch_id = ?", t.ID, b.ID).Count(&n)
+	return n > 0
+}
+
 // slot — блюдо по номеру; пустое — типа блюда без рецептов.
 type slot struct {
 	row    *models.TaskDish
@@ -93,6 +103,9 @@ func slots(tx *gorm.DB, t *models.ScheduleTask) ([]slot, error) {
 	out := []slot{}
 	seen := map[uint]bool{}
 	for i := range rows {
+		if rows[i].RecipeID == nil && rows[i].BatchID != nil { // занято пакетом без рецепта: не свободное место
+			continue
+		}
 		s := slot{row: &rows[i]}
 		if rows[i].RecipeID != nil && has(t, *rows[i].RecipeID) {
 			s.recipe = *rows[i].RecipeID
@@ -767,6 +780,9 @@ func cancel(tx *gorm.DB, b *models.Batch) error {
 
 // restore возвращает во вторую еду то, что там стояло.
 func restore(tx *gorm.DB, eat *models.ScheduleTask, b *models.Batch) error {
+	if b.RecipeID == 0 {
+		return restoreNamed(tx, eat, b)
+	}
 	defer recipelog.Scope(tx, recipelog.ReasonCookCancel)()
 	var row models.TaskDish
 	hasRow := tx.Where("task_id = ? AND batch_id = ?", eat.ID, b.ID).First(&row).Error == nil
