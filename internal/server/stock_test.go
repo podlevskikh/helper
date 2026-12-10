@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -617,5 +618,17 @@ func TestStockBoughtBestBefore(t *testing.T) {
 	}
 	if r := s.put(s.o, plain, fri.ID, 0); stockCode(r) != "400 expired" {
 		t.Errorf("покупное без срока — до завтра: %v", r)
+	}
+	// ANL: stock_pack_added — покупное или нет и введён ли срок, без названий.
+	var props []string
+	s.db.Model(&models.AppEvent{}).Where("name = ? AND organization_id = ?", "stock_pack_added", s.o.Org).Order("id").Pluck("props", &props)
+	var got []string
+	for _, p := range props {
+		var m map[string]any
+		_ = json.Unmarshal([]byte(p), &m)
+		got = append(got, fmt.Sprint(m["place"], " bought=", m["bought"], " dated=", m["dated"]))
+	}
+	if want := "fridge bought=true dated=true; freezer bought=true dated=true; fridge bought=true dated=true; fridge bought=true dated=false"; strings.Join(got, "; ") != want {
+		t.Errorf("stock_pack_added: %s, ждали %s", strings.Join(got, "; "), want)
 	}
 }

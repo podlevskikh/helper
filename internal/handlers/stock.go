@@ -95,7 +95,8 @@ func (h *AdminHandler) AddPack(c *gin.Context) {
 		stockError(c, err)
 		return
 	}
-	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "stock_pack_added", map[string]any{"place": b.Place})
+	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "stock_pack_added",
+		map[string]any{"place": b.Place, "bought": b.RecipeID == 0, "dated": p.BestBefore != nil})
 	c.JSON(http.StatusCreated, h.packView(c, b.ID))
 }
 
