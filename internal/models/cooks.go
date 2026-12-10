@@ -1,0 +1,72 @@
+package models
+
+import (
+	"time"
+
+	"gorm.io/gorm"
+)
+
+// Готовка — одно приготовление рецепта: где и когда готовят, сколько всего и что с ней сейчас. Куда она идёт — её
+// части (Batch). PRD автоплана: словарь (4), 8.1 cooks, 8.2 batches.
+//
+// Пока (задача 03) готовка — только «на два раза»: одна часть в другой день, своя еда ест остальное. Часть «сразу»
+// (04), пакеты запаса (06) и день заготовки (07) придут следующими.
+
+// Состояния готовки.
+const (
+	CookPlanned   = "planned"   // задумана: готовку ещё не отметили
+	CookCooked    = "cooked"    // приготовили
+	CookPartial   = "partial"   // вышло меньше (07)
+	CookCancelled = "cancelled" // отменили: частей не осталось
+)
+
+type Cook struct {
+	ID             uint `gorm:"primaryKey" json:"id"`
+	OrganizationID uint `gorm:"index;not null" json:"organization_id"`
+	RecipeID       uint `gorm:"index;not null" json:"recipe_id"`
+	// Название рецепта, когда задумали: рецепт могут переименовать или удалить, а приготовленное остаётся.
+	RecipeName string `gorm:"type:varchar(255);not null;default:''" json:"recipe_name"`
+	// Где и когда готовят. День хранится отдельно: задачу могут пересобрать, а еда уже приготовлена.
+	TaskID uint      `gorm:"index;not null" json:"task_id"`
+	Date   time.Time `gorm:"type:date;not null" json:"date"`
+	// «Готово к» (ЧЧ:ММ) — самая ранняя еда частей; пусто — ко времени своей еды (04).
+	ReadyBy string `gorm:"type:varchar(5);not null;default:''" json:"ready_by,omitempty"`
+	// Сколько всего, в половинках: своя еда и части. До готовки следует за порциями, после — не меняется.
+	Total Halves `gorm:"column:total_half;not null;default:0" json:"total"`
+	State string `gorm:"type:varchar(12);index;not null" json:"state"`
+	// Сколько вышло на самом деле (07); пусто — как задумали.
+	Yield *Halves `gorm:"column:yield_half" json:"yield,omitempty"`
+	// Answered — готовку не отметили, но сказали «Да, разогреем».
+	Answered        bool       `gorm:"not null;default:false" json:"-"`
+	CookedAt        *time.Time `json:"cooked_at,omitempty"`
+	WeekPlanID      *uint      `gorm:"index" json:"week_plan_id,omitempty"` // план недели (09)
+	CreatedByUserID *uint      `json:"created_by_user_id,omitempty"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
+}
+
+// CooksOf — готовки частей: cook_id → готовка.
+func CooksOf(db *gorm.DB, parts []Batch) (map[uint]Cook, error) {
+	out := map[uint]Cook{}
+	ids := []uint{}
+	for _, b := range parts {
+		if _, ok := out[b.CookID]; !ok {
+			out[b.CookID] = Cook{}
+			ids = append(ids, b.CookID)
+		}
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	var list []Cook
+	if err := db.Where("id IN ?", ids).Find(&list).Error; err != nil {
+		return nil, err
+	}
+	for _, c := range list {
+		out[c.ID] = c
+	}
+	return out, nil
+}
+
+// CookedIn — условие на части, чья готовка в одной из задач (args: задачи; колонка cook_id таблицы batches).
+const CookedIn = "cook_id IN (SELECT id FROM cooks WHERE task_id IN ?)"

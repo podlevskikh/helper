@@ -369,7 +369,9 @@ func TestMCPRelease6Review(t *testing.T) {
 		t.Fatalf("съеденная партия: %v", res)
 	}
 	// Страховка: «Достать» отменённой партии сверка убирает, сделанную — нет.
-	dead := models.Batch{OrganizationID: s.o.Org, RecipeID: pie, CookTaskID: m5.ID, EatTaskID: m6.ID, CookDate: mustDay("2026-11-19"), EatDate: mustDay("2026-11-22"), Place: models.PlaceFreezer, State: models.BatchCancelled}
+	deadCook := models.Cook{OrganizationID: s.o.Org, RecipeID: pie, TaskID: m5.ID, Date: mustDay("2026-11-19"), State: models.CookCancelled}
+	s.db.Create(&deadCook)
+	dead := models.Batch{OrganizationID: s.o.Org, CookID: deadCook.ID, RecipeID: pie, EatTaskID: m6.ID, EatDate: mustDay("2026-11-22"), Place: models.PlaceFreezer, State: models.BatchCancelled}
 	s.db.Create(&dead)
 	for _, done := range []bool{false, true} {
 		s.db.Create(&models.ScheduleTask{OrganizationID: s.o.Org, ScheduleID: m5.ScheduleID, TaskType: "custom", Title: "Достать", Completed: done, ThawBatchID: &dead.ID})

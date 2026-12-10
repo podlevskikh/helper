@@ -100,6 +100,8 @@ func dataMigrations(st migrationsState) []dataMigration {
 		{id: "2026-12-recipes-audience", run: recipesAudience},
 		// Порции в половинках (½ — детская порция): servings × 2 → servings_half, триггер для сервера прошлой версии.
 		{id: "2026-12-servings-half", run: servingsHalfStep},
+		// Готовка отдельно от частей: каждая партия «на два раза» → готовка + часть, триггеры для сервера прошлой версии.
+		{id: "2026-12-cooks", run: cooksStep},
 	}
 }
 

@@ -161,7 +161,12 @@ func TestSoloThaw(t *testing.T) {
 	r := models.Recipe{OrganizationID: h.o.Org, Name: "Суп"}
 	h.e.db.Create(&r)
 	d, _ := time.Parse("2006-01-02", soloSun)
-	b := models.Batch{OrganizationID: h.o.Org, RecipeID: r.ID, CookDate: d, EatDate: d.AddDate(0, 0, 1), EatTaskID: uint(id), CookTaskID: uint(id),
+	c := models.Cook{OrganizationID: h.o.Org, RecipeID: r.ID, RecipeName: r.Name, TaskID: uint(id), Date: d, State: models.CookCooked,
+		CreatedByUserID: &boris.UserID}
+	if err := h.e.db.Create(&c).Error; err != nil {
+		t.Fatal(err)
+	}
+	b := models.Batch{OrganizationID: h.o.Org, CookID: c.ID, RecipeID: r.ID, EatDate: d.AddDate(0, 0, 1), EatTaskID: uint(id),
 		Place: models.PlaceFreezer, State: models.BatchCooked, CreatedByUserID: &boris.UserID}
 	if err := h.e.db.Create(&b).Error; err != nil {
 		t.Fatal(err)

@@ -362,7 +362,8 @@ func fillEmptyDishes(db *gorm.DB, schedule *models.DailySchedule, date time.Time
 		Where("task_dishes.recipe_id IS NULL AND task_dishes.dish_type_id IS NOT NULL AND task_dishes.batch_id IS NULL").
 		Where("NOT EXISTS (SELECT 1 FROM meal_pins mp WHERE mp.task_id = st.id)").
 		Where("NOT EXISTS (SELECT 1 FROM meal_swaps ms WHERE ms.task_id = st.id)").
-		Where("NOT EXISTS (SELECT 1 FROM batches b WHERE b.cook_task_id = st.id OR b.eat_task_id = st.id)").
+		Where("NOT EXISTS (SELECT 1 FROM cooks c WHERE c.task_id = st.id)").
+		Where("NOT EXISTS (SELECT 1 FROM batches b WHERE b.eat_task_id = st.id)").
 		Where("(? OR "+notEmptied+")", day(date).After(clock.OrgToday(db, schedule.OrganizationID))).
 		Order("task_dishes.task_id, task_dishes.position").Scan(&empty)
 	touched := map[uint]models.Routine{}
@@ -697,7 +698,7 @@ func clearTasks(db *gorm.DB, routineID uint, cause, cond string, arg any) error 
 		Where("NOT EXISTS (SELECT 1 FROM meal_pins mp WHERE mp.task_id = schedule_tasks.id)"). // составили руками
 		Where("NOT EXISTS (SELECT 1 FROM meal_swaps ms WHERE ms.task_id = schedule_tasks.id)").
 		// Еда на два раза: первую (пока не приготовили) и вторую держит партия.
-		Where(`NOT EXISTS (SELECT 1 FROM batches b WHERE (b.cook_task_id = schedule_tasks.id AND b.state = ?)
+		Where(`NOT EXISTS (SELECT 1 FROM batches b WHERE (b.state = ? AND b.cook_id IN (SELECT c.id FROM cooks c WHERE c.task_id = schedule_tasks.id))
 			OR (b.eat_task_id = schedule_tasks.id AND b.state IN ?))`, models.BatchPlanned, []string{models.BatchPlanned, models.BatchCooked}).
 		Pluck("schedule_tasks.id", &ids)
 	if len(ids) == 0 {
