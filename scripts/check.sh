@@ -18,5 +18,7 @@ if [ -z "${TEST_DATABASE_URL:-}" ]; then
   trap 'psql -q "$PG" -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" >/dev/null' EXIT
   export TEST_DATABASE_URL="${PG%/*}/$DB?sslmode=disable"
 fi
-go test -p 1 -count=1 ./... 2>&1 | grep -v "no test files"
+# -timeout 20m: пакет internal/server близко к дефолтным 10 мин go test; под UTC+14 и при конкуренции за раннер
+# прогон иногда упирался в таймаут (флап). 20 мин с запасом; job в ci.yml ограничен 20 мин сверху.
+go test -p 1 -count=1 -timeout 20m ./... 2>&1 | grep -v "no test files"
 echo "check: ок"
