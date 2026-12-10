@@ -201,7 +201,7 @@ func (d *DayGroup) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &in); err != nil {
 		return err
 	}
-	*d = DayGroup{Weekdays: in.Weekdays, Times: in.Times, Servings: in.Servings}
+	*d = DayGroup{Weekdays: in.Weekdays, Times: in.Times, Servings: in.Servings, legacyInput: in.Half == nil}
 	if in.Half != nil {
 		d.Servings = make([]Halves, len(in.Half))
 		for i, n := range in.Half {

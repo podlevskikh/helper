@@ -100,12 +100,12 @@ func TestServingsHalvesShopping(t *testing.T) {
 	egg := s.recipe("Яйцо малышу", "Яйца — 1 шт")
 	lunch := s.meal(1, "Обед", chicken, 1)
 	s.admin("PUT", fmt.Sprintf("/tasks/%d/servings", lunch.ID), map[string]any{"servings_half": 1}, 200)
-	for _, day := range []int{1, 2} {
+	for _, day := range []int{1, 2, 3} {
 		b := s.meal(day, "Завтрак", egg, 1)
 		s.admin("PUT", fmt.Sprintf("/tasks/%d/servings", b.ID), map[string]any{"servings_half": 1}, 200)
 	}
-	s.collect(s.h, 3)
-	s.want("½ × 120 г и два раза по ½ яйца", "Курица 60 г; Яйца 1 шт")
+	s.collect(s.h, 4)
+	s.want("½ × 120 г и три раза по ½ яйца: 1,5 → 2 шт после суммы, не 3", "Курица 60 г; Яйца 2 шт")
 }
 
 // WP-03: старое приложение на новом сервере. Видит 2.5; шлёт servings числом: 2.5 как есть, целое, равное
@@ -144,6 +144,25 @@ func TestServingsHalvesOldApp(t *testing.T) {
 	}
 	if g := get()["day_groups"].([]any); len(g) != 1 || fmt.Sprint(g[0].(map[string]any)["servings"]) != "[0.5]" {
 		t.Errorf("«другие дни» после правки без поля: %v", g)
+	}
+	// «Другие дни» старым приложением: 1 вместо ½ — ½ остаётся; 2 — правка.
+	putGroups := func(sv any) {
+		t.Helper()
+		b := map[string]any{"kind": "food", "title": "Обед", "repeat_kind": "weekdays", "weekdays": []int{1, 2, 3, 4, 5, 6, 7},
+			"time_mode": "exact", "times": []string{"13:00"}, "assigned_to_user_id": hm.o.UserID,
+			"dishes":     []map[string]any{{"dish_type_id": soup, "servings": 2.5}},
+			"day_groups": []map[string]any{{"weekdays": []int{6, 7}, "times": []string{"14:00"}, "servings": sv}}}
+		e.expect("«другие дни» старым приложением", e.do(req{method: "PUT", path: fmt.Sprintf("/admin/api/routines/%v", id),
+			token: hm.o.Token, org: hm.o.Org, body: b}), 200)
+	}
+	groupServings := func() string { return fmt.Sprint(get()["day_groups"].([]any)[0].(map[string]any)["servings"]) }
+	putGroups([]int{1})
+	if g := groupServings(); g != "[0.5]" {
+		t.Errorf("1 вместо ½ в «других днях» затёрло ½: %v", g)
+	}
+	putGroups([]int{2})
+	if g := groupServings(); g != "[2]" {
+		t.Errorf("2 в «других днях» — правка: %v", g)
 	}
 	put(3.5)
 	if dish() != 3.5 {

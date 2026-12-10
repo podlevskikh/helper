@@ -350,6 +350,16 @@ func TestMCPMenu(t *testing.T) {
 	}
 	x.fail("stale", "set_servings", map[string]any{"task_id": ms[1]["task_id"], "version": ms[1]["version"], "servings": 3})
 	x.fail("bad_servings", "set_servings", map[string]any{"task_id": m["task_id"], "version": m["version"], "servings": 50})
+	// WP-01: MCP принимает ½; 3 при 2½ — правка, а не «округлённое старое приложение».
+	m = x.ok("set_servings", map[string]any{"task_id": m["task_id"], "version": m["version"], "servings": 2.5})
+	if m["servings"] != 2.5 || m["dishes"].([]any)[0].(map[string]any)["servings"] != 2.5 {
+		t.Fatalf("2½ порции: %v", m)
+	}
+	m = x.ok("set_servings", map[string]any{"task_id": m["task_id"], "version": m["version"], "servings": 3})
+	if m["servings"] != 3.0 {
+		t.Fatalf("3 после 2½: %v", m)
+	}
+	m = x.ok("set_servings", map[string]any{"task_id": m["task_id"], "version": m["version"], "servings": 5}) // как было — ниже проверяется, что держится
 
 	// Замена и возврат — как в приложении.
 	cur := uint(m["dishes"].([]any)[0].(map[string]any)["recipe_id"].(float64))

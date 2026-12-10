@@ -98,6 +98,43 @@ type DayGroup struct {
 	Weekdays []int    `json:"weekdays"`
 	Times    []string `json:"times"`
 	Servings []Halves `json:"servings,omitempty"`
+	// Во входе пришли servings (старое приложение), а не servings_half: см. KeepHalves.
+	legacyInput bool
+}
+
+// KeepHalves — «другие дни» от старого приложения: целое, равное округлённому текущему (2½ показали как 3), — не правка,
+// ½ остаётся (models.ServingsIn). Текущая группа — с теми же днями недели.
+func (g *DayGroup) KeepHalves(current []DayGroup) {
+	if !g.legacyInput {
+		return
+	}
+	for _, c := range current {
+		if !sameDays(c.Weekdays, g.Weekdays) {
+			continue
+		}
+		for i := range g.Servings {
+			if i < len(c.Servings) {
+				sent := g.Servings[i]
+				g.Servings[i], _ = ServingsIn{Servings: &sent}.Resolve(c.Servings[i])
+			}
+		}
+	}
+}
+
+func sameDays(a, b []int) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	set := map[int]bool{}
+	for _, d := range a {
+		set[d] = true
+	}
+	for _, d := range b {
+		if !set[d] {
+			return false
+		}
+	}
+	return true
 }
 
 // isoWeekday — день недели по ISO: 1 = Пн … 7 = Вс.

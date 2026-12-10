@@ -280,6 +280,7 @@ func dayGroups(c *gin.Context, in routineInput, r *models.Routine, times []strin
 	taken := map[int]bool{}
 	out := []models.DayGroup{}
 	for _, g := range *in.DayGroups {
+		g.KeepHalves(r.DayGroups)
 		var wd []int
 		for _, d := range g.Weekdays {
 			if !days[d] || taken[d] {
