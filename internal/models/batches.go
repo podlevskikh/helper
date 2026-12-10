@@ -223,7 +223,10 @@ func BatchViews(db *gorm.DB, taskIDs []uint) map[uint][]BatchView {
 		if b.IsPack() {
 			v.Pack, v.BestBefore, v.BeforeSalt, v.CookServings = true, b.BestBefore.Format("2006-01-02"), b.BeforeSalt, 0
 		}
-		if b.State == BatchPlanned { // до готовки — сколько нужно второй еде сейчас
+		if cook.Prep { // у дня заготовки своей еды нет
+			v.CookServings = 0
+		}
+		if b.State == BatchPlanned && b.EatTaskID != 0 { // до готовки — сколько нужно второй еде сейчас
 			v.EatServings = servingsIn(eat, own[b.EatTaskID], b.RecipeID)
 		}
 		if total[b.CookID] == 0 {

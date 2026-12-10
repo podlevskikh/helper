@@ -270,6 +270,14 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 	canManage := middleware.Can(m, middleware.CapManageRecipes)
 	// Оценка — «как нам понравилось»: одна на рецепт, ставит тот, кто ведёт дом (docs/work/recipe-rating). Помощник шлёт
 	// старую оценку из формы — её молча оставляем как была.
+	if !canManage {
+		// «Активно, мин» — сколько стоять у плиты: лучше всех знает тот, кто готовит (план еды, решение 5).
+		// Остальные поля «Впрок и малыш» решают меню — их помощник не меняет.
+		if e := recipestore.ApplyPlan(&recipe, recipeimport.Plan{ActiveMin: input.ActiveMin}); e != nil {
+			c.JSON(e.Status, gin.H{"error": e.Msg, "code": e.Code})
+			return
+		}
+	}
 	if canManage {
 		if !validRating(c, input.Rating) {
 			return

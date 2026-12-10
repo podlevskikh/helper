@@ -92,6 +92,8 @@ func TaskType(kind string) string {
 		return "cleaning"
 	case models.RoutineKid:
 		return "childcare"
+	case models.RoutinePrep:
+		return models.TaskPrep
 	}
 	return "custom"
 }
@@ -455,8 +457,12 @@ func categoryFor(db *gorm.DB, r models.Routine) *uint {
 			return id
 		}
 	}
+	key := TaskType(r.Kind)
+	if r.Kind == models.RoutinePrep {
+		key = "meal" // день заготовки — с иконкой еды
+	}
 	var cat models.TaskCategory
-	if db.Where("organization_id = ? AND system_key = ?", r.OrganizationID, TaskType(r.Kind)).First(&cat).Error == nil {
+	if db.Where("organization_id = ? AND system_key = ?", r.OrganizationID, key).First(&cat).Error == nil {
 		return &cat.ID
 	}
 	return nil
@@ -482,6 +488,12 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 		}
 		if who == r.AssignedToUserID {
 			task.AssigneeLabel = r.AssigneeLabel // для кого задача, пока человек не вступил (онбординг)
+		}
+		if r.Kind == models.RoutinePrep {
+			task.Duration = r.DurationMin
+			if task.Duration <= 0 {
+				task.Duration = models.DefaultPrepMin
+			}
 		}
 		if len(r.Checklist) > 0 {
 			items := make([]models.ChecklistEntry, 0, len(r.Checklist))
@@ -1069,4 +1081,26 @@ func voidDecisions(db *gorm.DB, orgID uint, from, to time.Time) {
 			}
 		}
 	}
+}
+
+// StashedTaskIDs — какие задачи лежат в слепке: за ними идут готовки дня заготовки.
+func StashedTaskIDs(kept string) []uint {
+	if kept == "" {
+		return nil
+	}
+	var rows map[string]json.RawMessage
+	if json.Unmarshal([]byte(kept), &rows) != nil {
+		return nil
+	}
+	var tasks []struct {
+		ID uint `json:"id"`
+	}
+	if json.Unmarshal(rows["schedule_tasks"], &tasks) != nil {
+		return nil
+	}
+	ids := make([]uint, 0, len(tasks))
+	for _, t := range tasks {
+		ids = append(ids, t.ID)
+	}
+	return ids
 }

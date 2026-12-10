@@ -62,6 +62,8 @@ type routineInput struct {
 	ForKid            *bool   `json:"for_kid"`
 	FeedMode          *string `json:"feed_mode"`
 	FeedFromRoutineID *uint   `json:"feed_from_routine_id"` // для feed_mode = from_meal
+	// Сколько длится день заготовки, минуты (только kind = prep; нет поля или 0 — прежнее или час).
+	DurationMin *int `json:"duration_min"`
 }
 
 func bad(c *gin.Context, code, msg string) {
@@ -72,9 +74,9 @@ func bad(c *gin.Context, code, msg string) {
 func (h *AdminHandler) buildRoutine(c *gin.Context, in routineInput, r *models.Routine) ([]models.RoutineDish, []models.RoutineChecklistItem, bool) {
 	orgID := h.orgID(c)
 	switch in.Kind {
-	case models.RoutineFood, models.RoutineClean, models.RoutineKid, models.RoutinePet, models.RoutineOther:
+	case models.RoutineFood, models.RoutineClean, models.RoutineKid, models.RoutinePet, models.RoutineOther, models.RoutinePrep:
 	default:
-		bad(c, "bad_kind", "kind must be food|clean|kid|pet|other")
+		bad(c, "bad_kind", "kind must be food|clean|kid|pet|other|prep")
 		return nil, nil, false
 	}
 	title := strings.TrimSpace(in.Title)
@@ -150,6 +152,10 @@ func (h *AdminHandler) buildRoutine(c *gin.Context, in routineInput, r *models.R
 		bad(c, "bad_time_mode", "time_mode must be exact|span|any")
 		return nil, nil, false
 	}
+	duration, ok := prepDuration(c, in, r, times)
+	if !ok {
+		return nil, nil, false
+	}
 	rawTimes, _ := json.Marshal(times)
 	// Кто делает — один человек из дома
 	var n int64
@@ -214,6 +220,10 @@ func (h *AdminHandler) buildRoutine(c *gin.Context, in routineInput, r *models.R
 			dishes = append(dishes, models.RoutineDish{Position: i + 1, DishTypeID: d.DishTypeID, Servings: sv, ExtraDishTypes: extra})
 		}
 	}
+	if in.Kind == models.RoutinePrep && len(in.Dishes) > 0 {
+		bad(c, "bad_dishes", "a prep day has no dishes: its cooks are added to the day")
+		return nil, nil, false
+	}
 	// Что входит
 	var items []models.RoutineChecklistItem
 	if in.Kind != models.RoutineFood {
@@ -250,10 +260,35 @@ func (h *AdminHandler) buildRoutine(c *gin.Context, in routineInput, r *models.R
 	}
 	r.AssignedToUserID = in.AssignedToUserID
 	r.ForKid, r.FeedMode, r.FeedFromRoutineID = forKid, feedMode, feedFrom
+	r.DurationMin = duration
 	if in.Active != nil {
 		r.Active = *in.Active
 	}
 	return dishes, items, true
+}
+
+// prepDuration — длительность дня заготовки: от MinPrepMin до MaxPrepMin минут; нет поля — прежняя, 0 — час. Время — одно
+// (или «когда удобно»): день заготовки — одна сессия. У других видов длительности нет.
+func prepDuration(c *gin.Context, in routineInput, r *models.Routine, times []string) (int, bool) {
+	if in.Kind != models.RoutinePrep {
+		return 0, true
+	}
+	if in.TimeMode == models.TimeSpan || len(times) > 1 {
+		bad(c, "bad_times", "a prep day has one start time")
+		return 0, false
+	}
+	n := r.DurationMin
+	if in.DurationMin != nil {
+		n = *in.DurationMin
+	}
+	if n == 0 {
+		n = models.DefaultPrepMin
+	}
+	if n < models.MinPrepMin || n > models.MaxPrepMin {
+		bad(c, "bad_duration", fmt.Sprintf("duration_min must be %d..%d", models.MinPrepMin, models.MaxPrepMin))
+		return 0, false
+	}
+	return n, true
 }
 
 // feeding — «для малыша» и «как кормим». Только у еды; нет полей (старое приложение) — прежние. Часть другой еды —
@@ -931,7 +966,10 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 		bad(c, "not_due", "the routine is not scheduled on this day")
 		return
 	}
-	if calendar.IsWorking(h.db, orgID, r.AssignedToUserID, date) {
+	// День заготовки и в рабочий день можно перенести (и вернуть): «Не делать» → «Перенести на завтра».
+	working := calendar.IsWorking(h.db, orgID, r.AssignedToUserID, date)
+	prep := r.Kind == models.RoutinePrep
+	if working && !(prep && (in.Action == models.DecisionMove || in.Action == models.DecisionMe && wasMoved)) {
 		bad(c, "assignee_works", "the assignee works on this day")
 		return
 	}
@@ -1000,7 +1038,14 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 	}
 	db := h.rdb(c, recipelog.CauseDayOff)
 	// Всё решение — одна транзакция: не прошёл любой шаг — не сохранилось ничего, и ответ 500.
+	var moved []uint // задачи дня заготовки, ушедшие в слепок: их готовки переезжают за ней
 	err := db.Transaction(func(tx *gorm.DB) error {
+		// День заготовки: готовки и части меняет один запрос за раз — замок партий раньше замков дней.
+		if prep {
+			if err := batches.Lock(tx, orgID); err != nil {
+				return err
+			}
+		}
 		// «Не делать» — до слепка задачи: вернётся она уже со своим блюдом, а партия «на два раза» отменена.
 		// Не отменилась — нет и решения: иначе в слепке осталось бы чужое блюдо.
 		if in.Action == models.DecisionSkip {
@@ -1023,9 +1068,11 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 			}
 			if wasMoved {
 				// Передумали переносить: копия в новом дне уходит, отсчёт «каждые N дней» — прежний.
-				if _, err := routines.Stash(tx, r.ID, *old.TargetDate); err != nil {
+				kept, err := routines.Stash(tx, r.ID, *old.TargetDate)
+				if err != nil {
 					return err
 				}
+				moved = append(moved, routines.StashedTaskIDs(kept)...)
 				if everyN && old.PrevAnchor != nil && day10(r.AnchorDate) == day10(*old.TargetDate) {
 					anchorMoved = true
 					r.AnchorDate = *old.PrevAnchor
@@ -1043,6 +1090,7 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 			if kept != "" {
 				dec.Kept = kept
 			}
+			moved = append(moved, routines.StashedTaskIDs(kept)...)
 		}
 		// «Каждые N дней»: после переноса следующий раз считается от нового дня.
 		if in.Action == models.DecisionMove && everyN {
@@ -1089,12 +1137,31 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 		}
 		if stays {
 			who := routines.Owner(tx, *r)
+			if working { // вернули перенесённый день заготовки — он снова у исполнителя
+				who = r.AssignedToUserID
+			}
 			if dec.UserID != nil {
 				who = *dec.UserID
 			}
 			if err := routines.AssignDay(tx, r.ID, date, who); err != nil {
 				return err
 			}
+		}
+		if prep {
+			// Готовки — за днём заготовки: перенесли — в новый день, передумали — обратно. «Не делать» — отменены.
+			live := date
+			if dec.TargetDate != nil {
+				live = *dec.TargetDate
+			}
+			if in.Action != models.DecisionSkip {
+				if err := batches.FollowPrep(tx, orgID, r.ID, moved, live); err != nil {
+					return err
+				}
+			}
+			if err := batches.SyncTx(tx, orgID); err != nil {
+				return err
+			}
+			return syncShopping(c, tx, orgID)
 		}
 		return nil
 	})

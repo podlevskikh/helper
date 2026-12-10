@@ -596,7 +596,7 @@ func addPart(tx *gorm.DB, cook *models.ScheduleTask, c *models.Cook, rec models.
 	if err := tx.Model(&models.Batch{}).Where("cook_id = ? AND state <> ?", c.ID, models.BatchCancelled).Count(&n).Error; err != nil {
 		return err
 	}
-	if n >= models.MaxCookParts {
+	if n >= models.MaxCookParts && !c.Prep { // день заготовки под H7 не подпадает
 		return ErrTooMany
 	}
 	var s slot
@@ -738,9 +738,12 @@ func cancel(tx *gorm.DB, b *models.Batch) error {
 	if b.IsPack() { // пакет запаса не пропадает: снова лежит в запасе (PRD 6.6)
 		return release(tx, b)
 	}
-	eat, err := loadMeal(tx, b.OrganizationID, b.EatTaskID)
-	if err != nil {
-		return err
+	var eat *models.ScheduleTask
+	if b.EatTaskID != 0 { // задуманный пакет дня заготовки — без еды
+		var err error
+		if eat, err = loadMeal(tx, b.OrganizationID, b.EatTaskID); err != nil {
+			return err
+		}
 	}
 	if eat != nil && has(eat, b.RecipeID) && !eat.Completed {
 		if err := restore(tx, eat, b); err != nil {

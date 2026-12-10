@@ -76,6 +76,8 @@ var serverEvents = map[string]bool{
 	"stock_pack_added":   true, // place fridge | freezer
 	"stock_pack_closed":  true, // how eaten | discarded, place
 	"stock_pack_to_meal": true, // source stock | meal
+	"prep_cook_added":    true, // packs, meals — числа
+	"prep_cook_done":     true, // how full | less
 }
 
 func set(v ...string) map[string]bool {
