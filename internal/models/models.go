@@ -55,6 +55,9 @@ type Recipe struct {
 	MealTimes []MealTime `gorm:"many2many:recipe_meal_times;" json:"meal_times,omitempty"` // multiple meal types for this recipe
 }
 
+// FeedsKid — детскую часть можно дать малышу (H4): рецепт «малышу можно» (часть откладывают до соли) или детский.
+func (r Recipe) FeedsKid() bool { return r.KidOK || r.Audience == "child" }
+
 // MealTime represents configured meal times
 type MealTime struct {
 	ID             uint   `gorm:"primaryKey" json:"id"`
@@ -171,9 +174,12 @@ type ScheduleTask struct {
 	// Метка регулярной задачи (Routine.AssigneeLabel), пока человек не вступил: «няня». Пусто — нет.
 	AssigneeLabel string `gorm:"type:varchar(40);not null;default:''" json:"assignee_label,omitempty"`
 	// «Достать из морозилки» для партии «на два раза».
-	ThawBatchID *uint     `gorm:"index" json:"thaw_batch_id,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ThawBatchID *uint `gorm:"index" json:"thaw_batch_id,omitempty"`
+	// «Готово к» (ЧЧ:ММ): часть готовки нужна в тот же день раньше этой еды (задача 04, H1). Пусто — ко времени еды.
+	// От него считается «начать готовить» (notify.StartAt).
+	ReadyBy   string    `gorm:"type:varchar(5);not null;default:''" json:"ready_by,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 
 	// Только в ответе (в базе нет): обычное число порций приёма пищи и замены блюд на этот день.
 	// Заполняет FillMealInfo.

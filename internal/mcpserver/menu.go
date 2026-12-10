@@ -38,15 +38,21 @@ type dishView struct {
 	Kcal     int           `json:"kcal_per_serving,omitempty"` // калорийность одной порции, если указана
 	Instead  string        `json:"instead_of,omitempty"`       // что стояло до замены
 	Twice    *twice        `json:"cooked_for_two_times,omitempty"`
+	// Готовка кормит до трёх еды: остальные части, кроме cooked_for_two_times.
+	MoreParts []*twice `json:"more_parts,omitempty"`
 }
 
 // twice — блюдо «на два раза»: здесь готовят и на другой день (cook) или здесь готовое, только разогреть (ready).
+// Place: now — тот же день, сразу; fridge — назавтра; freezer — дольше. BeforeSalt — часть малышу, отложить до соли.
 type twice struct {
-	Role    string `json:"role"`
-	CookOn  string `json:"cook_on"`
-	EatOn   string `json:"second_part_on"`
-	Cooked  bool   `json:"already_cooked"`
-	BatchID uint   `json:"-"`
+	Role       string `json:"role"`
+	CookOn     string `json:"cook_on"`
+	EatOn      string `json:"second_part_on"`
+	EatMeal    string `json:"second_part_meal,omitempty"`
+	Place      string `json:"place"`
+	BeforeSalt bool   `json:"before_salt,omitempty"`
+	Cooked     bool   `json:"already_cooked"`
+	BatchID    uint   `json:"-"`
 }
 
 type mealView struct {
@@ -98,6 +104,13 @@ func viewMeal(t models.ScheduleTask, date string) mealView {
 			}
 		}
 		d.Twice = twiceOf(t, r.ID)
+		if d.Twice != nil && d.Twice.Role == "cook" {
+			for _, x := range twicesOf(t, r.ID) {
+				if x.Role == "cook" && x.BatchID != d.Twice.BatchID {
+					d.MoreParts = append(d.MoreParts, x)
+				}
+			}
+		}
 		v.Dishes = append(v.Dishes, d)
 	}
 	return v
@@ -127,7 +140,8 @@ func twicesOf(t models.ScheduleTask, recipe uint) (out []*twice) {
 		if b.Role == models.BatchEat {
 			role = "ready"
 		}
-		out = append(out, &twice{Role: role, CookOn: b.CookDate, EatOn: b.EatDate, Cooked: b.State == models.BatchCooked, BatchID: b.ID})
+		out = append(out, &twice{Role: role, CookOn: b.CookDate, EatOn: b.EatDate, EatMeal: b.EatMeal, Place: b.Place, BeforeSalt: b.BeforeSalt,
+			Cooked: b.State == models.BatchCooked, BatchID: b.ID})
 	}
 	return out
 }

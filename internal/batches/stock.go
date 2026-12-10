@@ -452,14 +452,14 @@ func PutPack(tx *gorm.DB, org, id, taskID, replace uint) error {
 	if err != nil {
 		return err
 	}
-	// Вместо блюда, которое здесь готовили на два раза: его вторая часть тоже возвращается.
+	// Вместо блюда, которое здесь готовили на несколько раз: его части тоже возвращаются.
 	if s.recipe != 0 {
-		if c, err := cookBatch(tx, eat.ID, s.recipe); err != nil {
+		parts, err := cookParts(tx, eat.ID, s.recipe)
+		if err != nil {
 			return err
-		} else if c != nil {
-			if err := cancel(tx, c); err != nil {
-				return err
-			}
+		}
+		if err := cancelAll(tx, parts); err != nil {
+			return err
 		}
 	}
 	var rec models.Recipe

@@ -161,7 +161,7 @@ func TestMigrateToOneList(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	db.Model(&task).Update("servings", 4)
+	db.Model(&task).Update("servings_half", 8)
 	if err := shopping.SyncTx(db, org.ID, nil); err != nil {
 		t.Fatal(err)
 	}

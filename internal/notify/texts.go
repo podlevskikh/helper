@@ -249,6 +249,9 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 			title = tr(l, "member_joined.title", "name", p.Name)
 			body = tr(l, "member_joined.body", "name", p.Name)
 		}
+	case KindMealTimeKept:
+		title = tr(l, "meal_time.title", "meal", clip(p.Meal, maxTitle), "time", p.Time)
+		body = tr(l, "meal_time.body")
 	case KindAppConnected:
 		title = tr(l, "connected.title")
 		body = tr(l, "connected.body", "name", p.Name, "app", p.Title)

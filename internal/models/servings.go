@@ -125,9 +125,9 @@ func (in ServingsIn) Resolve(current Halves) (h Halves, given bool) {
 // ValidServings — порции блюда: от ½ до 20.
 func ValidServings(h Halves) bool { return h >= MinMealServings && h <= MaxMealServings }
 
-// DayGroups — «другие дни» в колонке routines.day_groups (JSON). В базе у группы два поля порций:
-// servings — целые для сервера прошлой версии, servings_half — свои. Строку без servings_half (её записал
-// сервер прошлой версии или она старше половинок) читаем как servings × 2.
+// DayGroups — «другие дни» в колонке routines.day_groups (JSON). Порции группы — servings_half. Прежнее поле servings
+// (целые; писал сервер до половинок) больше не пишем (contract 2026-12-servings-contract), но строку без servings_half
+// читаем как servings × 2.
 type DayGroups []DayGroup
 
 type storedDayGroup struct {
@@ -179,7 +179,6 @@ func (g DayGroups) Value() (driver.Value, error) {
 	for i, d := range g {
 		out[i] = storedDayGroup{Weekdays: d.Weekdays, Times: d.Times}
 		for _, h := range d.Servings {
-			out[i].Servings = append(out[i].Servings, h.Legacy())
 			out[i].ServingsHalf = append(out[i].ServingsHalf, int(h))
 		}
 	}

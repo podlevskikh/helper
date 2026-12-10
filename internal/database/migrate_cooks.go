@@ -46,7 +46,7 @@ BEGIN
 		cooked_at, created_by_user_id, created_at, updated_at)
 	VALUES (b.organization_id, b.recipe_id, COALESCE((SELECT r.name FROM recipes r WHERE r.id = b.recipe_id), ''),
 		b.cook_task_id, b.cook_date, '',
-		cooks_legacy_total(b.cook_task_id, b.recipe_id, COALESCE(b.servings_half, b.servings * 2)),
+		cooks_legacy_total(b.cook_task_id, b.recipe_id, COALESCE(b.servings_half, 0)),
 		CASE WHEN b.state = 'cancelled' THEN 'cancelled' WHEN b.cooked_at IS NOT NULL OR b.state = 'cooked' THEN 'cooked' ELSE 'planned' END,
 		COALESCE(b.answered, false), b.cooked_at, b.created_by_user_id, COALESCE(b.created_at, now()), COALESCE(b.updated_at, now()))
 	RETURNING cooks.id INTO id;
@@ -80,11 +80,14 @@ BEGIN
 		END IF;
 		RETURN NEW;
 	END IF;
-	-- Правка. Прежние колонки меняет только сервер прошлой версии: этот пишет их через готовку.
+	-- Правка. Прежние колонки меняет только сервер прошлой версии: этот пишет их через готовку. У готовки бывает
+	-- несколько частей (04) — прежние колонки остальных частей следом (старый сервер читает их у каждой строки).
 	IF NEW.cooked_at IS DISTINCT FROM OLD.cooked_at OR NEW.answered IS DISTINCT FROM OLD.answered THEN
 		UPDATE cooks SET cooked_at = NEW.cooked_at, answered = COALESCE(NEW.answered, false), updated_at = now(),
 			state = CASE WHEN state = 'cancelled' THEN state WHEN NEW.cooked_at IS NOT NULL OR NEW.state = 'cooked' THEN 'cooked' ELSE 'planned' END
 		WHERE cooks.id = NEW.cook_id AND cooks.organization_id = NEW.organization_id;
+		UPDATE batches SET cooked_at = NEW.cooked_at, answered = COALESCE(NEW.answered, false)
+		WHERE cook_id = NEW.cook_id AND id <> NEW.id AND organization_id = NEW.organization_id;
 	ELSIF NEW.state IS DISTINCT FROM OLD.state AND NEW.state IN ('planned', 'cooked') THEN
 		-- Часть снова задумана или снова лежит готовой (сверка после снятой отметки) — так же и готовка.
 		UPDATE cooks SET state = NEW.state, updated_at = now()
@@ -128,6 +131,20 @@ BEGIN
 	RETURN NULL;
 END
 $fn$`
+
+// cookPartsStep — у готовки несколько частей (задача 04): функции триггеров сервера прошлой версии — в новом виде на
+// базах, где шаг 2026-12-cooks прошёл с прежними (до выкатки — только копии для проверки; повтор безвреден).
+func cookPartsStep(tx *gorm.DB) error {
+	if err := tx.Exec("SET LOCAL lock_timeout = '5s'").Error; err != nil {
+		return err
+	}
+	for _, q := range []string{cooksFromBatch, batchesCooksSync} {
+		if err := tx.Exec(q).Error; err != nil {
+			return fmt.Errorf("%.60s: %w", q, err)
+		}
+	}
+	return nil
+}
 
 func cooksStep(tx *gorm.DB) error {
 	// Сервер прошлой версии ещё работает: долгая его транзакция не должна держать выкатку (ошибка — старт не

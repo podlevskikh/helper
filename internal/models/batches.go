@@ -14,11 +14,15 @@ import (
 // Таблица batches ещё хранит прежние колонки готовки (cook_task_id, cook_date, cooked_at, answered) для сервера прошлой
 // версии: их держит триггер (database/migrate_cooks.go), модель о них не знает.
 
-// Где лежит вторая часть.
+// Где лежит часть до своей еды.
 const (
+	PlaceNow     = "now" // в тот же день: раньше или позже своей еды готовки (задача 04)
 	PlaceFridge  = "fridge"
 	PlaceFreezer = "freezer"
 )
+
+// MaxCookParts — готовка в еде кормит не больше трёх еды, включая свою (PRD автоплана H7, «максимум три»).
+const MaxCookParts = 2
 
 // Состояния партии.
 const (
@@ -63,7 +67,7 @@ type Batch struct {
 	// Пакет запаса (06, PRD 8.2): есть «съесть до» — это пакет. Он кормит одну еду целиком; снятый с еды
 	// возвращается в запас, удаление рецепта его не удаляет (название — в Label). Части «на два раза» без срока.
 	BestBefore *time.Time `gorm:"type:date" json:"best_before,omitempty"`
-	BeforeSalt bool       `gorm:"not null;default:false" json:"before_salt"` // отложен до соли и специй: можно малышу
+	BeforeSalt bool       `gorm:"not null;default:false" json:"before_salt"` // отложен до соли и специй: пакет можно малышу, часть идёт в детскую еду (H4)
 	Manual     bool       `gorm:"not null;default:false" json:"manual"`      // положили руками (+ Пакет), а не из готовки
 	// Когда достали из морозилки (отметили «Достать»): дальше он в холодильнике и съесть его — за 24 часа.
 	ThawedAt *time.Time `json:"thawed_at,omitempty"`
@@ -75,23 +79,28 @@ type Batch struct {
 	UpdatedAt       time.Time `json:"updated_at"`
 }
 
-// BatchView — партия в ответе задачи. Role: cook — здесь готовим на два раза, eat — здесь готовое.
+// BatchView — часть готовки в ответе задачи. Role: cook — здесь готовим (на два раза или на три), eat — здесь готовое.
+// У готовки бывает до MaxCookParts частей: у еды готовки — по строке на каждую.
 type BatchView struct {
 	ID       uint   `json:"id"`
+	CookID   uint   `json:"cook_id"`
 	Role     string `json:"role"`
 	RecipeID uint   `json:"recipe_id"`
 	Place    string `json:"place"`
 	State    string `json:"state"`
-	// Сколько готовим всего, из них сразу и на второй раз.
+	// Сколько готовим всего (своя еда и все части), из них в своей еде и в этой части.
 	Total        Halves `json:"total"`
 	CookServings Halves `json:"cook_servings"`
 	EatServings  Halves `json:"eat_servings"`
 	CookTaskID   uint   `json:"cook_task_id"`
 	CookDate     string `json:"cook_date"`
+	CookTime     string `json:"cook_time,omitempty"`
+	CookMeal     string `json:"cook_meal,omitempty"`
 	EatTaskID    uint   `json:"eat_task_id"`
 	EatDate      string `json:"eat_date"`
+	EatTime      string `json:"eat_time,omitempty"`
 	EatMeal      string `json:"eat_meal"`
-	// Пакет из запаса (06): «съесть до» и «до соли».
+	// Пакет из запаса (06): «съесть до». До соли — пакет или детская часть готовки.
 	Pack       bool   `json:"pack,omitempty"`
 	BestBefore string `json:"best_before,omitempty"`
 	BeforeSalt bool   `json:"before_salt,omitempty"`
@@ -123,8 +132,11 @@ func MealTitle(title string) string {
 	return strings.TrimSpace(title)
 }
 
-// PlaceFor — где хранить вторую часть: до двух дней в холодильнике, дольше в морозилке.
+// PlaceFor — где часть ждёт своей еды: в тот же день — нигде («сразу»), назавтра в холодильнике, дольше в морозилке.
 func PlaceFor(cook, eat time.Time) string {
+	if !eat.After(cook) {
+		return PlaceNow
+	}
 	if int(eat.Sub(cook).Hours()/24) <= FridgeDays {
 		return PlaceFridge
 	}
@@ -159,15 +171,24 @@ func servingsIn(t ScheduleTask, own map[uint]Halves, recipeID uint) Halves {
 	return DefaultMealServings
 }
 
-// BatchViews — партии задач (кроме отменённых): task_id → партии, в которых задача участвует.
+// BatchViews — части задач (кроме отменённых): task_id → части, в которых задача участвует.
 func BatchViews(db *gorm.DB, taskIDs []uint) map[uint][]BatchView {
 	out := map[uint][]BatchView{}
 	if len(taskIDs) == 0 {
 		return out
 	}
-	var list []Batch
+	var mine []Batch
 	if db.Where("state <> ? AND ("+CookedIn+" OR eat_task_id IN ?)", BatchCancelled, taskIDs, taskIDs).
-		Order("id").Find(&list).Error != nil || len(list) == 0 {
+		Order("id").Find(&mine).Error != nil || len(mine) == 0 {
+		return out
+	}
+	// «Всего» — по всем частям готовки, и тех еды, о которых не спрашивали.
+	cookIDs := []uint{}
+	for _, b := range mine {
+		cookIDs = append(cookIDs, b.CookID)
+	}
+	var list []Batch
+	if db.Where("state <> ? AND cook_id IN ?", BatchCancelled, cookIDs).Order("id").Find(&list).Error != nil {
 		return out
 	}
 	cooks, err := CooksOf(db, list)
@@ -183,18 +204,21 @@ func BatchViews(db *gorm.DB, taskIDs []uint) map[uint][]BatchView {
 		ids = append(ids, cooks[b.CookID].TaskID, b.EatTaskID)
 	}
 	var tasks []ScheduleTask
-	db.Select("id", "title", "servings_half").Where("id IN ?", ids).Find(&tasks)
+	db.Select("id", "title", "time", "servings_half").Where("id IN ?", ids).Find(&tasks)
 	byID := map[uint]ScheduleTask{}
 	for _, t := range tasks {
 		byID[t.ID] = t
 	}
 	own := DishServings(db, ids)
+	views := make([]BatchView, 0, len(list))
+	total := map[uint]Halves{}
 	for _, b := range list {
 		eat, cook := byID[b.EatTaskID], cooks[b.CookID]
-		v := BatchView{ID: b.ID, RecipeID: b.RecipeID, Place: b.Place, State: b.State,
-			CookTaskID: cook.TaskID, CookDate: cook.Date.Format("2006-01-02"),
-			EatTaskID: b.EatTaskID, EatDate: b.EatDate.Format("2006-01-02"), EatMeal: MealTitle(eat.Title),
-			CookServings: servingsIn(byID[cook.TaskID], own[cook.TaskID], b.RecipeID),
+		ct := byID[cook.TaskID]
+		v := BatchView{ID: b.ID, CookID: b.CookID, RecipeID: b.RecipeID, Place: b.Place, State: b.State, BeforeSalt: b.BeforeSalt,
+			CookTaskID: cook.TaskID, CookDate: cook.Date.Format("2006-01-02"), CookTime: ct.Time, CookMeal: MealTitle(ct.Title),
+			EatTaskID: b.EatTaskID, EatDate: b.EatDate.Format("2006-01-02"), EatTime: eat.Time, EatMeal: MealTitle(eat.Title),
+			CookServings: servingsIn(ct, own[cook.TaskID], b.RecipeID),
 			EatServings:  b.Servings}
 		if b.IsPack() {
 			v.Pack, v.BestBefore, v.BeforeSalt, v.CookServings = true, b.BestBefore.Format("2006-01-02"), b.BeforeSalt, 0
@@ -202,14 +226,21 @@ func BatchViews(db *gorm.DB, taskIDs []uint) map[uint][]BatchView {
 		if b.State == BatchPlanned { // до готовки — сколько нужно второй еде сейчас
 			v.EatServings = servingsIn(eat, own[b.EatTaskID], b.RecipeID)
 		}
-		v.Total = v.CookServings + v.EatServings
-		if asked[cook.TaskID] && byID[cook.TaskID].ID != 0 {
-			v.Role = BatchCook
-			out[cook.TaskID] = append(out[cook.TaskID], v)
+		if total[b.CookID] == 0 {
+			total[b.CookID] = v.CookServings
 		}
-		if asked[b.EatTaskID] {
+		total[b.CookID] += v.EatServings
+		views = append(views, v)
+	}
+	for _, v := range views {
+		v.Total = total[v.CookID]
+		if asked[v.CookTaskID] && byID[v.CookTaskID].ID != 0 {
+			v.Role = BatchCook
+			out[v.CookTaskID] = append(out[v.CookTaskID], v)
+		}
+		if asked[v.EatTaskID] {
 			v.Role = BatchEat
-			out[b.EatTaskID] = append(out[b.EatTaskID], v)
+			out[v.EatTaskID] = append(out[v.EatTaskID], v)
 		}
 	}
 	return out
@@ -251,12 +282,12 @@ func FillBatches(db *gorm.DB, tasks []ScheduleTask) {
 	}
 }
 
-// ReadyRecipes — блюда задачи, которые только разогреть (нужен FillBatches).
-func (t *ScheduleTask) ReadyRecipes() map[uint]bool {
-	out := map[uint]bool{}
+// ReadyRecipes — блюда задачи, которые здесь готовые: рецепт → где часть ждала (нужен FillBatches).
+func (t *ScheduleTask) ReadyRecipes() map[uint]string {
+	out := map[uint]string{}
 	for _, b := range t.Batches {
 		if b.Role == BatchEat {
-			out[b.RecipeID] = true
+			out[b.RecipeID] = b.Place
 		}
 	}
 	return out

@@ -52,7 +52,8 @@ var eventFields = map[string]map[string]string{
 		// Дописали продукты в покупки из карточки рецепта (07.12.2026, SHOP-49, ANL-20); они же в items_added.
 		"items_from_recipe": "n",
 		// Открыли фото рецепта на весь экран (07.12.2026, recipe-photos).
-		"recipe_photo_viewed": "n", "dept_changed": "n", "shopping_by_dept": "n"},
+		"recipe_photo_viewed": "n", "dept_changed": "n", "shopping_by_dept": "n",
+		"parts_same_day": "n", "parts_kid": "n"},
 }
 
 // serverEvents — события, которые пишет только сервер: клиент их прислать не может (в eventFields их нет).

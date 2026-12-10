@@ -654,6 +654,25 @@ try:
     s, _, _ = call("DELETE", f"/admin/api/batches/{b.get('id')}", None, tokA, orgA)
     expect("TWICE-05 отмена", s, 200)
     check("TWICE-05 второй день — прежнее блюдо", ((smoke_lunch(5).get("dishes") or [{}])[0]).get("recipe_id") == was)
+    # WP-05: часть «сразу» — ужин того же дня; вместе со вторым днём две части; пусто — снова на один раз
+    s, js, _ = call("POST", "/admin/api/routines", {"kind": "food", "title": "Smoke ужин", "repeat_kind": "weekdays",
+                                                    "weekdays": [1, 2, 3, 4, 5, 6, 7], "start_date": today, "time_mode": "exact",
+                                                    "times": ["19:00"], "assigned_to_user_id": uidH,
+                                                    "dishes": [{"dish_type_id": soup, "servings": 2}]}, tokA, orgA)
+    supper_rid = (js or {}).get("id")
+    _, d, _ = call("GET", f"/helper/api/schedule/date/{(date.fromisoformat(today) + timedelta(days=1)).isoformat()}", token=tokA, org=orgA)
+    supper = next((t for t in (d or {}).get("tasks", []) if t.get("title") == "Smoke ужин"), {})
+    s, js, _ = call("GET", f"/admin/api/tasks/{first.get('id')}/batch-days?recipe_id={dish}&same_day=1", token=tokA, org=orgA)
+    now_opt = next((o for o in (js or {}).get("days", []) if o.get("task_id") == supper.get("id")), {})
+    check("WP-05 тот же день — часть «сразу», до двух частей", s == 200 and now_opt.get("place") == "now" and (js or {}).get("max_parts") == 2,
+          f"({s} {now_opt} {(js or {}).get('max_parts')})")
+    s, js, _ = call("PUT", f"/admin/api/tasks/{first.get('id')}/batch", {"recipe_id": dish, "eat_task_ids": [supper.get("id"), second.get("id")]}, tokA, orgA)
+    cooks = [x for x in (js or {}).get("batches") or [] if x.get("role") == "cook"]
+    check("WP-05 одна готовка на обед, ужин и другой день", s == 200 and sorted(x.get("place") for x in cooks) == ["freezer", "now"]
+          and cooks[0].get("total") == cooks[0].get("cook_servings", 0) + sum(x.get("eat_servings", 0) for x in cooks), f"({s} {js})")
+    s, js, _ = call("PUT", f"/admin/api/tasks/{first.get('id')}/batch", {"recipe_id": dish, "eat_task_ids": []}, tokA, orgA)
+    check("WP-05 пусто — снова на один раз", s == 200 and not (js or {}).get("batches"), f"({s} {js})")
+    call("DELETE", f"/admin/api/routines/{supper_rid}", None, tokA, orgA)
 
     # RT-65: «другие дни» — завтра своё время и свои порции, остальные дни как были
     wd = (date.fromisoformat(today) + timedelta(days=1)).isoweekday()

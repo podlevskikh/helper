@@ -395,6 +395,24 @@ func TestStartAtReady(t *testing.T) {
 	}
 }
 
+// WP-05: часть готовки нужна раньше в тот же день — «начать готовить» от «готово к»; часть «сразу» не греют.
+func TestStartAtReadyBy(t *testing.T) {
+	dinner := &models.ScheduleTask{TaskType: "meal", Time: "18:30", ReadyBy: "17:30",
+		Recipes: []models.Recipe{{ID: 1, PrepTime: 15, CookTime: 45}}}
+	if got := StartAt(dinner); got != "16:30" {
+		t.Errorf("готово к 17:30: %s", got)
+	}
+	dinner.ReadyBy = ""
+	if got := StartAt(dinner); got != "17:30" {
+		t.Errorf("ко времени еды: %s", got)
+	}
+	kid := &models.ScheduleTask{TaskType: "meal", Time: "17:30", Recipes: []models.Recipe{{ID: 1, PrepTime: 15, CookTime: 45}},
+		Batches: []models.BatchView{{Role: models.BatchEat, RecipeID: 1, Place: models.PlaceNow}}}
+	if got := StartAt(kid); got != "" {
+		t.Errorf("часть «сразу»: %s", got)
+	}
+}
+
 // NOTIF-47: ни в одном пуше ни на одном языке нет длинного тире (голос бренда, docs/brand/voice.md фронта).
 // Регрессия 05.12.2026: «{task} — завтра в {time}» и другие в 8 языках.
 func TestPushTextsNoLongDash(t *testing.T) {
@@ -425,5 +443,23 @@ func TestThawNoteHalves(t *testing.T) {
 		if got := ThawNote(c.locale, "Суп", c.halves); !strings.HasPrefix(got, c.want) {
 			t.Errorf("ThawNote(%s, %d) = %q, want prefix %q", c.locale, c.halves, got, c.want)
 		}
+	}
+}
+
+// TWICE-09, PRD автоплана 6.6: время еды сменили, готовку «на два раза» оставили — пуш на всех языках.
+func TestMealTimeKeptText(t *testing.T) {
+	title, body := Render(KindMealTimeKept, "ru", Params{Meal: "Ужин", Time: "20:30", Count: 2})
+	if title != "Ужин теперь в 20:30" || body != "Блюда «на два раза» остались как были. Проверьте, что готовка успевает." {
+		t.Errorf("%q %q", title, body)
+	}
+	for l := range catalogs {
+		for _, k := range []string{"meal_time.title", "meal_time.body"} {
+			if catalogs[l][k] == "" || strings.Contains(catalogs[l][k], "—") {
+				t.Errorf("%s %s: %q", l, k, catalogs[l][k])
+			}
+		}
+	}
+	if prefKey(KindMealTimeKept) != "" || channel(KindMealTimeKept) != "tasks" {
+		t.Error("вид пуша: не выключается, канал задач")
 	}
 }

@@ -15,13 +15,14 @@ import (
 	"podlevskikh/awesomeProject/internal/routines"
 )
 
-// «На два раза»: приготовить блюдо и на другой день. Меняет тот, у кого manage_schedule; помощник видит в задаче
-// и отвечает на «приготовили?».
+// «На два раза»: приготовить блюдо и на другие еды (до трёх еды с своей, в том числе в тот же день). Меняет тот, у кого
+// manage_schedule; помощник видит в задаче и отвечает на «приготовили?».
 // Правила — helper/docs/work/meal-prep/step-1-twice.md.
 
 // batchError — ответ на ошибку выбора.
 func batchError(c *gin.Context, err error) {
-	for _, known := range []error{batches.ErrNotInMeal, batches.ErrReady, batches.ErrCompleted, batches.ErrPast, batches.ErrBadDay, batches.ErrAnswered, batches.ErrNotYet} {
+	for _, known := range []error{batches.ErrNotInMeal, batches.ErrReady, batches.ErrCompleted, batches.ErrPast, batches.ErrBadDay, batches.ErrAnswered, batches.ErrNotYet,
+		batches.ErrTooMany, batches.ErrSalty} {
 		if errors.Is(err, known) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": known.Error(), "code": known.Error()})
 			return
@@ -51,7 +52,8 @@ func (h *AdminHandler) batchTx(c *gin.Context, f func(tx *gorm.DB) error) error 
 	})
 }
 
-// BatchDays — GET /admin/api/tasks/:id/batch-days?recipe_id=: на какую еду можно оставить вторую часть.
+// BatchDays — GET /admin/api/tasks/:id/batch-days?recipe_id=&same_day=1: на какую еду можно оставить часть.
+// same_day=1 — и еда того же дня (часть «сразу»): новое приложение; старое показало бы её «морозилкой».
 func (h *AdminHandler) BatchDays(c *gin.Context) {
 	task, ok := h.mealTask(c)
 	if !ok {
@@ -64,7 +66,7 @@ func (h *AdminHandler) BatchDays(c *gin.Context) {
 	}
 	batches.SyncNow(h.db, task.OrganizationID)
 	routines.EnsureDays(h.db, task.OrganizationID, batches.Days)
-	meal, list, err := batches.Options(h.db, task.OrganizationID, task.ID, uint(recipe))
+	meal, list, err := batches.Options(h.db, task.OrganizationID, task.ID, uint(recipe), c.Query("same_day") == "1")
 	if err != nil {
 		batchError(c, err)
 		return
@@ -75,26 +77,33 @@ func (h *AdminHandler) BatchDays(c *gin.Context) {
 			n = models.DefaultMealServings
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{"servings": n, "days": list})
+	c.JSON(http.StatusOK, gin.H{"servings": n, "days": list, "max_parts": models.MaxCookParts})
 }
 
-// SetBatch — PUT /admin/api/tasks/:id/batch {recipe_id, eat_task_id}: приготовить и на другой день или сменить день.
+// SetBatch — PUT /admin/api/tasks/:id/batch {recipe_id, eat_task_ids}: приготовить и на эти еды (до двух; пусто — на
+// один раз). Старое приложение шлёт одну eat_task_id: части становятся ровно этой (как раньше «сменить день»).
 func (h *AdminHandler) SetBatch(c *gin.Context) {
 	task, ok := h.mealTask(c)
 	if !ok {
 		return
 	}
 	var in struct {
-		RecipeID  uint `json:"recipe_id"`
-		EatTaskID uint `json:"eat_task_id"`
+		RecipeID   uint   `json:"recipe_id"`
+		EatTaskID  uint   `json:"eat_task_id"`
+		EatTaskIDs []uint `json:"eat_task_ids"`
 	}
-	if err := c.ShouldBindJSON(&in); err != nil || in.RecipeID == 0 || in.EatTaskID == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "recipe_id and eat_task_id are required"})
+	err := c.ShouldBindJSON(&in)
+	eats := in.EatTaskIDs
+	if in.EatTaskIDs == nil && in.EatTaskID != 0 {
+		eats = []uint{in.EatTaskID}
+	}
+	if err != nil || in.RecipeID == 0 || eats == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "recipe_id and eat_task_ids are required"})
 		return
 	}
 	uid := currentUserID(c)
 	if err := h.batchTx(c, func(tx *gorm.DB) error {
-		return batches.Set(tx, task.OrganizationID, task.ID, in.RecipeID, in.EatTaskID, &uid)
+		return batches.Set(tx, task.OrganizationID, task.ID, in.RecipeID, eats, &uid)
 	}); err != nil {
 		batchError(c, err)
 		return

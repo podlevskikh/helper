@@ -102,6 +102,10 @@ func dataMigrations(st migrationsState) []dataMigration {
 		{id: "2026-12-servings-half", run: servingsHalfStep},
 		// Готовка отдельно от частей: каждая партия «на два раза» → готовка + часть, триггеры для сервера прошлой версии.
 		{id: "2026-12-cooks", run: cooksStep},
+		// Готовка кормит до трёх еды (часть «сразу», задача 04): триггеры сервера прошлой версии ведут все части готовки.
+		{id: "2026-12-cook-parts", run: cookPartsStep},
+		// Contract порций в половинках: триггер servings_half_sync и колонки servings больше не нужны (выкатка 16 их не знает).
+		{id: "2026-12-servings-contract", run: servingsContractStep},
 	}
 }
 
