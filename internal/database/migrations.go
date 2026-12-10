@@ -95,6 +95,9 @@ func dataMigrations(st migrationsState) []dataMigration {
 		{id: "2026-12-shopping-departments", run: shopping.Recategorize},
 		// Покупки: ключ продукта теперь без множественного числа и нарезки — память «есть дома» под новый ключ.
 		{id: "2026-12-shopping-memory-rekey", run: shopping.RekeyMemory},
+		// Автоплан недели: «для кого» — новое поле audience вместо family_member (expand/contract). Рецепты
+		// «для малыша» становятся детскими, остальные остаются «для всех» (значение колонки по умолчанию).
+		{id: "2026-12-recipes-audience", run: recipesAudience},
 	}
 }
 
@@ -372,4 +375,9 @@ func petCategory(tx *gorm.DB) error {
 		}
 	}
 	return nil
+}
+
+// recipesAudience — рецепты «для малыша» (family_member = baby) → audience = child. Повторный запуск ничего не меняет.
+func recipesAudience(tx *gorm.DB) error {
+	return tx.Exec("UPDATE recipes SET audience = 'child' WHERE family_member = 'baby' AND audience <> 'child'").Error
 }

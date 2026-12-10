@@ -142,6 +142,27 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	if recipe.DishTypeID != nil && *recipe.DishTypeID == 0 {
 		recipe.DishTypeID = nil
 	}
+	// Поля автоплана: проверить; «для кого» от старого приложения (family_member) — в audience.
+	plan := recipeimport.Plan{ActiveMin: recipe.ActiveMin, MakeAhead: &recipe.MakeAhead, FridgeDays: recipe.FridgeDays,
+		FreezerMonths: recipe.FreezerMonths, KidOK: &recipe.KidOK}
+	if recipe.FreezerOK { // «нет» по умолчанию не спорит со сроком: срок без «можно» включает морозилку, как в правке
+		plan.FreezerOK = &recipe.FreezerOK
+	}
+	if recipe.Audience != "" {
+		plan.Audience = &recipe.Audience
+	}
+	legacy := recipe.FamilyMember
+	recipe.FamilyMember = ""
+	if e := recipestore.ApplyPlan(&recipe, plan); e != nil {
+		c.JSON(e.Status, gin.H{"error": e.Msg, "code": e.Code})
+		return
+	}
+	if plan.Audience == nil {
+		recipestore.LegacyAudience(&recipe, legacy)
+	}
+	if recipe.FamilyMember == "" {
+		recipestore.SyncFamilyMember(&recipe)
+	}
 
 	// Create the recipe first
 	if err := h.tagged(c, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeAdd, func(tx *gorm.DB) error {
@@ -190,6 +211,14 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 		SourceURL *string `json:"source_url"`
 		// Ккал на порцию — так же: нет поля — не трогаем, 0 — убрать.
 		Kcal *int `json:"kcal"`
+		// Поля автоплана — так же (старое приложение их не знает): нет поля — не трогаем, 0 у чисел — «неизвестно».
+		ActiveMin     *int    `json:"active_min"`
+		MakeAhead     *bool   `json:"make_ahead"`
+		FridgeDays    *int    `json:"fridge_days"`
+		FreezerOK     *bool   `json:"freezer_ok"`
+		FreezerMonths *int    `json:"freezer_months"`
+		KidOK         *bool   `json:"kid_ok"`
+		Audience      *string `json:"audience"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -246,7 +275,16 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 			return
 		}
 		recipe.Rating = input.Rating
-		recipe.FamilyMember = input.FamilyMember
+		// Поля автоплана решают, что попадёт в меню, — тоже только с CapManageRecipes.
+		plan := recipeimport.Plan{ActiveMin: input.ActiveMin, MakeAhead: input.MakeAhead, FridgeDays: input.FridgeDays,
+			FreezerOK: input.FreezerOK, FreezerMonths: input.FreezerMonths, KidOK: input.KidOK, Audience: input.Audience}
+		if e := recipestore.ApplyPlan(&recipe, plan); e != nil {
+			c.JSON(e.Status, gin.H{"error": e.Msg, "code": e.Code})
+			return
+		}
+		if plan.Audience == nil {
+			recipestore.LegacyAudience(&recipe, input.FamilyMember)
+		}
 		recipe.ImageURL = input.ImageURL
 		recipe.IsActive = input.IsActive
 		// Тип блюда — только если прислали (старые клиенты поле не шлют — тип не затираем).

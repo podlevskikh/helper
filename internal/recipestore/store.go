@@ -163,10 +163,12 @@ func (h *house) typeByName(tx *gorm.DB, orgID uint, name string) (*uint, error) 
 
 // newRecipe — рецепт из загрузки: на всех; «готовим сейчас» — как в тексте (по умолчанию да).
 func newRecipe(orgID uint, who Actor, it recipeimport.Item, typeID *uint, importID uint) models.Recipe {
-	return models.Recipe{OrganizationID: orgID, Name: it.Name, Description: it.Description,
+	r := models.Recipe{OrganizationID: orgID, Name: it.Name, Description: it.Description,
 		Ingredients: it.Ingredients, Instructions: it.Instructions, PrepTime: it.PrepTime, CookTime: it.CookTime,
 		Servings: it.Servings, Kcal: it.Kcal, FamilyMember: "all", Tags: it.Tags, VideoURL: it.VideoURL, SourceURL: it.SourceURL,
 		IsActive: it.CookingNow, DishTypeID: typeID, ImportID: &importID, UpdatedByID: &who.UserID, UpdatedByName: who.Name}
+	setPlan(&r, it.Plan) // разбор уже проверил пределы
+	return r
 }
 
 // createRecipe — сохранить новый рецепт. У is_active в базе default:true, и GORM не пишет false при вставке:
@@ -349,7 +351,7 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 				if err := tx.Where("organization_id = ?", orgID).First(&r, it.DuplicateOf.ID).Error; err != nil {
 					return err
 				}
-				// Заменяем текст; оценка, «для кого», заметки и ротации остаются; «готовим сейчас» — только если строка есть в тексте.
+				// Заменяем текст; оценка, заметки и ротации остаются; «готовим сейчас» — только если строка есть в тексте.
 				r.Description, r.Ingredients, r.Instructions = it.Description, it.Ingredients, it.Instructions
 				r.PrepTime, r.CookTime, r.Servings, r.Tags = it.PrepTime, it.CookTime, it.Servings, it.Tags
 				if it.Kcal > 0 {
@@ -367,6 +369,7 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 				if typeID != nil {
 					r.DishTypeID = typeID
 				}
+				setPlan(&r, it.Plan) // поля автоплана — только те, что есть в тексте
 				r.UpdatedByID, r.UpdatedByName = &who.UserID, who.Name
 				if err := tx.Omit("MealTimes").Save(&r).Error; err != nil {
 					return err
@@ -478,19 +481,20 @@ const MaxKcal = recipeimport.MaxKcal
 
 // Patch — правка рецепта: меняются только переданные поля (nil — не трогаем).
 type Patch struct {
-	Name         *string   `json:"name,omitempty"`
-	Description  *string   `json:"description,omitempty"`
-	Ingredients  *[]string `json:"ingredients,omitempty"` // по продукту на строку: «Творог — 200 г»
-	Instructions *string   `json:"instructions,omitempty"`
-	PrepTime     *int      `json:"prep_time,omitempty"`
-	CookTime     *int      `json:"cook_time,omitempty"`
-	Servings     *int      `json:"servings,omitempty"`
-	Kcal         *int      `json:"kcal,omitempty"` // ккал на порцию; 0 — убрать
-	Tags         *[]string `json:"tags,omitempty"`
-	VideoURL     *string   `json:"video_url,omitempty"`
-	SourceURL    *string   `json:"source_url,omitempty"`
-	DishTypeID   *uint     `json:"dish_type_id,omitempty"` // 0 — без типа
-	IsActive     *bool     `json:"is_active,omitempty"`
+	Name              *string   `json:"name,omitempty"`
+	Description       *string   `json:"description,omitempty"`
+	Ingredients       *[]string `json:"ingredients,omitempty"` // по продукту на строку: «Творог — 200 г»
+	Instructions      *string   `json:"instructions,omitempty"`
+	PrepTime          *int      `json:"prep_time,omitempty"`
+	CookTime          *int      `json:"cook_time,omitempty"`
+	Servings          *int      `json:"servings,omitempty"`
+	Kcal              *int      `json:"kcal,omitempty"` // ккал на порцию; 0 — убрать
+	Tags              *[]string `json:"tags,omitempty"`
+	VideoURL          *string   `json:"video_url,omitempty"`
+	SourceURL         *string   `json:"source_url,omitempty"`
+	DishTypeID        *uint     `json:"dish_type_id,omitempty"` // 0 — без типа
+	IsActive          *bool     `json:"is_active,omitempty"`
+	recipeimport.Plan           // поля автоплана; 0 у чисел — «неизвестно»
 }
 
 // Editable — можно ли менять рецепт извне (MCP). Сейчас все рецепты дома внесены людьми;
@@ -719,7 +723,7 @@ func apply(db *gorm.DB, orgID uint, r *models.Recipe, p Patch) *Error {
 	if p.IsActive != nil {
 		r.IsActive = *p.IsActive
 	}
-	return nil
+	return ApplyPlan(r, p.Plan)
 }
 
 // ActorName — имя для «Изменено: …»: имя человека и, если не из приложения, откуда.
