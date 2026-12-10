@@ -102,7 +102,8 @@ func Handover(db *gorm.DB, orgID uint) {
 			  AND st.routine_id IS DISTINCT FROM ? AND ro.created_at > ?
 			  AND NOT EXISTS (SELECT 1 FROM meal_pins mp WHERE mp.task_id = st.id)
 			  AND NOT EXISTS (SELECT 1 FROM meal_swaps ms WHERE ms.task_id = st.id)
-			  AND NOT EXISTS (SELECT 1 FROM batches b WHERE b.cook_task_id = st.id OR b.eat_task_id = st.id)
+			  AND NOT EXISTS (SELECT 1 FROM cooks c WHERE c.task_id = st.id)
+			  AND NOT EXISTS (SELECT 1 FROM batches b WHERE b.eat_task_id = st.id)
 			  AND NOT EXISTS (SELECT 1 FROM recipe_changes x WHERE x.task_id = st.id
 			                  AND (x.reason = ? OR (x.new_recipe_id = td.recipe_id AND x.reason NOT IN ?)))
 			ORDER BY ro.created_at DESC, td.position LIMIT 1`,

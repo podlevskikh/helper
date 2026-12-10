@@ -118,7 +118,8 @@ func Initialize(databaseURL string) error {
 		&models.RoutineDayDecision{},
 		&models.TaskDayDecision{},
 		&models.TaskDish{},
-		&models.Batch{},        // на два раза: отложенные части блюд
+		&models.Cook{},         // готовки: что, где и когда готовят
+		&models.Batch{},        // части готовок: на два раза — отложенная вторая часть
 		&models.RecipeImport{}, // загрузка рецептов списком
 		&models.RecipeChange{}, // журнал блюд в задачах дня (пишет триггер, recipelog.Install)
 		// Онбординг: сохранённые планы (повтор по draft_id) и события без личных данных

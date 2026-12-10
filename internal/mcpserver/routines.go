@@ -417,7 +417,7 @@ func (s *srv) addRoutineTools(reg *registry) {
 // batchIDs — действующие партии «на два раза», где участвует эта еда.
 func (s *srv) batchIDs(w *who, tasks any) []uint {
 	ids := []uint{}
-	s.db.Model(&models.Batch{}).Where("organization_id = ? AND state IN ? AND (cook_task_id IN (?) OR eat_task_id IN (?))", w.orgID,
+	s.db.Model(&models.Batch{}).Where("organization_id = ? AND state IN ? AND (cook_id IN (SELECT id FROM cooks WHERE task_id IN (?)) OR eat_task_id IN (?))", w.orgID,
 		[]string{models.BatchPlanned, models.BatchCooked}, tasks, tasks).Order("id").Pluck("id", &ids)
 	return ids
 }

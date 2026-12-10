@@ -10,7 +10,6 @@ import (
 
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
-	"podlevskikh/awesomeProject/internal/menu"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/routines"
@@ -20,23 +19,40 @@ import (
 // ThawTime — когда вечером накануне напоминаем достать из морозилки.
 const ThawTime = "20:00"
 
-// step — что сделать с партией, чтобы она отвечала задачам.
+// step — что сделать с частью и её готовкой, чтобы они отвечали задачам.
 type step struct {
 	b  models.Batch
-	do func(tx *gorm.DB, b *models.Batch) error
+	c  models.Cook
+	do func(tx *gorm.DB, b *models.Batch, c *models.Cook) error
 }
 
-func markCooked(tx *gorm.DB, b *models.Batch) error {
+// onPart — шаг, которому готовка не нужна.
+func onPart(f func(tx *gorm.DB, b *models.Batch) error) func(tx *gorm.DB, b *models.Batch, c *models.Cook) error {
+	return func(tx *gorm.DB, b *models.Batch, _ *models.Cook) error { return f(tx, b) }
+}
+
+func markCooked(tx *gorm.DB, b *models.Batch, c *models.Cook) error {
 	now := clock.Now()
-	b.State, b.CookedAt = models.BatchCooked, &now
+	c.State, c.CookedAt = models.CookCooked, &now
+	if err := saveCook(tx, c); err != nil {
+		return err
+	}
+	b.State = models.BatchCooked
 	return save(tx, b)
 }
 
-func setState(state string) func(tx *gorm.DB, b *models.Batch) error {
-	return func(tx *gorm.DB, b *models.Batch) error {
+// setState — часть в состояние state. Снова задумана — отметки «приготовили» у готовки нет; снова лежит — приготовлена.
+func setState(state string) func(tx *gorm.DB, b *models.Batch, c *models.Cook) error {
+	return func(tx *gorm.DB, b *models.Batch, c *models.Cook) error {
 		b.State = state
-		if state == models.BatchPlanned {
-			b.CookedAt = nil
+		switch state {
+		case models.BatchPlanned:
+			c.State, c.CookedAt = models.CookPlanned, nil
+		case models.BatchCooked:
+			c.State = models.CookCooked
+		}
+		if err := saveCook(tx, c); err != nil {
+			return err
 		}
 		return save(tx, b)
 	}
@@ -50,9 +66,14 @@ func plan(db *gorm.DB, org uint) ([]step, error) {
 		[]string{models.BatchPlanned, models.BatchCooked}, models.BatchDone, today).Order("id").Find(&list).Error; err != nil {
 		return nil, err
 	}
+	cooks, err := models.CooksOf(db, list)
+	if err != nil {
+		return nil, err
+	}
 	out := []step{}
 	for _, b := range list {
-		cook, err := loadMeal(db, org, b.CookTaskID)
+		c := cooks[b.CookID]
+		cook, err := loadMeal(db, org, c.TaskID)
 		if err != nil {
 			return nil, err
 		}
@@ -60,34 +81,40 @@ func plan(db *gorm.DB, org uint) ([]step, error) {
 		if err != nil {
 			return nil, err
 		}
-		add := func(do func(tx *gorm.DB, b *models.Batch) error) { out = append(out, step{b, do}) }
+		add := func(do func(tx *gorm.DB, b *models.Batch, c *models.Cook) error) { out = append(out, step{b, c, do}) }
 		cooked := cook != nil && cook.Completed && has(cook, b.RecipeID)
 		switch {
 		case eat == nil || !has(eat, b.RecipeID): // вторую еду убрали или в ней уже другое
 			if b.State != models.BatchDone {
-				add(cancel)
+				add(onPart(cancel))
 			}
 		case eat.Completed || b.EatDate.Before(today.AddDate(0, 0, -1)):
 			if b.State != models.BatchDone {
 				add(setState(models.BatchDone))
 			}
 		case b.State == models.BatchDone: // отметку «сделано» сняли
-			if cooked || b.CookedAt != nil {
+			if cooked || c.CookedAt != nil {
 				add(setState(models.BatchCooked))
 			} else {
 				add(setState(models.BatchPlanned))
 			}
 		case b.State == models.BatchPlanned && (cook == nil || !has(cook, b.RecipeID)): // первое отменили или заменили
-			add(cancel)
+			add(onPart(cancel))
 		case b.State == models.BatchPlanned && cooked:
 			add(markCooked)
-		case b.State == models.BatchCooked && !b.Answered && cook != nil && !cook.Completed && has(cook, b.RecipeID):
+		case b.State == models.BatchCooked && !c.Answered && cook != nil && !cook.Completed && has(cook, b.RecipeID):
 			add(setState(models.BatchPlanned)) // готовку отметили по ошибке
 		default:
 			if b.State == models.BatchPlanned {
-				if n := eatServings(db, eat, &b); n != b.Servings {
-					add(func(tx *gorm.DB, b *models.Batch) error {
-						b.Servings = n
+				// До готовки часть — сколько нужно второй еде, готовка — своя еда и часть.
+				n := servingsOf(db, eat, b.RecipeID)
+				total := servingsOf(db, cook, b.RecipeID) + n
+				if n != b.Servings || total != c.Total {
+					add(func(tx *gorm.DB, b *models.Batch, c *models.Cook) error {
+						b.Servings, c.Total = n, total
+						if err := saveCook(tx, c); err != nil {
+							return err
+						}
 						if err := save(tx, b); err != nil {
 							return err
 						}
@@ -99,19 +126,11 @@ func plan(db *gorm.DB, org uint) ([]step, error) {
 			if w, err := wantThaw(db, &b); err != nil {
 				return nil, err
 			} else if w != nil {
-				add(syncThaw)
+				add(onPart(syncThaw))
 			}
 		}
 	}
 	return out, nil
-}
-
-// eatServings — сколько порций нужно второй еде.
-func eatServings(db *gorm.DB, eat *models.ScheduleTask, b *models.Batch) models.Halves {
-	if n := models.DishServings(db, []uint{eat.ID})[eat.ID][b.RecipeID]; n > 0 {
-		return n
-	}
-	return menu.Servings(*eat)
 }
 
 // SyncTx приводит партии дома к задачам внутри транзакции изменения меню (под Lock).
@@ -123,7 +142,7 @@ func SyncTx(tx *gorm.DB, org uint) error {
 			return err
 		}
 		for i := range steps {
-			if err := steps[i].do(tx, &steps[i].b); err != nil {
+			if err := steps[i].do(tx, &steps[i].b, &steps[i].c); err != nil {
 				return err
 			}
 		}

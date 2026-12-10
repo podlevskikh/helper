@@ -7,8 +7,12 @@ import (
 	"gorm.io/gorm"
 )
 
-// Партия «на два раза»: блюдо готовят в одной еде (CookTaskID), вторую часть откладывают на другой день и ставят там
-// вместо обычного блюда (EatTaskID). Одна строка — один отложенный пакет. Правила — helper/docs/work/meal-prep/step-1-twice.md.
+// Часть готовки (Cook): доля для одной еды. «На два раза»: блюдо готовят в одной еде (готовка), вторую часть
+// откладывают на другой день и ставят там вместо обычного блюда (EatTaskID). Одна строка — один отложенный пакет.
+// Правила — helper/docs/work/meal-prep/step-1-twice.md; модель — PRD автоплана 8.2.
+//
+// Таблица batches ещё хранит прежние колонки готовки (cook_task_id, cook_date, cooked_at, answered) для сервера прошлой
+// версии: их держит триггер (database/migrate_cooks.go), модель о них не знает.
 
 // Где лежит вторая часть.
 const (
@@ -34,22 +38,23 @@ const FridgeDays = 1
 type Batch struct {
 	ID             uint `gorm:"primaryKey" json:"id"`
 	OrganizationID uint `gorm:"index;not null" json:"organization_id"`
-	RecipeID       uint `gorm:"index;not null" json:"recipe_id"`
-	// Где готовим. День хранится отдельно: задачу могут пересобрать, а еда уже приготовлена.
-	CookTaskID uint      `gorm:"index;not null" json:"cook_task_id"`
-	CookDate   time.Time `gorm:"type:date;not null" json:"cook_date"`
+	// Готовка, из которой эта часть; рецепт — её же.
+	CookID   uint `gorm:"index" json:"cook_id"`
+	RecipeID uint `gorm:"index;not null" json:"recipe_id"`
+	// Название, когда отложили: подпись пакета (06).
+	Label string `gorm:"type:varchar(255);not null;default:''" json:"label"`
 	// Для какой еды отложено и вместо чего. EatAdded — блюда с таким номером там не было, добавили.
-	EatTaskID    uint      `gorm:"index;not null" json:"eat_task_id"`
+	// Пустая еда — пакет запаса (06); пока всегда заполнена.
+	EatTaskID    uint      `gorm:"index" json:"eat_task_id"`
 	EatDate      time.Time `gorm:"type:date;not null" json:"eat_date"`
 	PrevRecipeID *uint     `json:"prev_recipe_id,omitempty"`
 	EatAdded     bool      `gorm:"default:false" json:"eat_added"`
+	// Номер блюда в той еде (как task_dishes.position, с 1); пусто — у старых партий без блюда «Распорядка».
+	Position *int `json:"position,omitempty"`
 	// Сколько порций отложено; до готовки — сколько нужно второй еде, после — не меняется.
 	Servings Halves `gorm:"column:servings_half" json:"servings"` // в половинках
 	Place    string `gorm:"type:varchar(8);not null" json:"place"`
 	State    string `gorm:"type:varchar(12);index;not null" json:"state"`
-	// Answered — готовку не отметили, но сказали «Да, разогреем».
-	Answered bool       `gorm:"default:false" json:"-"`
-	CookedAt *time.Time `json:"cooked_at,omitempty"`
 	// Задача «Достать из морозилки» накануне и кому мы её дали (поменяли руками — не трогаем).
 	ThawTaskID      *uint     `json:"thaw_task_id,omitempty"`
 	ThawUserID      *uint     `json:"-"`
@@ -142,8 +147,12 @@ func BatchViews(db *gorm.DB, taskIDs []uint) map[uint][]BatchView {
 		return out
 	}
 	var list []Batch
-	if db.Where("state <> ? AND (cook_task_id IN ? OR eat_task_id IN ?)", BatchCancelled, taskIDs, taskIDs).
+	if db.Where("state <> ? AND ("+CookedIn+" OR eat_task_id IN ?)", BatchCancelled, taskIDs, taskIDs).
 		Order("id").Find(&list).Error != nil || len(list) == 0 {
+		return out
+	}
+	cooks, err := CooksOf(db, list)
+	if err != nil {
 		return out
 	}
 	asked := map[uint]bool{}
@@ -152,7 +161,7 @@ func BatchViews(db *gorm.DB, taskIDs []uint) map[uint][]BatchView {
 	}
 	ids := []uint{}
 	for _, b := range list {
-		ids = append(ids, b.CookTaskID, b.EatTaskID)
+		ids = append(ids, cooks[b.CookID].TaskID, b.EatTaskID)
 	}
 	var tasks []ScheduleTask
 	db.Select("id", "title", "servings_half").Where("id IN ?", ids).Find(&tasks)
@@ -162,19 +171,19 @@ func BatchViews(db *gorm.DB, taskIDs []uint) map[uint][]BatchView {
 	}
 	own := DishServings(db, ids)
 	for _, b := range list {
-		eat := byID[b.EatTaskID]
+		eat, cook := byID[b.EatTaskID], cooks[b.CookID]
 		v := BatchView{ID: b.ID, RecipeID: b.RecipeID, Place: b.Place, State: b.State,
-			CookTaskID: b.CookTaskID, CookDate: b.CookDate.Format("2006-01-02"),
+			CookTaskID: cook.TaskID, CookDate: cook.Date.Format("2006-01-02"),
 			EatTaskID: b.EatTaskID, EatDate: b.EatDate.Format("2006-01-02"), EatMeal: MealTitle(eat.Title),
-			CookServings: servingsIn(byID[b.CookTaskID], own[b.CookTaskID], b.RecipeID),
+			CookServings: servingsIn(byID[cook.TaskID], own[cook.TaskID], b.RecipeID),
 			EatServings:  b.Servings}
 		if b.State == BatchPlanned { // до готовки — сколько нужно второй еде сейчас
 			v.EatServings = servingsIn(eat, own[b.EatTaskID], b.RecipeID)
 		}
 		v.Total = v.CookServings + v.EatServings
-		if asked[b.CookTaskID] && byID[b.CookTaskID].ID != 0 {
+		if asked[cook.TaskID] && byID[cook.TaskID].ID != 0 {
 			v.Role = BatchCook
-			out[b.CookTaskID] = append(out[b.CookTaskID], v)
+			out[cook.TaskID] = append(out[cook.TaskID], v)
 		}
 		if asked[b.EatTaskID] {
 			v.Role = BatchEat

@@ -1,7 +1,8 @@
 // Package batches — «на два раза»: блюдо готовят один раз, вторую часть откладывают на другой день.
 // Правила — helper/docs/work/meal-prep/step-1-twice.md.
 //
-// Партия помнит еду, где готовят, и еду, для которой отложено. Отменили или заменили что-то без нас (удалили задачу,
+// Партия — это готовка (models.Cook: где и когда готовят, отметка «приготовили») и её часть (models.Batch: для какой
+// еды отложено). Пока у готовки одна часть в другой день (PRD автоплана 8.1–8.2; часть «сразу» — задача 04). Отменили или заменили что-то без нас (удалили задачу,
 // поменяли «Распорядок», отметили готовку) — Sync приводит партии к задачам, как покупки к меню.
 package batches
 
@@ -323,7 +324,24 @@ func eatBatch(tx *gorm.DB, task, recipe uint) (*models.Batch, error) {
 
 // cookBatch — задуманная партия этого блюда в этой еде (nil — готовим на один раз или уже приготовили).
 func cookBatch(tx *gorm.DB, task, recipe uint) (*models.Batch, error) {
-	return one(tx.Where("state = ? AND cook_task_id = ? AND recipe_id = ?", models.BatchPlanned, task, recipe))
+	return one(tx.Where("state = ? AND "+models.CookedIn+" AND recipe_id = ?", models.BatchPlanned, []uint{task}, recipe))
+}
+
+// cookOf — готовка части.
+func cookOf(tx *gorm.DB, b *models.Batch) (*models.Cook, error) {
+	var c models.Cook
+	if err := tx.First(&c, b.CookID).Error; err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+// servingsOf — порции блюда recipe в еде t: свои у блюда, иначе как у всей еды.
+func servingsOf(db *gorm.DB, t *models.ScheduleTask, recipe uint) models.Halves {
+	if n := models.DishServings(db, []uint{t.ID})[t.ID][recipe]; n > 0 {
+		return n
+	}
+	return menu.Servings(*t)
 }
 
 // spot — куда именно в еде eat встанет recipe. ok=false — там уже готовое.
@@ -470,10 +488,20 @@ func Set(tx *gorm.DB, org, taskID, recipe, eatID uint, actor *uint) error {
 	if err := tx.Where("organization_id = ?", org).First(&rec, recipe).Error; err != nil {
 		return err
 	}
-	b := models.Batch{OrganizationID: org, RecipeID: recipe, CookTaskID: cook.ID, CookDate: day, EatTaskID: eat.ID, EatDate: eatDay,
-		Servings: slotServings(eat, s), Place: models.PlaceFor(day, eatDay), State: models.BatchPlanned, CreatedByUserID: actor}
+	n := slotServings(eat, s)
+	c := models.Cook{OrganizationID: org, RecipeID: recipe, RecipeName: rec.Name, TaskID: cook.ID, Date: day,
+		Total: servingsOf(tx, cook, recipe) + n, State: models.CookPlanned, CreatedByUserID: actor}
+	if err := tx.Create(&c).Error; err != nil {
+		return err
+	}
+	b := models.Batch{OrganizationID: org, CookID: c.ID, RecipeID: recipe, Label: rec.Name, EatTaskID: eat.ID, EatDate: eatDay,
+		Servings: n, Place: models.PlaceFor(day, eatDay), State: models.BatchPlanned, CreatedByUserID: actor}
 	if s.recipe != 0 {
 		b.PrevRecipeID = &s.recipe
+	}
+	if s.row != nil {
+		pos := s.row.Position
+		b.Position = &pos
 	}
 	b.EatAdded = s.recipe == 0 && s.row == nil
 	if err := tx.Create(&b).Error; err != nil {
@@ -515,7 +543,12 @@ func place(tx *gorm.DB, eat *models.ScheduleTask, s slot, rec models.Recipe, b *
 	if err != nil {
 		return err
 	}
-	return tx.Create(&models.TaskDish{TaskID: eat.ID, Position: last.Position + 1, RecipeID: &rec.ID, BatchID: &b.ID}).Error
+	row := models.TaskDish{TaskID: eat.ID, Position: last.Position + 1, RecipeID: &rec.ID, BatchID: &b.ID}
+	if err := tx.Create(&row).Error; err != nil {
+		return err
+	}
+	b.Position = &row.Position
+	return tx.Model(&models.Batch{}).Where("id = ?", b.ID).Update("position", row.Position).Error
 }
 
 // Cancel — отменить партию: на втором дне снова прежнее блюдо, «Достать из морозилки» уходит.
@@ -527,10 +560,16 @@ func Cancel(tx *gorm.DB, org, id uint) (*models.Batch, error) {
 	return &b, cancel(tx, &b)
 }
 
-// save пишет состояние партии: только свои поля и только если строка есть (Save вернул бы удалённую).
+// save пишет состояние части: только свои поля и только если строка есть (Save вернул бы удалённую).
 func save(tx *gorm.DB, b *models.Batch) error {
 	return tx.Model(&models.Batch{}).Where("id = ?", b.ID).Updates(map[string]any{"state": b.State, "servings_half": b.Servings,
-		"answered": b.Answered, "cooked_at": b.CookedAt, "thaw_task_id": b.ThawTaskID, "thaw_user_id": b.ThawUserID}).Error
+		"thaw_task_id": b.ThawTaskID, "thaw_user_id": b.ThawUserID}).Error
+}
+
+// saveCook пишет состояние готовки — так же, только свои поля.
+func saveCook(tx *gorm.DB, c *models.Cook) error {
+	return tx.Model(&models.Cook{}).Where("id = ?", c.ID).Updates(map[string]any{"state": c.State, "total_half": c.Total,
+		"answered": c.Answered, "cooked_at": c.CookedAt}).Error
 }
 
 func cancel(tx *gorm.DB, b *models.Batch) error {
@@ -550,7 +589,12 @@ func cancel(tx *gorm.DB, b *models.Batch) error {
 		return err
 	}
 	b.State = models.BatchCancelled
-	return save(tx, b)
+	if err := save(tx, b); err != nil {
+		return err
+	}
+	// Других частей не осталось — отменена и готовка: блюдо готовят на один раз, как обычно.
+	return tx.Model(&models.Cook{}).Where("id = ? AND state <> ? AND NOT EXISTS (SELECT 1 FROM batches x WHERE x.cook_id = cooks.id AND x.state <> ?)",
+		b.CookID, models.CookCancelled, models.BatchCancelled).Update("state", models.CookCancelled).Error
 }
 
 // restore возвращает во вторую еду то, что там стояло.
@@ -592,14 +636,18 @@ func Answer(tx *gorm.DB, org, id uint, cooked bool) (*models.Batch, error) {
 	if cooked && b.State == models.BatchCooked {
 		return &b, nil
 	}
-	if b.State != models.BatchPlanned || b.CookDate.After(clock.OrgToday(tx, org)) {
+	c, err := cookOf(tx, &b)
+	if err != nil {
+		return nil, err
+	}
+	if b.State != models.BatchPlanned || c.Date.After(clock.OrgToday(tx, org)) {
 		return nil, ErrAnswered
 	}
 	if !cooked {
 		return &b, cancel(tx, &b)
 	}
-	b.Answered = true
-	return &b, markCooked(tx, &b)
+	c.Answered = true
+	return &b, markCooked(tx, &b, c)
 }
 
 // BeforeReplace — блюдо from в еде taskID сейчас заменят. Готовили на два раза — второй день возвращает прежнее;
@@ -626,7 +674,8 @@ func BeforeReplace(tx *gorm.DB, taskID, from uint) (uint, bool, error) {
 	return *b.PrevRecipeID, true, nil
 }
 
-// DropRecipe — рецепт удаляют: его партии отменяются, вместо удалённого на второй день возвращать нечего.
+// DropRecipe — рецепт удаляют: его партии отменяются и уходят вместе с готовками, вместо удалённого на второй день
+// возвращать нечего.
 func DropRecipe(tx *gorm.DB, recipe uint) error {
 	var list []models.Batch
 	if err := active(tx).Where("recipe_id = ?", recipe).Find(&list).Error; err != nil {
@@ -638,6 +687,9 @@ func DropRecipe(tx *gorm.DB, recipe uint) error {
 		}
 	}
 	if err := tx.Where("recipe_id = ?", recipe).Delete(&models.Batch{}).Error; err != nil {
+		return err
+	}
+	if err := tx.Where("recipe_id = ?", recipe).Delete(&models.Cook{}).Error; err != nil {
 		return err
 	}
 	return tx.Model(&models.Batch{}).Where("prev_recipe_id = ?", recipe).Update("prev_recipe_id", nil).Error
@@ -669,7 +721,7 @@ func CancelRoutine(db *gorm.DB, org, routineID uint, match func(t models.Schedul
 				continue
 			}
 			var list []models.Batch
-			if err := tx.Where("(state = ? AND cook_task_id = ?) OR (state IN ? AND eat_task_id = ?)", models.BatchPlanned, t.ID,
+			if err := tx.Where("(state = ? AND "+models.CookedIn+") OR (state IN ? AND eat_task_id = ?)", models.BatchPlanned, []uint{t.ID},
 				[]string{models.BatchPlanned, models.BatchCooked}, t.ID).Find(&list).Error; err != nil {
 				return err
 			}

@@ -529,10 +529,14 @@ func (s *srv) cancelBatches(w *who, changes []mealChange) (map[uint][]models.Bat
 			if err := tx.Where("organization_id = ?", w.orgID).First(&b, id).Error; err != nil {
 				return err
 			}
+			var c models.Cook
+			if err := tx.First(&c, b.CookID).Error; err != nil {
+				return err
+			}
 			if _, err := batches.Cancel(tx, w.orgID, id); err != nil {
 				return err
 			}
-			affected[b.CookTaskID] = append(affected[b.CookTaskID], b)
+			affected[c.TaskID] = append(affected[c.TaskID], b)
 			affected[b.EatTaskID] = append(affected[b.EatTaskID], b)
 		}
 		if err := batches.SyncTx(tx, w.orgID); err != nil {
@@ -737,10 +741,12 @@ func (s *srv) recipeNames(w *who, ids []uint) (map[uint]string, *toolError) {
 // recipeBatches — где рецепт готовят на два раза: удаление отменит и вторую часть.
 func (s *srv) recipeBatches(w *who, recipe uint) []map[string]any {
 	var list []models.Batch
-	s.db.Where("organization_id = ? AND recipe_id = ? AND state IN ?", w.orgID, recipe, []string{models.BatchPlanned, models.BatchCooked}).Order("cook_date, id").Find(&list)
+	s.db.Where("organization_id = ? AND recipe_id = ? AND state IN ?", w.orgID, recipe, []string{models.BatchPlanned, models.BatchCooked}).
+		Order("(SELECT c.date FROM cooks c WHERE c.id = batches.cook_id), id").Find(&list)
+	cooks, _ := models.CooksOf(s.db, list)
 	out := []map[string]any{}
 	for _, b := range list {
-		out = append(out, map[string]any{"id": b.ID, "cook_on": b.CookDate.Format(dateFmt), "second_part_on": b.EatDate.Format(dateFmt), "already_cooked": b.State == models.BatchCooked})
+		out = append(out, map[string]any{"id": b.ID, "cook_on": cooks[b.CookID].Date.Format(dateFmt), "second_part_on": b.EatDate.Format(dateFmt), "already_cooked": b.State == models.BatchCooked})
 	}
 	return out
 }
