@@ -263,9 +263,9 @@ func TestStockKid(t *testing.T) {
 		pack, task uint
 		want       string
 	}{
-		{salty, tue, "400 salted"},                   // H4
+		{salty, tue, "400 salted"},                 // H4
 		{cold, kidOn("2026-11-18"), "400 expired"}, // H3: из холодильника малышу — до завтра, как взрослым
-		{kid, today, "400 thaw_late"},                // из морозилки в тот же день — не разморозить
+		{kid, today, "400 thaw_late"},              // из морозилки в тот же день — не разморозить
 	} {
 		if got := stockCode(s.put(s.o, c.pack, c.task, 0)); got != c.want {
 			t.Errorf("пакет %d в еду %d: %s, ждали %s", c.pack, c.task, got, c.want)
