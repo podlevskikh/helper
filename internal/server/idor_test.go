@@ -70,7 +70,7 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 	e.db.Create(&prepCook)
 
 	// План недели (09): чужой дом не видит, не правит и не утверждает.
-	weekPlan := models.WeekPlan{OrganizationID: a.Org, Week: day.AddDate(0, 0, -((int(day.Weekday())+6)%7)), State: models.PlanDraft,
+	weekPlan := models.WeekPlan{OrganizationID: a.Org, Week: day.AddDate(0, 0, -((int(day.Weekday()) + 6) % 7)), State: models.PlanDraft,
 		Version: 1, BuiltAt: time.Now()}
 	e.db.Create(&weekPlan)
 

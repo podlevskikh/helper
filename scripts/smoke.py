@@ -847,6 +847,35 @@ try:
     s, js, _ = call("GET", "/admin/api/pantry", token=tokA, org=orgA)
     check("WP-32 закончившегося дома нет", s == 200 and all(i.get("id") != iid for i in (js or {}).get("items", [])), f"({s})")
 
+    section("План недели")
+    # Задача 09: «Кухня» видна всем, меняет владелица; без автоплана план не собирается; собрать и утвердить следующую
+    # неделю — владелица, помощница видит план; утверждение в список покупок не пишет (SHOP-48). В конце автоплан
+    # выключается обратно — остальные шаги идут как раньше.
+    s, js, _ = call("GET", "/admin/api/kitchen-rules", token=tokH, org=orgA)
+    check("WP-29 «Кухня» видна помощнице", s == 200 and (js or {}).get("autoplan") is False, f"({s} {js})")
+    s, _, _ = call("PUT", "/admin/api/kitchen-rules", {"autoplan": True}, tokH, orgA)
+    expect("WP-29 помощница «Кухню» не меняет", s, 403)
+    nxt = (date.fromisoformat(today) + timedelta(days=7)).isoformat()
+    s, js, _ = call("POST", "/admin/api/week-plans/build", {"week": nxt}, tokA, orgA)
+    check("WP-27 без автоплана план не собирается", s == 400 and (js or {}).get("code") == "autoplan_off", f"({s} {js})")
+    s, _, _ = call("PUT", "/admin/api/kitchen-rules", {"autoplan": True}, tokA, orgA)
+    expect("WP-27 автоплан включён", s, 200)
+    _, before, _ = call("GET", "/helper/api/shopping", token=tokA, org=orgA)
+    s, plan, _ = call("POST", "/admin/api/week-plans/build", {"week": nxt}, tokA, orgA)
+    check("WP-27 черновик недели", s == 200 and (plan or {}).get("state") == "draft" and (plan or {}).get("version") == 1, f"({s} {plan})")
+    s, _, _ = call("POST", "/admin/api/week-plans/build", {"week": nxt}, tokH, orgA)
+    expect("WP-27 помощница план не собирает", s, 403)
+    s, js, _ = call("GET", f"/admin/api/week-plans?week={nxt}", token=tokH, org=orgA)
+    check("WP-27 помощница видит черновик", s == 200 and ((js or {}).get("draft") or {}).get("id") == (plan or {}).get("id"), f"({s})")
+    s, js, _ = call("POST", f"/admin/api/week-plans/{(plan or {}).get('id')}/approve", {"version": 99}, tokA, orgA)
+    check("WP-26 старая версия — 409", s == 409 and (js or {}).get("code") == "version_conflict", f"({s} {js})")
+    s, js, _ = call("POST", f"/admin/api/week-plans/{(plan or {}).get('id')}/approve", {"version": (plan or {}).get("version")}, tokA, orgA)
+    check("WP-27 план утверждён", s == 200 and (js or {}).get("state") == "approved", f"({s} {js})")
+    _, after, _ = call("GET", "/helper/api/shopping", token=tokA, org=orgA)
+    check("SHOP-48 утверждение не пишет в список", len((before or {}).get("items", [])) == len((after or {}).get("items", [])), "")
+    s, _, _ = call("PUT", "/admin/api/kitchen-rules", {"autoplan": False}, tokA, orgA)
+    expect("WP-27 автоплан выключен обратно", s, 200)
+
     section("Онбординг")
     # Дом заводят без названия дома, день — на послезавтра (в любом поясе дома это будущее), задачи няни — с меткой.
     s, tokO, orgO = register("onb")

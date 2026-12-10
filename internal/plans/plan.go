@@ -22,6 +22,7 @@ var (
 	ErrSalty       = errors.New("salty")        // малышу — только «малышу можно» (H4)
 	ErrNotPinnable = errors.New("not_pinnable") // «Оставить» — для блюда, которое готовят здесь
 	ErrPastWeek    = errors.New("past_week")    // неделя прошла
+	ErrFarWeek     = errors.New("bad_week")     // дальше HorizonWeeks недель вперёд
 	ErrAutoplanOff = errors.New("autoplan_off") // автоплан выключен в «Кухне»
 )
 
@@ -32,8 +33,12 @@ func Build(db *gorm.DB, org uint, week time.Time, expect int) (*Plan, error) {
 	if !LoadRules(db, org).Autoplan {
 		return nil, ErrAutoplanOff // без автоплана дни берут рецепты сами (PickRecipe): плану нечего проецировать
 	}
-	if week.AddDate(0, 0, 6).Before(clock.OrgToday(db, org)) {
+	today := clock.OrgToday(db, org)
+	if week.AddDate(0, 0, 6).Before(today) {
 		return nil, ErrPastWeek
+	}
+	if week.After(Horizon(today)) {
+		return nil, ErrFarWeek
 	}
 	var out *Plan
 	err := db.Transaction(func(tx *gorm.DB) error {
@@ -84,6 +89,13 @@ func Build(db *gorm.DB, org uint, week time.Time, expect int) (*Plan, error) {
 	})
 	return out, err
 }
+
+// HorizonWeeks — на сколько недель вперёд собирают план (и сверяют утверждённые): дальше — не нужно, а каждая
+// утверждённая неделя — работа сверки после каждой правки.
+const HorizonWeeks = 4
+
+// Horizon — понедельник самой дальней недели, которую можно собрать.
+func Horizon(today time.Time) time.Time { return Monday(today).AddDate(0, 0, 7*HorizonWeeks) }
 
 // pinsOf — закреплённые человеком слоты плана и их рецепты.
 func pinsOf(p *Plan) map[weekplan.SlotKey]uint {

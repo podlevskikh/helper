@@ -425,6 +425,10 @@ func forgetAuthor(tx *gorm.DB, userID uint) error {
 		"UPDATE cooks SET created_by_user_id = NULL WHERE created_by_user_id = ?",
 		"UPDATE week_plans SET approved_by_user_id = NULL WHERE approved_by_user_id = ?",
 		"UPDATE week_plan_cooks SET person_id = 0 WHERE person_id = ?",
+		// Минуты и предупреждения плана недели (JSON): номер человека — 0.
+		`UPDATE week_plans w SET minutes = regexp_replace(minutes, '"person_id":' || x.u || '([,}])', '"person_id":0\1', 'g'),
+			warnings = regexp_replace(warnings, '"person_id":' || x.u || '([,}])', '"person_id":0\1', 'g')
+			FROM (SELECT ?::bigint AS u) x WHERE w.minutes ~ ('"person_id":' || x.u || '[,}]') OR w.warnings ~ ('"person_id":' || x.u || '[,}]')`,
 		"UPDATE kid_refusals SET by_user_id = NULL WHERE by_user_id = ?",
 		"UPDATE staff_day_overrides SET created_by = 0 WHERE created_by = ?",
 		"UPDATE staff_day_events SET created_by = 0 WHERE created_by = ?",

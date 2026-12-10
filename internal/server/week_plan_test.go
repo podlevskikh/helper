@@ -138,6 +138,12 @@ func TestWeekPlanProjection(t *testing.T) {
 	if r := s.api(s.o, "POST", "/week-plans/build", map[string]any{"week": "2026-11-16", "version": 7}); r["_code"] != 409 || r["code"] != "version_conflict" || r["version"] != 1.0 {
 		t.Errorf("пересборка со старой версией: %v", r)
 	}
+	// Дальше 4 недель — не собираем (сверка каждой правки не тянет годы вперёд).
+	for _, w := range []string{"2026-12-21", "9999-12-27"} {
+		if r := s.api(s.o, "POST", "/week-plans/build", map[string]any{"week": w}); r["code"] != "bad_week" {
+			t.Errorf("неделя %s: %v", w, r)
+		}
+	}
 	if s.list(s.o) != "" {
 		t.Fatalf("список не пуст до утверждения: %q", s.list(s.o))
 	}
@@ -529,6 +535,10 @@ func TestWeekPlanKid(t *testing.T) {
 		if (d <= "2026-11-25") != (kind == "nocook") {
 			t.Errorf("малыш на простом %s: %v", d, kind)
 		}
+	}
+	// Срок «на простом» — только через kid_simple_days (границы, пакеты, пересборка), не напрямую.
+	if r := s.must("PUT", "/kitchen-rules", map[string]any{"kid_simple_until": "9999-12-31"}); r["kid_simple_until"] != "2026-11-25" {
+		t.Errorf("срок задали напрямую: %v", r)
 	}
 	if r := s.api(s.o, "PUT", "/kitchen-rules", map[string]any{"budget_min": 5}); r["code"] != "bad_rules" {
 		t.Errorf("бюджет вне границ: %v", r)

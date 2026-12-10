@@ -36,7 +36,7 @@ func planError(c *gin.Context, err error, current *plans.Plan) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 	default:
 		for _, known := range []error{plans.ErrBadSlot, plans.ErrBadRecipe, plans.ErrSalty, plans.ErrNotPinnable,
-			plans.ErrPastWeek, plans.ErrAutoplanOff, plans.ErrState, plans.ErrNoMove, plans.ErrBadRules, plans.ErrNotKidMeal} {
+			plans.ErrPastWeek, plans.ErrFarWeek, plans.ErrAutoplanOff, plans.ErrState, plans.ErrNoMove, plans.ErrBadRules, plans.ErrNotKidMeal} {
 			if errors.Is(err, known) {
 				bad(c, known.Error(), known.Error())
 				return
@@ -71,8 +71,8 @@ func (h *AdminHandler) weekParam(c *gin.Context, raw string) (time.Time, bool) {
 		return plans.Monday(clock.OrgToday(h.db, h.orgID(c)).AddDate(0, 0, 7)), true
 	}
 	d, err := time.Parse("2006-01-02", raw)
-	if err != nil {
-		bad(c, "bad_week", "week must be YYYY-MM-DD")
+	if err != nil || plans.Monday(d).After(plans.Horizon(clock.OrgToday(h.db, h.orgID(c)))) {
+		bad(c, "bad_week", "week must be YYYY-MM-DD, at most 4 weeks ahead")
 		return time.Time{}, false
 	}
 	return plans.Monday(d), true
@@ -263,10 +263,12 @@ func (h *AdminHandler) PutKitchenRules(c *gin.Context) {
 		plans.Rules
 		KidSimpleDays *int `json:"kid_simple_days"`
 	}{Rules: plans.LoadRules(h.db, org)}
+	until := in.Rules.KidSimpleUntil
 	if err := c.ShouldBindJSON(&in); err != nil {
 		bad(c, "bad_json", err.Error())
 		return
 	}
+	in.Rules.KidSimpleUntil = until // «Малыш на простом» — только через kid_simple_days (границы, пакеты, пересборка)
 	if !in.Rules.Valid() {
 		bad(c, plans.ErrBadRules.Error(), "rules are out of range")
 		return

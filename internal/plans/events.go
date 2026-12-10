@@ -205,7 +205,8 @@ const (
 var ErrNoMove = errors.New("no_move")
 
 // ResolvePrep — ответ владелицы (или сам, через 2 часа) на «День заготовки не состоялся»: перенести на завтра — готовки
-// едут с днём (batches.FollowPrep); пересобрать — готовки отменяются, их еды закрывает план по цепочке 6.4.
+// едут с днём (batches.FollowPrep); пересобрать — готовки отменяются, их еды закрывает план по цепочке 6.4. Вопрос
+// снимается в той же транзакции, под замком недели: два ответа (владелица и Tick) не сделают дело дважды.
 func ResolvePrep(db *gorm.DB, org, routineID uint, date time.Time, action string) error {
 	date = clock.Day(date)
 	row, err := Covering(db, org, date)
@@ -215,50 +216,67 @@ func ResolvePrep(db *gorm.DB, org, routineID uint, date time.Time, action string
 	if row == nil {
 		return ErrNotFound
 	}
-	p, err := read(db, *row)
-	if err != nil {
-		return err
-	}
-	var pend *Pending
-	for i := range p.Pending {
-		if x := p.Pending[i]; x.Kind == PendingPrepMissed && x.Date == date.Format(dateFormat) && x.RoutineID == routineID {
-			pend = &p.Pending[i]
-		}
-	}
-	if pend == nil {
-		return ErrNotFound
-	}
 	switch action {
 	case PrepMove:
-		if pend.MoveTo == "" {
-			return ErrNoMove
-		}
-		to, _ := time.Parse(dateFormat, pend.MoveTo)
-		if err := movePrep(db, org, routineID, date, to); err != nil {
-			return err
-		}
+		err = movePrep(db, org, row.ID, routineID, date)
 	case PrepRebuild:
-		if err := rebuildWithoutPrep(db, org, row.ID, routineID, date); err != nil {
-			return err
-		}
+		err = rebuildWithoutPrep(db, org, row.ID, routineID, date)
 	default:
 		return ErrState
 	}
-	if err := dropPending(db, org, routineID, date); err != nil {
+	if err != nil {
 		return err
 	}
 	SyncFrom(db, org)
 	return nil
 }
 
-// movePrep — «Не делать» у дня заготовки становится «Перенести» на to: задача встаёт в новый день, готовки — за ней.
-func movePrep(db *gorm.DB, org, routineID uint, date, to time.Time) error {
+// takePending — под замком недели и строки плана: вопрос «день заготовки не состоялся» ещё ждёт ответа — снять его
+// (пишет вызывающий, в своей транзакции). Нет вопроса — ErrNotFound (уже ответили).
+func takePending(tx *gorm.DB, org, planID, routineID uint, date time.Time) (*Plan, Pending, error) {
+	if err := lockWeek(tx, org, Monday(date)); err != nil {
+		return nil, Pending{}, err
+	}
+	p, err := lockRow(tx, org, planID)
+	if err != nil {
+		return nil, Pending{}, err
+	}
+	var got *Pending
+	keep := make([]Pending, 0, len(p.Pending))
+	for i, x := range p.Pending {
+		if x.Kind == PendingPrepMissed && x.Date == date.Format(dateFormat) && x.RoutineID == routineID {
+			got = &p.Pending[i]
+			continue
+		}
+		keep = append(keep, x)
+	}
+	if got == nil || p.Row.State != models.PlanApproved {
+		return nil, Pending{}, ErrNotFound
+	}
+	pend := *got
+	p.Pending = keep
+	return p, pend, nil
+}
+
+// movePrep — «Не делать» у дня заготовки становится «Перенести»: задача встаёт в новый день, готовки — за ней.
+func movePrep(db *gorm.DB, org, planID, routineID uint, date time.Time) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		if err := shopping.LockLive(tx, org); err != nil {
 			return err
 		}
 		if err := batches.Lock(tx, org); err != nil {
 			return err
+		}
+		p, pend, err := takePending(tx, org, planID, routineID, date)
+		if err != nil {
+			return err
+		}
+		if pend.MoveTo == "" {
+			return ErrNoMove
+		}
+		to, err := time.Parse(dateFormat, pend.MoveTo)
+		if err != nil {
+			return ErrNoMove
 		}
 		for _, d := range []time.Time{date, to} {
 			if err := routines.LockDay(tx, org, d); err != nil {
@@ -284,17 +302,16 @@ func movePrep(db *gorm.DB, org, routineID uint, date, to time.Time) error {
 		if err := batches.SyncTx(tx, org); err != nil {
 			return err
 		}
-		return shopping.SyncTx(tx, org, nil)
+		if err := shopping.SyncTx(tx, org, nil); err != nil {
+			return err
+		}
+		return p.write(tx, 0, p.atOf)
 	})
 }
 
 // rebuildWithoutPrep — день заготовки не состоялся и его не переносят: его готовки отменяются (еды получают своё
 // обратно, пакеты не появятся), затронутые слоты план пересобирает без этого дня (цепочка 6.4).
 func rebuildWithoutPrep(db *gorm.DB, org, planID, routineID uint, date time.Time) error {
-	cooks, err := prepCooks(db, org, routineID, date)
-	if err != nil {
-		return err
-	}
 	week := Monday(date)
 	return db.Transaction(func(tx *gorm.DB) error {
 		if err := shopping.LockLive(tx, org); err != nil {
@@ -303,10 +320,11 @@ func rebuildWithoutPrep(db *gorm.DB, org, planID, routineID uint, date time.Time
 		if err := batches.Lock(tx, org); err != nil {
 			return err
 		}
-		if err := lockWeek(tx, org, week); err != nil {
+		p, _, err := takePending(tx, org, planID, routineID, date)
+		if err != nil {
 			return err
 		}
-		p, err := lockRow(tx, org, planID)
+		cooks, err := prepCooks(tx, org, routineID, date)
 		if err != nil {
 			return err
 		}
@@ -354,7 +372,12 @@ func rebuildWithoutPrep(db *gorm.DB, org, planID, routineID uint, date time.Time
 			return fmt.Errorf("%w: %v", ErrInvalid, err)
 		}
 		p.Core = core
-		p.Rebuild = append(p.Rebuild[:0:0], p.Rebuild...)
+		if err := batches.SyncTx(tx, org); err != nil {
+			return err
+		}
+		if err := shopping.SyncTx(tx, org, nil); err != nil { // отменённое уходит из списка (только уменьшает)
+			return err
+		}
 		return p.write(tx, 0, g.at)
 	})
 }
@@ -394,7 +417,9 @@ func prevFor(p *Plan, g *gathered) weekplan.Plan {
 // можно, иначе пересборка); утверждённые недели досверяются с днями (день, заведённый внутри чужой транзакции).
 func Tick(db *gorm.DB) {
 	var rows []models.WeekPlan
-	db.Where("state = ? AND week >= ?", models.PlanApproved, Monday(clock.Now().AddDate(0, 0, -7))).Order("id").Find(&rows)
+	now := clock.Now()
+	db.Where("state = ? AND week BETWEEN ? AND ?", models.PlanApproved, Monday(now.AddDate(0, 0, -7)), Horizon(now)).
+		Order("id").Find(&rows)
 	for _, row := range rows {
 		var pend []Pending
 		if unjson(row.Pending, &pend) != nil {
@@ -414,7 +439,7 @@ func Tick(db *gorm.DB) {
 			}
 			if err := ResolvePrep(db, row.OrganizationID, x.RoutineID, d, action); err != nil {
 				log.Printf("plans: auto %s prep %s for org %d: %v", action, x.Date, row.OrganizationID, err)
-				if errors.Is(err, ErrNoMove) || action == PrepMove {
+				if errors.Is(err, ErrNoMove) {
 					_ = ResolvePrep(db, row.OrganizationID, x.RoutineID, d, PrepRebuild)
 				}
 			}

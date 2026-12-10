@@ -111,8 +111,8 @@ func SyncDates(db *gorm.DB, org uint, dates ...time.Time) {
 func SyncFrom(db *gorm.DB, org uint) {
 	today := clock.OrgToday(db, org)
 	var weeks []time.Time
-	db.Model(&models.WeekPlan{}).Where("organization_id = ? AND state = ? AND week >= ?", org, models.PlanApproved,
-		Monday(today)).Order("week").Pluck("week", &weeks)
+	db.Model(&models.WeekPlan{}).Where("organization_id = ? AND state = ? AND week BETWEEN ? AND ?", org, models.PlanApproved,
+		Monday(today), Horizon(today)).Order("week").Pluck("week", &weeks)
 	for _, w := range weeks {
 		for i := 0; i < 7; i++ {
 			if d := clock.Day(w.UTC()).AddDate(0, 0, i); !d.Before(today) {
