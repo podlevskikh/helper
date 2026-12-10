@@ -421,32 +421,49 @@ func Tick(db *gorm.DB) {
 	db.Where("state = ? AND week BETWEEN ? AND ?", models.PlanApproved, Monday(now.AddDate(0, 0, -7)), Horizon(now)).
 		Order("id").Find(&rows)
 	for _, row := range rows {
-		var pend []Pending
-		if unjson(row.Pending, &pend) != nil {
+		// Паника на данных одного дома не роняет сервер (фоновая работа вне gin.Recovery) и не мешает остальным домам:
+		// иначе после перезапуска тот же план снова уронил бы его через 10 минут.
+		safely(fmt.Sprintf("tick org %d week %s", row.OrganizationID, row.Week.Format(dateFormat)), func() { tickPlan(db, row) })
+	}
+}
+
+// safely выполняет f и пишет в лог панику вместо того, чтобы отдать её наверх.
+func safely(what string, f func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("plans: %s: panic: %v", what, r)
+		}
+	}()
+	f()
+}
+
+// tickPlan — обход одной утверждённой недели (Tick).
+func tickPlan(db *gorm.DB, row models.WeekPlan) {
+	var pend []Pending
+	if unjson(row.Pending, &pend) != nil {
+		return
+	}
+	for _, x := range pend {
+		if x.Kind != PendingPrepMissed || clock.Now().Before(x.Deadline) {
 			continue
 		}
-		for _, x := range pend {
-			if x.Kind != PendingPrepMissed || clock.Now().Before(x.Deadline) {
-				continue
-			}
-			d, err := time.Parse(dateFormat, x.Date)
-			if err != nil {
-				continue
-			}
-			action := PrepRebuild
-			if x.MoveTo != "" {
-				action = PrepMove
-			}
-			if err := ResolvePrep(db, row.OrganizationID, x.RoutineID, d, action); err != nil {
-				log.Printf("plans: auto %s prep %s for org %d: %v", action, x.Date, row.OrganizationID, err)
-				if errors.Is(err, ErrNoMove) {
-					_ = ResolvePrep(db, row.OrganizationID, x.RoutineID, d, PrepRebuild)
-				}
+		d, err := time.Parse(dateFormat, x.Date)
+		if err != nil {
+			continue
+		}
+		action := PrepRebuild
+		if x.MoveTo != "" {
+			action = PrepMove
+		}
+		if err := ResolvePrep(db, row.OrganizationID, x.RoutineID, d, action); err != nil {
+			log.Printf("plans: auto %s prep %s for org %d: %v", action, x.Date, row.OrganizationID, err)
+			if errors.Is(err, ErrNoMove) {
+				_ = ResolvePrep(db, row.OrganizationID, x.RoutineID, d, PrepRebuild)
 			}
 		}
-		if err := SyncWeek(db, row.OrganizationID, row.Week); err != nil {
-			log.Printf("plans: sync week %s for org %d: %v", row.Week.Format(dateFormat), row.OrganizationID, err)
-		}
+	}
+	if err := SyncWeek(db, row.OrganizationID, row.Week); err != nil {
+		log.Printf("plans: sync week %s for org %d: %v", row.Week.Format(dateFormat), row.OrganizationID, err)
 	}
 }
 
