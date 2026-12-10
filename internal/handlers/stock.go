@@ -25,7 +25,7 @@ func stockError(c *gin.Context, err error) {
 		return
 	}
 	for _, known := range []error{models.ErrFridgeTooLong, models.ErrFreezerTooLong, models.ErrExpired, models.ErrKidStockOff,
-		models.ErrSalted, models.ErrKidFridge, models.ErrThawLate, models.ErrPackTaken, models.ErrFreezerNotOK,
+		models.ErrSalted, models.ErrKidFridge, models.ErrThawLate, models.ErrPackTaken, models.ErrFreezerNotOK, models.ErrBadBestBefore,
 		batches.ErrRecipeGone, batches.ErrBadPlace, batches.ErrBadState} {
 		if errors.Is(err, known) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": known.Error(), "code": known.Error()})
@@ -54,7 +54,7 @@ func (h *AdminHandler) AddPack(c *gin.Context) {
 		RecipeID uint `json:"recipe_id"`
 		models.ServingsIn
 		Place      string `json:"place"`
-		BestBefore string `json:"best_before"` // ГГГГ-ММ-ДД; пусто — самый долгий срок по правилам
+		BestBefore string `json:"best_before"` // ГГГГ-ММ-ДД; пусто — самый долгий срок по правилам; покупное — с упаковки
 		BeforeSalt bool   `json:"before_salt"`
 		Label      string `json:"label"`
 	}
@@ -95,7 +95,8 @@ func (h *AdminHandler) AddPack(c *gin.Context) {
 		stockError(c, err)
 		return
 	}
-	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "stock_pack_added", map[string]any{"place": b.Place})
+	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "stock_pack_added",
+		map[string]any{"place": b.Place, "bought": b.RecipeID == 0, "dated": p.BestBefore != nil})
 	c.JSON(http.StatusCreated, h.packView(c, b.ID))
 }
 

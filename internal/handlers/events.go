@@ -78,7 +78,7 @@ var serverEvents = map[string]bool{
 	"time_off_set":       true, // выходной, отпуск или рабочий день в команде: kind, days, self
 	"recipe_photo_added": true, // добавили фото готового блюда: source camera | library | file (роль — в столбце role)
 	// Запас (задача 06 автоплана): положили пакет руками, закрыли пакет, отдали пакет в еду.
-	"stock_pack_added":   true, // place fridge | freezer
+	"stock_pack_added":   true, // place fridge | freezer; bought — без рецепта; dated — срок введён (у покупного — с упаковки)
 	"stock_pack_closed":  true, // how eaten | discarded, place
 	"stock_pack_to_meal": true, // source stock | meal
 	"prep_cook_added":    true, // packs, meals — числа
