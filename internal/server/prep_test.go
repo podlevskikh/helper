@@ -169,15 +169,13 @@ func TestPrepDay(t *testing.T) {
 	lunch := s.mealAt(0, "Обед", "13:00", chicken, 2) // раньше конца сессии (14:00)
 	tue := s.mealAt(1, "Ужин", "18:30", chicken, 2)   // взрослый ужин вторника
 	kid := s.kidRoutineMeal("2026-11-16", "Ужин малыша", "17:30", 1, puree)
-	kidTue := s.kidRoutineMeal("2026-11-17", "Ужин малыша вт", "17:30", 2, puree)
 
-	// Ошибки: еда раньше конца сессии, детская еда не в тот же день, солёное малышу, не день заготовки, тот же рецепт дважды.
+	// Ошибки: еда раньше конца сессии, солёное малышу, не день заготовки, тот же рецепт дважды.
 	for name, c := range map[string]struct {
 		body map[string]any
 		code string
 	}{
 		"обед раньше конца":   {map[string]any{"recipe_id": soup, "eat_task_ids": []uint{lunch.ID}}, "bad_day"},
-		"малышу назавтра":     {map[string]any{"recipe_id": soup, "eat_task_ids": []uint{kidTue}}, "bad_day"},
 		"солёное малышу":      {map[string]any{"recipe_id": salty, "eat_task_ids": []uint{kid}}, "salty"},
 		"солёное до соли":     {map[string]any{"recipe_id": salty, "packs": 2, "pack_servings": 1, "before_salt": true}, "salty"},
 		"ничего не разложили": {map[string]any{"recipe_id": soup}, "bad_parts"},
@@ -229,7 +227,7 @@ func TestPrepDay(t *testing.T) {
 
 	// Покупки: суп 2 порции и рагу 2½ — один раз, в день заготовки; курица вторника и пюре малыша не нужны.
 	s.collect(s.o, 3)
-	if got := sortedList(s.list(s.o)); got != sortedList("Чечевица 200 г; Говядина 500 г; Курица 300 г; Картофель 50 г") {
+	if got := sortedList(s.list(s.o)); got != sortedList("Чечевица 200 г; Говядина 500 г; Курица 300 г") {
 		t.Errorf("покупки: %s", got)
 	}
 	menu := s.ok(s.o, "GET", "/menu?days=2", nil, 200)
@@ -283,7 +281,7 @@ func TestPrepDay(t *testing.T) {
 		t.Errorf("снять отметку после «Съели»: %v", r)
 	}
 	// Покупки после отметки не меняются: приготовленное уже куплено.
-	if got := sortedList(s.list(s.o)); got != sortedList("Чечевица 200 г; Говядина 500 г; Курица 300 г; Картофель 50 г") {
+	if got := sortedList(s.list(s.o)); got != sortedList("Чечевица 200 г; Говядина 500 г; Курица 300 г") {
 		t.Errorf("покупки после отметки: %s", got)
 	}
 
@@ -291,6 +289,45 @@ func TestPrepDay(t *testing.T) {
 	s.complete(prep, true)
 	if got := s.cooksOf(s.o, prep); !strings.HasPrefix(strings.Split(got, " | ")[1], "Рагу 2.5 cooked: Ужин малыша 2026-11-16 0.5 до соли cooked; Ужин 2026-11-17 2 cooked") {
 		t.Errorf("после отметки дня: %s", got)
+	}
+}
+
+// H3 (ответ специалиста 10.12.2026): из дня заготовки малышу — и на завтра из холодильника, и дальше из морозилки,
+// пока включены детские пакеты (kid_stock_enabled); выключены — только холодильник до завтра.
+func TestPrepKidNextDays(t *testing.T) {
+	s := newTwice(t, "prep-kid-days")
+	soup := s.recipe("Суп с чечевицей", "Чечевица — 100 г")
+	ragout := s.recipe("Рагу", "Говядина — 200 г")
+	puree := s.recipe("Пюре", "Картофель — 100 г")
+	s.db.Model(&models.Recipe{}).Where("id IN ?", []uint{soup, ragout}).
+		Updates(map[string]any{"kid_ok": true, "freezer_ok": true, "freezer_months": 2, "active_min": 25})
+	s.prepRoutine(1)
+	prep := s.prepID("2026-11-16")
+	tue := s.kidRoutineMeal("2026-11-17", "Ужин малыша вт", "17:30", 2, puree)
+	thu := s.kidRoutineMeal("2026-11-19", "Ужин малыша чт", "17:30", 4, puree)
+	kidStock := func(on bool) {
+		s.db.Model(&models.Organization{}).Where("id = ?", s.o.Org).Update("kid_stock_enabled", on)
+	}
+
+	kidStock(false)
+	if r := s.addCook(s.o, prep, map[string]any{"recipe_id": soup, "eat_task_ids": []uint{thu}}); r["code"] != "bad_day" {
+		t.Errorf("малышу из морозилки без детских пакетов: %v", r)
+	}
+	if r := s.addCook(s.o, prep, map[string]any{"recipe_id": soup, "eat_task_ids": []uint{tue}}); r["_code"] != 200 {
+		t.Fatalf("малышу на завтра: %v", r)
+	}
+	kidStock(true)
+	if r := s.addCook(s.o, prep, map[string]any{"recipe_id": ragout, "eat_task_ids": []uint{thu}}); r["_code"] != 200 {
+		t.Fatalf("малышу из морозилки: %v", r)
+	}
+	want := "Суп с чечевицей 0.5 planned: Ужин малыша вт 2026-11-17 0.5 до соли | Рагу 0.5 planned: Ужин малыша чт 2026-11-19 0.5 до соли"
+	if got := s.cooksOf(s.o, prep); got != want {
+		t.Errorf("готовки:\n got %s\nwant %s", got, want)
+	}
+	for id, place := range map[uint]string{tue: "fridge", thu: "freezer"} {
+		if b := objs(s.task(id)["batches"]); len(b) != 1 || b[0]["place"] != place || b[0]["before_salt"] != true {
+			t.Errorf("часть малышу %d: %v, ждали %s", id, b, place)
+		}
 	}
 }
 

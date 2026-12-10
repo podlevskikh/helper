@@ -161,8 +161,11 @@ func (v *validator) sources() {
 				v.fail("H1", "slot %s: pack %d cannot thaw in time", sp.Key, pk.ID)
 			}
 			if s.ForKid {
+				if !v.r.KidStockEnabled {
+					v.fail("H3", "kid slot %s: pack %d while kid stock is off", sp.Key, pk.ID)
+				}
 				if pk.Place == Fridge && !thawedInTime(pk, sp.Key, v.in.Location) {
-					v.fail("H3", "kid slot %s: fridge pack %d not thawing or over 24 h", sp.Key, pk.ID)
+					v.fail("H3", "kid slot %s: pack %d thawed over 24 h ago", sp.Key, pk.ID)
 				}
 				if r, ok := v.recipes[pk.RecipeID]; !ok || !r.KidOK {
 					v.fail("H4", "kid slot %s: pack %d of recipe %d not kid_ok", sp.Key, pk.ID, pk.RecipeID)
@@ -200,15 +203,16 @@ func (v *validator) partRules(s Slot, c Cook, part Part, at int64) {
 			v.fail("H2", "slot %s: «now» part from %s", s.Key, c.Date)
 		}
 	case Fridge:
+		// Малышу так же, как взрослым (H3 после ответа специалиста 10.12.2026).
 		if days < 1 || days > min(r.FridgeDays, v.r.FridgeDays) {
 			v.fail("H2", "slot %s: fridge part %d days (recipe %d)", s.Key, days, r.ID)
-		}
-		if s.ForKid {
-			v.fail("H3", "kid slot %s: fridge part", s.Key)
 		}
 	case Freezer:
 		if !r.FreezerOK {
 			v.fail("H2", "slot %s: recipe %d cannot be frozen", s.Key, r.ID)
+		}
+		if s.ForKid && !v.r.KidStockEnabled {
+			v.fail("H3", "kid slot %s: freezer part while kid stock is off", s.Key)
 		}
 		if takeOut(s.Key) < ready {
 			v.fail("H1", "slot %s: frozen part ready after take-out", s.Key)

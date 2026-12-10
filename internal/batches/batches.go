@@ -359,6 +359,18 @@ func cancelAll(tx *gorm.DB, list []models.Batch) error {
 	return nil
 }
 
+// kidDayOK — детской еде дня eat можно часть готовки дня cook (H3 после ответа специалиста 10.12.2026): «сразу» в тот
+// же день и из холодильника на завтра — всегда, из морозилки — пока включены детские пакеты и блюдо можно морозить
+// (freezer = kidFreezer).
+func kidDayOK(cook, eat time.Time, freezer bool) bool {
+	return !eat.Before(cook) && (models.PlaceFor(cook, eat) != models.PlaceFreezer || freezer)
+}
+
+// kidFreezer — детскую часть блюда rec можно класть в морозилку: детские пакеты включены и блюдо морозится.
+func kidFreezer(tx *gorm.DB, org uint, rec models.Recipe) bool {
+	return rec.FreezerOK && models.KidStockOn(tx, org)
+}
+
 // forKid — еда детская (Routine.ForKid).
 func forKid(tx *gorm.DB, t *models.ScheduleTask) (bool, error) {
 	if t.RoutineID == nil {
@@ -417,7 +429,7 @@ func inParts(list []models.Batch, id uint) bool {
 
 // Options — на какую еду можно оставить часть блюда recipe из еды taskID: из ближайших семи дней, еда не отмечена и
 // на этом месте не готовое. sameDay — и еда того же дня (часть «сразу»; старое приложение о ней не знает). Детская еда —
-// только в тот же день (H3).
+// по kidDayOK (H3).
 func Options(db *gorm.DB, org, taskID, recipe uint, sameDay bool) (*models.ScheduleTask, []Option, error) {
 	cook, day, err := cookMeal(db, org, taskID, recipe)
 	if err != nil {
@@ -447,6 +459,7 @@ func Options(db *gorm.DB, org, taskID, recipe uint, sameDay bool) (*models.Sched
 		return nil, nil, err
 	}
 	out := []Option{}
+	freezer := kidFreezer(db, org, rec)
 	for i := range tasks {
 		t := &tasks[i]
 		d, err := dateOf(db, t.ScheduleID)
@@ -457,7 +470,7 @@ func Options(db *gorm.DB, org, taskID, recipe uint, sameDay bool) (*models.Sched
 		if err != nil {
 			return nil, nil, err
 		}
-		if kid && !d.Equal(day) {
+		if kid && !kidDayOK(day, d, freezer) {
 			continue
 		}
 		s, ok, err := spot(db, from, t, recipe, mine)
@@ -600,7 +613,7 @@ func addPart(tx *gorm.DB, cook *models.ScheduleTask, c *models.Cook, rec models.
 		return err
 	}
 	switch {
-	case kid && !eatDay.Equal(c.Date): // малышу из семейного — только в тот же день (H3)
+	case kid && !kidDayOK(c.Date, eatDay, kidFreezer(tx, org, rec)): // H3
 		return ErrBadDay
 	case kid && !rec.FeedsKid():
 		return ErrSalty

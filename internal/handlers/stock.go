@@ -25,7 +25,7 @@ func stockError(c *gin.Context, err error) {
 		return
 	}
 	for _, known := range []error{models.ErrFridgeTooLong, models.ErrFreezerTooLong, models.ErrExpired, models.ErrKidStockOff,
-		models.ErrSalted, models.ErrKidFridge, models.ErrThawLate, models.ErrPackTaken, models.ErrFreezerNotOK, models.ErrBadBestBefore,
+		models.ErrSalted, models.ErrThawLate, models.ErrPackTaken, models.ErrFreezerNotOK, models.ErrBadBestBefore,
 		batches.ErrRecipeGone, batches.ErrBadPlace, batches.ErrBadState} {
 		if errors.Is(err, known) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": known.Error(), "code": known.Error()})
