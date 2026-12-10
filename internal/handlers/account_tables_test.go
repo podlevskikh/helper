@@ -37,6 +37,11 @@ var homeTables = map[string]string{
 	"cooks":                   "organization_id = @org",
 	"pantry_items":            "organization_id = @org",
 	"pantry_uses":             "organization_id = @org",
+	"week_plans":              "organization_id = @org",
+	"week_plan_slots":         "week_plan_id IN (SELECT id FROM week_plans WHERE organization_id = @org)",
+	"week_plan_cooks":         "week_plan_id IN (SELECT id FROM week_plans WHERE organization_id = @org)",
+	"kitchen_rules":           "organization_id = @org",
+	"kid_refusals":            "organization_id = @org",
 	"recurring_tasks":         "organization_id = @org",
 	"recurring_task_skips":    "recurring_task_id IN (SELECT id FROM recurring_tasks WHERE organization_id = @org)",
 	"shopping_lists":          "organization_id = @org",
@@ -215,6 +220,11 @@ func TestDeleteAccountInSomeoneElsesHome(t *testing.T) {
 			must(t, db.Transaction(func(tx *gorm.DB) error { return DeleteAccount(tx, gone.ID) }))
 
 			requireForgotten(t, db, gone)
+			var inPlan int64
+			must(t, db.Raw(`SELECT count(*) FROM week_plans WHERE minutes || warnings LIKE ?`, fmt.Sprintf(`%%"person_id":%d%%`, gone.ID)).Scan(&inPlan).Error)
+			if inPlan != 0 {
+				t.Errorf("week_plans: номер удалённого в минутах или предупреждениях, строк %d", inPlan)
+			}
 			// Пропало только его личное; остальное у дома на месте.
 			// Его дни ещё месяц остаются без имени: на одного ушедшего больше (TestHistoryAfterAccountDeletion).
 			after := homeRows(t, db, home)
@@ -479,6 +489,15 @@ func mkHome(t *testing.T, db *gorm.DB, owner, helper person) uint {
 	pantryItem := models.PantryItem{OrganizationID: id, Product: "Шампиньоны", Key: "шампиньон", Unit: "g", Source: models.PantryManual}
 	create(&pantryItem)
 	create(&models.PantryUse{OrganizationID: id, TaskID: task.ID, ItemID: pantryItem.ID})
+	// План недели (09): кто утвердил, чьи минуты и готовки, кто отметил «Не ела».
+	plan := models.WeekPlan{OrganizationID: id, Week: today, State: models.PlanApproved, Version: 1, BuiltAt: time.Now(),
+		ApprovedByUserID: &owner.ID, Minutes: fmt.Sprintf(`[{"person_id":%d}]`, owner.ID), Warnings: "[]", Rebuild: "[]", Pending: "[]"}
+	create(&plan)
+	create(&models.WeekPlanSlot{WeekPlanID: plan.ID, RoutineID: 1, Date: today, Time: "13:00", Position: 1, Source: "cook", Reasons: "[]"})
+	create(&models.WeekPlanCook{WeekPlanID: plan.ID, Key: "m:1", RecipeID: recipe.ID, Mode: "regular", Date: today, PersonID: owner.ID,
+		Parts: "[]", Packs: "[]", Reasons: "[]"})
+	create(&models.KitchenRules{OrganizationID: id, Rules: "{}"})
+	create(&models.KidRefusal{OrganizationID: id, RecipeID: recipe.ID, TaskID: task.ID, Date: today, ByUserID: &owner.ID})
 	rec := models.RecurringTask{OrganizationID: id, Title: "Пыль", Weekdays: "1", StartDate: today, AssignedToUserID: &owner.ID}
 	create(&rec)
 	create(&models.RecurringTaskSkip{RecurringTaskID: rec.ID, Date: today})
@@ -572,8 +591,12 @@ func authored(t *testing.T, db *gorm.DB, home uint, p, owner person) {
 		"UPDATE shopping_menu_dishes SET added_by_user_id = @user WHERE organization_id = @org",
 		"UPDATE memberships SET invited_by = @user WHERE organization_id = @org AND user_id <> @user",
 		"UPDATE organizations SET owner_user_id = @user WHERE id = @org", // так бывало после передачи роли
+		`UPDATE week_plans SET approved_by_user_id = @user, minutes = '[{"person_id":' || @sid || '}]',
+			warnings = '[{"code":"over_budget","params":{"person_id":' || @sid || '}}]' WHERE organization_id = @org`,
+		"UPDATE week_plan_cooks SET person_id = @user WHERE week_plan_id IN (SELECT id FROM week_plans WHERE organization_id = @org)",
+		"UPDATE kid_refusals SET by_user_id = @user WHERE organization_id = @org",
 	} {
-		must(t, db.Exec(q, map[string]any{"user": p.ID, "name": p.Name, "org": home}).Error)
+		must(t, db.Exec(q, map[string]any{"user": p.ID, "sid": fmt.Sprint(p.ID), "name": p.Name, "org": home}).Error)
 	}
 	var day models.DailySchedule
 	must(t, db.Where("organization_id = ?", home).First(&day).Error)

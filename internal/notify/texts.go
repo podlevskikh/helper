@@ -249,6 +249,10 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 			title = tr(l, "member_joined.title", "name", p.Name)
 			body = tr(l, "member_joined.body", "name", p.Name)
 		}
+	case KindPlanRebuild:
+		title, body = tr(l, "plan_rebuild.title"), tr(l, "plan_rebuild.body")
+	case KindPrepMissed:
+		title, body = tr(l, "prep_missed.title"), tr(l, "prep_missed.body")
 	case KindMealTimeKept:
 		title = tr(l, "meal_time.title", "meal", clip(p.Meal, maxTitle), "time", p.Time)
 		body = tr(l, "meal_time.body")

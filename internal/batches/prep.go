@@ -531,3 +531,27 @@ func FollowPrep(tx *gorm.DB, org, routineID uint, from []uint, date time.Time) e
 	}
 	return nil
 }
+
+// AddPrepPart — часть уже задуманной готовки дня заготовки cookID в еду eatID. Нужна плану недели (задача 09): день
+// еды заводится позже дня заготовки, и часть встаёт, когда еда появилась. Правила те же, что у AddPrepCook.
+func AddPrepPart(tx *gorm.DB, org, cookID, eatID uint) error {
+	c, err := loadPrepCook(tx, org, cookID)
+	if err != nil {
+		return err
+	}
+	if c.State != models.CookPlanned {
+		return ErrCompleted
+	}
+	prep, day, err := loadPrep(tx, org, c.TaskID)
+	if err != nil {
+		return err
+	}
+	var rec models.Recipe
+	if err := tx.Where("organization_id = ?", org).First(&rec, c.RecipeID).Error; err != nil {
+		return err
+	}
+	if err := addPrepPart(tx, prep, c, rec, eatID, prepEnd(tx, org, prep, day), nil); err != nil {
+		return err
+	}
+	return retotalPrep(tx, c)
+}

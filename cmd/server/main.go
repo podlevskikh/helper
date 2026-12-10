@@ -22,6 +22,7 @@ import (
 	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/observability"
 	"podlevskikh/awesomeProject/internal/photostore"
+	"podlevskikh/awesomeProject/internal/plans"
 	"podlevskikh/awesomeProject/internal/scheduler"
 	"podlevskikh/awesomeProject/internal/server"
 	"podlevskikh/awesomeProject/internal/social"
@@ -164,6 +165,7 @@ func main() {
 					return
 				case <-trips.C:
 					handlers.RunShopping(db)
+					plans.Tick(db) // «день заготовки не состоялся» без ответа 2 часа; досверка утверждённых недель (09)
 				case <-ticker.C:
 					handlers.RunAuthJobs(db, socialLogin)
 					handlers.RunRetention(db)

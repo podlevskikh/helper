@@ -207,6 +207,30 @@ func LockDay(tx *gorm.DB, orgID uint, date time.Time) error {
 // блокировки (порядок блокировок: покупки → партии → день).
 var FeedKids func(db *gorm.DB, orgID uint, date time.Time, kids []uint)
 
+// PlanWait — день в неделе автоплана (internal/plans, задача 09): блюда дня не подбирает PickRecipe — их ставит
+// утверждённый план (проекция) или они ждут его без рецепта («соберётся в чт», причина waiting_plan). Показанный рецепт
+// так сам не меняется (RT-68). nil или false — как раньше.
+var PlanWait func(db *gorm.DB, orgID uint, date time.Time) bool
+
+// ProjectDay — утверждённый план недели в только что заведённый день (plans.Sync). Как FeedKids: после сборки дня, вне её
+// блокировки (порядок блокировок: покупки → партии → план → день); внутри чужой транзакции не зовётся — день досверит
+// часовой обход плана.
+var ProjectDay func(db *gorm.DB, orgID uint, date time.Time)
+
+// SlotTimes — времена задачи регулярной в эту дату (начала промежутков), как их ставит MaterializeDay.
+func SlotTimes(r models.Routine, date time.Time) []string {
+	var out []string
+	for _, s := range slots(r, day(date)) {
+		out = append(out, s.from)
+	}
+	return out
+}
+
+// Assignee — кому задача регулярной в этот день и стоит ли она (решения на день, выходной исполнителя).
+func Assignee(db *gorm.DB, r models.Routine, date time.Time) (uint, bool) {
+	return assignee(db, r, day(date))
+}
+
 // MaterializeDay ставит в день дома задачи из регулярных. Возвращает true, если что-то создано.
 // Идёт под LockDay; всё нужное для дня читается пачкой (несколько запросов на день, а не на задачу).
 // Внутри чужой транзакции (решения на день) детскую еду из семейного не собирает: та держит блокировку дня, а части
@@ -226,8 +250,15 @@ func MaterializeDay(db *gorm.DB, orgID uint, schedule *models.DailySchedule, dat
 		log.Printf("routines: day %s for org %d: %v", date.Format("2006-01-02"), orgID, err)
 		return created
 	}
-	if committer, inTx := db.Statement.ConnPool.(gorm.TxCommitter); len(kids) > 0 && FeedKids != nil && !(inTx && committer != nil) {
+	committer, inTx := db.Statement.ConnPool.(gorm.TxCommitter)
+	if inTx && committer != nil {
+		return created
+	}
+	if len(kids) > 0 && FeedKids != nil {
 		FeedKids(db, orgID, date, kids)
+	}
+	if created && ProjectDay != nil {
+		ProjectDay(db, orgID, date)
 	}
 	return created
 }
@@ -313,7 +344,11 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 	}
 
 	var kids []uint
-	created := fillEmptyDishes(db, schedule, date, due) // день изменился — вызывающий перечитает задачи
+	wait := PlanWait != nil && PlanWait(db, orgID, date)
+	created := false
+	if !wait {
+		created = fillEmptyDishes(db, schedule, date, due) // день изменился — вызывающий перечитает задачи
+	}
 	for _, r := range due {
 		if skipped[r.ID] {
 			continue
@@ -343,7 +378,7 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 					continue
 				}
 			}
-			id, err := createTask(db, r, schedule, date, s, who)
+			id, err := createTask(db, r, schedule, date, s, who, wait)
 			if err != nil {
 				log.Printf("routines: routine %d, %s: %v", r.ID, date.Format("2006-01-02"), err)
 				continue
@@ -468,7 +503,8 @@ func categoryFor(db *gorm.DB, r models.Routine) *uint {
 	return nil
 }
 
-func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, date time.Time, s slot, who uint) (uint, error) {
+// wait — неделя автоплана (PlanWait): нового рецепта не подбираем (поставит план), показанный до пересборки остаётся.
+func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, date time.Time, s slot, who uint, wait bool) (uint, error) {
 	var created uint
 	err := db.Transaction(func(tx *gorm.DB) error {
 		id := r.ID
@@ -506,7 +542,7 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 		var dishes []models.TaskDish
 		carry := map[int]bool{}          // блюда, где встал рецепт, стоявший до пересборки
 		packs := map[int]*models.Batch{} // блюда «из запаса»: какой пакет
-		if r.FeedMode != models.FeedStock {
+		if r.FeedMode != models.FeedStock || wait {
 			packs = nil
 		}
 		if r.Kind == models.RoutineFood && len(r.Dishes) > 0 {
@@ -528,9 +564,10 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 					return err
 				}
 				if rec == nil {
+					// Пересобранная задача берёт показанный рецепт и в неделе автоплана (RT-68); нового не подбираем.
 					if rec = carried(tx, r, schedule.ID, date, d.DishTypes(), used); rec != nil {
 						carry[len(dishes)] = true
-					} else {
+					} else if !wait {
 						rec = PickRecipe(tx, r, d, date, used)
 					}
 				}

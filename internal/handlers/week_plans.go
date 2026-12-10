@@ -1,0 +1,325 @@
+package handlers
+
+import (
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
+
+	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/plans"
+	"podlevskikh/awesomeProject/internal/recipelog"
+	"podlevskikh/awesomeProject/internal/weekplan"
+)
+
+// План недели (задача 09 автоплана, PRD 6.5–6.7, С5). Видят все в доме; собрать, править, утвердить, ответить на
+// «День заготовки не состоялся» и менять «Кухню» — manage_routines (владелица и админ). «Не ела» — manage_stock
+// (помощник тоже). Контракт — в docs/work/meal-plan/issues/09-plan-projection.md (## Comments).
+
+// recipeCausePlan — подпись журнала рецептов для правок через план (проекция ставит свою: сборка дня).
+const recipeCausePlan = recipelog.CauseMenu
+
+// planError — ответ на ошибку плана: устаревшая версия и «уже в дне» — 409, неверный ввод — 400.
+func planError(c *gin.Context, err error, current *plans.Plan) {
+	switch {
+	case errors.Is(err, plans.ErrVersion):
+		body := gin.H{"error": "the plan has changed, reload it", "code": "version_conflict"}
+		if current != nil {
+			body["version"] = current.Row.Version
+		}
+		c.JSON(http.StatusConflict, body)
+	case errors.Is(err, plans.ErrStale):
+		c.JSON(http.StatusConflict, gin.H{"error": "the days changed since the draft was built, rebuild it", "code": "plan_stale"})
+	case errors.Is(err, plans.ErrNotFound):
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+	default:
+		for _, known := range []error{plans.ErrBadSlot, plans.ErrBadRecipe, plans.ErrSalty, plans.ErrNotPinnable,
+			plans.ErrPastWeek, plans.ErrFarWeek, plans.ErrAutoplanOff, plans.ErrState, plans.ErrNoMove, plans.ErrBadRules, plans.ErrNotKidMeal} {
+			if errors.Is(err, known) {
+				bad(c, known.Error(), known.Error())
+				return
+			}
+		}
+		serverError(c, err)
+	}
+}
+
+// planView — план с названиями и задачами дней (nil — null).
+func (h *AdminHandler) planView(c *gin.Context, p *plans.Plan) (*plans.View, bool) {
+	if p == nil {
+		return nil, true
+	}
+	v, err := plans.ViewOf(h.db, p)
+	if err != nil {
+		serverError(c, err)
+		return nil, false
+	}
+	return v, true
+}
+
+func (h *AdminHandler) sendPlan(c *gin.Context, p *plans.Plan) {
+	if v, ok := h.planView(c, p); ok {
+		c.JSON(http.StatusOK, v)
+	}
+}
+
+// weekParam — неделя по любой её дате (ГГГГ-ММ-ДД); пусто — следующая неделя по часам дома.
+func (h *AdminHandler) weekParam(c *gin.Context, raw string) (time.Time, bool) {
+	if raw == "" {
+		return plans.Monday(clock.OrgToday(h.db, h.orgID(c)).AddDate(0, 0, 7)), true
+	}
+	d, err := time.Parse("2006-01-02", raw)
+	if err != nil || plans.Monday(d).After(plans.Horizon(clock.OrgToday(h.db, h.orgID(c)))) {
+		bad(c, "bad_week", "week must be YYYY-MM-DD, at most 4 weeks ahead")
+		return time.Time{}, false
+	}
+	return plans.Monday(d), true
+}
+
+// GetWeekPlans — GET /admin/api/week-plans?week=ГГГГ-ММ-ДД: черновик и утверждённый план недели, правила «Кухни».
+func (h *AdminHandler) GetWeekPlans(c *gin.Context) {
+	week, ok := h.weekParam(c, c.Query("week"))
+	if !ok {
+		return
+	}
+	org := h.orgID(c)
+	draft, approved, err := plans.Week(h.db, org, week)
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	dv, ok := h.planView(c, draft)
+	if !ok {
+		return
+	}
+	av, ok := h.planView(c, approved)
+	if !ok {
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"week": week.Format("2006-01-02"), "draft": dv, "approved": av, "rules": plans.LoadRules(h.db, org)})
+}
+
+// BuildWeekPlan — POST /admin/api/week-plans/build {week, version}: собрать или пересобрать черновик. version — версия
+// плана, который видел клиент (черновик, нет его — утверждённый); 0 — плана ещё не было.
+func (h *AdminHandler) BuildWeekPlan(c *gin.Context) {
+	var in struct {
+		Week    string `json:"week"`
+		Version int    `json:"version"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		bad(c, "bad_json", err.Error())
+		return
+	}
+	week, ok := h.weekParam(c, in.Week)
+	if !ok {
+		return
+	}
+	org := h.orgID(c)
+	p, err := plans.Build(h.db, org, week, in.Version)
+	if err != nil {
+		var cur *plans.Plan
+		if draft, approved, werr := plans.Week(h.db, org, week); werr == nil {
+			cur = draft
+			if cur == nil {
+				cur = approved
+			}
+		}
+		planError(c, err, cur)
+		return
+	}
+	h.sendPlan(c, p)
+}
+
+// loadPlan — план дома по :id (чужой — 404).
+func (h *AdminHandler) loadPlan(c *gin.Context) (*plans.Plan, bool) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return nil, false
+	}
+	p, err := plans.Load(h.db, h.orgID(c), id)
+	if err != nil {
+		planError(c, err, nil)
+		return nil, false
+	}
+	return p, true
+}
+
+// ApproveWeekPlan — POST /admin/api/week-plans/:id/approve {version}: утвердить черновик. Дни недели становятся
+// проекцией плана; в список покупок ничего не пишется (SHOP-48).
+func (h *AdminHandler) ApproveWeekPlan(c *gin.Context) {
+	p, ok := h.loadPlan(c)
+	if !ok {
+		return
+	}
+	var in struct {
+		Version int `json:"version"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil || in.Version == 0 {
+		bad(c, "bad_version", "version is required")
+		return
+	}
+	uid := currentUserID(c)
+	out, err := plans.Approve(h.rdb(c, recipeCausePlan), h.orgID(c), p.Row.ID, in.Version, &uid, false)
+	if err != nil && out == nil {
+		fresh, _ := plans.Load(h.db, h.orgID(c), p.Row.ID)
+		planError(c, err, fresh)
+		return
+	}
+	if err != nil {
+		// Утверждён, а день не встал целиком: сверка пометила «нужно пересобрать» — показываем план как есть.
+		_ = c.Error(err)
+	}
+	h.sendPlan(c, out)
+}
+
+// EditWeekPlan — POST /admin/api/week-plans/:id/edit {version, action, slot, recipe_id}: «Заменить» (replace),
+// «Оставить» (pin), снять закрепление (unpin). Слот уже в дне — 409 in_day с task_id: правят блюдо дня.
+func (h *AdminHandler) EditWeekPlan(c *gin.Context) {
+	p, ok := h.loadPlan(c)
+	if !ok {
+		return
+	}
+	var in struct {
+		Version  int              `json:"version"`
+		Action   string           `json:"action"`
+		Slot     weekplan.SlotKey `json:"slot"`
+		RecipeID uint             `json:"recipe_id"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		bad(c, "bad_json", err.Error())
+		return
+	}
+	if in.Version == 0 {
+		bad(c, "bad_version", "version is required")
+		return
+	}
+	out, task, err := plans.EditPlan(h.rdb(c, recipeCausePlan), h.orgID(c), p.Row.ID, in.Version,
+		plans.Edit{Action: in.Action, Slot: in.Slot, RecipeID: in.RecipeID})
+	if errors.Is(err, plans.ErrInDay) {
+		c.JSON(http.StatusConflict, gin.H{"error": "the meal is already in the day, change it there", "code": "in_day", "task_id": task})
+		return
+	}
+	if err != nil && out == nil {
+		fresh, _ := plans.Load(h.db, h.orgID(c), p.Row.ID)
+		planError(c, err, fresh)
+		return
+	}
+	if err != nil {
+		_ = c.Error(err)
+	}
+	h.sendPlan(c, out)
+}
+
+// ResolvePrepMissed — POST /admin/api/week-plans/:id/prep-missed {routine_id, date, action: move|rebuild}: ответ на
+// «День заготовки не состоялся» (С5). Без ответа через 2 часа решается само (plans.Tick).
+func (h *AdminHandler) ResolvePrepMissed(c *gin.Context) {
+	p, ok := h.loadPlan(c)
+	if !ok {
+		return
+	}
+	var in struct {
+		RoutineID uint   `json:"routine_id"`
+		Date      string `json:"date"`
+		Action    string `json:"action"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		bad(c, "bad_json", err.Error())
+		return
+	}
+	date, err := time.Parse("2006-01-02", in.Date)
+	if err != nil || !plans.Monday(date).Equal(p.Row.Week.UTC()) {
+		bad(c, "bad_date", "date must be YYYY-MM-DD within the plan week")
+		return
+	}
+	if in.Action != plans.PrepMove && in.Action != plans.PrepRebuild {
+		bad(c, "bad_action", "action must be move|rebuild")
+		return
+	}
+	org := h.orgID(c)
+	if err := plans.ResolvePrep(h.rdb(c, recipeCausePlan), org, in.RoutineID, date, in.Action); err != nil {
+		planError(c, err, nil)
+		return
+	}
+	fresh, err := plans.Load(h.db, org, p.Row.ID)
+	if err != nil {
+		planError(c, err, nil)
+		return
+	}
+	h.sendPlan(c, fresh)
+}
+
+// GetKitchenRules — GET /admin/api/kitchen-rules: правила «Кухни» (PRD 6.7).
+func (h *AdminHandler) GetKitchenRules(c *gin.Context) {
+	c.JSON(http.StatusOK, plans.LoadRules(h.db, h.orgID(c)))
+}
+
+// PutKitchenRules — PUT /admin/api/kitchen-rules {…правила, kid_simple_days?}: сохранить «Кухню». kid_simple_days —
+// «Малыш на простом N дней» (0 — снять; С5): детские слоты этих дней без готовки, отданные им пакеты — в запас.
+func (h *AdminHandler) PutKitchenRules(c *gin.Context) {
+	org := h.orgID(c)
+	in := struct {
+		plans.Rules
+		KidSimpleDays *int `json:"kid_simple_days"`
+	}{Rules: plans.LoadRules(h.db, org)}
+	until := in.Rules.KidSimpleUntil
+	if err := c.ShouldBindJSON(&in); err != nil {
+		bad(c, "bad_json", err.Error())
+		return
+	}
+	in.Rules.KidSimpleUntil = until // «Малыш на простом» — только через kid_simple_days (границы, пакеты, пересборка)
+	if !in.Rules.Valid() {
+		bad(c, plans.ErrBadRules.Error(), "rules are out of range")
+		return
+	}
+	if in.KidSimpleDays != nil && (*in.KidSimpleDays < 0 || *in.KidSimpleDays > 14) {
+		bad(c, "bad_kid_simple_days", "kid_simple_days must be 0..14")
+		return
+	}
+	if err := plans.SaveRules(h.db, org, in.Rules); err != nil {
+		planError(c, err, nil)
+		return
+	}
+	if in.KidSimpleDays != nil {
+		if _, err := plans.KidSimple(h.rdb(c, recipeCausePlan), org, *in.KidSimpleDays); err != nil {
+			planError(c, err, nil)
+			return
+		}
+	}
+	c.JSON(http.StatusOK, plans.LoadRules(h.db, org))
+}
+
+// SetRefused — POST /admin/api/tasks/:id/refused {recipe_id}: «Не ела» у блюда детской еды (С5); DELETE — снять.
+// Ответ — сколько раз рецепт «не ела» за срок правила.
+func (h *AdminHandler) SetRefused(c *gin.Context) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return
+	}
+	var in struct {
+		RecipeID uint `json:"recipe_id"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil || in.RecipeID == 0 {
+		bad(c, "bad_recipe", "recipe_id is required")
+		return
+	}
+	org := h.orgID(c)
+	var n int64
+	var err error
+	if c.Request.Method == http.MethodDelete {
+		n, err = plans.Unrefuse(h.db, org, id, in.RecipeID)
+	} else {
+		uid := currentUserID(c)
+		n, err = plans.Refuse(h.db, org, id, in.RecipeID, &uid)
+	}
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	if err != nil {
+		planError(c, err, nil)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"task_id": id, "recipe_id": in.RecipeID, "refusals": n})
+}

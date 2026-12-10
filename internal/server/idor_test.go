@@ -69,8 +69,15 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 		Date: day, Total: 2, State: models.CookPlanned}
 	e.db.Create(&prepCook)
 
+	// План недели (09): чужой дом не видит, не правит и не утверждает.
+	weekPlan := models.WeekPlan{OrganizationID: a.Org, Week: day.AddDate(0, 0, -((int(day.Weekday()) + 6) % 7)), State: models.PlanDraft,
+		Version: 1, BuiltAt: time.Now()}
+	e.db.Create(&weekPlan)
+
 	idFor := func(path string) string {
 		switch {
+		case strings.Contains(path, "/week-plans/:id"):
+			return fmt.Sprint(weekPlan.ID)
 		case strings.Contains(path, "/prep-cooks/:id"):
 			return fmt.Sprint(prepCook.ID)
 		case strings.Contains(path, "/prep"):
@@ -113,7 +120,7 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 		var parts []string
 		for _, tbl := range []string{"recipes", "recipe_comments", "meal_times", "cleaning_zones", "childcare_schedules",
 			"schedule_tasks", "recurring_tasks", "task_categories", "shopping_lists", "shopping_list_items", "shopping_trips", "shopping_ops", "shopping_needs", "staff_day_overrides", "staff_days", "staff_day_events", "staff_formers", "staff_former_days",
-			"routines", "dish_types", "recipe_imports", "task_day_decisions", "recipe_photos", "recipe_photo_uploads", "cooks", "batches"} {
+			"routines", "dish_types", "recipe_imports", "task_day_decisions", "recipe_photos", "recipe_photo_uploads", "cooks", "batches", "week_plans", "kid_refusals"} {
 			var h string
 			e.db.Raw(fmt.Sprintf("SELECT coalesce(md5(string_agg(t::text, ',' ORDER BY t.id)), '') FROM %s t WHERE t.organization_id = ?", tbl), a.Org).Scan(&h)
 			parts = append(parts, tbl+"="+h)

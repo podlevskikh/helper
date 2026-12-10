@@ -1,0 +1,639 @@
+package plans
+
+import (
+	"fmt"
+	"hash/fnv"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"gorm.io/gorm"
+
+	"podlevskikh/awesomeProject/internal/calendar"
+	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/menu"
+	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/routines"
+	"podlevskikh/awesomeProject/internal/weekplan"
+)
+
+// Сборка входа ядра (weekplan.Input) из базы: распорядок, календарь, рецепты, запас, дни заготовки, история,
+// «Не ела», «Дома». Уже заведённые дни входят как есть: показанный рецепт закреплён (RT-68), готовки и пакеты в
+// них — зафиксированы (H8). Свободны только блюда без рецепта, которые ждут план.
+
+const dateFormat = time.DateOnly
+
+func wdate(t time.Time) weekplan.Date { return weekplan.DateOf(t.Year(), t.Month(), t.Day()) }
+
+func tdate(d weekplan.Date) time.Time { return d.Time() }
+
+// wclock — "13:00" → время; пусто (без времени) — полночь.
+func wclock(s string) weekplan.Clock {
+	t, err := time.Parse("15:04", s)
+	if err != nil {
+		return 0
+	}
+	return weekplan.At(t.Hour(), t.Minute())
+}
+
+// hhmm — время слота так, как его пишет задача дня ("" у еды без времени).
+func hhmm(c weekplan.Clock, empty bool) string {
+	if empty {
+		return ""
+	}
+	return c.String()
+}
+
+// mealKey — еда дня: регулярная, дата, время задачи.
+type mealKey struct {
+	routine uint
+	date    weekplan.Date
+	at      string
+}
+
+func (k mealKey) slot(pos int) weekplan.SlotKey {
+	return weekplan.SlotKey{RoutineID: k.routine, Date: k.date, Time: wclock(k.at), Position: pos}
+}
+
+// dayMeal — заведённая еда регулярной: задача, её блюда по номеру и что в них уже стоит из готовок и запаса.
+type dayMeal struct {
+	task   models.ScheduleTask
+	date   weekplan.Date
+	dishes map[int]*models.TaskDish
+	eats   map[int]*models.Batch // часть или пакет, что кормит блюдо (planned/cooked/done)
+}
+
+// servings — порции блюда: свои у блюда или порции еды.
+func (m *dayMeal) servings(pos int) models.Halves {
+	if d := m.dishes[pos]; d != nil && d.Servings > 0 {
+		return d.Servings
+	}
+	return menu.Servings(m.task)
+}
+
+// days — заведённые дни недели: еды регулярных по ключу, задачи по id, какие даты заведены.
+type days struct {
+	meals  map[mealKey]*dayMeal
+	byTask map[uint]*dayMeal
+	made   map[weekplan.Date]bool
+	preps  map[weekplan.Date][]models.ScheduleTask
+}
+
+// loadDays читает заведённые дни [from, to] пачкой.
+func loadDays(db *gorm.DB, org uint, from, to time.Time) (*days, error) {
+	out := &days{meals: map[mealKey]*dayMeal{}, byTask: map[uint]*dayMeal{}, made: map[weekplan.Date]bool{},
+		preps: map[weekplan.Date][]models.ScheduleTask{}}
+	var scheds []models.DailySchedule
+	if err := db.Where("organization_id = ? AND date BETWEEN ? AND ?", org, from, to).Find(&scheds).Error; err != nil {
+		return nil, err
+	}
+	dateOf := map[uint]weekplan.Date{}
+	ids := []uint{}
+	for _, s := range scheds {
+		d := wdate(s.Date.UTC())
+		out.made[d] = true
+		dateOf[s.ID] = d
+		ids = append(ids, s.ID)
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	var tasks []models.ScheduleTask
+	if err := db.Where("schedule_id IN ? AND routine_id IS NOT NULL", ids).Order("id").Find(&tasks).Error; err != nil {
+		return nil, err
+	}
+	taskIDs := []uint{}
+	for _, t := range tasks {
+		d := dateOf[t.ScheduleID]
+		if t.TaskType == models.TaskPrep {
+			out.preps[d] = append(out.preps[d], t)
+			continue
+		}
+		m := &dayMeal{task: t, date: d, dishes: map[int]*models.TaskDish{}, eats: map[int]*models.Batch{}}
+		k := mealKey{*t.RoutineID, d, t.Time}
+		if out.meals[k] == nil { // копия задачи (гонка старой версии) — первая
+			out.meals[k] = m
+		}
+		out.byTask[t.ID] = m
+		taskIDs = append(taskIDs, t.ID)
+	}
+	if len(taskIDs) == 0 {
+		return out, nil
+	}
+	var dishes []models.TaskDish
+	if err := db.Where("task_id IN ?", taskIDs).Order("position, id").Find(&dishes).Error; err != nil {
+		return nil, err
+	}
+	for i := range dishes {
+		if m := out.byTask[dishes[i].TaskID]; m != nil && m.dishes[dishes[i].Position] == nil {
+			m.dishes[dishes[i].Position] = &dishes[i]
+		}
+	}
+	var eats []models.Batch
+	if err := db.Where("eat_task_id IN ? AND state IN ?", taskIDs,
+		[]string{models.BatchPlanned, models.BatchCooked, models.BatchDone, models.BatchEaten}).Order("id").Find(&eats).Error; err != nil {
+		return nil, err
+	}
+	for i := range eats {
+		m := out.byTask[eats[i].EatTaskID]
+		if m == nil {
+			continue
+		}
+		pos := m.positionOf(&eats[i])
+		if pos != 0 && m.eats[pos] == nil {
+			m.eats[pos] = &eats[i]
+		}
+	}
+	return out, nil
+}
+
+// positionOf — номер блюда, которое кормит часть или пакет: свой номер, иначе блюдо с тем же рецептом или ссылкой.
+func (m *dayMeal) positionOf(b *models.Batch) int {
+	if b.Position != nil {
+		return *b.Position
+	}
+	for pos, d := range m.dishes {
+		if (d.BatchID != nil && *d.BatchID == b.ID) || (d.RecipeID != nil && *d.RecipeID == b.RecipeID && b.RecipeID != 0) {
+			return pos
+		}
+	}
+	return 0
+}
+
+// keyOf — слот блюда pos заведённой еды.
+func (ds *days) keyOf(taskID uint, pos int) (weekplan.SlotKey, bool) {
+	m := ds.byTask[taskID]
+	if m == nil || m.task.RoutineID == nil {
+		return weekplan.SlotKey{}, false
+	}
+	return mealKey{*m.task.RoutineID, m.date, m.task.Time}.slot(pos), true
+}
+
+// gathered — вход ядра и то, из чего он собран (для проекции и сверки).
+type gathered struct {
+	in    weekplan.Input
+	days  *days
+	rules Rules
+	// slots — слоты недели по распорядку (заведённые и нет): ключ → регулярная.
+	slots map[weekplan.SlotKey]models.Routine
+	// shown — показанные блюда: рецепт стоит в заведённом дне (закреплён во входе).
+	shown map[weekplan.SlotKey]uint
+	// dbCooks — готовки базы, вошедшие во вход зафиксированными: id ядра → готовка.
+	dbCooks map[string]models.Cook
+	// at — время слота так, как его пишет задача дня.
+	at times
+}
+
+// seed — хеш (дом, неделя, версия) в пределах int64.
+func seed(org uint, week time.Time, version int) uint64 {
+	h := fnv.New64a()
+	fmt.Fprintf(h, "%d|%s|%d", org, week.Format(dateFormat), version)
+	return h.Sum64() &^ (1 << 63)
+}
+
+// gather — вход ядра для недели week (понедельник). pins — закреплённое в плане, но ещё не показанное в днях;
+// skipPrep — дни заготовки, которых нет (С5: не состоялся и его пересобирают).
+func gather(db *gorm.DB, org uint, week time.Time, version int, pins map[weekplan.SlotKey]uint, skipPrep map[weekplan.Date]bool) (*gathered, error) {
+	week = clock.Day(week)
+	end := week.AddDate(0, 0, 6)
+	rules := LoadRules(db, org)
+	loc := clock.OrgLocation(db, org)
+	g := &gathered{rules: rules, slots: map[weekplan.SlotKey]models.Routine{}, shown: map[weekplan.SlotKey]uint{},
+		dbCooks: map[string]models.Cook{}, at: times{}}
+	g.in = weekplan.Input{Week: wdate(week), Rules: rules.core(models.KidStockOn(db, org)), Now: clock.Now(), Location: loc,
+		Seed: seed(org, week, version)}
+	ds, err := loadDays(db, org, week, end)
+	if err != nil {
+		return nil, err
+	}
+	g.days = ds
+
+	var list []models.Routine
+	if err := db.Preload("Dishes", func(q *gorm.DB) *gorm.DB { return q.Order("position") }).
+		Where("organization_id = ? AND active = ? AND kind IN ? AND start_date <= ?", org, true,
+			[]string{models.RoutineFood, models.RoutinePrep}, end).Order("id").Find(&list).Error; err != nil {
+		return nil, err
+	}
+	var skips []models.RoutineSkip
+	if len(list) > 0 {
+		ids := make([]uint, len(list))
+		for i, r := range list {
+			ids[i] = r.ID
+		}
+		db.Where("routine_id IN ? AND date BETWEEN ? AND ?", ids, week, end).Find(&skips)
+	}
+	skipped := map[string]bool{}
+	for _, s := range skips {
+		skipped[fmt.Sprint(s.RoutineID, "|", s.Date.UTC().Format(dateFormat))] = true
+	}
+	typeNames := map[uint]string{}
+	var types []models.DishType
+	db.Where("organization_id = ?", org).Find(&types)
+	for _, t := range types {
+		typeNames[t.ID] = t.Name
+	}
+	working := map[string]bool{}
+	isWorking := func(uid uint, d time.Time) bool {
+		k := fmt.Sprint(uid, "|", d.Format(dateFormat))
+		w, ok := working[k]
+		if !ok {
+			w = calendar.IsWorking(db, org, uid, d)
+			working[k] = w
+		}
+		return w
+	}
+	for d := week; !d.After(end); d = d.AddDate(0, 0, 1) {
+		wd := wdate(d)
+		for _, r := range list {
+			if !routines.DueByRule(r, d) || skipped[fmt.Sprint(r.ID, "|", d.Format(dateFormat))] {
+				continue
+			}
+			who, ok := routines.Assignee(db, r, d)
+			if !ok {
+				continue
+			}
+			if r.Kind == models.RoutinePrep {
+				if skipPrep[wd] {
+					continue
+				}
+				at, dur := firstTime(routines.SlotTimes(r, d)), r.DurationMin
+				for _, t := range ds.preps[wd] {
+					if t.RoutineID != nil && *t.RoutineID == r.ID {
+						at, dur = t.Time, models.PrepDuration(t)
+						if t.AssignedToUserID != nil {
+							who = *t.AssignedToUserID
+						}
+					}
+				}
+				if dur <= 0 {
+					dur = models.DefaultPrepMin
+				}
+				g.in.PrepDays = append(g.in.PrepDays, weekplan.PrepDay{Date: wd, Start: wclock(at), DurationMin: dur,
+					PersonID: who, Working: isWorking(who, d)})
+				continue
+			}
+			day := r.DishesOn(r.Dishes, d)
+			std := routines.StandardServings(day)
+			for _, at := range mealTimes(r, d, wd, ds) {
+				mk := mealKey{r.ID, wd, at}
+				made := ds.meals[mk]
+				cook := who
+				if made != nil && made.task.AssignedToUserID != nil {
+					cook = *made.task.AssignedToUserID
+				}
+				for _, dish := range day {
+					s := g.slot(r, dish, std, mk, made, typeNames, cook)
+					g.slots[s.Key] = r
+					g.at[s.Key] = at
+					if p, ok := pins[s.Key]; ok && s.Pin == 0 {
+						s.Pin = p
+					}
+					g.in.Slots = append(g.in.Slots, s)
+				}
+			}
+		}
+	}
+	if err := g.recipes(db, org); err != nil {
+		return nil, err
+	}
+	if err := g.stockAndCooks(db, org, week, end); err != nil {
+		return nil, err
+	}
+	g.history(db, org, week)
+	g.onHand(db, org)
+	return g, nil
+}
+
+// mealTimes — времена еды рутины в день: по правилам и заведённые в днях вне них (еду с ручной заменой смена
+// времени не трогает, routines.ClearFuture): план знает обе, иначе вечное «нужно пересобрать».
+func mealTimes(r models.Routine, d time.Time, wd weekplan.Date, ds *days) []string {
+	out := routines.SlotTimes(r, d)
+	has := map[string]bool{}
+	for _, at := range out {
+		has[at] = true
+	}
+	var extra []string
+	for k := range ds.meals {
+		if k.routine == r.ID && k.date == wd && !has[k.at] {
+			has[k.at] = true
+			extra = append(extra, k.at)
+		}
+	}
+	sort.Strings(extra)
+	return append(out, extra...)
+}
+
+func firstTime(ts []string) string {
+	if len(ts) == 0 {
+		return ""
+	}
+	return ts[0]
+}
+
+// slot — спрос одного блюда еды. Заведённое блюдо с рецептом — показанное: закреплено (RT-68); блюдо, которое кормит
+// часть или пакет, — зафиксировано готовкой или резервом пакета (их во вход кладёт stockAndCooks).
+func (g *gathered) slot(r models.Routine, dish models.RoutineDish, std models.Halves, mk mealKey, made *dayMeal,
+	typeNames map[uint]string, cook uint) weekplan.Slot {
+	sv := dish.Servings
+	if sv == 0 {
+		sv = std
+	}
+	k := mk.slot(dish.Position)
+	s := weekplan.Slot{Key: k, Servings: weekplan.Halves(sv), ForKid: r.ForKid, DishTypes: dish.DishTypes(),
+		Feed: weekplan.Feed(r.FeedMode), CookID: cook, Meal: mealOf(typeNames[dish.DishTypeID], r.Title)}
+	if s.Feed == "" {
+		s.Feed = weekplan.FeedCook
+	}
+	if r.FeedFromRoutineID != nil {
+		s.FeedFrom = *r.FeedFromRoutineID
+	}
+	// Детские завтрак и перекус «из запаса» без пакета — без готовки (PRD 5); обед малыша готовим.
+	s.FallbackNoCook = r.ForKid && s.Feed == weekplan.FeedStock && s.Meal != weekplan.Lunch
+	if r.ForKid && g.rules.kidSimple(tdate(mk.date)) {
+		s.Feed, s.FallbackNoCook = weekplan.FeedNoCook, true // «Малыш на простом» (С5)
+	}
+	if made != nil {
+		s.Servings = weekplan.Halves(made.servings(dish.Position))
+		if d := made.dishes[dish.Position]; d != nil && d.RecipeID != nil && made.eats[dish.Position] == nil && d.BatchID == nil {
+			s.Pin = *d.RecipeID
+			g.shown[k] = *d.RecipeID
+		}
+	}
+	return s
+}
+
+// mealOf — приём пищи по типу блюда или названию еды (нужен правилу «свежих ужинов»).
+func mealOf(names ...string) weekplan.Meal {
+	for _, n := range names {
+		switch models.StandardDishType(n) {
+		case "breakfast":
+			return weekplan.Breakfast
+		case "lunch":
+			return weekplan.Lunch
+		case "dinner":
+			return weekplan.Dinner
+		case "snack":
+			return weekplan.Snack
+		}
+	}
+	return ""
+}
+
+// recipes — рецепты дома с полями 8.4 и ключами продуктов (6.8).
+func (g *gathered) recipes(db *gorm.DB, org uint) error {
+	var list []models.Recipe
+	if err := db.Where("organization_id = ?", org).Order("id").Find(&list).Error; err != nil {
+		return err
+	}
+	for _, r := range list {
+		w := weekplan.Recipe{ID: r.ID, Active: r.IsActive, ActiveMin: r.ActiveMin, PrepMin: r.PrepTime, CookMin: r.CookTime,
+			MakeAhead: r.MakeAhead, FreezerOK: r.FreezerOK, KidOK: r.FeedsKid(), Audience: weekplan.Audience(r.Audience)}
+		if r.DishTypeID != nil {
+			w.DishTypeID = *r.DishTypeID
+		}
+		if r.FridgeDays != nil {
+			w.FridgeDays = *r.FridgeDays
+		}
+		if r.FreezerMonths != nil {
+			w.FreezerMonths = *r.FreezerMonths
+		}
+		for _, t := range strings.Split(r.Tags, ",") {
+			if t = strings.ToLower(strings.TrimSpace(t)); t != "" {
+				w.Tags = append(w.Tags, t)
+			}
+		}
+		seen := map[string]bool{}
+		for _, n := range menu.DishNeeds(r) {
+			if k := menu.Key(n.Name); k != "" && !seen[k] {
+				seen[k] = true
+				w.Products = append(w.Products, k)
+			}
+		}
+		g.in.Recipes = append(g.in.Recipes, w)
+	}
+	return nil
+}
+
+// stockAndCooks — пакеты запаса (с резервом за едой) и готовки базы, которые касаются недели: приготовленные и уже
+// разложенные по дням не меняются (H8), их части держат свои слоты.
+func (g *gathered) stockAndCooks(db *gorm.DB, org uint, week, end time.Time) error {
+	var packs []models.Batch
+	if err := db.Where("organization_id = ? AND best_before IS NOT NULL AND recipe_id <> 0 AND state IN ?", org,
+		[]string{models.BatchInStock, models.BatchPlanned}).Order("id").Find(&packs).Error; err != nil {
+		return err
+	}
+	typeOf := map[uint]uint{}
+	for _, r := range g.in.Recipes {
+		typeOf[r.ID] = r.DishTypeID
+	}
+	cookDate := map[uint]time.Time{}
+	var cookIDs []uint
+	for _, p := range packs {
+		if p.CookID != 0 {
+			cookIDs = append(cookIDs, p.CookID)
+		}
+	}
+	if len(cookIDs) > 0 {
+		var cs []models.Cook
+		db.Select("id", "date").Where("id IN ?", cookIDs).Find(&cs)
+		for _, c := range cs {
+			cookDate[c.ID] = c.Date
+		}
+	}
+	for _, p := range packs {
+		if p.State == models.BatchPlanned && p.EatTaskID == 0 {
+			continue // пакет ещё не приготовлен: его готовка входит ниже
+		}
+		pk := weekplan.Pack{ID: p.ID, RecipeID: p.RecipeID, DishTypeID: typeOf[p.RecipeID], Halves: weekplan.Halves(p.Servings),
+			Place: weekplan.Place(p.Place), BestBefore: wdate(p.BestBefore.UTC()), BeforeSalt: p.BeforeSalt}
+		made := p.CreatedAt
+		if d, ok := cookDate[p.CookID]; ok {
+			made = d
+		}
+		pk.CookedOn = wdate(made.UTC())
+		if p.ThawedAt != nil {
+			pk.TakenOut = *p.ThawedAt
+		}
+		if p.EatTaskID != 0 {
+			k, ok := g.days.keyOf(p.EatTaskID, g.days.byTask[p.EatTaskID].positionOf(&p))
+			if !ok {
+				continue // в еде вне распорядка или вне недели: занят
+			}
+			pk.ReservedFor = &k
+		}
+		g.in.Stock = append(g.in.Stock, pk)
+	}
+
+	// Готовки, чья готовка или часть — в днях недели.
+	var cooks []models.Cook
+	if err := db.Where("organization_id = ? AND state <> ? AND date BETWEEN ? AND ?", org, models.CookCancelled,
+		week.AddDate(0, 0, -7), end).Order("id").Find(&cooks).Error; err != nil {
+		return err
+	}
+	for _, c := range cooks {
+		wc, ok := g.dbCook(db, c)
+		if !ok {
+			continue
+		}
+		if c.Prep && !g.hasPrep(wc.Date) {
+			// День заготовки прошлой недели: его части в этой неделе — готовое, как зарезервированный пакет.
+			g.in.Stock = append(g.in.Stock, g.partsAsPacks(db, c, wc)...)
+			continue
+		}
+		g.in.Cooks = append(g.in.Cooks, wc)
+		g.dbCooks[wc.ID] = c
+	}
+	return nil
+}
+
+func (g *gathered) hasPrep(d weekplan.Date) bool {
+	for _, p := range g.in.PrepDays {
+		if p.Date == d {
+			return true
+		}
+	}
+	return false
+}
+
+// partsAsPacks — части готовки дня заготовки вне недели как пакеты, зарезервированные за своими слотами (H8).
+func (g *gathered) partsAsPacks(db *gorm.DB, c models.Cook, wc weekplan.Cook) []weekplan.Pack {
+	var parts []models.Batch
+	db.Where("cook_id = ? AND state <> ? AND eat_task_id IS NOT NULL", c.ID, models.BatchCancelled).Order("id").Find(&parts)
+	var out []weekplan.Pack
+	for i := range parts {
+		p := &parts[i]
+		m := g.days.byTask[p.EatTaskID]
+		if m == nil {
+			continue
+		}
+		k, ok := g.days.keyOf(p.EatTaskID, m.positionOf(p))
+		if !ok {
+			continue
+		}
+		out = append(out, weekplan.Pack{ID: p.ID, RecipeID: p.RecipeID, Halves: weekplan.Halves(p.Servings), Place: weekplan.Place(p.Place),
+			BestBefore: k.Date, CookedOn: wc.Date, BeforeSalt: p.BeforeSalt, ReservedFor: &k})
+	}
+	return out
+}
+
+// dbCookID — id готовки базы во входе ядра.
+func dbCookID(id uint) string { return "db:" + strconv.FormatUint(uint64(id), 10) }
+
+// dbCook — готовка базы в виде ядра: своя еда и части в слотах недели, пакеты в запас. Не касается недели — false.
+func (g *gathered) dbCook(db *gorm.DB, c models.Cook) (weekplan.Cook, bool) {
+	var parts []models.Batch
+	if db.Where("cook_id = ? AND state <> ?", c.ID, models.BatchCancelled).Order("id").Find(&parts).Error != nil {
+		return weekplan.Cook{}, false
+	}
+	w := weekplan.Cook{ID: dbCookID(c.ID), RecipeID: c.RecipeID, Mode: weekplan.Regular, Date: wdate(c.Date.UTC()),
+		ReadyBy: wclock(c.ReadyBy), Total: weekplan.Halves(c.Total)}
+	touches := false
+	if c.Prep {
+		w.Mode = weekplan.Ahead
+		for _, p := range g.in.PrepDays {
+			if p.Date == w.Date {
+				w.Start = p.Start
+				w.ReadyBy = p.Start + weekplan.Clock(p.DurationMin)
+			}
+		}
+	} else if m := g.days.byTask[c.TaskID]; m != nil {
+		for pos, d := range m.dishes {
+			if d.RecipeID != nil && *d.RecipeID == c.RecipeID {
+				if k, ok := g.days.keyOf(c.TaskID, pos); ok {
+					w.Slot = &k
+					w.Parts = append(w.Parts, weekplan.Part{Slot: k, Halves: weekplan.Halves(m.servings(pos)), Place: weekplan.Now})
+					if _, in := g.slots[k]; in {
+						touches = true
+					}
+				}
+				break
+			}
+		}
+		if w.ReadyBy == 0 && w.Slot != nil {
+			w.ReadyBy = w.Slot.Time
+		}
+	}
+	var sum weekplan.Halves
+	for i := range parts {
+		p := &parts[i]
+		if p.EatTaskID == 0 {
+			if p.BestBefore != nil {
+				w.Packs = append(w.Packs, weekplan.NewPack{Halves: weekplan.Halves(p.Servings), Place: weekplan.Place(p.Place),
+					BestBefore: wdate(p.BestBefore.UTC()), BeforeSalt: p.BeforeSalt})
+			}
+			continue
+		}
+		m := g.days.byTask[p.EatTaskID]
+		if m == nil {
+			continue
+		}
+		k, ok := g.days.keyOf(p.EatTaskID, m.positionOf(p))
+		if !ok {
+			continue
+		}
+		if _, in := g.slots[k]; in {
+			touches = true
+		}
+		w.Parts = append(w.Parts, weekplan.Part{Slot: k, Halves: weekplan.Halves(p.Servings), Place: weekplan.Place(p.Place), BeforeSalt: p.BeforeSalt})
+		if w.Mode == weekplan.Regular && m.task.RoutineID != nil && !g.slots[k].ForKid {
+			w.Mode = weekplan.Twice
+		}
+	}
+	if !touches {
+		return weekplan.Cook{}, false
+	}
+	sort.SliceStable(w.Parts, func(i, j int) bool { return w.Parts[i].Slot.String() < w.Parts[j].Slot.String() })
+	for _, p := range w.Parts {
+		sum += p.Halves
+	}
+	for _, p := range w.Packs {
+		sum += p.Halves
+	}
+	w.Total = sum
+	return w, true
+}
+
+// history — что ели последние 4 недели и «Не ела» за срок правила.
+func (g *gathered) history(db *gorm.DB, org uint, week time.Time) {
+	var rows []struct {
+		RecipeID uint
+		Date     time.Time
+		ForKid   bool
+	}
+	db.Raw(`SELECT td.recipe_id, ds.date, COALESCE(r.for_kid, false) AS for_kid FROM task_dishes td
+		JOIN schedule_tasks st ON st.id = td.task_id
+		JOIN daily_schedules ds ON ds.id = st.schedule_id
+		LEFT JOIN routines r ON r.id = st.routine_id
+		WHERE st.organization_id = ? AND td.recipe_id IS NOT NULL AND ds.date >= ? AND ds.date < ?
+		ORDER BY ds.date, td.recipe_id`, org, week.AddDate(0, 0, -28), week).Scan(&rows)
+	for _, r := range rows {
+		g.in.History = append(g.in.History, weekplan.Served{RecipeID: r.RecipeID, Date: wdate(r.Date.UTC()), ForKid: r.ForKid})
+	}
+	var refs []models.KidRefusal
+	weeks := g.rules.RefusalWeeks
+	db.Where("organization_id = ? AND date >= ?", org, week.AddDate(0, 0, -7*weeks)).Order("date, recipe_id").Find(&refs)
+	for _, r := range refs {
+		g.in.Refusals = append(g.in.Refusals, weekplan.Refusal{RecipeID: r.RecipeID, Date: wdate(r.Date.UTC())})
+	}
+}
+
+// onHand — открытые и не просроченные записи «Дома» (задача 13): ключ продукта как у Recipe.Products.
+func (g *gathered) onHand(db *gorm.DB, org uint) {
+	today := clock.OrgToday(db, org)
+	var items []models.PantryItem
+	db.Where("organization_id = ? AND closed_at IS NULL AND (use_by IS NULL OR use_by >= ?)", org, today).Order("id").Find(&items)
+	for _, it := range items {
+		h := weekplan.OnHand{Product: it.Key, Unit: it.Unit, UseSoon: it.UseSoon}
+		if it.Amount != nil {
+			h.Amount = *it.Amount
+		}
+		if it.BoughtOn != nil {
+			h.Bought = wdate(it.BoughtOn.UTC())
+		}
+		if it.UseBy != nil {
+			h.UseBy = wdate(it.UseBy.UTC())
+		}
+		g.in.OnHand = append(g.in.OnHand, h)
+	}
+}

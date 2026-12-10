@@ -31,7 +31,12 @@ type DayInfo struct {
 	Added   bool
 	AddedBy *uint
 	AddedAt time.Time
+	// Waiting — автоплан включён, а план недели этого дня ещё не собран: блюд нет, они придут с планом (09).
+	Waiting bool
 }
+
+// PlanWaiting — день ждёт план недели (ставит пакет plans; без него — никогда).
+var PlanWaiting func(db *gorm.DB, org uint, date time.Time) bool
 
 // DayMeal — приём пищи дня и его блюда (пусто — рецепта нет).
 type DayMeal struct {
@@ -47,9 +52,10 @@ type DishRef struct {
 
 // Почему из меню нечего добавить (Plan.Empty).
 const (
-	EmptyNoMeals    = "no_meals"    // в эти дни нет приёмов пищи
-	EmptyNoRecipes  = "no_recipes"  // приёмы пищи есть, рецептов у них нет
-	EmptyNoProducts = "no_products" // блюда есть, но у их рецептов не записаны продукты
+	EmptyNoMeals     = "no_meals"     // в эти дни нет приёмов пищи
+	EmptyNoRecipes   = "no_recipes"   // приёмы пищи есть, рецептов у них нет
+	EmptyNoProducts  = "no_products"  // блюда есть, но у их рецептов не записаны продукты
+	EmptyWaitingPlan = "waiting_plan" // блюд нет: дни ждут план недели (автоплан, 09)
 )
 
 // Change — что станет с пунктом после сбора.
@@ -713,6 +719,9 @@ func (s *Session) MenuDays(n int) (*Plan, []*current, error) {
 				}
 			}
 		}
+		if len(info.Dishes) == 0 && !info.Added && PlanWaiting != nil {
+			info.Waiting = PlanWaiting(s.tx, s.Org, d)
+		}
 		p.Days = append(p.Days, info)
 	}
 	return p, fresh, nil
@@ -859,12 +868,15 @@ func (p *Plan) withProducts(fresh []*current) []*current {
 
 // emptyReason — почему из ещё не добавленных дней нечего добавить. Все дни уже добавлены — причины нет.
 func (p *Plan) emptyReason() string {
-	var open, meals, dishes int
+	var open, meals, dishes, waiting int
 	for _, d := range p.Days {
 		if d.Added {
 			continue
 		}
 		open++
+		if d.Waiting {
+			waiting++
+		}
 		for _, m := range d.Meals {
 			meals++
 			dishes += len(m.Dishes)
@@ -875,6 +887,8 @@ func (p *Plan) emptyReason() string {
 		return ""
 	case dishes > 0:
 		return EmptyNoProducts
+	case waiting > 0:
+		return EmptyWaitingPlan
 	case meals > 0:
 		return EmptyNoRecipes
 	case open == len(p.Days):

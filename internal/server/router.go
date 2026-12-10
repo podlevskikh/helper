@@ -345,7 +345,7 @@ func NewRouter(d Deps) *gin.Engine {
 		})
 
 		// API routes (auth + org required; RBAC через Require() на уровне хендлера)
-		api := admin.Group("/api", authMw, orgMw, middleware.MaxBody(apiMaxBody))
+		api := admin.Group("/api", authMw, orgMw, middleware.MaxBody(apiMaxBody), planSync(db))
 		{
 			// Recipes
 			api.GET("/recipes", adminHandler.GetRecipes)
@@ -422,6 +422,17 @@ func NewRouter(d Deps) *gin.Engine {
 			api.GET("/stock/:id/meals", middleware.Require(middleware.CapManageSchedule), adminHandler.PackMeals)
 			api.PUT("/stock/:id/meal", middleware.Require(middleware.CapManageSchedule), adminHandler.PutPack)
 			api.GET("/tasks/:id/packs", middleware.Require(middleware.CapManageSchedule), adminHandler.TaskPacks)
+			// План недели (задача 09 автоплана): видят все; собрать, править, утвердить, ответить на «День заготовки не
+			// состоялся» и «Кухня» — manage_routines; «Не ела» — manage_stock (и помощник).
+			api.GET("/week-plans", middleware.Require(middleware.CapViewSchedule), adminHandler.GetWeekPlans)
+			api.POST("/week-plans/build", middleware.Require(middleware.CapManageRoutines), adminHandler.BuildWeekPlan)
+			api.POST("/week-plans/:id/approve", middleware.Require(middleware.CapManageRoutines), adminHandler.ApproveWeekPlan)
+			api.POST("/week-plans/:id/edit", middleware.Require(middleware.CapManageRoutines), adminHandler.EditWeekPlan)
+			api.POST("/week-plans/:id/prep-missed", middleware.Require(middleware.CapManageRoutines), adminHandler.ResolvePrepMissed)
+			api.GET("/kitchen-rules", middleware.Require(middleware.CapViewSchedule), adminHandler.GetKitchenRules)
+			api.PUT("/kitchen-rules", middleware.Require(middleware.CapManageRoutines), adminHandler.PutKitchenRules)
+			api.POST("/tasks/:id/refused", middleware.Require(middleware.CapManageStock), adminHandler.SetRefused)
+			api.DELETE("/tasks/:id/refused", middleware.Require(middleware.CapManageStock), adminHandler.SetRefused)
 			// «Дома» (задача 13 автоплана, PRD 6.8): видят все, у кого покупки; внести и поправить — manage_stock;
 			// подсказка перед заменой блюда — manage_schedule, как замена.
 			api.GET("/pantry", middleware.Require(middleware.CapViewShopping), adminHandler.GetPantry)
@@ -538,7 +549,7 @@ func NewRouter(d Deps) *gin.Engine {
 		})
 
 		// API routes (auth + org required)
-		api := helper.Group("/api", authMw, orgMw, middleware.MaxBody(apiMaxBody))
+		api := helper.Group("/api", authMw, orgMw, middleware.MaxBody(apiMaxBody), planSync(db))
 		{
 			// Schedule
 			api.GET("/schedule/today", helperHandler.GetTodaySchedule)

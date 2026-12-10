@@ -22,6 +22,7 @@ import (
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/notify"
+	"podlevskikh/awesomeProject/internal/plans"
 	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/routines"
 )
@@ -1039,6 +1040,8 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 	db := h.rdb(c, recipelog.CauseDayOff)
 	// Всё решение — одна транзакция: не прошёл любой шаг — не сохранилось ничего, и ответ 500.
 	var moved []uint // задачи дня заготовки, ушедшие в слепок: их готовки переезжают за ней
+	var missed bool  // день заготовки в неделе утверждённого плана: готовки ждут ответа «перенести или пересобрать»
+	var moveTo string
 	err := db.Transaction(func(tx *gorm.DB) error {
 		// День заготовки: готовки и части меняет один запрос за раз — замок партий раньше замков дней.
 		if prep {
@@ -1048,10 +1051,21 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 		}
 		// «Не делать» — до слепка задачи: вернётся она уже со своим блюдом, а партия «на два раза» отменена.
 		// Не отменилась — нет и решения: иначе в слепке осталось бы чужое блюдо.
-		if in.Action == models.DecisionSkip {
+		// В неделе утверждённого плана день заготовки «Не делать» готовки не отменяет: план спросит владелицу (С5).
+		if in.Action == models.DecisionSkip && prep {
+			var err error
+			if moveTo, missed, err = plans.PrepMissed(tx, orgID, r.ID, date); err != nil {
+				return err
+			}
+		}
+		if in.Action == models.DecisionSkip && !missed {
 			if err := batches.CancelRoutine(tx, orgID, r.ID, func(_ models.ScheduleTask, d time.Time) bool { return d.Equal(date) }); err != nil {
 				return err
 			}
+		}
+		// «Не делать» передумали на «Перенести»: ждавшие готовки едут за днём.
+		if prep && hadOld && old.Action == models.DecisionSkip && in.Action == models.DecisionMove {
+			moved = append(moved, routines.StashedTaskIDs(old.Kept)...)
 		}
 		// Дни — по порядку дат: два решения с теми же днями не ждут друг друга по кругу.
 		locks := append([]time.Time(nil), days...)
@@ -1171,6 +1185,13 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 	}
 	// Ближайшие дни — уже после решения: это сборка, а не решение; ошибки сборки пишутся в журнал внутри.
 	routines.EnsureDays(db, orgID, routines.Days)
+	if missed {
+		plans.NotifyPrepMissed(db, orgID, date, moveTo)
+	} else if prep {
+		if err := plans.PrepReturned(db, orgID, r.ID, date); err != nil { // решили сами — вопрос снят
+			log.Printf("plans: prep %s routine %d: %v", day10(date), r.ID, err)
+		}
+	}
 	c.JSON(http.StatusOK, gin.H{"routine_id": r.ID, "date": day10(date), "action": in.Action,
 		"user_id": dec.UserID, "target_date": dec.TargetDate})
 }
