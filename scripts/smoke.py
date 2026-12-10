@@ -688,6 +688,27 @@ try:
           s == 200 and [d.get("servings") for d in (js or {}).get("dishes") or []] == [0.5, 2.5]
           and [g.get("servings") for g in (js or {}).get("day_groups") or []] == [[1.5, 1.5]], f"({s} {js})")
 
+    # WP-04: еда «для малыша» и «как кормим»; старое приложение (без полей) их не затирает; «Перекус» с reuse — тот же тип.
+    s, _, _ = call("PUT", f"/admin/api/routines/{rid}", {**halves, "for_kid": True, "feed_mode": "nocook",
+                                                       "dishes": [{"dish_type_id": soup, "dish_types": [soup]},
+                                                                  {"dish_type_id": soup, "servings_half": 5}]}, tokA, orgA)
+    expect("WP-04 для малыша", s, 200)
+    s, _, _ = call("PUT", f"/admin/api/routines/{rid}", {**halves, "dishes": [{"dish_type_id": soup, "servings": 1},
+                                                                             {"dish_type_id": soup, "servings": 3}]}, tokA, orgA)
+    expect("WP-04 правка старым приложением", s, 200)
+    s, js, _ = call("GET", f"/admin/api/routines/{rid}", token=tokA, org=orgA)
+    check("WP-04 «для малыша», «без готовки» и ½ на месте",
+          s == 200 and (js or {}).get("for_kid") is True and (js or {}).get("feed_mode") == "nocook"
+          and ((js or {}).get("dishes") or [{}])[0].get("servings") == 0.5, f"({s} {js})")
+    check("WP-04 в дне значок малыша", smoke_lunch(2).get("for_kid") is True, f"({smoke_lunch(2)})")
+    ids = []
+    for _ in range(2):
+        s, js, _ = call("POST", "/admin/api/dish-types", {"name": "Перекус", "reuse": True}, tokA, orgA)
+        ids.append((s, (js or {}).get("id")))
+    check("WP-04 «Перекус» с reuse — без 409, тот же тип", ids[0][0] in (200, 201) and ids[1] == (200, ids[0][1]), f"({ids})")
+    if ids[0][0] == 201:
+        call("DELETE", f"/admin/api/dish-types/{ids[0][1]}", None, tokA, orgA)
+
     s, _, _ = call("POST", "/admin/api/routines", {"kind": "other", "title": "нельзя", "repeat_kind": "every_n", "every_n": 2,
                                                    "time_mode": "any", "assigned_to_user_id": uidH}, tokH, orgA)
     expect("RT-08 помощник не меняет «Ритм дома»", s, 403)
