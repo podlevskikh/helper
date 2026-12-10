@@ -415,6 +415,12 @@ func NewRouter(d Deps) *gin.Engine {
 			api.GET("/stock/:id/meals", middleware.Require(middleware.CapManageSchedule), adminHandler.PackMeals)
 			api.PUT("/stock/:id/meal", middleware.Require(middleware.CapManageSchedule), adminHandler.PutPack)
 			api.GET("/tasks/:id/packs", middleware.Require(middleware.CapManageSchedule), adminHandler.TaskPacks)
+			// «Дома» (задача 13 автоплана, PRD 6.8): видят все, у кого покупки; внести и поправить — manage_stock;
+			// подсказка перед заменой блюда — manage_schedule, как замена.
+			api.GET("/pantry", middleware.Require(middleware.CapViewShopping), adminHandler.GetPantry)
+			api.POST("/pantry", middleware.Require(middleware.CapManageStock), adminHandler.AddPantryItem)
+			api.PUT("/pantry/:id", middleware.Require(middleware.CapManageStock), adminHandler.UpdatePantryItem)
+			api.GET("/tasks/:id/pantry", middleware.Require(middleware.CapManageSchedule), adminHandler.TaskPantry)
 			api.DELETE("/tasks/:id/recipes/:recipe_id", middleware.Require(middleware.CapManageSchedule), adminHandler.RemoveRecipeFromTask)
 			api.POST("/tasks/:id/zones", middleware.Require(middleware.CapManageSchedule), adminHandler.AddZoneToTask)
 			api.DELETE("/tasks/:id/zones/:zone_id", middleware.Require(middleware.CapManageSchedule), adminHandler.RemoveZoneFromTask)

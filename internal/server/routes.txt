@@ -38,6 +38,7 @@ GET /admin/api/childcare/:id
 GET /admin/api/dish-types
 GET /admin/api/mealtimes
 GET /admin/api/mealtimes/:id
+GET /admin/api/pantry
 GET /admin/api/recipe-changes
 GET /admin/api/recipe-imports
 GET /admin/api/recipes
@@ -52,6 +53,7 @@ GET /admin/api/stock/:id/meals
 GET /admin/api/tasks/:id
 GET /admin/api/tasks/:id/batch-days
 GET /admin/api/tasks/:id/packs
+GET /admin/api/tasks/:id/pantry
 GET /admin/api/zones
 GET /admin/api/zones/:id
 GET /admin2/
@@ -140,6 +142,7 @@ POST /admin/api/childcare
 POST /admin/api/custom-tasks
 POST /admin/api/dish-types
 POST /admin/api/mealtimes
+POST /admin/api/pantry
 POST /admin/api/recipe-imports
 POST /admin/api/recipe-imports/csv
 POST /admin/api/recipes
@@ -225,6 +228,7 @@ POST /tool/unsubscribe
 PUT /admin/api/childcare/:id
 PUT /admin/api/dish-types/:id
 PUT /admin/api/mealtimes/:id
+PUT /admin/api/pantry/:id
 PUT /admin/api/recipes/:id
 PUT /admin/api/recipes/:id/rating
 PUT /admin/api/routines/:id

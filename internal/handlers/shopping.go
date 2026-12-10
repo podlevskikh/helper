@@ -242,6 +242,9 @@ func (h *HelperHandler) FinishShopping(c *gin.Context) {
 	}
 	if f.UserID != nil { // не повтор
 		notifyTrips(h.db, h.orgID(c), []shopping.Finished{f})
+		if f.Pantry > 0 {
+			trackEvent(h.db, eventWho{c: c, home: h.orgID(c), role: memberRole(c), day: true}, "pantry_from_trip", map[string]any{"items": f.Pantry})
+		}
 	}
 	c.JSON(http.StatusOK, f)
 }

@@ -120,6 +120,8 @@ func Initialize(databaseURL string) error {
 		&models.TaskDish{},
 		&models.Cook{},         // готовки: что, где и когда готовят
 		&models.Batch{},        // части готовок: на два раза — отложенная вторая часть
+		&models.PantryItem{},   // «Дома»: купленное и внесённое руками (автоплан 6.8)
+		&models.PantryUse{},    // что списала отметка готовки
 		&models.RecipeImport{}, // загрузка рецептов списком
 		&models.RecipeChange{}, // журнал блюд в задачах дня (пишет триггер, recipelog.Install)
 		// Онбординг: сохранённые планы (повтор по draft_id) и события без личных данных

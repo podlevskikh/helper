@@ -35,6 +35,8 @@ var homeTables = map[string]string{
 	"task_day_decisions":      "organization_id = @org",
 	"batches":                 "organization_id = @org",
 	"cooks":                   "organization_id = @org",
+	"pantry_items":            "organization_id = @org",
+	"pantry_uses":             "organization_id = @org",
 	"recurring_tasks":         "organization_id = @org",
 	"recurring_task_skips":    "recurring_task_id IN (SELECT id FROM recurring_tasks WHERE organization_id = @org)",
 	"shopping_lists":          "organization_id = @org",
@@ -474,6 +476,9 @@ func mkHome(t *testing.T, db *gorm.DB, owner, helper person) uint {
 	create(&models.Batch{OrganizationID: id, CookID: cook.ID, RecipeID: recipe.ID, EatTaskID: task.ID, EatDate: time.Now(),
 		Place: models.PlaceFridge, State: models.BatchPlanned, ThawUserID: &owner.ID, CreatedByUserID: &owner.ID})
 	create(&models.MealSwap{OrganizationID: id, TaskID: task.ID, OriginalRecipeID: recipe.ID, CurrentRecipeID: recipe.ID, CreatedByUserID: &owner.ID})
+	pantryItem := models.PantryItem{OrganizationID: id, Product: "Шампиньоны", Key: "шампиньон", Unit: "g", Source: models.PantryManual}
+	create(&pantryItem)
+	create(&models.PantryUse{OrganizationID: id, TaskID: task.ID, ItemID: pantryItem.ID})
 	rec := models.RecurringTask{OrganizationID: id, Title: "Пыль", Weekdays: "1", StartDate: today, AssignedToUserID: &owner.ID}
 	create(&rec)
 	create(&models.RecurringTaskSkip{RecurringTaskID: rec.ID, Date: today})

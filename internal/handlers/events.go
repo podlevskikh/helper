@@ -76,6 +76,10 @@ var serverEvents = map[string]bool{
 	"stock_pack_added":   true, // place fridge | freezer
 	"stock_pack_closed":  true, // how eaten | discarded, place
 	"stock_pack_to_meal": true, // source stock | meal
+	// «Дома» (задача 13 автоплана): купленное стало записями, правки руками и через MCP, подсказка перед заменой.
+	"pantry_from_trip":    true, // items — сколько записей «дома» дал поход
+	"pantry_item_changed": true, // action added | use_soon | edited | closed, via app | mcp
+	"pantry_swap_warned":  true, // days — сколько дней предложили для купленного блюда
 }
 
 func set(v ...string) map[string]bool {
