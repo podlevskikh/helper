@@ -33,7 +33,7 @@ type PackIn struct {
 	RecipeID   uint // 0 — пакет «просто с названием» (покупное): тогда Label обязателен
 	Servings   models.Halves
 	Place      string
-	BestBefore *time.Time // пусто — самый долгий срок по правилам
+	BestBefore *time.Time // пусто — самый долгий срок по правилам; у покупного (без рецепта) — «Годен до» с упаковки
 	BeforeSalt bool
 	Label      string // пусто — название рецепта
 }
@@ -64,8 +64,12 @@ func AddPack(tx *gorm.DB, org uint, in PackIn, actor *uint) (*models.Batch, erro
 	if in.BestBefore != nil {
 		best = clock.Day(*in.BestBefore)
 	}
-	if err := models.CheckBestBefore(in.Place, today, best, rec); err != nil {
-		return nil, err
+	check := models.CheckBestBefore(in.Place, today, best, rec)
+	if in.BestBefore != nil && rec.ID == 0 { // покупное: «Годен до» с упаковки сильнее правил хранения (задача 15)
+		check = models.CheckBoughtBestBefore(today, best)
+	}
+	if check != nil {
+		return nil, check
 	}
 	now := clock.Now()
 	c := models.Cook{OrganizationID: org, RecipeID: rec.ID, RecipeName: label, Date: today, Total: in.Servings,

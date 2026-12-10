@@ -501,7 +501,7 @@ func TestStockNamedPack(t *testing.T) {
 	}{
 		{map[string]any{"servings_half": 2, "place": "freezer"}, "400 bad_input"},
 		{map[string]any{"label": "   ", "servings_half": 2, "place": "freezer"}, "400 bad_input"},
-		{map[string]any{"label": "Пюре", "servings_half": 2, "place": "fridge", "best_before": "2026-11-18"}, "400 fridge_too_long"},
+		{map[string]any{"label": "Пюре", "servings_half": 2, "place": "fridge", "best_before": "2026-11-15"}, "400 expired"},
 	} {
 		if got := stockCode(s.pack(s.o, c.body)); got != c.want {
 			t.Errorf("%v: %s, ждали %s", c.body, got, c.want)
@@ -578,5 +578,44 @@ func TestStockNamedPack(t *testing.T) {
 	s.wantDishes("среда после возврата", wed.ID, "Рыба")
 	if ds := objs(s.task(wed.ID)["dishes"]); len(ds) != 0 {
 		t.Errorf("блюда среды после возврата: %v", ds)
+	}
+}
+
+// Задача 15: покупной пакет («просто с названием») — срок «Годен до» с упаковки. «Холодильник — только до завтра» и
+// срок морозилки для него не действуют; без срока — как раньше. Пакету рецепта правила хранения те же.
+func TestStockBoughtBestBefore(t *testing.T) {
+	s := newTwice(t, "stockbought")
+	beef := s.recipe("Говядина", "Говядина — 200 г")
+	s.freezable(beef)
+	for _, c := range []struct {
+		body map[string]any
+		want string
+	}{
+		{map[string]any{"label": "Сырники", "place": "fridge", "best_before": "2026-11-15"}, "400 expired"},
+		{map[string]any{"label": "Сырники", "place": "fridge", "best_before": "2029-11-17"}, "400 bad_date"},
+		{map[string]any{"recipe_id": beef, "place": "fridge", "best_before": "2026-11-18"}, "400 fridge_too_long"},
+		{map[string]any{"recipe_id": beef, "place": "freezer", "best_before": "2027-06-01"}, "400 freezer_too_long"},
+	} {
+		c.body["servings_half"] = 2
+		if got := stockCode(s.pack(s.o, c.body)); got != c.want {
+			t.Errorf("%v: %s, ждали %s", c.body, got, c.want)
+		}
+	}
+	fridge := s.addPack(0, "fridge", map[string]any{"label": "Сырники", "best_before": "2026-11-21"})
+	freezer := s.addPack(0, "freezer", map[string]any{"label": "Пельмени", "best_before": "2027-09-30"})
+	today := s.addPack(0, "fridge", map[string]any{"label": "Йогурт", "best_before": "2026-11-16"})
+	plain := s.addPack(0, "fridge", map[string]any{"label": "Котлеты"})
+	for id, want := range map[uint]string{fridge: "2026-11-21", freezer: "2027-09-30", today: "2026-11-16", plain: "2026-11-17"} {
+		if p := s.packByID(id); p["best_before"] != want || p["expired"] != false {
+			t.Errorf("пакет %d: %v, ждали «съесть до» %s", id, p, want)
+		}
+	}
+	// В еду через три дня — можно: срок с упаковки, а не «до завтра».
+	fri := s.meal(4, "Ужин", beef, 2)
+	if r := s.put(s.o, fridge, fri.ID, beef); r["_code"] != 200 {
+		t.Errorf("покупное из холодильника в еду через три дня: %v", r)
+	}
+	if r := s.put(s.o, plain, fri.ID, 0); stockCode(r) != "400 expired" {
+		t.Errorf("покупное без срока — до завтра: %v", r)
 	}
 }

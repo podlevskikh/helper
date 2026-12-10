@@ -48,15 +48,17 @@ func (s *twice) pantryItem(product string) map[string]any {
 func TestPantryFromShopping(t *testing.T) {
 	s := newTwice(t, "pantry-trip")
 	for _, it := range [][2]string{{"Шампиньоны", "370 г"}, {"Треска", "300 г"}, {"Куриное филе", "0,5 кг"}, {"Морковь", "1 кг"},
-		{"Рис", "500 г"}, {"Укроп", "1 пучок"}, {"Молоко", "1 л"}} {
+		{"Рис", "500 г"}, {"Укроп", "1 пучок"}, {"Молоко", "1 л"}, {"Творог", "200 г"}, {"Сыр", "300 г"}, {"Яйца", "10 шт"}} {
 		id := s.add(s.h, it[0], it[1])
 		s.expect("купили "+it[0], s.tick(s.h, id, true), 200)
 	}
-	if f := s.finish(s.h); f["pantry"] != 5.0 {
+	if f := s.finish(s.h); f["pantry"] != 8.0 {
 		t.Fatalf("закончить: %v", f)
 	}
-	want := "Треска 300 г до 2026-11-17 shopping; Куриное филе 500 г до 2026-11-18 shopping; Шампиньоны 370 г до 2026-11-20 shopping; " +
-		"Укроп 1 пучок до 2026-11-20 shopping; Морковь 1 кг до 2026-11-23 shopping"
+	// Задача 15: рыба 2 дня, мясо и птица 3, молочное — своим сроком (молоко 5, творог 4, сыр 14); яйца — без записи.
+	want := "Треска 300 г до 2026-11-18 shopping; Куриное филе 500 г до 2026-11-19 shopping; Шампиньоны 370 г до 2026-11-20 shopping; " +
+		"Укроп 1 пучок до 2026-11-20 shopping; Творог 200 г до 2026-11-20 shopping; Молоко 1 л до 2026-11-21 shopping; " +
+		"Морковь 1 кг до 2026-11-23 shopping; Сыр 300 г до 2026-11-30 shopping"
 	if got := s.pantryLines(); got != want {
 		t.Fatalf("дома:\n%s\nждали\n%s", got, want)
 	}
@@ -64,11 +66,11 @@ func TestPantryFromShopping(t *testing.T) {
 		t.Errorf("шампиньоны: %v", it)
 	}
 	// Видит и помощник; повторный «Закончить» без отметок записей не добавляет.
-	if got := len(s.pantry(s.h)); got != 5 {
+	if got := len(s.pantry(s.h)); got != 8 {
 		t.Errorf("помощник видит %d записей", got)
 	}
 	s.finish(s.h)
-	if got := len(s.pantry(s.o)); got != 5 {
+	if got := len(s.pantry(s.o)); got != 8 {
 		t.Errorf("после повтора %d записей", got)
 	}
 }

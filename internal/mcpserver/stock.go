@@ -15,14 +15,14 @@ import (
 
 var stockRights = menuRights // «Рецепты и меню» (kitchen)
 
-const instructionsStock = `Stock: packs of cooked food in the fridge or the freezer, each eaten whole by one meal before its "eat by" date (get_stock). add_to_stock puts a pack (a recipe of the home, or just a name for something bought); update_stock_item gives it to a meal (to_meal, with task_id and version from get_menu) or closes it (eaten, discarded). Storage rules are the app's: the fridge only until tomorrow, the freezer only for recipes that can be frozen.`
+const instructionsStock = `Stock: packs of cooked food in the fridge or the freezer, each eaten whole by one meal before its "eat by" date (get_stock). add_to_stock puts a pack (a recipe of the home, or just a name for something bought); update_stock_item gives it to a meal (to_meal, with task_id and version from get_menu) or closes it (eaten, discarded). Storage rules are the app's: the fridge only until tomorrow, the freezer only for recipes that can be frozen. A bought pack (just a name) keeps the "best before" date from its package instead (best_before).`
 
 type addStockInput struct {
 	RecipeID   uint    `json:"recipe_id,omitempty" jsonschema:"recipe of the home (find_recipes); 0 — a pack with just a name (label)"`
 	Label      string  `json:"label,omitempty" jsonschema:"name of a pack without a recipe, e.g. Dumplings (bought), up to 120 characters"`
 	Servings   float64 `json:"servings" jsonschema:"servings in the pack, 0.5 to 20 in halves (0.5 — a child's serving)"`
 	Place      string  `json:"place" jsonschema:"freezer or fridge"`
-	BestBefore string  `json:"best_before,omitempty" jsonschema:"eat by YYYY-MM-DD; empty — the longest the app's rules allow"`
+	BestBefore string  `json:"best_before,omitempty" jsonschema:"eat by YYYY-MM-DD; empty — the longest the app's rules allow. For a bought pack (label, no recipe) — the best before date from the package: the fridge-until-tomorrow rule doesn't apply"`
 	BeforeSalt bool    `json:"before_salt,omitempty" jsonschema:"set aside before salt: fits the toddler"`
 }
 
@@ -50,6 +50,7 @@ var stockMessages = map[string]string{
 	"recipe_gone":      "The recipe is no longer in the home.",
 	"bad_place":        "place: freezer or fridge.",
 	"bad_state":        "The pack can't be changed this way now.",
+	"bad_date":         "The best before date is too far ahead: check the year.",
 }
 
 func stockErr(e *toolError) *mcp.CallToolResult {
@@ -72,7 +73,7 @@ func (s *srv) addStockTools(reg *registry) {
 		})
 
 	tool(reg, stockRights, &mcp.Tool{Name: "add_to_stock", Annotations: writes("Put a pack into the stock", false),
-		Description: "Put a pack of cooked (or bought) food into the stock: a recipe of the home or just a name, servings, freezer or fridge. The app sets eat by from its storage rules unless you pass an earlier date."},
+		Description: "Put a pack of cooked (or bought) food into the stock: a recipe of the home or just a name, servings, freezer or fridge. The app sets eat by from its storage rules unless you pass an earlier date; for a bought pack pass the best before date from its package (best_before), it may be later than the rules."},
 		func(w *who, in addStockInput) *mcp.CallToolResult {
 			in.Label = strings.TrimSpace(in.Label)
 			n := models.HalvesOf(in.Servings)

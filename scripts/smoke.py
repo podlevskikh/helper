@@ -796,6 +796,10 @@ try:
     far = (datetime.now(HOME_TZ) + timedelta(days=5)).strftime("%Y-%m-%d")
     s, js, _ = call("POST", "/admin/api/stock", {"recipe_id": rec, "servings_half": 2, "place": "fridge", "best_before": far}, tokA, orgA)
     check("WP-08 холодильник дальше завтра — 400", s == 400 and (js or {}).get("code") == "fridge_too_long", f"({s} {js})")
+    s, js, _ = call("POST", "/admin/api/stock", {"label": "Smoke сырники", "servings_half": 2, "place": "fridge", "best_before": far}, tokH, orgA)
+    check("WP-12 покупное в холодильник со сроком с упаковки", s == 201 and (js or {}).get("best_before") == far, f"({s} {js})")
+    if s == 201:
+        call("POST", f"/admin/api/stock/{js['id']}/close", {"state": "discarded"}, tokA, orgA)
     s, _, _ = call("GET", f"/admin/api/stock/{pid}/meals", token=tokH, org=orgA)
     expect("WP-13 помощник «В еду…» — нет", s, 403)
     s, js, _ = call("POST", f"/admin/api/stock/{pid}/close", {"state": "eaten"}, tokH, orgA)

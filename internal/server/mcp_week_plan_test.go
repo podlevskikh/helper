@@ -356,7 +356,13 @@ func TestMCPStock(t *testing.T) {
 	if f["servings"] != 1.5 || f["place"] != "fridge" {
 		t.Fatalf("пакет в холодильник: %v", f)
 	}
-	if l := objs(s.call(s.tok, "get_stock", nil)["packs"]); len(l) != 2 {
+	// Задача 15: покупное в холодильник со сроком с упаковки — правило «до завтра» не действует.
+	y := s.call(s.tok, "add_to_stock", map[string]any{"label": "Сырники", "servings": 1, "place": "fridge", "best_before": "2026-11-20"})
+	if y["best_before"] != "2026-11-20" || y["recipe_id"] != 0.0 {
+		t.Fatalf("покупное со сроком: %v", y)
+	}
+	s.fails(s.tok, "fridge_too_long", "add_to_stock", map[string]any{"recipe_id": soup, "servings": 1, "place": "fridge", "best_before": "2026-11-20"})
+	if l := objs(s.call(s.tok, "get_stock", nil)["packs"]); len(l) != 3 {
 		t.Fatalf("в запасе: %v", l)
 	}
 	// В еду: ужин завтра (день заведён), блюдо пакета — «из запаса».

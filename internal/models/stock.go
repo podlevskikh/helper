@@ -27,7 +27,11 @@ var (
 	ErrThawLate       = errors.New("thaw_late")        // малышу из морозилки в тот же день: разморозить в холодильнике не успеть
 	ErrPackTaken      = errors.New("pack_taken")       // пакет уже в другой еде, съеден или выброшен (H5: целиком, один раз)
 	ErrFreezerNotOK   = errors.New("freezer_not_ok")   // у рецепта нет «можно заморозить»: морозилка закрыта (ответ Тани, 10.12.2026)
+	ErrBadBestBefore  = errors.New("bad_date")         // срок с упаковки дальше BoughtYears: опечатка в годе
 )
+
+// BoughtYears — срок с упаковки покупного пакета не дальше стольких лет от сегодня.
+const BoughtYears = 3
 
 // FreezerMonthsDefault — сколько пакет лежит в морозилке, если у рецепта срок не задан.
 const FreezerMonthsDefault = 3
@@ -83,6 +87,19 @@ func CheckBestBefore(place string, made, bestBefore time.Time, r Recipe) error {
 	default:
 		return ErrFreezerTooLong
 	}
+}
+
+// CheckBoughtBestBefore — «Годен до» с упаковки покупного пакета (без рецепта, задача 15): правила хранения
+// приложения («холодильник — только до завтра», срок морозилки) для него не действуют — действует введённый срок,
+// только не в прошлом и не дальше BoughtYears.
+func CheckBoughtBestBefore(made, bestBefore time.Time) error {
+	switch {
+	case bestBefore.Before(made):
+		return ErrExpired
+	case bestBefore.After(made.AddDate(BoughtYears, 0, 0)):
+		return ErrBadBestBefore
+	}
+	return nil
 }
 
 // PackMeal — еда, в которую ставят пакет. Date — день (полночь UTC), Time — «ЧЧ:ММ», Loc — пояс дома.

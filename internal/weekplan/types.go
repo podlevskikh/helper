@@ -238,8 +238,9 @@ type OnHand struct {
 	UseSoon bool `json:"use_soon,omitempty"`
 }
 
-// HardShelfDays — продукт со сроком не больше стольких дней (рыба, фарш, мясо) ставится строго до UseBy (F-P3).
-const HardShelfDays = 2
+// HardShelfDays — продукт со сроком не больше стольких дней (рыба и фарш — 2, мясо и птица — 3) ставится строго до
+// UseBy (F-P3; сроки — задача 15).
+const HardShelfDays = 3
 
 // Served — что ели (история 4 недель).
 type Served struct {

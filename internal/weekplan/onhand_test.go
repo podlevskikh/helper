@@ -94,7 +94,7 @@ func TestBuild_OnHandNearerUseByWins(t *testing.T) {
 	}
 }
 
-// Жёстко для продуктов со сроком ≤ 2 дней: рыбу (куплена в вс, до пн) не уносит ни бюджет, ни лимит повторов.
+// Жёстко для продуктов со сроком ≤ 3 дней (рыба, фарш, мясо): рыбу (куплена в вс, до пн) не уносит ни бюджет, ни лимит повторов.
 func TestBuild_OnHandHardDeadline(t *testing.T) {
 	in := withProducts(week(), map[uint][]string{207: {"треска"}})
 	in.Rules.BudgetMin = 40 // 207 — 45 минут: шаг 4 заменил бы её на быстрее
@@ -111,6 +111,29 @@ func TestBuild_OnHandHardDeadline(t *testing.T) {
 	}
 	if r := reasonOf(got[0].Reasons, wp.ReasonUsesOnHand); r.Params["hard"] != true {
 		t.Fatalf("1-day product is a hard rule: %+v", r.Params)
+	}
+}
+
+// Задача 15: мясо и птица хранятся 3 дня — это ещё жёсткий срок (4 дня, как у грибов, — мягкий, см. выше).
+func TestBuild_OnHandHardMeat(t *testing.T) {
+	if wp.HardShelfDays != 3 {
+		t.Fatalf("HardShelfDays = %d: meat and poultry keep 3 days and stay a hard rule", wp.HardShelfDays)
+	}
+	in := withProducts(week(), map[uint][]string{207: {"говядина"}})
+	in.Rules.BudgetMin = 40
+	in.History = append(in.History, wp.Served{RecipeID: 207, Date: mon - 1})
+	in.OnHand = []wp.OnHand{{Product: "говядина", Amount: 500, Unit: "г", Bought: mon - 1, UseBy: mon + 2}}
+	p := wp.Build(in)
+	mustValid(t, in, p)
+	got := onHandSlots(p)
+	if len(got) != 1 || got[0].RecipeID != 207 {
+		t.Fatalf("want the beef recipe placed with uses_on_hand, got %+v", got)
+	}
+	if d := cookDate(t, p, got[0]); d > mon+2 {
+		t.Fatalf("beef cooked %s, use by %s", d, mon+2)
+	}
+	if r := reasonOf(got[0].Reasons, wp.ReasonUsesOnHand); r.Params["hard"] != true {
+		t.Fatalf("3-day product is a hard rule: %+v", r.Params)
 	}
 }
 
