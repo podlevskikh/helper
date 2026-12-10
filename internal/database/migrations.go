@@ -106,6 +106,11 @@ func dataMigrations(st migrationsState) []dataMigration {
 		{id: "2026-12-cook-parts", run: cookPartsStep},
 		// Contract порций в половинках: триггер servings_half_sync и колонки servings больше не нужны (выкатка 16 их не знает).
 		{id: "2026-12-servings-contract", run: servingsContractStep},
+		// План недели (задача 09): у недели дома один черновик и один утверждённый план.
+		{id: "2026-12-week-plans-unique", run: func(tx *gorm.DB) error {
+			return tx.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_week_plans_draft ON week_plans (organization_id, week) WHERE state = 'draft';
+				CREATE UNIQUE INDEX IF NOT EXISTS idx_week_plans_approved ON week_plans (organization_id, week) WHERE state = 'approved'`).Error
+		}},
 	}
 }
 

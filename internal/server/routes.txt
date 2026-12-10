@@ -12,6 +12,7 @@ DELETE /admin/api/recipes/:id/photos/:photo_id
 DELETE /admin/api/recurring-tasks/:id
 DELETE /admin/api/routines/:id
 DELETE /admin/api/tasks/:id/recipes/:recipe_id
+DELETE /admin/api/tasks/:id/refused
 DELETE /admin/api/tasks/:id/zones/:zone_id
 DELETE /admin/api/zones/:id
 DELETE /auth/email
@@ -38,6 +39,7 @@ GET /admin/
 GET /admin/api/childcare
 GET /admin/api/childcare/:id
 GET /admin/api/dish-types
+GET /admin/api/kitchen-rules
 GET /admin/api/mealtimes
 GET /admin/api/mealtimes/:id
 GET /admin/api/pantry
@@ -58,6 +60,7 @@ GET /admin/api/tasks/:id/packs
 GET /admin/api/tasks/:id/pantry
 GET /admin/api/tasks/:id/prep
 GET /admin/api/tasks/:id/prep/meals
+GET /admin/api/week-plans
 GET /admin/api/zones
 GET /admin/api/zones/:id
 GET /admin2/
@@ -161,9 +164,14 @@ POST /admin/api/stock
 POST /admin/api/stock/:id/close
 POST /admin/api/tasks/:id/prep/cooks
 POST /admin/api/tasks/:id/recipes
+POST /admin/api/tasks/:id/refused
 POST /admin/api/tasks/:id/swap
 POST /admin/api/tasks/:id/swap/undo
 POST /admin/api/tasks/:id/zones
+POST /admin/api/week-plans/:id/approve
+POST /admin/api/week-plans/:id/edit
+POST /admin/api/week-plans/:id/prep-missed
+POST /admin/api/week-plans/build
 POST /admin/api/zones
 POST /auth/apple/callback
 POST /auth/attribution
@@ -233,6 +241,7 @@ POST /tool/subscribe
 POST /tool/unsubscribe
 PUT /admin/api/childcare/:id
 PUT /admin/api/dish-types/:id
+PUT /admin/api/kitchen-rules
 PUT /admin/api/mealtimes/:id
 PUT /admin/api/pantry/:id
 PUT /admin/api/recipes/:id

@@ -287,6 +287,8 @@ type planDay struct {
 	Dishes []string           `json:"dishes"`
 	Meals  []shopping.DayMeal `json:"meals"` // приёмы пищи по времени и их блюда; пусто — рецепта нет
 	Added  *addedView         `json:"added"`
+	// WaitingPlan — блюд нет, день ждёт план недели (автоплан, 09).
+	WaitingPlan bool `json:"waiting_plan,omitempty"`
 }
 
 func texts(s []string) []string {
@@ -318,7 +320,7 @@ func (h *HelperHandler) GetMenuPlan(c *gin.Context) {
 	names := shopping.Names(h.db, h.orgID(c), ids)
 	days := make([]planDay, 0, len(p.Days))
 	for _, d := range p.Days {
-		v := planDay{Date: d.Date, Dishes: d.Dishes, Meals: d.Meals}
+		v := planDay{Date: d.Date, Dishes: d.Dishes, Meals: d.Meals, WaitingPlan: d.Waiting}
 		if d.Added {
 			v.Added = &addedView{At: d.AddedAt}
 			if d.AddedBy != nil {

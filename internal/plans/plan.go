@@ -1,0 +1,306 @@
+package plans
+
+import (
+	"errors"
+	"fmt"
+	"time"
+
+	"gorm.io/gorm"
+
+	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/weekplan"
+)
+
+// Ошибки сборки и правки плана.
+var (
+	ErrInvalid     = errors.New("plan_invalid") // ядро выдало план с нарушением H1–H9 (баг): не пишем
+	ErrStale       = errors.New("plan_stale")   // дни изменились после сборки черновика: пересобрать
+	ErrInDay       = errors.New("in_day")       // слот уже в заведённом дне: правят блюдо дня (замена закрепит слот)
+	ErrBadSlot     = errors.New("bad_slot")     // такого слота в плане нет
+	ErrBadRecipe   = errors.New("bad_recipe")   // рецепт не того типа, выключен или не из дома
+	ErrSalty       = errors.New("salty")        // малышу — только «малышу можно» (H4)
+	ErrNotPinnable = errors.New("not_pinnable") // «Оставить» — для блюда, которое готовят здесь
+	ErrPastWeek    = errors.New("past_week")    // неделя прошла
+	ErrAutoplanOff = errors.New("autoplan_off") // автоплан выключен в «Кухне»
+)
+
+// Build собирает (или пересобирает) черновик недели: всё, кроме зафиксированного (H8), закреплённого человеком и уже
+// показанного в днях (RT-68). expect — версия плана, который видел клиент (черновик, а нет его — утверждённый).
+func Build(db *gorm.DB, org uint, week time.Time, expect int) (*Plan, error) {
+	week = Monday(week)
+	if !LoadRules(db, org).Autoplan {
+		return nil, ErrAutoplanOff // без автоплана дни берут рецепты сами (PickRecipe): плану нечего проецировать
+	}
+	if week.AddDate(0, 0, 6).Before(clock.OrgToday(db, org)) {
+		return nil, ErrPastWeek
+	}
+	var out *Plan
+	err := db.Transaction(func(tx *gorm.DB) error {
+		if err := lockWeek(tx, org, week); err != nil {
+			return err
+		}
+		draft, err := find(tx, org, week, models.PlanDraft)
+		if err != nil {
+			return err
+		}
+		approved, err := find(tx, org, week, models.PlanApproved)
+		if err != nil {
+			return err
+		}
+		base := draft
+		if base == nil {
+			base = approved
+		}
+		if expect != 0 && (base == nil || base.Row.Version != expect) {
+			return ErrVersion
+		}
+		pins := pinsOf(base)
+		p := draft
+		if p == nil {
+			p = &Plan{Row: models.WeekPlan{OrganizationID: org, Week: week, State: models.PlanDraft}}
+		}
+		g, err := gather(tx, org, week, p.Row.Version+1, pins, nil)
+		if err != nil {
+			return err
+		}
+		core := weekplan.Build(g.in)
+		if err := weekplan.Validate(g.in, core); err != nil {
+			return fmt.Errorf("%w: %v", ErrInvalid, err)
+		}
+		p.Core, p.Rebuild, p.Pending = core, nil, nil
+		p.Pinned = map[weekplan.SlotKey]bool{}
+		for k := range pins {
+			p.Pinned[k] = true
+		}
+		p.Core.Warnings = append(p.Core.Warnings, collected(tx, org, week)...)
+		p.Row.BuiltAt = clock.Now()
+		if err := p.write(tx, 0, g.at); err != nil {
+			return err
+		}
+		p.atOf = g.at
+		out = p
+		return nil
+	})
+	return out, err
+}
+
+// pinsOf — закреплённые человеком слоты плана и их рецепты.
+func pinsOf(p *Plan) map[weekplan.SlotKey]uint {
+	out := map[weekplan.SlotKey]uint{}
+	if p == nil {
+		return out
+	}
+	for _, sp := range p.Core.Slots {
+		if p.Pinned[sp.Key] && sp.RecipeID != 0 {
+			out[sp.Key] = sp.RecipeID
+		}
+	}
+	return out
+}
+
+// WarnCollected — продукты недели уже взяли в список: новые придётся добавить «Взять из меню» (PRD 6.5).
+const WarnCollected = "shopping_collected"
+
+func collected(db *gorm.DB, org uint, week time.Time) []weekplan.Reason {
+	var dates []string
+	db.Model(&models.ShoppingMenuDish{}).Where("organization_id = ? AND date BETWEEN ? AND ?", org,
+		week.Format(dateFormat), week.AddDate(0, 0, 6).Format(dateFormat)).Distinct("date").Order("date").Pluck("date", &dates)
+	if len(dates) == 0 {
+		return nil
+	}
+	return []weekplan.Reason{{Code: WarnCollected, Params: map[string]any{"dates": dates}}}
+}
+
+// Edit — действие над слотом плана.
+type Edit struct {
+	Action   string // replace (Заменить) | pin (Оставить) | unpin
+	Slot     weekplan.SlotKey
+	RecipeID uint
+}
+
+// EditPlan — «Заменить», «Оставить», «Снять» в черновике или утверждённом плане. Пересобирается только компонента
+// графа «готовка → части → слоты» правленого слота (PRD 6.5, WP-26). Слот в уже заведённом дне правят в дне (ErrInDay):
+// замена блюда дня закрепляет слот при сверке.
+func EditPlan(db *gorm.DB, org, id uint, expect int, e Edit) (*Plan, uint, error) {
+	var out *Plan
+	var inDay uint
+	row, err := Load(db, org, id)
+	if err != nil {
+		return nil, 0, err
+	}
+	err = db.Transaction(func(tx *gorm.DB) error {
+		if err := lockWeek(tx, org, row.Row.Week); err != nil {
+			return err
+		}
+		p, err := lockRow(tx, org, id)
+		if err != nil {
+			return err
+		}
+		if p.Row.State == models.PlanSuperseded {
+			return ErrState
+		}
+		if expect != p.Row.Version {
+			return ErrVersion
+		}
+		sp := p.slotPlan(e.Slot)
+		if sp == nil {
+			return ErrBadSlot
+		}
+		ds, err := loadDays(tx, org, tdate(e.Slot.Date), tdate(e.Slot.Date))
+		if err != nil {
+			return err
+		}
+		if m := ds.meals[mealKey{e.Slot.RoutineID, e.Slot.Date, p.at(e.Slot)}]; m != nil {
+			inDay = m.task.ID
+			return ErrInDay
+		}
+		if sp.Fixed && !p.Pinned[e.Slot] { // прошедшее или готовка из базы (H8); закреплённое человеком — правится
+			return ErrState
+		}
+		pins := pinsOf(p)
+		switch e.Action {
+		case "replace":
+			if err := checkRecipe(tx, org, p, e.Slot, e.RecipeID); err != nil {
+				return err
+			}
+			pins[e.Slot] = e.RecipeID
+		case "pin":
+			if sp.Source.Kind != weekplan.SourceCook || sp.RecipeID == 0 {
+				return ErrNotPinnable
+			}
+			pins[e.Slot] = sp.RecipeID
+		case "unpin":
+			delete(pins, e.Slot)
+		default:
+			return ErrState
+		}
+		g, err := gather(tx, org, p.Row.Week, p.Row.Version+1, pins, nil)
+		if err != nil {
+			return err
+		}
+		core := weekplan.Replan(p.Core, g.in, e.Slot)
+		if err := weekplan.Validate(g.in, core); err != nil {
+			return fmt.Errorf("%w: %v", ErrInvalid, err)
+		}
+		core.Warnings = append(core.Warnings, collected(tx, org, p.Row.Week)...)
+		p.Core = core
+		p.Pinned = map[weekplan.SlotKey]bool{}
+		for k := range pins {
+			p.Pinned[k] = true
+		}
+		if err := p.write(tx, 0, g.at); err != nil {
+			return err
+		}
+		p.atOf = g.at
+		out = p
+		return nil
+	})
+	if err == nil && out.Row.State == models.PlanApproved {
+		err = SyncWeek(db, org, out.Row.Week) // компонента могла дотянуться до заведённого дня (часть, пакет)
+		if fresh, lerr := Load(db, org, id); lerr == nil {
+			out = fresh
+		}
+	}
+	return out, inDay, err
+}
+
+// checkRecipe — рецепт годится в слот: из дома, «Сейчас готовим», того же или совместимого типа, малышу — «малышу можно».
+func checkRecipe(tx *gorm.DB, org uint, p *Plan, k weekplan.SlotKey, recipe uint) error {
+	var rec models.Recipe
+	if err := tx.Where("organization_id = ? AND is_active = ?", org, true).First(&rec, recipe).Error; err != nil {
+		return ErrBadRecipe
+	}
+	var rd models.RoutineDish
+	tx.Joins("JOIN routines r ON r.id = routine_dishes.routine_id").
+		Where("routine_dishes.routine_id = ? AND routine_dishes.position = ? AND r.organization_id = ?", k.RoutineID, k.Position, org).
+		Limit(1).Find(&rd)
+	if rd.ID != 0 && (rec.DishTypeID == nil || !contains(rd.DishTypes(), *rec.DishTypeID)) {
+		return ErrBadRecipe
+	}
+	if sp := p.slotPlan(k); sp != nil && sp.ForKid && !rec.FeedsKid() {
+		return ErrSalty
+	}
+	return nil
+}
+
+func contains(l []uint, v uint) bool {
+	for _, x := range l {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+// Approve утверждает черновик: прежний утверждённый план недели уходит в superseded, дни недели — проекция нового.
+// В список покупок ничего не пишет (SHOP-48): «Взять из меню» возьмёт продукты по дням готовки. actor nil и auto —
+// утвердился сам (задача 10). Черновик, который разошёлся с днями (их правили после сборки), — ErrStale: пересобрать.
+func Approve(db *gorm.DB, org, id uint, expect int, actor *uint, auto bool) (*Plan, error) {
+	var out *Plan
+	if !LoadRules(db, org).Autoplan {
+		return nil, ErrAutoplanOff
+	}
+	row, err := Load(db, org, id)
+	if err != nil {
+		return nil, err
+	}
+	err = db.Transaction(func(tx *gorm.DB) error {
+		if err := lockWeek(tx, org, row.Row.Week); err != nil {
+			return err
+		}
+		p, err := lockRow(tx, org, id)
+		if err != nil {
+			return err
+		}
+		if p.Row.State != models.PlanDraft {
+			return ErrState
+		}
+		if expect != 0 && expect != p.Row.Version {
+			return ErrVersion
+		}
+		g, err := gather(tx, org, p.Row.Week, p.Row.Version, pinsOf(p), nil)
+		if err != nil {
+			return err
+		}
+		g.in.Seed = p.Core.Seed
+		if err := weekplan.Validate(g.in, p.Core); err != nil {
+			// Время шло (еды прошли) или дни поправили после сборки: досбираем только новое, остальное как в черновике.
+			core := weekplan.Replan(p.Core, g.in, weekplan.SlotKey{})
+			if verr := weekplan.Validate(g.in, core); verr != nil {
+				return fmt.Errorf("%w: %v", ErrStale, err)
+			}
+			core.Warnings = append(core.Warnings, collected(tx, org, p.Row.Week)...)
+			p.Core = core
+		}
+		if err := tx.Model(&models.WeekPlan{}).Where("organization_id = ? AND week = ? AND state = ?", org, p.Row.Week,
+			models.PlanApproved).Updates(map[string]any{"state": models.PlanSuperseded, "version": gorm.Expr("version + 1")}).Error; err != nil {
+			return err
+		}
+		now := clock.Now()
+		p.Row.State, p.Row.ApprovedAt, p.Row.ApprovedByUserID, p.Row.AutoApproved = models.PlanApproved, &now, actor, auto
+		if err := p.write(tx, 0, g.at); err != nil {
+			return err
+		}
+		p.atOf = g.at
+		out = p
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	// Неделя пишется по дням, а не одной транзакцией (PRD 8.3).
+	if err := SyncWeek(db, org, out.Row.Week); err != nil {
+		return out, err
+	}
+	return Load(db, org, id)
+}
+
+// Week — черновик и утверждённый план недели (nil — нет).
+func Week(db *gorm.DB, org uint, week time.Time) (draft, approved *Plan, err error) {
+	if draft, err = find(db, org, week, models.PlanDraft); err != nil {
+		return nil, nil, err
+	}
+	approved, err = find(db, org, week, models.PlanApproved)
+	return draft, approved, err
+}

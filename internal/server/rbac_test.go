@@ -117,6 +117,12 @@ var routePolicy = map[string]policy{
 	"GET /admin/api/tasks/:id/prep": org(all), "GET /admin/api/tasks/:id/prep/meals": org(schedule), "POST /admin/api/tasks/:id/prep/cooks": org(schedule),
 	"DELETE /admin/api/prep-cooks/:id": org(schedule), "POST /admin/api/prep-cooks/:id/done": org(all), "DELETE /admin/api/prep-cooks/:id/done": org(all),
 	// «Дома» (задача 13): видят и правят все (помощник тоже); подсказка перед заменой — manage_schedule.
+	// План недели (задача 09): видят все; собрать, править, утвердить, «Кухня» — manage_routines; «Не ела» — manage_stock.
+	"GET /admin/api/week-plans": org(all), "POST /admin/api/week-plans/build": org(team),
+	"POST /admin/api/week-plans/:id/approve": org(team), "POST /admin/api/week-plans/:id/edit": org(team),
+	"POST /admin/api/week-plans/:id/prep-missed": org(team),
+	"GET /admin/api/kitchen-rules": org(all), "PUT /admin/api/kitchen-rules": org(team),
+	"POST /admin/api/tasks/:id/refused": org(all), "DELETE /admin/api/tasks/:id/refused": org(all),
 	"GET /admin/api/pantry": org(all), "POST /admin/api/pantry": org(all), "PUT /admin/api/pantry/:id": org(all),
 	"GET /admin/api/tasks/:id/pantry": org(schedule),
 	"POST /admin/api/tasks/:id/zones": org(schedule), "DELETE /admin/api/tasks/:id/zones/:zone_id": org(schedule),

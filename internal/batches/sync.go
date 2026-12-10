@@ -193,6 +193,8 @@ func prepStep(db *gorm.DB, org uint, today time.Time, b models.Batch, c models.C
 		var prep models.ScheduleTask
 		err := db.Select("id", "completed").Where("task_type = ?", models.TaskPrep).First(&prep, c.TaskID).Error
 		switch {
+		case errors.Is(err, gorm.ErrRecordNotFound) && HeldPrep != nil && HeldPrep(db, org, c):
+			// День заготовки «Не делать», а план ждёт ответа «перенести или пересобрать» (09, С5): готовки ждут с ним.
 		case errors.Is(err, gorm.ErrRecordNotFound):
 			return []step{{b, c, onPart(cancel)}}, nil
 		case err != nil:
@@ -307,6 +309,10 @@ func keys(m map[uint]string) []uint {
 	}
 	return out
 }
+
+// HeldPrep — готовка дня заготовки, чья задача ушла в слепок «Не делать», ждёт решения плана недели (ставит пакет
+// plans). Без него такая готовка отменяется при сверке.
+var HeldPrep func(db *gorm.DB, org uint, c models.Cook) bool
 
 // SyncTx приводит партии дома к задачам внутри транзакции изменения меню (под Lock).
 func SyncTx(tx *gorm.DB, org uint) error {

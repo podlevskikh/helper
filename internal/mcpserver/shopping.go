@@ -202,6 +202,9 @@ func (s *srv) addShoppingTools(reg *registry) {
 				if w.seesMenu() {
 					v["dishes"] = d.Dishes
 				}
+				if d.Waiting {
+					v["waiting_plan"] = true // блюд нет: день ждёт план недели
+				}
 				days = append(days, v)
 			}
 			add, more := []map[string]any{}, []map[string]any{}

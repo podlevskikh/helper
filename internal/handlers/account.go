@@ -423,6 +423,9 @@ func forgetAuthor(tx *gorm.DB, userID uint) error {
 		"UPDATE batches SET created_by_user_id = NULL WHERE created_by_user_id = ?",
 		"UPDATE batches SET thaw_user_id = NULL WHERE thaw_user_id = ?",
 		"UPDATE cooks SET created_by_user_id = NULL WHERE created_by_user_id = ?",
+		"UPDATE week_plans SET approved_by_user_id = NULL WHERE approved_by_user_id = ?",
+		"UPDATE week_plan_cooks SET person_id = 0 WHERE person_id = ?",
+		"UPDATE kid_refusals SET by_user_id = NULL WHERE by_user_id = ?",
 		"UPDATE staff_day_overrides SET created_by = 0 WHERE created_by = ?",
 		"UPDATE staff_day_events SET created_by = 0 WHERE created_by = ?",
 		"UPDATE routine_day_decisions SET decided_by = 0 WHERE decided_by = ?",
@@ -539,6 +542,16 @@ func deleteOrganization(tx *gorm.DB, orgID uint) error {
 	if err := tx.Where("task_id IN (?)", tasks).Delete(&models.TaskDish{}).Error; err != nil {
 		return err
 	}
+	// План недели: у слотов и готовок своего organization_id нет.
+	plans := inOrg(&models.WeekPlan{})
+	for _, m := range []any{&models.WeekPlanSlot{}, &models.WeekPlanCook{}} {
+		if err := tx.Where("week_plan_id IN (?)", plans).Delete(m).Error; err != nil {
+			return err
+		}
+	}
+	if err := tx.Where("organization_id = ?", orgID).Delete(&models.WeekPlan{}).Error; err != nil {
+		return err
+	}
 	if err := dropOAuth(tx, "org_id = ?", orgID); err != nil {
 		return err
 	}
@@ -562,6 +575,8 @@ func deleteOrganization(tx *gorm.DB, orgID uint) error {
 		&models.RecipePhotoUpload{},
 		&models.PantryUse{},
 		&models.PantryItem{},
+		&models.KidRefusal{},
+		&models.KitchenRules{},
 		&models.ShoppingTrip{},
 		&models.ShoppingOp{},
 		&models.ShoppingEvent{},
