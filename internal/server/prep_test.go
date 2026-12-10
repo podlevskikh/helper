@@ -373,7 +373,7 @@ func TestPrepLess(t *testing.T) {
 	s.wantDishes("перекус снова свой", snack.ID, "Курица")
 	s.wantDishes("полдник малыша из заготовки", kidSnack, "Каша")
 
-	// ANL-26: prep_cook_added — числа пакетов и еды, prep_cook_done — full | less; ошибка (bad_yield) событий не пишет;
+	// ANL-27: prep_cook_added — числа пакетов и еды, prep_cook_done — full | less; ошибка (bad_yield) событий не пишет;
 	// в метках ни названий, ни номеров.
 	props := func(name string, keys ...string) []string {
 		var evs []models.AppEvent
