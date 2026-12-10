@@ -24,11 +24,22 @@ var (
 	ErrPastWeek    = errors.New("past_week")    // неделя прошла
 	ErrFarWeek     = errors.New("bad_week")     // дальше HorizonWeeks недель вперёд
 	ErrAutoplanOff = errors.New("autoplan_off") // автоплан выключен в «Кухне»
+	ErrExists      = errors.New("plan_exists")  // у недели уже есть план: сборка по расписанию его не трогает
 )
 
 // Build собирает (или пересобирает) черновик недели: всё, кроме зафиксированного (H8), закреплённого человеком и уже
 // показанного в днях (RT-68). expect — версия плана, который видел клиент (черновик, а нет его — утверждённый).
 func Build(db *gorm.DB, org uint, week time.Time, expect int) (*Plan, error) {
+	return build(db, org, week, expect, false)
+}
+
+// BuildNew — сборка по расписанию (задача 10): черновик, только если у недели ещё нет ни черновика, ни утверждённого
+// плана, иначе ErrExists. Проверка и запись — под замком недели, поэтому два экземпляра сервера соберут неделю один раз.
+func BuildNew(db *gorm.DB, org uint, week time.Time) (*Plan, error) {
+	return build(db, org, week, 0, true)
+}
+
+func build(db *gorm.DB, org uint, week time.Time, expect int, onlyNew bool) (*Plan, error) {
 	week = Monday(week)
 	if !LoadRules(db, org).Autoplan {
 		return nil, ErrAutoplanOff // без автоплана дни берут рецепты сами (PickRecipe): плану нечего проецировать
@@ -52,6 +63,9 @@ func Build(db *gorm.DB, org uint, week time.Time, expect int) (*Plan, error) {
 		approved, err := find(tx, org, week, models.PlanApproved)
 		if err != nil {
 			return err
+		}
+		if onlyNew && (draft != nil || approved != nil) {
+			return ErrExists
 		}
 		base := draft
 		if base == nil {

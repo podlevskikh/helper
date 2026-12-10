@@ -19,7 +19,7 @@ func PlanRebuild(db *gorm.DB, orgID uint, week time.Time) {
 	day := week.Format("2006-01-02")
 	for _, m := range activeMembers(db, orgID, models.RoleOwner) {
 		Enqueue(db, Item{OrgID: orgID, UserID: m.UserID, Kind: KindPlanRebuild,
-			DedupKey: fmt.Sprintf("plan-rebuild:%d:%s:%d", m.UserID, day, Now().Unix()/3600),
+			DedupKey: fmt.Sprintf("plan-rebuild:%d:%d:%s:%d", orgID, m.UserID, day, Now().Unix()/3600),
 			Params:   Params{}, URL: "/week?week=" + day})
 	}
 }
@@ -32,7 +32,7 @@ const KindPrepMissed Kind = "prep_missed"
 func PrepMissed(db *gorm.DB, orgID uint, date, moveTo string) {
 	for _, m := range activeMembers(db, orgID, models.RoleOwner) {
 		Enqueue(db, Item{OrgID: orgID, UserID: m.UserID, Kind: KindPrepMissed,
-			DedupKey: fmt.Sprintf("prep-missed:%d:%s", m.UserID, date),
+			DedupKey: fmt.Sprintf("prep-missed:%d:%d:%s", orgID, m.UserID, date),
 			Params:   Params{Day: date, Time: moveTo}, URL: "/week?week=" + date})
 	}
 }

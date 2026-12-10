@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"math/rand"
+	"sync"
 	"time"
 
 	"podlevskikh/awesomeProject/internal/calendar"
@@ -25,6 +26,9 @@ func init() {
 
 type Scheduler struct {
 	db *gorm.DB
+	// Сбои сборки и утверждения плана недели по дому и неделе (week_plans.go): пауза перед повтором.
+	mu     sync.Mutex
+	failed map[failKey]time.Time
 }
 
 func NewScheduler(db *gorm.DB) *Scheduler {
