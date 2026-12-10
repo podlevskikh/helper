@@ -2,6 +2,7 @@ package database
 
 import (
 	"fmt"
+	"strings"
 
 	"gorm.io/gorm"
 
@@ -18,7 +19,13 @@ import (
 // Порядок: сначала то, что читает колонки (функции, триггеры), потом колонки. Откат на выкатку 16 после шага
 // работает: та версия колонок servings не знает (их держал только триггер).
 func servingsContractStep(tx *gorm.DB) error {
-	if err := tx.Exec("SET LOCAL lock_timeout = '5s'").Error; err != nil {
+	// Все пять таблиц — одним LOCK и коротким ожиданием: по одной шаг держал бы уже взятые, пока ждёт следующую
+	// (до 5 × таймаут), и мог бы встать в deadlock с запросами, что пишут их в другом порядке. Не дождались — шаг
+	// откатится и повторится при следующем старте.
+	if err := tx.Exec("SET LOCAL lock_timeout = '2s'").Error; err != nil {
+		return err
+	}
+	if err := tx.Exec("LOCK TABLE " + strings.Join(servingsHalfTables, ", ") + " IN ACCESS EXCLUSIVE MODE").Error; err != nil {
 		return err
 	}
 	var rs []struct {
@@ -43,7 +50,11 @@ func servingsContractStep(tx *gorm.DB) error {
 	}
 	steps := []string{cooksFromBatch}
 	for _, t := range servingsHalfTables {
-		steps = append(steps, "DROP TRIGGER IF EXISTS servings_half_sync ON "+t)
+		// Страховка до удаления: половинки есть везде (их держали триггер и сервер выкатки 16), но если где-то
+		// пусто — берём из прежней колонки, а не теряем. Повтор ничего не меняет.
+		steps = append(steps, "DROP TRIGGER IF EXISTS servings_half_sync ON "+t,
+			"DO $$ BEGIN IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = '"+t+"' AND column_name = 'servings') THEN "+
+				"UPDATE "+t+" SET servings_half = COALESCE(servings, 0) * 2 WHERE servings_half IS NULL; END IF; END $$")
 	}
 	steps = append(steps, "DROP FUNCTION IF EXISTS servings_half_sync()")
 	for _, t := range servingsHalfTables {

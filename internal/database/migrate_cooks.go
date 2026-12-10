@@ -86,7 +86,7 @@ BEGIN
 		UPDATE cooks SET cooked_at = NEW.cooked_at, answered = COALESCE(NEW.answered, false), updated_at = now(),
 			state = CASE WHEN state = 'cancelled' THEN state WHEN NEW.cooked_at IS NOT NULL OR NEW.state = 'cooked' THEN 'cooked' ELSE 'planned' END
 		WHERE cooks.id = NEW.cook_id AND cooks.organization_id = NEW.organization_id;
-		UPDATE batches SET cooked_at = NEW.cooked_at, answered = NEW.answered
+		UPDATE batches SET cooked_at = NEW.cooked_at, answered = COALESCE(NEW.answered, false)
 		WHERE cook_id = NEW.cook_id AND id <> NEW.id AND organization_id = NEW.organization_id;
 	ELSIF NEW.state IS DISTINCT FROM OLD.state AND NEW.state IN ('planned', 'cooked') THEN
 		-- Часть снова задумана или снова лежит готовой (сверка после снятой отметки) — так же и готовка.

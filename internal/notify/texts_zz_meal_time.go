@@ -35,7 +35,7 @@ func init() {
 	for l, t := range map[string][2]string{
 		"en":  {"{meal} is now at {time}", "Dishes cooked for several meals stayed as they were. Check that cooking still fits."},
 		"ru":  {"{meal} теперь в {time}", "Блюда «на два раза» остались как были. Проверьте, что готовка успевает."},
-		"uk":  {"{meal} тепер о {time}", "Страви «на два рази» лишилися як були. Перевірте, що готування встигає."},
+		"uk":  {"{meal} тепер о {time}", "Страви «на два рази» залишилися як були. Перевірте, що готування встигає."},
 		"es":  {"{meal} ahora es a las {time}", "Los platos para varias comidas se quedaron igual. Revise que la cocina llegue a tiempo."},
 		"el":  {"{meal} τώρα στις {time}", "Τα φαγητά για πολλά γεύματα έμειναν ως είχαν. Ελέγξτε ότι το μαγείρεμα προλαβαίνει."},
 		"ar":  {"{meal} الآن في {time}", "بقيت الأطباق المطبوخة لأكثر من وجبة كما هي. تأكد أن الطبخ يلحق بالوقت."},

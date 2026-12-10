@@ -306,3 +306,27 @@ func TestPartsFromMeal(t *testing.T) {
 	}
 	_ = porridge
 }
+
+// WP-05, H1: еда того же дня, время которой уже прошло, в шторке не предлагается, и поставить на неё часть нельзя.
+func TestPartsSameDayPassed(t *testing.T) {
+	s := newTwice(t, "parts-passed")
+	withNow(t, "2026-11-16T12:00:00Z") // 12:00 и позже по часам дома
+	beef := s.recipe("Говядина", "Говядина — 200 г")
+	fish := s.recipe("Рыба", "Рыба — 100 г")
+	dinner := s.mealAt(0, "Ужин", "18:30", beef, 2)
+	lunch := s.mealAt(0, "Обед", "12:00", fish, 1)
+	snack := s.mealAt(0, "Полдник", "17:00", fish, 1)
+	got := []string{}
+	for _, d := range objs(s.must("GET", fmt.Sprintf("/tasks/%d/batch-days?recipe_id=%d&same_day=1", dinner.ID, beef), nil)["days"]) {
+		got = append(got, fmt.Sprint(d["time"], " ", d["place"]))
+	}
+	if strings.Join(got, "; ") != "17:00 now" {
+		t.Errorf("прошедший обед в шторке: %v", got)
+	}
+	if r := s.setParts(dinner.ID, beef, lunch.ID); r["code"] != "bad_day" {
+		t.Errorf("часть на прошедший обед: %v", r)
+	}
+	if r := s.setParts(dinner.ID, beef, snack.ID); r["_code"] != 200 {
+		t.Errorf("часть на полдник: %v", r)
+	}
+}

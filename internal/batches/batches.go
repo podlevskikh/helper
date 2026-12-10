@@ -463,6 +463,9 @@ func Options(db *gorm.DB, org, taskID, recipe uint, sameDay bool) (*models.Sched
 			}
 		}
 		o.Current = part != nil
+		if part == nil && passed(db, org, d, t.Time) {
+			continue // время этой еды сегодня уже прошло: части к ней не успеть (H1)
+		}
 		was := s.recipe
 		if part != nil {
 			was = 0
@@ -554,6 +557,12 @@ func Set(tx *gorm.DB, org, taskID, recipe uint, eats []uint, actor *uint) error 
 }
 
 // addPart — часть готовки c (в еде cook) для еды eatID: на место at (номер блюда с нуля; -1 — как в еде готовки, см. target).
+// passed — еда в этот день и в это время уже прошла (по часам дома). Еда без времени не проходит до конца дня.
+func passed(db *gorm.DB, org uint, day time.Time, at string) bool {
+	now := clock.OrgNow(db, org)
+	return at != "" && day.Format(dateFormat) == now.Format(dateFormat) && at <= now.Format("15:04")
+}
+
 func addPart(tx *gorm.DB, cook *models.ScheduleTask, c *models.Cook, rec models.Recipe, eatID uint, at int, actor *uint) error {
 	org := c.OrganizationID
 	eat, err := loadMeal(tx, org, eatID)
@@ -569,6 +578,9 @@ func addPart(tx *gorm.DB, cook *models.ScheduleTask, c *models.Cook, rec models.
 	}
 	if eatDay.Before(c.Date) || !eatDay.Before(clock.OrgToday(tx, org).AddDate(0, 0, Days)) {
 		return ErrBadDay
+	}
+	if passed(tx, org, eatDay, eat.Time) {
+		return ErrBadDay // еда сегодня уже прошла: часть к ней не успеть (H1)
 	}
 	kid, err := forKid(tx, eat)
 	if err != nil {
