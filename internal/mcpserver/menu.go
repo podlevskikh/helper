@@ -113,6 +113,14 @@ func viewMeal(t models.ScheduleTask, date string) mealView {
 		}
 		v.Dishes = append(v.Dishes, d)
 	}
+	// Пакет из запаса без рецепта (покупное): блюдо только с названием, готовое — разогреть.
+	for _, b := range t.Batches {
+		if b.Role == models.BatchEat && b.Pack && b.RecipeID == 0 && (b.State == models.BatchPlanned || b.State == models.BatchCooked) {
+			v.Dishes = append(v.Dishes, dishView{Name: b.Label, Servings: b.EatServings,
+				Twice: &twice{Role: "ready", CookOn: b.CookDate, EatOn: b.EatDate, EatMeal: b.EatMeal, Place: b.Place,
+					BeforeSalt: b.BeforeSalt, Cooked: true, BatchID: b.ID}})
+		}
+	}
 	return v
 }
 
@@ -167,7 +175,7 @@ func (s *srv) askTwice(w *who, tool string, args []any, t models.ScheduleTask, r
 // twiceWarning — блюдо «на два раза»: его замена отменит вторую часть в другом дне.
 func twiceWarning(name string, x *twice) map[string]any {
 	return map[string]any{"code": "cooked_for_two_times", "dish": name, "role": x.Role, "cook_on": x.CookOn, "second_part_on": x.EatOn, "already_cooked": x.Cooked,
-		"message": "This dish is cooked for two times: changing it cancels the second part and its reminder; the other day gets back what was there before."}
+		"message": "This dish is cooked for several meals: changing it cancels its other parts and their reminders; those meals get back what was there before."}
 }
 
 // meals — приёмы пищи дня, как их видит приложение.

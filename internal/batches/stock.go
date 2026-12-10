@@ -2,13 +2,16 @@ package batches
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/menu"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/recipelog"
 )
 
 // Запас (задача 06; PRD автоплана: словарь «Пакет запаса», H2–H5, 6.6, 10 «Запас»). Пакет — часть готовки без еды
@@ -22,11 +25,12 @@ var (
 	ErrBadPlace   = errors.New("bad_place")    // место — fridge или freezer
 	ErrBadState   = errors.New("bad_state")    // закрыть можно только как eaten или discarded
 	ErrPackInMeal = errors.New("pack_in_meal") // пакет уже в еде: закрыть его — правка меню (manage_schedule), 403
+	ErrNoName     = errors.New("bad_input")    // пакет без рецепта — нужно название
 )
 
 // PackIn — пакет, который кладут руками («+ Пакет»).
 type PackIn struct {
-	RecipeID   uint
+	RecipeID   uint // 0 — пакет «просто с названием» (покупное): тогда Label обязателен
 	Servings   models.Halves
 	Place      string
 	BestBefore *time.Time // пусто — самый долгий срок по правилам
@@ -39,8 +43,20 @@ func AddPack(tx *gorm.DB, org uint, in PackIn, actor *uint) (*models.Batch, erro
 	if in.Place != models.PlaceFridge && in.Place != models.PlaceFreezer {
 		return nil, ErrBadPlace
 	}
+	label := strings.TrimSpace(in.Label)
 	var rec models.Recipe
-	if err := tx.Where("organization_id = ?", org).First(&rec, in.RecipeID).Error; err != nil {
+	switch {
+	case in.RecipeID != 0:
+		if err := tx.Where("organization_id = ?", org).First(&rec, in.RecipeID).Error; err != nil {
+			return nil, err
+		}
+		if label == "" {
+			label = rec.Name
+		}
+	case label == "":
+		return nil, ErrNoName
+	}
+	if err := models.CheckPlace(in.Place, rec); err != nil {
 		return nil, err
 	}
 	today := clock.OrgToday(tx, org)
@@ -51,13 +67,12 @@ func AddPack(tx *gorm.DB, org uint, in PackIn, actor *uint) (*models.Batch, erro
 	if err := models.CheckBestBefore(in.Place, today, best, rec); err != nil {
 		return nil, err
 	}
-	label := in.Label
-	if label == "" {
-		label = rec.Name
-	}
 	now := clock.Now()
-	c := models.Cook{OrganizationID: org, RecipeID: rec.ID, RecipeName: rec.Name, Date: today, Total: in.Servings,
+	c := models.Cook{OrganizationID: org, RecipeID: rec.ID, RecipeName: label, Date: today, Total: in.Servings,
 		State: models.CookCooked, CookedAt: &now, CreatedByUserID: actor}
+	if rec.ID != 0 {
+		c.RecipeName = rec.Name
+	}
 	if err := tx.Create(&c).Error; err != nil {
 		return nil, err
 	}
@@ -133,7 +148,7 @@ func Stock(db *gorm.DB, org uint) ([]PackView, error) {
 	for _, b := range list {
 		v := PackView{ID: b.ID, RecipeID: b.RecipeID, Label: b.Label, Servings: b.Servings, Place: b.Place, State: b.State,
 			BestBefore: b.BestBefore.Format(dateFormat), BeforeSalt: b.BeforeSalt, Manual: b.Manual,
-			Made: cooks[b.CookID].Date.Format(dateFormat), ThawedAt: b.ThawedAt, RecipeGone: !live[b.RecipeID],
+			Made: cooks[b.CookID].Date.Format(dateFormat), ThawedAt: b.ThawedAt, RecipeGone: b.RecipeID != 0 && !live[b.RecipeID],
 			Expired: models.PackExpired(b, now, loc)}
 		if t, ok := meals[b.EatTaskID]; ok {
 			v.EatTaskID, v.EatDate, v.EatTime, v.EatMeal = t.ID, b.EatDate.Format(dateFormat), t.Time, models.MealTitle(t.Title)
@@ -228,7 +243,7 @@ func release(tx *gorm.DB, b *models.Batch) error {
 		if err != nil {
 			return err
 		}
-		if eat != nil && has(eat, b.RecipeID) && !eat.Completed {
+		if eat != nil && holds(tx, eat, b) && !eat.Completed {
 			if err := restore(tx, eat, b); err != nil {
 				return err
 			}
@@ -268,12 +283,14 @@ func fits(tx *gorm.DB, org uint, b *models.Batch, t *models.ScheduleTask, day ti
 	case !day.Before(today.AddDate(0, 0, Days)):
 		return ErrBadDay
 	}
-	var n int64
-	if err := tx.Model(&models.Recipe{}).Where("id = ? AND organization_id = ?", b.RecipeID, org).Count(&n).Error; err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrRecipeGone
+	if b.RecipeID != 0 {
+		var n int64
+		if err := tx.Model(&models.Recipe{}).Where("id = ? AND organization_id = ?", b.RecipeID, org).Count(&n).Error; err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrRecipeGone
+		}
 	}
 	return models.PackFits(*b, packMeal(tx, org, t, day), clock.Now(), models.KidStockOn(tx, org))
 }
@@ -390,11 +407,11 @@ func packSlot(tx *gorm.DB, t *models.ScheduleTask, recipe, replace uint) (slot, 
 		}
 	}
 	for i, s := range list {
-		if pick < 0 && s.recipe == recipe {
+		if pick < 0 && recipe != 0 && s.recipe == recipe {
 			pick = i
 		}
 	}
-	if pick < 0 {
+	if pick < 0 && recipe != 0 {
 		var rec models.Recipe
 		if err := tx.Select("id", "dish_type_id").First(&rec, recipe).Error; err == nil && rec.DishTypeID != nil {
 			for i, s := range list {
@@ -462,6 +479,9 @@ func PutPack(tx *gorm.DB, org, id, taskID, replace uint) error {
 			return err
 		}
 	}
+	if b.RecipeID == 0 {
+		return placeNamed(tx, eat, s, b, day)
+	}
 	var rec models.Recipe
 	if err := tx.Where("organization_id = ?", org).First(&rec, b.RecipeID).Error; err != nil {
 		return err
@@ -485,4 +505,74 @@ func PutPack(tx *gorm.DB, org, id, taskID, replace uint) error {
 		return err
 	}
 	return place(tx, eat, s, rec, b)
+}
+
+// placeNamed ставит в еду пакет без рецепта: блюдо без рецепта со ссылкой на пакет — на место s (вместо блюда s.recipe)
+// или новым номером. EatAdded — номер добавили (вернули в запас — номер уходит).
+func placeNamed(tx *gorm.DB, eat *models.ScheduleTask, s slot, b *models.Batch, day time.Time) error {
+	defer recipelog.Scope(tx, recipelog.ReasonCookTwice)()
+	if s.recipe != 0 {
+		if err := MoveLegacyDish(tx, eat); err != nil {
+			return err
+		}
+		if err := removeDish(tx, eat, s.recipe); err != nil {
+			return err
+		}
+	}
+	row := s.row
+	if row == nil {
+		var last models.TaskDish
+		err := tx.Where("task_id = ?", eat.ID).Order("position DESC").First(&last).Error
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		pos := last.Position + 1
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			pos = len(menu.TaskRecipes(*eat)) + 1
+		}
+		row = &models.TaskDish{TaskID: eat.ID, Position: pos, BatchID: &b.ID}
+		if err := tx.Create(row).Error; err != nil {
+			return err
+		}
+	} else if err := tx.Model(&models.TaskDish{}).Where("id = ?", row.ID).
+		Updates(map[string]any{"recipe_id": nil, "batch_id": b.ID}).Error; err != nil {
+		return err
+	}
+	if err := models.TakePack(tx, b, eat.ID, day, row.Position); err != nil {
+		return err
+	}
+	upd := map[string]any{"eat_added": s.row == nil, "prev_recipe_id": nil}
+	b.EatAdded, b.PrevRecipeID = s.row == nil, nil
+	if s.recipe != 0 {
+		upd["prev_recipe_id"], b.PrevRecipeID = s.recipe, &s.recipe
+	}
+	return tx.Model(&models.Batch{}).Where("id = ?", b.ID).Updates(upd).Error
+}
+
+// restoreNamed — пакет без рецепта уходит из еды: на его месте снова прежнее блюдо, добавленный номер убираем.
+func restoreNamed(tx *gorm.DB, eat *models.ScheduleTask, b *models.Batch) error {
+	defer recipelog.Scope(tx, recipelog.ReasonCookCancel)()
+	var row models.TaskDish
+	hasRow := tx.Where("task_id = ? AND batch_id = ?", eat.ID, b.ID).First(&row).Error == nil
+	var prev *models.Recipe
+	if b.PrevRecipeID != nil && !has(eat, *b.PrevRecipeID) {
+		var r models.Recipe
+		err := tx.Where("organization_id = ?", b.OrganizationID).First(&r, *b.PrevRecipeID).Error
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		if err == nil {
+			prev = &r
+			if err := AddDish(tx, eat, r); err != nil {
+				return err
+			}
+		}
+	}
+	switch {
+	case hasRow && b.EatAdded:
+		return tx.Delete(&row).Error
+	case hasRow && prev != nil:
+		return tx.Model(&models.TaskDish{}).Where("id = ?", row.ID).Updates(map[string]any{"recipe_id": prev.ID, "batch_id": nil}).Error
+	}
+	return nil
 }

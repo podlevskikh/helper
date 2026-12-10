@@ -196,7 +196,7 @@ func notOneOff(t *models.ScheduleTask) *toolError {
 	case kindOneOff:
 		return nil
 	case "thaw":
-		return &toolError{Code: "is_thaw", Message: "This reminder belongs to a dish cooked for two times; it changes together with the menu. Only the person can be changed."}
+		return &toolError{Code: "is_thaw", Message: "This reminder belongs to a dish cooked for several meals; it changes together with the menu. Only the person can be changed."}
 	}
 	return &toolError{Code: "is_routine", Message: "This task repeats. For this day use decide_day_off or skip_routine_day; for all days — update_routine.",
 		Details: map[string]any{"routine_id": t.RoutineID}}
