@@ -38,6 +38,11 @@ END
 $fn$`
 
 func servingsHalfStep(tx *gorm.DB) error {
+	// Сервер прошлой версии ещё работает: долгая его транзакция не должна держать выкатку (ошибка — старт не
+	// пройдёт, останется прежняя версия, следующий старт повторит шаг).
+	if err := tx.Exec("SET LOCAL lock_timeout = '5s'").Error; err != nil {
+		return err
+	}
 	if err := tx.Exec(servingsHalfFunc).Error; err != nil {
 		return fmt.Errorf("servings_half_sync: %w", err)
 	}
@@ -46,10 +51,12 @@ func servingsHalfStep(tx *gorm.DB) error {
 			// Новая база: прежней колонки нет (модель её не знает) — заводим, чтобы триггер был один на все базы.
 			"ALTER TABLE " + t + " ADD COLUMN IF NOT EXISTS servings bigint",
 			"ALTER TABLE " + t + " ADD COLUMN IF NOT EXISTS servings_half bigint",
-			"UPDATE " + t + " SET servings_half = COALESCE(servings, 0) * 2 WHERE servings_half IS NULL",
+			// Сначала триггер (его блокировка ждёт чужие записи), потом перенос: вставка сервера прошлой версии
+			// не проскочит между ними с пустым servings_half.
 			"DROP TRIGGER IF EXISTS servings_half_sync ON " + t,
 			"CREATE TRIGGER servings_half_sync BEFORE INSERT OR UPDATE ON " + t +
 				" FOR EACH ROW EXECUTE FUNCTION servings_half_sync()",
+			"UPDATE " + t + " SET servings_half = COALESCE(servings, 0) * 2 WHERE servings_half IS NULL",
 		} {
 			if err := tx.Exec(q).Error; err != nil {
 				return fmt.Errorf("%s: %w", q, err)
@@ -57,8 +64,12 @@ func servingsHalfStep(tx *gorm.DB) error {
 		}
 	}
 	// «Другие дни»: читаются и старые (servings × 2), записываем с servings_half — для сервера этой версии.
-	var rs []models.Routine
-	if err := tx.Select("id", "day_groups").
+	var rs []struct {
+		ID        uint
+		DayGroups models.DayGroups
+		Raw       string
+	}
+	if err := tx.Model(&models.Routine{}).Select("id, day_groups, day_groups AS raw").
 		Where("day_groups IS NOT NULL AND day_groups NOT IN ('', 'null', '[]') AND day_groups NOT LIKE '%servings_half%'").
 		Find(&rs).Error; err != nil {
 		return err
@@ -68,7 +79,8 @@ func servingsHalfStep(tx *gorm.DB) error {
 		if err != nil {
 			return err
 		}
-		if err := tx.Exec("UPDATE routines SET day_groups = ? WHERE id = ?", v, r.ID).Error; err != nil {
+		// Поменяли за это время (сервер прошлой версии) — не трогаем: и так читается (models.DayGroups).
+		if err := tx.Exec("UPDATE routines SET day_groups = ? WHERE id = ? AND day_groups = ?", v, r.ID, r.Raw).Error; err != nil {
 			return err
 		}
 	}

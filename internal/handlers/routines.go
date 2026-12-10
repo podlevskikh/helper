@@ -161,9 +161,9 @@ func (h *AdminHandler) buildRoutine(c *gin.Context, in routineInput, r *models.R
 			return nil, nil, false
 		}
 		for i, d := range in.Dishes {
-			var cur models.Halves // порции блюда с этим номером сейчас: старое приложение округляет ½ (ServingsIn)
+			var cur models.Halves // порции этого блюда сейчас (номер и тип те же): старое приложение округляет ½ (ServingsIn)
 			for _, old := range r.Dishes {
-				if old.Position == i+1 {
+				if old.Position == i+1 && old.DishTypeID == d.DishTypeID {
 					cur = old.Servings
 				}
 			}

@@ -154,6 +154,25 @@ func TestServingsHalvesOldApp(t *testing.T) {
 		t.Errorf("2 — правка: %v", dish())
 	}
 
+	// Старое приложение убрало первое блюдо: [суп 2½, второе 3] → [второе 3]. Это не «округлённый суп», а 3.
+	main := e.dishType(hm.o, "Второе")
+	e.recipe(hm.o, "Котлеты", main)
+	base := map[string]any{"kind": "food", "title": "Обед", "repeat_kind": "weekdays", "weekdays": []int{1, 2, 3, 4, 5, 6, 7},
+		"time_mode": "exact", "times": []string{"13:00"}, "assigned_to_user_id": hm.o.UserID}
+	putDishes := func(dishes []map[string]any) {
+		t.Helper()
+		b := map[string]any{"dishes": dishes}
+		for k, v := range base {
+			b[k] = v
+		}
+		e.expect("блюда", e.do(req{method: "PUT", path: fmt.Sprintf("/admin/api/routines/%v", id), token: hm.o.Token, org: hm.o.Org, body: b}), 200)
+	}
+	putDishes([]map[string]any{{"dish_type_id": soup, "servings_half": 5}, {"dish_type_id": main, "servings_half": 6}})
+	putDishes([]map[string]any{{"dish_type_id": main, "servings": 3}})
+	if dish() != 3.0 {
+		t.Errorf("убрали суп — второе 3, а не 2½ супа: %v", dish())
+	}
+
 	// Порции дня: старое приложение шлёт servings.
 	task := findTask(e.dayTasks(hm.o, "2026-11-18"), "Обед")
 	path := fmt.Sprintf("/admin/api/tasks/%v/servings", task["id"])
