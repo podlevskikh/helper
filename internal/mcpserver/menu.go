@@ -32,12 +32,12 @@ const (
 )
 
 type dishView struct {
-	RecipeID uint   `json:"recipe_id"`
-	Name     string `json:"name"`
-	Servings int    `json:"servings"`
-	Kcal     int    `json:"kcal_per_serving,omitempty"` // калорийность одной порции, если указана
-	Instead  string `json:"instead_of,omitempty"`       // что стояло до замены
-	Twice    *twice `json:"cooked_for_two_times,omitempty"`
+	RecipeID uint          `json:"recipe_id"`
+	Name     string        `json:"name"`
+	Servings models.Halves `json:"servings"`
+	Kcal     int           `json:"kcal_per_serving,omitempty"` // калорийность одной порции, если указана
+	Instead  string        `json:"instead_of,omitempty"`       // что стояло до замены
+	Twice    *twice        `json:"cooked_for_two_times,omitempty"`
 }
 
 // twice — блюдо «на два раза»: здесь готовят и на другой день (cook) или здесь готовое, только разогреть (ready).
@@ -50,15 +50,15 @@ type twice struct {
 }
 
 type mealView struct {
-	TaskID   uint       `json:"task_id"`
-	Date     string     `json:"date"`
-	Meal     string     `json:"meal"`
-	Time     string     `json:"time,omitempty"`
-	Servings int        `json:"servings"`
-	Usual    int        `json:"usual_servings,omitempty"`
-	Dishes   []dishView `json:"dishes"`
-	Done     bool       `json:"done"`
-	Version  string     `json:"version"`
+	TaskID   uint          `json:"task_id"`
+	Date     string        `json:"date"`
+	Meal     string        `json:"meal"`
+	Time     string        `json:"time,omitempty"`
+	Servings models.Halves `json:"servings"`
+	Usual    models.Halves `json:"usual_servings,omitempty"`
+	Dishes   []dishView    `json:"dishes"`
+	Done     bool          `json:"done"`
+	Version  string        `json:"version"`
 }
 
 func mealVersion(t models.ScheduleTask) string {
@@ -80,7 +80,7 @@ func viewMeal(t models.ScheduleTask, date string) mealView {
 	if v.Servings <= 0 {
 		v.Servings = t.UsualServings
 	}
-	own := map[uint]int{}
+	own := map[uint]models.Halves{}
 	for _, d := range t.Dishes {
 		if d.RecipeID != nil {
 			own[*d.RecipeID] = d.Servings
@@ -215,9 +215,9 @@ type menuInput struct {
 }
 
 type servingsInput struct {
-	TaskID   uint   `json:"task_id"`
-	Version  string `json:"version"`
-	Servings int    `json:"servings" jsonschema:"1 to 20; 0 — as usual"`
+	TaskID   uint    `json:"task_id"`
+	Version  string  `json:"version"`
+	Servings float64 `json:"servings" jsonschema:"0.5 to 20, in halves (0.5 — a child's serving); 0 — as usual"`
 }
 
 type swapInput struct {
@@ -288,12 +288,12 @@ func (s *srv) addMenuTools(reg *registry) {
 		func(w *who, in servingsInput) *mcp.CallToolResult {
 			t, d, e := s.meal(w, in.TaskID, in.Version)
 			if e == nil {
-				e = s.call(w, "PUT", fmt.Sprintf("/admin/api/tasks/%d/servings", in.TaskID), map[string]any{"servings": in.Servings}, nil)
+				e = s.call(w, "PUT", fmt.Sprintf("/admin/api/tasks/%d/servings", in.TaskID), map[string]any{"servings_half": int(models.HalvesOf(in.Servings))}, nil)
 			}
 			if e != nil {
 				return ref(e)
 			}
-			if in.Servings > 0 {
+			if models.HalvesOf(in.Servings) > 0 {
 				e = s.pin(w, t.ID, false) // порции на день держатся и после правки «Распорядка»
 			} else if err := s.db.Where("task_id = ? AND dishes = ?", t.ID, false).Delete(&models.MealPin{}).Error; err != nil {
 				e = writeFailed("set_servings: unpin", err) // «как обычно» — держать больше нечего

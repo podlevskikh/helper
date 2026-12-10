@@ -265,7 +265,7 @@ func recordOld(tx *gorm.DB, org uint) error {
 		return err
 	}
 	dishes := map[dishKey]*models.ShoppingMenuDish{}
-	dish := func(l models.ShoppingList, k dishKey, name string, servings int) (*models.ShoppingMenuDish, error) {
+	dish := func(l models.ShoppingList, k dishKey, name string, servings models.Halves) (*models.ShoppingMenuDish, error) {
 		if d := dishes[k]; d != nil {
 			return d, nil
 		}
@@ -307,7 +307,7 @@ func recordOld(tx *gorm.DB, org uint) error {
 						base = 1
 					}
 					n.Unit, n.Per = p[0].Unit, p[0].Amount/float64(base)
-					n.Amount = n.Per * float64(src.Servings)
+					n.Amount = n.Per * src.Servings.Servings()
 				}
 				if err := tx.Create(&n).Error; err != nil {
 					return err

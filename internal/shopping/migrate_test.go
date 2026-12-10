@@ -58,9 +58,9 @@ func TestMigrateToOneList(t *testing.T) {
 	r := models.Recipe{OrganizationID: org.ID, Name: "Борщ", Ingredients: "Свёкла — 70 г\nЛук — 1 шт", Servings: 1}
 	create(&r)
 	sc, _ := models.EnsureDailySchedule(db, org.ID, today.AddDate(0, 0, 1), false)
-	task := models.ScheduleTask{OrganizationID: org.ID, ScheduleID: sc.ID, TaskType: "meal", Title: "Обед - all", Time: "13:00", RecipeID: &r.ID, Servings: 2}
+	task := models.ScheduleTask{OrganizationID: org.ID, ScheduleID: sc.ID, TaskType: "meal", Title: "Обед - all", Time: "13:00", RecipeID: &r.ID, Servings: 4}
 	create(&task)
-	src := menu.EncodeSources([]menu.Source{{TaskID: task.ID, RecipeID: r.ID, Recipe: r.Name, Date: date(1), Meal: "Обед", Servings: 2, PerPortion: "70 г"}})
+	src := menu.EncodeSources([]menu.Source{{TaskID: task.ID, RecipeID: r.ID, Recipe: r.Name, Date: date(1), Meal: "Обед", Servings: 4, PerPortion: "70 г"}})
 
 	list := func(status string, n int, from, to string) models.ShoppingList {
 		l := models.ShoppingList{OrganizationID: org.ID, ListDate: date(0), Status: status, CreatedByUserID: uint(100 + n), MenuFrom: from, MenuTo: to}
@@ -85,7 +85,7 @@ func TestMigrateToOneList(t *testing.T) {
 	db.Model(beet).Updates(map[string]any{"from_menu": true, "need_amount": 150, "buy_amount": 150, "unit": "г", "sources": src})
 	onion := item(open1, "Лук", "2 шт", true)
 	db.Model(onion).Updates(map[string]any{"from_menu": true, "need_amount": 2, "buy_amount": 2, "unit": "шт",
-		"sources": menu.EncodeSources([]menu.Source{{RecipeID: r.ID, Recipe: r.Name, Date: date(1), Meal: "Обед", Servings: 2, PerPortion: "1 шт"}})})
+		"sources": menu.EncodeSources([]menu.Source{{RecipeID: r.ID, Recipe: r.Name, Date: date(1), Meal: "Обед", Servings: 4, PerPortion: "1 шт"}})})
 	open2 := list(models.ShoppingListOpen, 3, "", "")
 	item(open2, "Свёкла", "1 кг", false)
 	item(open2, "Сыр", "", true)
@@ -147,7 +147,7 @@ func TestMigrateToOneList(t *testing.T) {
 	}
 	// Меню: день добавлен, купленный лук привязан, повторного сбора нет, порции пересчитываются.
 	var d models.ShoppingMenuDish
-	if db.Where("organization_id = ? AND date = ?", org.ID, date(1)).First(&d).Error != nil || d.RecipeID != r.ID || d.Servings != 2 {
+	if db.Where("organization_id = ? AND date = ?", org.ID, date(1)).First(&d).Error != nil || d.RecipeID != r.ID || d.Servings != 4 {
 		t.Errorf("собранное блюдо: %+v", d)
 	}
 	if err := db.Transaction(func(tx *gorm.DB) error {

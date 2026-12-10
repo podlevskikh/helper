@@ -18,9 +18,9 @@ import (
 // версия и повтор запроса.
 
 type routineDish struct {
-	DishTypeID uint   `json:"dish_type_id" jsonschema:"list_dish_types in recipes, or dishes of an existing meal"`
-	DishType   string `json:"dish_type,omitempty" jsonschema:"read only"`
-	Servings   int    `json:"servings" jsonschema:"1 to 20"`
+	DishTypeID uint    `json:"dish_type_id" jsonschema:"list_dish_types in recipes, or dishes of an existing meal"`
+	DishType   string  `json:"dish_type,omitempty" jsonschema:"read only"`
+	Servings   float64 `json:"servings" jsonschema:"0.5 to 20, in halves (0.5 — a child's serving, half of an adult one)"`
 }
 
 type routineView struct {
@@ -109,7 +109,7 @@ func (s *srv) routineView(w *who, r models.Routine, types map[uint]string) routi
 		v.EveryN = r.EveryN
 	}
 	for _, d := range r.Dishes {
-		v.Dishes = append(v.Dishes, routineDish{DishTypeID: d.DishTypeID, DishType: types[d.DishTypeID], Servings: d.Servings})
+		v.Dishes = append(v.Dishes, routineDish{DishTypeID: d.DishTypeID, DishType: types[d.DishTypeID], Servings: d.Servings.Servings()})
 	}
 	for _, c := range r.Checklist {
 		v.Includes = append(v.Includes, c.Text)
@@ -188,7 +188,17 @@ func routineBody(v routineView, f routineFields) map[string]any {
 	}
 	return map[string]any{"kind": v.Kind, "title": v.Title, "description": v.Comment, "priority": prio, "repeat_kind": repeat, "weekdays": v.Weekdays,
 		"every_n": v.EveryN, "start_date": v.StartDate, "time_mode": v.TimeMode, "times": v.Times, "assigned_to_user_id": v.Person.ID,
-		"dishes": v.Dishes, "checklist": v.Includes}
+		"dishes": dishesBody(v.Dishes), "checklist": v.Includes}
+}
+
+// dishesBody — блюда для обработчика приложения: порции в servings_half, чтобы 3 вместо 2½ было правкой,
+// а не «округлённым старым приложением» (models.ServingsIn).
+func dishesBody(ds []routineDish) []map[string]any {
+	out := make([]map[string]any, 0, len(ds))
+	for _, d := range ds {
+		out = append(out, map[string]any{"dish_type_id": d.DishTypeID, "servings_half": int(models.HalvesOf(d.Servings))})
+	}
+	return out
 }
 
 // checkFields — чего обработчик приложения не проверяет: оба повтора сразу, начало в прошлом, лишняя длина списка.

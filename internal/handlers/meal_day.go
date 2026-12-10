@@ -44,21 +44,20 @@ func (h *AdminHandler) respondMealTask(c *gin.Context, id uint) {
 	c.JSON(http.StatusOK, list[0])
 }
 
-// SetTaskServings — PUT /admin/api/tasks/:id/servings {servings}: сколько порций готовить в этот день.
-// 0 — «как обычно».
+// SetTaskServings — PUT /admin/api/tasks/:id/servings {servings_half} (старое приложение — {servings} числом):
+// сколько порций готовить в этот день. 0 — «как обычно».
 func (h *AdminHandler) SetTaskServings(c *gin.Context) {
 	task, ok := h.mealTask(c) // сначала задача: чужая — 404, а не ошибка ввода
 	if !ok {
 		return
 	}
-	var input struct {
-		Servings *int `json:"servings"`
-	}
-	if err := c.ShouldBindJSON(&input); err != nil || input.Servings == nil {
+	var input models.ServingsIn
+	err := c.ShouldBindJSON(&input)
+	n, given := input.Resolve(task.Servings)
+	if err != nil || !given {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "servings is required"})
 		return
 	}
-	n := *input.Servings
 	if n < 0 || n > models.MaxMealServings {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "servings must be 0..20", "code": "bad_servings"})
 		return
@@ -71,11 +70,11 @@ func (h *AdminHandler) SetTaskServings(c *gin.Context) {
 			n = models.StandardServings(dishes)
 		}
 	}
-	err := h.db.Transaction(func(tx *gorm.DB) error {
+	err = h.db.Transaction(func(tx *gorm.DB) error {
 		if err := batches.Lock(tx, task.OrganizationID); err != nil {
 			return err
 		}
-		if err := tx.Model(&models.ScheduleTask{}).Where("id = ?", task.ID).Update("servings", n).Error; err != nil {
+		if err := tx.Model(&models.ScheduleTask{}).Where("id = ?", task.ID).Update("servings_half", n).Error; err != nil {
 			return err
 		}
 		if err := syncBatches(tx, task.OrganizationID); err != nil {

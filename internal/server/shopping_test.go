@@ -396,7 +396,7 @@ func (s *shop) meal(day int, title string, recipe uint, servings int) models.Sch
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	tk := models.ScheduleTask{OrganizationID: s.o.Org, ScheduleID: sc.ID, TaskType: "meal", Title: title + " - all", Time: "13:00", Servings: servings}
+	tk := models.ScheduleTask{OrganizationID: s.o.Org, ScheduleID: sc.ID, TaskType: "meal", Title: title + " - all", Time: "13:00", Servings: models.Halves(servings * 2)}
 	s.db.Create(&tk)
 	s.db.Exec("INSERT INTO meal_recipes (schedule_task_id, recipe_id) VALUES (?, ?)", tk.ID, recipe)
 	return tk

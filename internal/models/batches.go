@@ -44,7 +44,7 @@ type Batch struct {
 	PrevRecipeID *uint     `json:"prev_recipe_id,omitempty"`
 	EatAdded     bool      `gorm:"default:false" json:"eat_added"`
 	// Сколько порций отложено; до готовки — сколько нужно второй еде, после — не меняется.
-	Servings int    `gorm:"not null;default:0" json:"servings"`
+	Servings Halves `gorm:"column:servings_half" json:"servings"` // в половинках
 	Place    string `gorm:"type:varchar(8);not null" json:"place"`
 	State    string `gorm:"type:varchar(12);index;not null" json:"state"`
 	// Answered — готовку не отметили, но сказали «Да, разогреем».
@@ -66,9 +66,9 @@ type BatchView struct {
 	Place    string `json:"place"`
 	State    string `json:"state"`
 	// Сколько готовим всего, из них сразу и на второй раз.
-	Total        int    `json:"total"`
-	CookServings int    `json:"cook_servings"`
-	EatServings  int    `json:"eat_servings"`
+	Total        Halves `json:"total"`
+	CookServings Halves `json:"cook_servings"`
+	EatServings  Halves `json:"eat_servings"`
 	CookTaskID   uint   `json:"cook_task_id"`
 	CookDate     string `json:"cook_date"`
 	EatTaskID    uint   `json:"eat_task_id"`
@@ -86,7 +86,7 @@ const (
 type ThawView struct {
 	BatchID  uint   `json:"batch_id"`
 	Recipe   string `json:"recipe"`
-	Servings int    `json:"servings"`
+	Servings Halves `json:"servings"`
 	EatDate  string `json:"eat_date"`
 	EatMeal  string `json:"eat_meal"`
 }
@@ -108,16 +108,16 @@ func PlaceFor(cook, eat time.Time) string {
 }
 
 // DishServings — порции блюд задач: task_id → recipe_id → порции (нет строки — порции задачи).
-func DishServings(db *gorm.DB, taskIDs []uint) map[uint]map[uint]int {
-	out := map[uint]map[uint]int{}
+func DishServings(db *gorm.DB, taskIDs []uint) map[uint]map[uint]Halves {
+	out := map[uint]map[uint]Halves{}
 	if len(taskIDs) == 0 {
 		return out
 	}
 	var rows []TaskDish
-	db.Where("task_id IN ? AND servings > 0 AND recipe_id IS NOT NULL", taskIDs).Find(&rows)
+	db.Where("task_id IN ? AND servings_half > 0 AND recipe_id IS NOT NULL", taskIDs).Find(&rows)
 	for _, r := range rows {
 		if out[r.TaskID] == nil {
-			out[r.TaskID] = map[uint]int{}
+			out[r.TaskID] = map[uint]Halves{}
 		}
 		out[r.TaskID][*r.RecipeID] = r.Servings
 	}
@@ -125,7 +125,7 @@ func DishServings(db *gorm.DB, taskIDs []uint) map[uint]map[uint]int {
 }
 
 // servingsIn — порции блюда в задаче: свои у блюда, иначе задачи, иначе обычные.
-func servingsIn(t ScheduleTask, own map[uint]int, recipeID uint) int {
+func servingsIn(t ScheduleTask, own map[uint]Halves, recipeID uint) Halves {
 	if v := own[recipeID]; v > 0 {
 		return v
 	}
@@ -155,7 +155,7 @@ func BatchViews(db *gorm.DB, taskIDs []uint) map[uint][]BatchView {
 		ids = append(ids, b.CookTaskID, b.EatTaskID)
 	}
 	var tasks []ScheduleTask
-	db.Select("id", "title", "servings").Where("id IN ?", ids).Find(&tasks)
+	db.Select("id", "title", "servings_half").Where("id IN ?", ids).Find(&tasks)
 	byID := map[uint]ScheduleTask{}
 	for _, t := range tasks {
 		byID[t.ID] = t

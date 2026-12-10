@@ -148,8 +148,8 @@ type ScheduleTask struct {
 	RoutineID *uint `gorm:"index" json:"routine_id,omitempty"`
 	// «Что входит»: пункты на момент сборки дня и отметки — JSON [{"text":"Плита","done":false}].
 	Checklist string `gorm:"type:text" json:"checklist,omitempty"`
-	// Сколько порций готовить в этот приём пищи; 0 — по умолчанию (DefaultMealServings).
-	Servings int `gorm:"default:0" json:"servings"`
+	// Сколько порций готовить в этот приём пищи, в половинках; 0 — по умолчанию (DefaultMealServings).
+	Servings Halves `gorm:"column:servings_half" json:"servings"`
 	// Кто поставил разовую задачу: в выходной исполнителя она переходит к нему. nil — неизвестно (поставили до обновления).
 	CreatedBy *uint `json:"-"`
 	// Разовая перешла, потому что этот помощник отдыхает; вышел на работу — вернётся к нему.
@@ -165,7 +165,7 @@ type ScheduleTask struct {
 
 	// Только в ответе (в базе нет): обычное число порций приёма пищи и замены блюд на этот день.
 	// Заполняет FillMealInfo.
-	UsualServings int            `gorm:"-" json:"usual_servings,omitempty"`
+	UsualServings Halves         `gorm:"-" json:"usual_servings,omitempty"`
 	Dishes        []TaskDishView `gorm:"-" json:"dishes,omitempty"`
 	Swaps         []MealSwapView `gorm:"-" json:"swaps,omitempty"`
 	// На два раза: партии, в которых участвует еда, и что достать из морозилки (FillBatches).
@@ -224,9 +224,6 @@ type ShoppingListItem struct {
 	Collect string     `gorm:"type:varchar(64)" json:"-"`
 }
 
-// DefaultMealServings — порций в приёме пищи, пока у задачи не задано своё число.
-const DefaultMealServings = 2
-
 // MealSwap — блюдо приёма пищи заменили на этот день. Одна строка на заменённое блюдо задачи:
 // повторная замена меняет CurrentRecipeID, OriginalRecipeID остаётся первым — «Вернуть» возвращает его.
 type MealSwap struct {
@@ -246,9 +243,6 @@ type MealSwapView struct {
 	OriginalName     string `json:"original_name"`
 	CurrentRecipeID  uint   `json:"current_recipe_id"`
 }
-
-// MaxMealServings — больше порций на один приём пищи не ставим.
-const MaxMealServings = 20
 
 // FillMealInfo дописывает задачам еды обычное число порций и замены блюд (для ответа API).
 func FillMealInfo(db *gorm.DB, tasks []ScheduleTask) {

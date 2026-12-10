@@ -45,7 +45,7 @@ type ShoppingMenuDish struct {
 	Meal           string `gorm:"uniqueIndex:idx_shopping_menu_dish;not null"`
 	RecipeID       uint   `gorm:"uniqueIndex:idx_shopping_menu_dish;not null"`
 	Recipe         string `gorm:"not null"`
-	Servings       int    `gorm:"not null"`
+	Servings       Halves `gorm:"column:servings_half"` // в половинках
 	Removed        bool   `gorm:"default:false"`
 	Collect        string `gorm:"type:varchar(64)"`
 	AddedByUserID  *uint

@@ -259,12 +259,12 @@ func removeDish(tx *gorm.DB, task *models.ScheduleTask, recipe uint) error {
 
 // Option — еда, на которую можно оставить вторую часть.
 type Option struct {
-	TaskID   uint   `json:"task_id"`
-	Date     string `json:"date"`
-	Time     string `json:"time"`
-	Meal     string `json:"meal"`
-	Servings int    `json:"servings"` // сколько отложим для неё
-	Place    string `json:"place"`
+	TaskID   uint          `json:"task_id"`
+	Date     string        `json:"date"`
+	Time     string        `json:"time"`
+	Meal     string        `json:"meal"`
+	Servings models.Halves `json:"servings"` // сколько отложим для неё
+	Place    string        `json:"place"`
 	// Вместо чего; пусто — добавится.
 	Replaces string `json:"replaces,omitempty"`
 	Current  bool   `json:"current,omitempty"`
@@ -404,7 +404,7 @@ func Options(db *gorm.DB, org, taskID, recipe uint) (*models.ScheduleTask, []Opt
 }
 
 // slotServings — порции блюда на этом месте: свои или как у всей еды.
-func slotServings(t *models.ScheduleTask, s slot) int {
+func slotServings(t *models.ScheduleTask, s slot) models.Halves {
 	if s.row != nil && s.row.Servings > 0 {
 		return s.row.Servings
 	}
@@ -529,7 +529,7 @@ func Cancel(tx *gorm.DB, org, id uint) (*models.Batch, error) {
 
 // save пишет состояние партии: только свои поля и только если строка есть (Save вернул бы удалённую).
 func save(tx *gorm.DB, b *models.Batch) error {
-	return tx.Model(&models.Batch{}).Where("id = ?", b.ID).Updates(map[string]any{"state": b.State, "servings": b.Servings,
+	return tx.Model(&models.Batch{}).Where("id = ?", b.ID).Updates(map[string]any{"state": b.State, "servings_half": b.Servings,
 		"answered": b.Answered, "cooked_at": b.CookedAt, "thaw_task_id": b.ThawTaskID, "thaw_user_id": b.ThawUserID}).Error
 }
 

@@ -126,7 +126,7 @@ func (s *Session) included(key, collect string) error {
 func pantryNeeds(db *gorm.DB, org uint) ([]models.ShoppingNeed, error) {
 	var rows []models.ShoppingNeed
 	err := db.Where(`organization_id = ? AND pantry AND item_id IS NULL AND dish_id IN (SELECT id FROM shopping_menu_dishes
-		WHERE organization_id = ? AND NOT removed AND servings > 0 AND date >= ?)`, org, org, clock.OrgToday(db, org).Format(dateFormat)).
+		WHERE organization_id = ? AND NOT removed AND servings_half > 0 AND date >= ?)`, org, org, clock.OrgToday(db, org).Format(dateFormat)).
 		Order("id").Find(&rows).Error
 	return rows, err
 }

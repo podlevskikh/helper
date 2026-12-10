@@ -79,7 +79,7 @@ func NextDates(r models.Routine, from time.Time, n int) []time.Time {
 }
 
 // StandardServings — «стандартное» число порций приёма пищи (models.StandardServings).
-func StandardServings(dishes []models.RoutineDish) int { return models.StandardServings(dishes) }
+func StandardServings(dishes []models.RoutineDish) models.Halves { return models.StandardServings(dishes) }
 
 // TaskType — тип задачи дня по категории «Ритма дома» (на нём завязаны еда, иконки, итог дня).
 func TaskType(kind string) string {
@@ -831,8 +831,8 @@ func Stands(r models.Routine, date time.Time, at string) bool {
 }
 
 // StandardFor — обычное число порций приёма пищи регулярной задачи.
-func StandardFor(db *gorm.DB, routineIDs []uint) map[uint]int {
-	out := map[uint]int{}
+func StandardFor(db *gorm.DB, routineIDs []uint) map[uint]models.Halves {
+	out := map[uint]models.Halves{}
 	if len(routineIDs) == 0 {
 		return out
 	}

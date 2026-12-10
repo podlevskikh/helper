@@ -95,6 +95,8 @@ func dataMigrations(st migrationsState) []dataMigration {
 		{id: "2026-12-shopping-departments", run: shopping.Recategorize},
 		// Покупки: ключ продукта теперь без множественного числа и нарезки — память «есть дома» под новый ключ.
 		{id: "2026-12-shopping-memory-rekey", run: shopping.RekeyMemory},
+		// Порции в половинках (½ — детская порция): servings × 2 → servings_half, триггер для сервера прошлой версии.
+		{id: "2026-12-servings-half", run: servingsHalfStep},
 	}
 }
 

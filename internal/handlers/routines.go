@@ -29,9 +29,10 @@ import (
 
 var hhmm = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
 
+// routineDishInput — блюдо: тип и порции (servings_half или servings числом — models.ServingsIn).
 type routineDishInput struct {
 	DishTypeID uint `json:"dish_type_id"`
-	Servings   int  `json:"servings"`
+	models.ServingsIn
 }
 
 type routineInput struct {
@@ -160,8 +161,15 @@ func (h *AdminHandler) buildRoutine(c *gin.Context, in routineInput, r *models.R
 			return nil, nil, false
 		}
 		for i, d := range in.Dishes {
-			if d.Servings < 1 || d.Servings > models.MaxMealServings {
-				bad(c, "bad_servings", "servings must be 1..20")
+			var cur models.Halves // порции блюда с этим номером сейчас: старое приложение округляет ½ (ServingsIn)
+			for _, old := range r.Dishes {
+				if old.Position == i+1 {
+					cur = old.Servings
+				}
+			}
+			sv, _ := d.Resolve(cur)
+			if !models.ValidServings(sv) {
+				bad(c, "bad_servings", "servings must be 0.5..20")
 				return nil, nil, false
 			}
 			h.db.Model(&models.DishType{}).Where("id = ? AND organization_id = ?", d.DishTypeID, orgID).Count(&n)
@@ -169,7 +177,7 @@ func (h *AdminHandler) buildRoutine(c *gin.Context, in routineInput, r *models.R
 				bad(c, "bad_dish_type", "unknown dish_type_id")
 				return nil, nil, false
 			}
-			dishes = append(dishes, models.RoutineDish{Position: i + 1, DishTypeID: d.DishTypeID, Servings: d.Servings})
+			dishes = append(dishes, models.RoutineDish{Position: i + 1, DishTypeID: d.DishTypeID, Servings: sv})
 		}
 	}
 	// Что входит
@@ -302,15 +310,15 @@ func dayGroups(c *gin.Context, in routineInput, r *models.Routine, times []strin
 			bad(c, "bad_day_groups", "day_groups: times like the routine's time_mode")
 			return nil, false
 		}
-		var sv []int
+		var sv []models.Halves
 		if in.Kind == models.RoutineFood {
 			if len(g.Servings) != dishes {
 				bad(c, "bad_day_groups", "day_groups: servings for each dish")
 				return nil, false
 			}
 			for _, n := range g.Servings {
-				if n < 1 || n > models.MaxMealServings {
-					bad(c, "bad_servings", "servings must be 1..20")
+				if !models.ValidServings(n) {
+					bad(c, "bad_servings", "servings must be 0.5..20")
 					return nil, false
 				}
 			}
