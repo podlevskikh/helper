@@ -27,11 +27,12 @@ type addStockInput struct {
 }
 
 type updateStockInput struct {
-	ID      uint   `json:"id" jsonschema:"pack id from get_stock"`
-	Action  string `json:"action" jsonschema:"to_meal (the whole pack goes into a meal), eaten or discarded"`
-	TaskID  uint   `json:"task_id,omitempty" jsonschema:"for to_meal: the meal from get_menu"`
-	Version string `json:"version,omitempty" jsonschema:"for to_meal: the meal's version from get_menu"`
-	Replace uint   `json:"replace_recipe_id,omitempty" jsonschema:"for to_meal: the dish of the meal the pack replaces; 0 — added to the meal"`
+	ID           uint   `json:"id" jsonschema:"pack id from get_stock"`
+	Action       string `json:"action" jsonschema:"to_meal (the whole pack goes into a meal), eaten or discarded"`
+	TaskID       uint   `json:"task_id,omitempty" jsonschema:"for to_meal: the meal from get_menu"`
+	Version      string `json:"version,omitempty" jsonschema:"for to_meal: the meal's version from get_menu"`
+	Replace      uint   `json:"replace_recipe_id,omitempty" jsonschema:"for to_meal: the dish of the meal the pack replaces; 0 — added to the meal"`
+	ConfirmToken string `json:"confirm_token,omitempty" jsonschema:"for discarded: the token from the needs_confirmation answer"`
 }
 
 // stockMessages — отказы запаса словами для ИИ (коды — как у приложения).
@@ -98,10 +99,24 @@ func (s *srv) addStockTools(reg *registry) {
 		})
 
 	tool(reg, stockRights, &mcp.Tool{Name: "update_stock_item", Annotations: writes("Use a pack from the stock", true),
-		Description: "Give a pack to a meal as a whole (to_meal: task_id and version from get_menu; replace_recipe_id — the dish it replaces), or close it: eaten or discarded (can't be undone)."},
+		Description: "Give a pack to a meal as a whole (to_meal: task_id and version from get_menu; replace_recipe_id — the dish it replaces), or close it: eaten, or discarded (can't be undone; returns needs_confirmation first)."},
 		func(w *who, in updateStockInput) *mcp.CallToolResult {
 			switch in.Action {
 			case "eaten", "discarded":
+				if in.Action == "discarded" {
+					// «Выбросили» не вернуть: с подтверждением и в дневном лимите удалений.
+					args := []any{in.ID}
+					if in.ConfirmToken == "" {
+						return s.needsConfirmation(w, "update_stock_item", args, map[string]any{"id": in.ID, "will": "discard the pack"},
+							"The pack will be marked discarded; this can't be undone.")
+					}
+					if !s.confirms.take(in.ConfirmToken, w.grantID, "update_stock_item", args, time.Now()) {
+						return errResult(confirmationExpired)
+					}
+					if b := s.limited(w, limitDeletes); b != nil {
+						return b
+					}
+				}
 				var out map[string]any
 				if e := s.call(w, "POST", fmt.Sprintf("/admin/api/stock/%d/close", in.ID), map[string]any{"state": in.Action}, &out); e != nil {
 					return stockErr(e)

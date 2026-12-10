@@ -240,6 +240,7 @@ func (s *srv) addPlanTools(reg *registry) {
 				return r
 			}
 			path, body := fmt.Sprintf("/admin/api/week-plans/%d/edit", p.Row.ID), map[string]any{"version": in.Version, "action": in.Action}
+			approved := p.Row.State == models.PlanApproved
 			switch in.Action {
 			case "replace", "pin", "unpin":
 				if in.Slot == nil {
@@ -250,15 +251,22 @@ func (s *srv) addPlanTools(reg *registry) {
 				}
 				body["slot"], body["recipe_id"] = in.Slot, in.RecipeID
 			case "prep_move", "prep_rebuild":
-				if _, err := time.Parse(dateFmt, in.Date); err != nil || in.RoutineID == 0 {
+				d, err := time.Parse(dateFmt, in.Date)
+				if err != nil || in.RoutineID == 0 {
 					return bad("routine_id and date (YYYY-MM-DD) of the pending prep_missed question are required")
 				}
+				// Ответ на вопрос меняет утверждённый план недели, какой бы plan_id ни прислали.
+				cov, err := plans.Covering(s.db, w.orgID, d)
+				if err != nil {
+					return dbError()
+				}
+				approved = approved || cov != nil
 				path = fmt.Sprintf("/admin/api/week-plans/%d/prep-missed", p.Row.ID)
 				body = map[string]any{"routine_id": in.RoutineID, "date": in.Date, "action": map[string]string{"prep_move": plans.PrepMove, "prep_rebuild": plans.PrepRebuild}[in.Action]}
 			default:
 				return bad("action: replace, pin, unpin, prep_move or prep_rebuild")
 			}
-			if p.Row.State == models.PlanApproved {
+			if approved {
 				args := []any{in.PlanID, in.Version, in.Action, in.Slot, in.RecipeID, in.RoutineID, in.Date}
 				if in.ConfirmToken == "" {
 					return s.needsConfirmation(w, "edit_week_plan", args, map[string]any{"plan": planSummary(p), "action": in.Action,
@@ -267,6 +275,9 @@ func (s *srv) addPlanTools(reg *registry) {
 				if !s.confirms.take(in.ConfirmToken, w.grantID, "edit_week_plan", args, time.Now()) {
 					return errResult(confirmationExpired)
 				}
+			}
+			if b := s.limited(w, limitPlans); b != nil {
+				return b
 			}
 			var out map[string]any
 			if e := s.call(w, "POST", path, body, &out); e != nil {

@@ -881,6 +881,9 @@ func (s *srv) deleteRecipe(w *who, in deleteRecipeInput) *mcp.CallToolResult {
 		s.db.Model(&models.RecipeComment{}).Where("recipe_id = ?", r.ID).Count(&notes)
 		summary := map[string]any{"recipe": r.Name, "in_menu": where, "notes": notes, "cooked_for_two_times": parties}
 		msg := "The recipe will be deleted with its notes and will leave these meals; this can't be undone."
+		if !w.seesMenu() {
+			return s.needsConfirmation(w, "delete_recipe", args, summary, msg)
+		}
 		if used := s.planUses(w, r.ID); len(used) > 0 {
 			summary["in_week_plans"] = used
 			msg += " Week plans with it will ask for a rebuild of those days."

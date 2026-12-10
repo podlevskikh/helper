@@ -306,6 +306,13 @@ func TestMCPWeekPlanPrep(t *testing.T) {
 	if len(objs(ap["pending"])) != 1 {
 		t.Fatalf("вопрос владелице: %v", ap["pending"])
 	}
+	// Ответ на вопрос через id черновика той же недели — всё равно правка утверждённого: с подтверждением.
+	_, draft := x.confirmWith(x.all, "build_week_plan", map[string]any{"week": "2026-11-16", "version": ap["version"]})
+	dp := draft["plan"].(map[string]any)
+	if r := x.call(x.all, "edit_week_plan", map[string]any{"plan_id": dp["id"], "version": dp["version"], "action": "prep_rebuild",
+		"routine_id": rid, "date": "2026-11-22"}); r["status"] != "needs_confirmation" {
+		t.Fatalf("prep_rebuild через черновик без подтверждения: %v", r)
+	}
 	x.confirmWith(x.all, "edit_week_plan", map[string]any{"plan_id": plan["id"], "version": ap["version"], "action": "prep_move",
 		"routine_id": rid, "date": "2026-11-22"})
 	if got := s.cooksOf(s.o, s.prepID("2026-11-23")); !strings.HasPrefix(got, "Рагу 3 planned") {
@@ -368,7 +375,7 @@ func TestMCPStock(t *testing.T) {
 		t.Errorf("пакет в еде: %v", put)
 	}
 	s.fails(s.tok, "stale", "update_stock_item", map[string]any{"id": p["id"], "action": "to_meal", "task_id": dinner["task_id"], "version": dinner["version"]})
-	if r := s.call(s.tok, "update_stock_item", map[string]any{"id": p["id"], "action": "discarded"}); r["state"] != "discarded" {
+	if _, r := s.confirmWith(s.tok, "update_stock_item", map[string]any{"id": p["id"], "action": "discarded"}); r["state"] != "discarded" {
 		t.Errorf("выбросили: %v", r)
 	}
 	s.fails(s.tok, "not_found", "update_stock_item", map[string]any{"id": 999999, "action": "eaten"})
