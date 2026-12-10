@@ -445,3 +445,21 @@ func TestThawNoteHalves(t *testing.T) {
 		}
 	}
 }
+
+// TWICE-09, PRD автоплана 6.6: время еды сменили, готовку «на два раза» оставили — пуш на всех языках.
+func TestMealTimeKeptText(t *testing.T) {
+	title, body := Render(KindMealTimeKept, "ru", Params{Meal: "Ужин", Time: "20:30", Count: 2})
+	if title != "Ужин теперь в 20:30" || body != "Блюда «на два раза» остались как были. Проверьте, что готовка успевает." {
+		t.Errorf("%q %q", title, body)
+	}
+	for l := range catalogs {
+		for _, k := range []string{"meal_time.title", "meal_time.body"} {
+			if catalogs[l][k] == "" || strings.Contains(catalogs[l][k], "—") {
+				t.Errorf("%s %s: %q", l, k, catalogs[l][k])
+			}
+		}
+	}
+	if prefKey(KindMealTimeKept) != "" || channel(KindMealTimeKept) != "tasks" {
+		t.Error("вид пуша: не выключается, канал задач")
+	}
+}

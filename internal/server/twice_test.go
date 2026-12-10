@@ -683,27 +683,38 @@ func TestTwiceRoutine(t *testing.T) {
 	if d := row(wed.ID, 2); d.RecipeID == nil || *d.RecipeID != was || d.BatchID != nil {
 		t.Errorf("среда после отмены первого: %+v, было %d", d, was)
 	}
-	// Сменили время ужина: день с партией пересобрался, партии нет, ужин один.
+	// Сменили время ужина (второй админ): партия не отменяется молча (PRD автоплана 6.6) — ужины с партией переехали на
+	// новое время, ужин один, «Достать» на месте; владелице уведомление.
 	tue = get("2026-11-17", "Ужин")
 	fri := get("2026-11-20", "Ужин")
 	e.set(tue.ID, *row(tue.ID, 1).RecipeID, fri.ID)
 	dinner["times"] = []string{"20:30"}
-	e.must("PUT", fmt.Sprintf("/routines/%.0f", rid), dinner)
-	if cnt("2026-11-17") != 1 || cnt("2026-11-20") != 1 || get("2026-11-20", "Ужин").Time != "20:30" {
+	admin := e.member(e.o, "admin", "routine-admin")
+	if r := e.api(admin, "PUT", fmt.Sprintf("/routines/%.0f", rid), dinner); r["_code"] != 200 {
+		t.Fatalf("смена времени: %v", r)
+	}
+	if cnt("2026-11-17") != 1 || cnt("2026-11-20") != 1 || get("2026-11-20", "Ужин").Time != "20:30" || get("2026-11-17", "Ужин").Time != "20:30" {
 		t.Error("смена времени: ужин")
 	}
 	e.db.Model(&models.Batch{}).Where("eat_task_id = ? AND state <> ?", fri.ID, models.BatchCancelled).Count(&n)
-	if n != 0 {
-		t.Error("партия осталась без задач")
+	if n != 1 {
+		t.Error("смена времени отменила партию")
 	}
+	thaw := false
 	for _, x := range e.dayTasks(e.o, "2026-11-19") {
-		if x["thaw_batch_id"] != nil {
-			t.Error("напоминание осталось")
-		}
+		thaw = thaw || x["thaw_batch_id"] != nil
+	}
+	if !thaw {
+		t.Error("«Достать из морозилки» пропало")
+	}
+	var note models.Notification
+	if err := e.db.Where("user_id = ? AND kind = ?", e.o.UserID, "meal_time_kept").First(&note).Error; err != nil {
+		t.Errorf("владелице не сказали: %v", err)
+	} else if !strings.Contains(note.Params, "20:30") {
+		t.Errorf("уведомление: %s", note.Params)
 	}
 	// Пауза убирает и дни с партиями.
 	tue, fri = get("2026-11-17", "Ужин"), get("2026-11-20", "Ужин")
-	e.set(tue.ID, *row(tue.ID, 1).RecipeID, fri.ID)
 	e.must("PATCH", fmt.Sprintf("/routines/%.0f/active", rid), map[string]any{"active": false})
 	if cnt("2026-11-17") != 0 || cnt("2026-11-20") != 0 {
 		t.Error("на паузе ужин остался")

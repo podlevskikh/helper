@@ -430,13 +430,21 @@ func (h *AdminHandler) loadRoutine(c *gin.Context) (*models.Routine, bool) {
 
 // refreshRoutine — после правки: будущие невыполненные задачи — заново по новым правилам. db несёт, кто правит
 // (журнал рецептов). Рецепты при этом не выбираются заново: пересобранная задача берёт те же (RT-68, routines/keep.go).
-func (h *AdminHandler) refreshRoutine(db *gorm.DB, orgID, routineID uint) {
-	// Еда на два раза, которой по новым правилам в этот день нет, — партия отменяется; остальные держатся.
+// actor — кто правил (ему о его правке не пишем).
+func (h *AdminHandler) refreshRoutine(db *gorm.DB, orgID, routineID, actor uint) {
+	// Еда на два раза, которой по новым правилам в этот день нет (пауза, другие дни), — партия отменяется. Сменилось
+	// только время — партия держится, еда переезжает на новое время, владелице уведомление (PRD автоплана 6.6).
 	var r models.Routine
+	var moved []routines.HeldTask
 	if db.First(&r, routineID).Error == nil {
+		for _, t := range routines.Held(db, orgID, routineID) {
+			if r.Active && routines.DueByRule(r, t.Date) && !routines.Stands(r, t.Date, t.Time) {
+				moved = append(moved, t)
+			}
+		}
 		// Правка уже сохранена; не отменилось — эти дни останутся как были (ClearFuture их не трогает).
 		if err := batches.CancelRoutine(db, orgID, routineID, func(t models.ScheduleTask, date time.Time) bool {
-			return !routines.Stands(r, date, t.Time)
+			return !r.Active || !routines.DueByRule(r, date)
 		}); err != nil {
 			log.Printf("batches: routine %d: %v", routineID, err)
 		}
@@ -449,6 +457,13 @@ func (h *AdminHandler) refreshRoutine(db *gorm.DB, orgID, routineID uint) {
 	_ = routines.ClearFuture(db, orgID, routineID)
 	routines.EnsureDays(db, orgID, routines.Days)
 	routines.Handover(db, orgID)
+	if len(moved) > 0 {
+		batches.SyncNow(db, orgID) // «готово к» — по новому времени
+		var now models.ScheduleTask
+		if db.Select("id", "time", "schedule_id").First(&now, moved[0].ID).Error == nil && now.Time != moved[0].Time {
+			notify.MealTimeKept(db, orgID, actor, r.Title, now.Time, now.ID, len(moved))
+		}
+	}
 }
 
 func saveParts(tx *gorm.DB, id uint, dishes []models.RoutineDish, items []models.RoutineChecklistItem) error {
@@ -558,7 +573,7 @@ func (h *AdminHandler) UpdateRoutine(c *gin.Context) {
 		h.db.Model(&models.ScheduleTask{}).Where("routine_id = ? AND completed = ? AND assignee_label <> ''", r.ID, false).
 			Update("assignee_label", "")
 	}
-	h.refreshRoutine(h.rdb(c, recipelog.CauseRoutineEdit), r.OrganizationID, r.ID)
+	h.refreshRoutine(h.rdb(c, recipelog.CauseRoutineEdit), r.OrganizationID, r.ID, currentUserID(c))
 	if was != r.AssignedToUserID {
 		routines.AssignPinned(h.db, *r, was)
 	}
@@ -588,7 +603,7 @@ func (h *AdminHandler) SetRoutineActive(c *gin.Context) {
 	if !*in.Active {
 		cause = recipelog.CauseRoutinePause
 	}
-	h.refreshRoutine(h.rdb(c, cause), r.OrganizationID, r.ID)
+	h.refreshRoutine(h.rdb(c, cause), r.OrganizationID, r.ID, currentUserID(c))
 	r.Active = *in.Active
 	c.JSON(http.StatusOK, r)
 }

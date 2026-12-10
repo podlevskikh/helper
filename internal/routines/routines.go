@@ -281,12 +281,13 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 		}
 		have[slotKey(p.RoutineID, t)] = true
 	}
-	// Меню составили руками, а время приёма пищи в «Распорядке» поменяли: тот же приём пищи переезжает на новое время,
-	// а не появляется второй.
+	// Меню составили руками или еду держит партия «на два раза», а время приёма пищи в «Распорядке» поменяли: тот же
+	// приём пищи переезжает на новое время, а не появляется второй (партию молча не отменяем, PRD автоплана 6.6).
 	pinned := map[uint][]models.ScheduleTask{}
 	var pins []models.ScheduleTask
-	db.Select("id", "routine_id", "time").Where("schedule_id = ? AND routine_id IN ? AND completed = ? AND id IN (?)", schedule.ID, ids, false,
-		db.Model(&models.MealPin{}).Select("task_id").Where("organization_id = ?", orgID)).Order("time, id").Find(&pins)
+	db.Select("id", "routine_id", "time").Where("schedule_id = ? AND routine_id IN ? AND completed = ?", schedule.ID, ids, false).
+		Where(db.Where("id IN (?)", db.Model(&models.MealPin{}).Select("task_id").Where("organization_id = ?", orgID)).
+			Or(heldByBatch, heldArgs()...)).Order("time, id").Find(&pins)
 	for _, r := range due {
 		at := map[string]bool{}
 		for _, s := range slots(r, date) {
@@ -710,6 +711,33 @@ func ClearDay(db *gorm.DB, routineID uint, date time.Time) error {
 	return clearTasks(db, routineID, recipelog.CauseDayOff, "ds.date = ?", day(date))
 }
 
+// heldByBatch — задачу держит партия «на два раза»: здесь задуманная готовка или часть, которую ещё не съели.
+// Аргументы: models.BatchPlanned, []string{models.BatchPlanned, models.BatchCooked}.
+const heldByBatch = `EXISTS (SELECT 1 FROM batches b WHERE (b.state = ? AND b.cook_id IN (SELECT c.id FROM cooks c WHERE c.task_id = schedule_tasks.id))
+	OR (b.eat_task_id = schedule_tasks.id AND b.state IN ?))`
+
+func heldArgs() []any { return []any{models.BatchPlanned, []string{models.BatchPlanned, models.BatchCooked}} }
+
+// HeldTask — задача регулярной, которую держит партия, и её день.
+type HeldTask struct {
+	ID   uint
+	Time string
+	Date time.Time
+}
+
+// Held — будущие невыполненные задачи регулярной, которые держит партия «на два раза».
+func Held(db *gorm.DB, orgID, routineID uint) []HeldTask {
+	var out []HeldTask
+	db.Model(&models.ScheduleTask{}).Select("schedule_tasks.id, schedule_tasks.time, ds.date").
+		Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
+		Where("schedule_tasks.routine_id = ? AND schedule_tasks.completed = false AND ds.date >= ?", routineID, clock.OrgToday(db, orgID)).
+		Where(heldByBatch, heldArgs()...).Order("ds.date, schedule_tasks.time").Scan(&out)
+	for i := range out {
+		out[i].Date = day(out[i].Date.UTC())
+	}
+	return out
+}
+
 // Блюда убранных задач журнал помнит (reason rebuild): задача, что встанет на их место, возьмёт те же рецепты (carried).
 func clearTasks(db *gorm.DB, routineID uint, cause, cond string, arg any) error {
 	var ids []uint
@@ -719,8 +747,7 @@ func clearTasks(db *gorm.DB, routineID uint, cause, cond string, arg any) error 
 		Where("NOT EXISTS (SELECT 1 FROM meal_pins mp WHERE mp.task_id = schedule_tasks.id)"). // составили руками
 		Where("NOT EXISTS (SELECT 1 FROM meal_swaps ms WHERE ms.task_id = schedule_tasks.id)").
 		// Еда на два раза: первую (пока не приготовили) и вторую держит партия.
-		Where(`NOT EXISTS (SELECT 1 FROM batches b WHERE (b.state = ? AND b.cook_id IN (SELECT c.id FROM cooks c WHERE c.task_id = schedule_tasks.id))
-			OR (b.eat_task_id = schedule_tasks.id AND b.state IN ?))`, models.BatchPlanned, []string{models.BatchPlanned, models.BatchCooked}).
+		Where("NOT "+heldByBatch, heldArgs()...).
 		Pluck("schedule_tasks.id", &ids)
 	if len(ids) == 0 {
 		return nil
