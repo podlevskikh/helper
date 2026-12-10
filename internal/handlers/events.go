@@ -53,7 +53,12 @@ var eventFields = map[string]map[string]string{
 		"items_from_recipe": "n",
 		// Открыли фото рецепта на весь экран (07.12.2026, recipe-photos).
 		"recipe_photo_viewed": "n", "dept_changed": "n", "shopping_by_dept": "n",
-		"parts_same_day": "n", "parts_kid": "n"},
+		"parts_same_day": "n", "parts_kid": "n",
+		// Автоплан (задача 11): открыли экран «Неделя», отметили «Не ела» у детской еды.
+		"week_opened": "n", "kid_refused": "n"},
+	// Автоплан (задача 11): действие владелицы на экранах «Неделя» и «Кухня» (редкое — поштучно). Сборку и
+	// утверждение считает сервер (week_plan_built / week_plan_approved, задача 10).
+	"week_plan_action": {"action": "k"},
 }
 
 // serverEvents — события, которые пишет только сервер: клиент их прислать не может (в eventFields их нет).
@@ -105,7 +110,9 @@ var eventValues = map[string]map[string]bool{
 	"translate_used.method":         set("device", "browser", "google"),
 	"translate_used.result":         set("ok", "fail"),
 	"support_opened.place":          set("settings", "auth", "mcp"),
-	"week7.answer":                  set("much", "little", "not_yet"),
+	"week_plan_action.action": set("replace", "pin", "unpin", "prep_move", "prep_rebuild",
+		"rules_saved", "autoplan_on", "autoplan_off", "kid_simple"),
+	"week7.answer": set("much", "little", "not_yet"),
 }
 
 // invite_joined и first_done пишет сам сервер: в списке выше их нет, клиент их не пришлёт.

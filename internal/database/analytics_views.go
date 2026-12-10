@@ -173,11 +173,12 @@ LANGUAGE sql STABLE AS $f$
   FROM app_events e
   CROSS JOIN LATERAL (
     SELECT j.key AS action, j.value::int AS n FROM jsonb_each_text(e.props::jsonb) j
-      WHERE e.name = 'usage_summary' AND j.key IN ('recipe_opened', 'recipe_from_task', 'menu_opened', 'shopping_opened', 'items_added', 'history_opened', 'early_check_tapped', 'items_from_recipe', 'recipe_photo_viewed', 'dept_changed', 'shopping_by_dept', 'parts_same_day', 'parts_kid')
+      WHERE e.name = 'usage_summary' AND j.key IN ('recipe_opened', 'recipe_from_task', 'menu_opened', 'shopping_opened', 'items_added', 'history_opened', 'early_check_tapped', 'items_from_recipe', 'recipe_photo_viewed', 'dept_changed', 'shopping_by_dept', 'parts_same_day', 'parts_kid', 'week_opened', 'kid_refused')
     UNION ALL
     SELECT e.name, 1 WHERE e.name IN ('translate_used', 'history_exported', 'support_opened', 'language_changed', 'time_off_set',
       'recipes_imported', 'mcp_connected', 'push_opened', 'recipe_photo_added', 'stock_pack_added', 'stock_pack_closed',
-      'stock_pack_to_meal', 'prep_cook_added', 'prep_cook_done', 'pantry_from_trip', 'pantry_item_changed', 'pantry_swap_warned')
+      'stock_pack_to_meal', 'prep_cook_added', 'prep_cook_done', 'pantry_from_trip', 'pantry_item_changed', 'pantry_swap_warned',
+      'week_plan_action')
   ) x
   WHERE e.created_at >= date_trunc('week', now()) - make_interval(weeks => weeks)
     AND coalesce(e.props::jsonb ->> 'internal', '') <> 'true'
