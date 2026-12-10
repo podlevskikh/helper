@@ -148,7 +148,7 @@ func (s *srv) serverFor(rights []string) *mcp.Server {
 	if srv := s.servers[key]; srv != nil {
 		return srv
 	}
-	server := mcp.NewServer(&mcp.Implementation{Name: "helperday", Title: "Helper's Day", Version: "1.1.0"},
+	server := mcp.NewServer(&mcp.Implementation{Name: "helperday", Title: "Helper's Day", Version: "1.2.0"},
 		&mcp.ServerOptions{Instructions: instructionsFor(rights),
 			// Список инструментов у каждого свой: посредник не должен отдавать его другому.
 			SetCacheable: func(_ context.Context, _ mcp.Request, c *mcp.Cacheable) { c.CacheScope = "private" }})
@@ -201,7 +201,7 @@ func instructionsFor(rights []string) string {
 		out += "\n" + instructionsTasks
 	}
 	if hasAny(rights, menuRights) {
-		out += "\n" + instructionsMenu
+		out += "\n" + instructionsMenu + "\n" + instructionsPlan + "\n" + instructionsStock
 	}
 	if hasAny(rights, teamRights) {
 		out += "\n" + instructionsTeam
@@ -693,6 +693,8 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 	s.addMenuTools(reg)
 	s.addShoppingTools(reg)
 	s.addPantryTools(reg)
+	s.addPlanTools(reg)
+	s.addStockTools(reg)
 	s.addTeamTools(reg)
 	return reg.closed
 }

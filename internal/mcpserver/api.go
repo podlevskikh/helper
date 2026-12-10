@@ -68,8 +68,21 @@ func (s *srv) call(w *who, method, path string, body, out any) *toolError {
 	var e struct {
 		Error string `json:"error"`
 		Code  string `json:"code"`
+		// Что подсказывает следующий шаг: где править (409 in_day у плана) и какая версия сейчас (409 version_conflict).
+		TaskID  uint `json:"task_id"`
+		Version int  `json:"version"`
 	}
 	_ = json.Unmarshal(res.body.Bytes(), &e)
+	var details map[string]any
+	if e.TaskID != 0 || e.Version != 0 {
+		details = map[string]any{}
+		if e.TaskID != 0 {
+			details["task_id"] = e.TaskID
+		}
+		if e.Version != 0 {
+			details["version"] = e.Version
+		}
+	}
 	switch {
 	case res.code == http.StatusForbidden:
 		return &toolError{Code: "no_permission", Message: "The user's role in this home doesn't allow this."}
@@ -84,7 +97,7 @@ func (s *srv) call(w *who, method, path string, body, out any) *toolError {
 		if code == "" || code == "bad_json" || code == "bad_reference" {
 			code = "bad_input"
 		}
-		return &toolError{Code: code, Message: e.Error}
+		return &toolError{Code: code, Message: e.Error, Details: details}
 	}
 	// Текст сбоя (в нём бывает база) наружу не отдаём.
 	return &toolError{Code: "server_error", Message: "Something went wrong, try later.", Retry: true}

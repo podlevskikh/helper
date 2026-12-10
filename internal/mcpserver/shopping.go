@@ -8,6 +8,7 @@ import (
 
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/oauth"
+	"podlevskikh/awesomeProject/internal/plans"
 	"podlevskikh/awesomeProject/internal/quantity"
 	"podlevskikh/awesomeProject/internal/shopping"
 
@@ -186,7 +187,7 @@ func (s *srv) addShoppingTools(reg *registry) {
 		})
 
 	tool(reg, shoppingRights, &mcp.Tool{Name: "get_menu_products", Annotations: readOnly("Products for the menu"),
-		Description: "What add_menu_to_shopping would add for the menu of the next days, WITHOUT changing anything: new products, bigger quantities, what was bought today and what is usually at home."},
+		Description: "What add_menu_to_shopping would add for the menu of the next days, WITHOUT changing anything: new products, bigger quantities, what was bought today and what is usually at home. Products are counted on the day they are cooked (a prep day included; parts and packs from the stock add nothing). A day with waiting_plan has no dishes yet: it waits for the week plan."},
 		func(w *who, in menuDaysInput) *mcp.CallToolResult {
 			if bad := badDays(in.Days); bad != nil {
 				return bad
@@ -201,6 +202,7 @@ func (s *srv) addShoppingTools(reg *registry) {
 				v := map[string]any{"date": d.Date, "already_in_list": d.Added}
 				if w.seesMenu() {
 					v["dishes"] = d.Dishes
+					v["meals"] = d.Meals // по еде и дню заготовки: продукты считаются в день, когда готовят
 				}
 				if d.Waiting {
 					v["waiting_plan"] = true // блюд нет: день ждёт план недели
@@ -214,7 +216,11 @@ func (s *srv) addShoppingTools(reg *registry) {
 			for _, x := range p.More {
 				more = append(more, map[string]any{"item": x.Item, "from": quantity.Format(x.PrevParts), "to": quantity.Format(x.Parts)})
 			}
-			return jsonResult(map[string]any{"days": days, "new_days": p.NewDays, "add": add, "more": more, "bought_today": p.Bought, "usually_at_home": p.Pantry})
+			res := map[string]any{"days": days, "new_days": p.NewDays, "add": add, "more": more, "bought_today": p.Bought, "usually_at_home": p.Pantry}
+			if p.Empty != "" {
+				res["empty"] = p.Empty // почему нечего добавить: no_meals, no_recipes, no_products, waiting_plan
+			}
+			return jsonResult(res)
 		})
 
 	tool(reg, shoppingRights, &mcp.Tool{Name: "add_shopping_items", Annotations: writes("Add to the shopping list", false),
@@ -350,7 +356,19 @@ func (s *srv) addShoppingTools(reg *registry) {
 			if days == nil {
 				days = []string{}
 			}
-			return jsonResult(map[string]any{"added_days": days})
+			res := map[string]any{"added_days": days}
+			// Дни, которые ждут план недели: блюд нет, добавлять нечего — добавят после утверждения плана.
+			waiting := []string{}
+			for i, today := 0, s.today(w); i < in.Days; i++ {
+				if d := today.AddDate(0, 0, i); plans.Waiting(s.db, w.orgID, d) {
+					waiting = append(waiting, d.Format(dateFmt))
+				}
+			}
+			if len(waiting) > 0 {
+				res["waiting_plan"] = waiting
+				res["message"] = "Some days wait for the week plan and have no dishes yet: add their products after the plan is approved."
+			}
+			return jsonResult(res)
 		})
 }
 
