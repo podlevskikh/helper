@@ -73,7 +73,7 @@ func view(it models.PantryItem, today time.Time) View {
 func Key(product string) string { return menu.Key(product) }
 
 // parseQty — «370 г», «1,5 кг», «2 шт», «10» → количество в базовой единице; пусто — неизвестно. Без числа
-// («пучок») — количество неизвестно.
+// («пучок», «много») — ErrBadQuantity: списывать нечего, пусть напишут «1 пучок» или оставят пустым.
 func parseQty(q string) (*float64, string, error) {
 	q = strings.TrimSpace(q)
 	if q == "" {
@@ -91,7 +91,7 @@ func parseQty(q string) (*float64, string, error) {
 		a := b.Amount
 		return &a, b.Unit, nil
 	}
-	return nil, "", nil
+	return nil, "", ErrBadQuantity // «много-много»: числа нет, списать нечего
 }
 
 func open(db *gorm.DB, org uint) *gorm.DB {

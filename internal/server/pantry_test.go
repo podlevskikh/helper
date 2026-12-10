@@ -145,6 +145,7 @@ func TestPantryManual(t *testing.T) {
 		{map[string]any{"product": strings.Repeat("ш", 121)}, "400 bad_product"},
 		{map[string]any{"product": "Шампиньоны", "use_by": "16.11.2026"}, "400 bad_date"},
 		{map[string]any{"product": "Шампиньоны", "quantity": strings.Repeat("1", 41)}, "400 bad_quantity"},
+		{map[string]any{"product": "Шампиньоны", "quantity": "много-много"}, "400 bad_quantity"},
 	} {
 		if got := stockCode(s.api(s.o, "POST", "/pantry", c.body)); got != c.want {
 			t.Errorf("%v: %s, ждали %s", c.body, got, c.want)
