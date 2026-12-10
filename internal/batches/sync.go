@@ -107,7 +107,7 @@ func plan(db *gorm.DB, org uint) ([]step, error) {
 }
 
 // eatServings — сколько порций нужно второй еде.
-func eatServings(db *gorm.DB, eat *models.ScheduleTask, b *models.Batch) int {
+func eatServings(db *gorm.DB, eat *models.ScheduleTask, b *models.Batch) models.Halves {
 	if n := models.DishServings(db, []uint{eat.ID})[eat.ID][b.RecipeID]; n > 0 {
 		return n
 	}
@@ -195,7 +195,7 @@ func wantThaw(db *gorm.DB, b *models.Batch) (*thaw, error) {
 	if err := db.Select("id", "name").First(&rec, b.RecipeID).Error; err != nil {
 		return nil, err
 	}
-	w.desc = notify.ThawNote(locale(db, b), rec.Name, b.Servings)
+	w.desc = notify.ThawNote(locale(db, b), rec.Name, int(b.Servings))
 	if w.has != nil && w.has.Description == w.desc && (same(w.has.AssignedToUserID, w.who) || !same(w.has.AssignedToUserID, b.ThawUserID)) {
 		return nil, nil
 	}

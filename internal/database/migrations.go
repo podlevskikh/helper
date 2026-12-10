@@ -98,6 +98,8 @@ func dataMigrations(st migrationsState) []dataMigration {
 		// Автоплан недели: «для кого» — новое поле audience вместо family_member (expand/contract). Рецепты
 		// «для малыша» становятся детскими, остальные остаются «для всех» (значение колонки по умолчанию).
 		{id: "2026-12-recipes-audience", run: recipesAudience},
+		// Порции в половинках (½ — детская порция): servings × 2 → servings_half, триггер для сервера прошлой версии.
+		{id: "2026-12-servings-half", run: servingsHalfStep},
 	}
 }
 

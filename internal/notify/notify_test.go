@@ -406,3 +406,24 @@ func TestPushTextsNoLongDash(t *testing.T) {
 		}
 	}
 }
+
+// WP-01: «Достать из морозилки» с половинками: «2½ порции», «½ serving».
+func TestThawNoteHalves(t *testing.T) {
+	for _, c := range []struct {
+		locale string
+		halves int
+		want   string
+	}{
+		{"ru", 4, "«Суп» на завтра, 2 порции."},
+		{"ru", 5, "«Суп» на завтра, 2½ порции."},
+		{"ru", 1, "«Суп» на завтра, ½ порции."},
+		{"ru", 10, "«Суп» на завтра, 5 порций."},
+		{"en", 1, "“Суп” for tomorrow, ½ servings."},
+		{"en", 2, "“Суп” for tomorrow, 1 serving."},
+		{"en", 7, "“Суп” for tomorrow, 3½ servings."},
+	} {
+		if got := ThawNote(c.locale, "Суп", c.halves); !strings.HasPrefix(got, c.want) {
+			t.Errorf("ThawNote(%s, %d) = %q, want prefix %q", c.locale, c.halves, got, c.want)
+		}
+	}
+}

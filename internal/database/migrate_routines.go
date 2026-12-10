@@ -21,7 +21,7 @@ import (
 // отметки «сделано» остаются).
 
 // Порции у перенесённых приёмов пищи (решение владелицы).
-const migratedMealServings = 2
+const migratedMealServings = models.DefaultMealServings
 
 var mealTypeNames = map[string]string{
 	"breakfast": "Завтрак", "lunch": "Обед", "dinner": "Ужин",

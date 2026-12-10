@@ -668,6 +668,26 @@ try:
           t1.get("time") == "14:00" and [d.get("servings") for d in t1.get("dishes") or []] == [3, 3]
           and t2.get("time") == "13:30" and [d.get("servings") for d in t2.get("dishes") or []] == [1, 2], f"({t1} {t2})")
 
+    # WP-01, WP-03: порции в половинках. Новое приложение шлёт servings_half, старое видит 2.5 и шлёт servings:
+    # целое, равное округлённому текущему (3 при 2½), ½ не затирает.
+    halves = {"kind": "food", "title": "Smoke обед", "repeat_kind": "weekdays", "weekdays": [1, 2, 3, 4, 5, 6, 7], "start_date": today,
+              "time_mode": "exact", "times": ["13:30"], "assigned_to_user_id": uidH}
+    s, _, _ = call("PUT", f"/admin/api/routines/{rid}", {**halves, "dishes": [{"dish_type_id": soup, "servings_half": 1},
+                                                                             {"dish_type_id": soup, "servings_half": 5}],
+                                                       "day_groups": [{"weekdays": [wd], "times": ["14:00"], "servings_half": [3, 3]}]}, tokA, orgA)
+    expect("WP-01 распорядок: ½ и 2½", s, 200)
+    t1, t2 = smoke_lunch(1), smoke_lunch(2)
+    check("WP-01 в дне ½ и 2½, в «других днях» 1½",
+          [d.get("servings") for d in t2.get("dishes") or []] == [0.5, 2.5]
+          and [d.get("servings") for d in t1.get("dishes") or []] == [1.5, 1.5], f"({t1} {t2})")
+    s, _, _ = call("PUT", f"/admin/api/routines/{rid}", {**halves, "dishes": [{"dish_type_id": soup, "servings": 1},
+                                                                             {"dish_type_id": soup, "servings": 3}]}, tokA, orgA)
+    expect("WP-03 правка старым приложением (1 и 3 вместо ½ и 2½)", s, 200)
+    s, js, _ = call("GET", f"/admin/api/routines/{rid}", token=tokA, org=orgA)
+    check("WP-03 старое приложение не затёрло ½, «другие дни» на месте",
+          s == 200 and [d.get("servings") for d in (js or {}).get("dishes") or []] == [0.5, 2.5]
+          and [g.get("servings") for g in (js or {}).get("day_groups") or []] == [[1.5, 1.5]], f"({s} {js})")
+
     s, _, _ = call("POST", "/admin/api/routines", {"kind": "other", "title": "нельзя", "repeat_kind": "every_n", "every_n": 2,
                                                    "time_mode": "any", "assigned_to_user_id": uidH}, tokH, orgA)
     expect("RT-08 помощник не меняет «Ритм дома»", s, 403)

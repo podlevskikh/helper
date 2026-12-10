@@ -104,6 +104,30 @@ func trN(lang, key string, n int, kv ...any) string {
 	return fill(forms[i], append([]any{"n", n}, kv...))
 }
 
+// trHalves — как trN, число в половинках (models.Halves): «2½», «½». Дробное — форма CLDR other, как в приложении
+// (src/i18n/index.ts, pluralHalves): ru, uk — «2½ порции»; ar — последняя форма; id — единственная; остальные — «servings».
+func trHalves(lang, key string, halves int, kv ...any) string {
+	if halves%2 == 0 {
+		return trN(lang, key, halves/2, kv...)
+	}
+	forms := strings.Split(raw(lang, key), "|")
+	i := 1
+	switch lang {
+	case "id":
+		i = 0
+	case "ar":
+		i = 5
+	}
+	if i >= len(forms) {
+		i = len(forms) - 1
+	}
+	n := "½"
+	if halves > 1 {
+		n = fmt.Sprint(halves/2) + n
+	}
+	return fill(forms[i], append([]any{"n", n}, kv...))
+}
+
 // quote — название в кавычках, принятых в языке.
 func quote(lang, s string) string { return fill(raw(lang, "quote"), []any{"x", s}) }
 

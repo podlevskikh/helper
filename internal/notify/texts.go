@@ -113,9 +113,10 @@ func lowerFirst(s string) string {
 // ThawTitle и ThawNote — задача «Достать из морозилки» словами, для приложений, которые ещё не умеют показать её сами.
 func ThawTitle(locale string) string { return tr(Lang(locale), "thaw.title") }
 
-func ThawNote(locale, dish string, servings int) string {
+// halves — порции в половинках (models.Halves): «2½ порции».
+func ThawNote(locale, dish string, halves int) string {
 	l := Lang(locale)
-	return trN(l, "thaw.note", servings, "dish", quote(l, dish))
+	return trHalves(l, "thaw.note", halves, "dish", quote(l, dish))
 }
 
 // Render собирает заголовок и текст пуша на языке получателя (см. Lang; незнакомый язык — английский).

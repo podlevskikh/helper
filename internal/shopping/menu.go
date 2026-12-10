@@ -83,7 +83,7 @@ type dishKey struct {
 type current struct {
 	key      dishKey
 	recipe   models.Recipe
-	servings int
+	servings models.Halves
 	passed   bool
 }
 
@@ -132,7 +132,7 @@ func keyOf(d *models.ShoppingMenuDish) dishKey { return dishKey{d.Date, d.Meal, 
 type change struct {
 	rec      *models.ShoppingMenuDish // собранное блюдо (nil — новое)
 	cur      *current                 // блюдо в меню (nil — убрали)
-	servings int
+	servings models.Halves
 }
 
 func diff(db *gorm.DB, org uint) ([]change, error) {
@@ -334,7 +334,7 @@ func (s *Session) collectOf(date string) string {
 }
 
 // scale — продукты блюда на новое число порций (0 — блюдо убрали). Возвращает то, чего теперь не хватает в списке.
-func (s *Session) scale(d *models.ShoppingMenuDish, servings int, touched map[uint]bool) ([]*models.ShoppingNeed, error) {
+func (s *Session) scale(d *models.ShoppingMenuDish, servings models.Halves, touched map[uint]bool) ([]*models.ShoppingNeed, error) {
 	var rows []*models.ShoppingNeed
 	if err := s.tx.Where("dish_id = ?", d.ID).Order("id").Find(&rows).Error; err != nil {
 		return nil, err
@@ -374,7 +374,7 @@ func (s *Session) scale(d *models.ShoppingMenuDish, servings int, touched map[ui
 			continue
 		}
 		first := groups[k].rows[0]
-		want := first.Per*float64(servings) - settled
+		want := first.Per*servings.Servings() - settled
 		needed := want > 1e-9
 		if first.Per == 0 {
 			want, needed = 0, servings > 0 && !bought
@@ -461,7 +461,7 @@ func (s *Session) newDish(c *current, collect string) (*models.ShoppingMenuDish,
 	// Готовое (на два раза, порций 0): помним блюдо, чтобы день считался собранным, но продуктов не берём.
 	for _, n := range menu.DishNeeds(c.recipe) {
 		row := &models.ShoppingNeed{OrganizationID: s.Org, DishID: d.ID, Name: oneLine(n.Name, maxItem), Per: n.Amount,
-			Amount: n.Amount * float64(c.servings), Unit: n.Unit, Raw: n.Raw, Pantry: atHome(mem, n)}
+			Amount: n.Amount * c.servings.Servings(), Unit: n.Unit, Raw: n.Raw, Pantry: atHome(mem, n)}
 		if err := s.tx.Create(row).Error; err != nil {
 			return nil, nil, err
 		}

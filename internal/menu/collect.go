@@ -13,34 +13,34 @@ import (
 // Source — для какого блюда нужен продукт: задача-приём пищи, рецепт, день, порции.
 // Removed — блюдо убрали из меню после того, как список собрали (продукт остаётся, «можно убрать»).
 type Source struct {
-	TaskID     uint   `json:"task_id"`
-	RecipeID   uint   `json:"recipe_id"`
-	Recipe     string `json:"recipe"`
-	Date       string `json:"date"` // YYYY-MM-DD
-	Meal       string `json:"meal"` // «Обед»
-	Servings   int    `json:"servings"`
-	PerPortion string `json:"per_portion,omitempty"` // «100 г»
-	Removed    bool   `json:"removed,omitempty"`
+	TaskID     uint          `json:"task_id"`
+	RecipeID   uint          `json:"recipe_id"`
+	Recipe     string        `json:"recipe"`
+	Date       string        `json:"date"` // YYYY-MM-DD
+	Meal       string        `json:"meal"` // «Обед»
+	Servings   models.Halves `json:"servings"`
+	PerPortion string        `json:"per_portion,omitempty"` // «100 г»
+	Removed    bool          `json:"removed,omitempty"`
 }
 
 // DayMeal — приём пищи в меню дня.
 type DayMeal struct {
-	TaskID   uint        `json:"task_id"`
-	Time     string      `json:"time"`
-	Meal     string      `json:"meal"`
-	Servings int         `json:"servings"`
-	Passed   bool        `json:"passed"` // сегодня и уже прошёл (или отмечен сделанным) — не покупаем
-	Recipes  []DayRecipe `json:"recipes"`
+	TaskID   uint          `json:"task_id"`
+	Time     string        `json:"time"`
+	Meal     string        `json:"meal"`
+	Servings models.Halves `json:"servings"`
+	Passed   bool          `json:"passed"` // сегодня и уже прошёл (или отмечен сделанным) — не покупаем
+	Recipes  []DayRecipe   `json:"recipes"`
 	recipes  []models.Recipe
 	// Свои порции блюд (суп ×1 при остальных ×2): recipe_id → порции. Нет — порции приёма пищи.
-	perRecipe map[uint]int
+	perRecipe map[uint]models.Halves
 	// На два раза: что здесь готовое и на сколько порций больше готовить для другого дня.
 	ready map[uint]bool
-	extra map[uint]int
+	extra map[uint]models.Halves
 }
 
 // servingsOf — сколько порций готовить этого блюда: готовое не готовим, на два раза — вместе со второй частью.
-func (m DayMeal) servingsOf(recipeID uint) int {
+func (m DayMeal) servingsOf(recipeID uint) models.Halves {
 	if m.ready[recipeID] {
 		return 0
 	}
@@ -53,8 +53,8 @@ func (m DayMeal) servingsOf(recipeID uint) int {
 
 // batchInfo — партии «на два раза»: что в задаче только разогреть и на сколько порций больше
 // готовить, потому что вторая часть нужна в другой день.
-func batchInfo(db *gorm.DB, taskIDs []uint) (ready map[uint]map[uint]bool, extra map[uint]map[uint]int) {
-	ready, extra = map[uint]map[uint]bool{}, map[uint]map[uint]int{}
+func batchInfo(db *gorm.DB, taskIDs []uint) (ready map[uint]map[uint]bool, extra map[uint]map[uint]models.Halves) {
+	ready, extra = map[uint]map[uint]bool{}, map[uint]map[uint]models.Halves{}
 	for id, views := range models.BatchViews(db, taskIDs) {
 		for _, v := range views {
 			if v.Role == models.BatchEat {
@@ -65,7 +65,7 @@ func batchInfo(db *gorm.DB, taskIDs []uint) (ready map[uint]map[uint]bool, extra
 				continue
 			}
 			if extra[id] == nil {
-				extra[id] = map[uint]int{}
+				extra[id] = map[uint]models.Halves{}
 			}
 			extra[id][v.RecipeID] += v.EatServings
 		}
@@ -95,7 +95,7 @@ type Need struct {
 // Dish — блюдо приёма пищи и сколько порций готовить (0 — готовое, только разогреть).
 type Dish struct {
 	Recipe   models.Recipe
-	Servings int
+	Servings models.Halves
 }
 
 // Dishes — блюда приёма пищи.
@@ -130,8 +130,8 @@ func recipeBase(r models.Recipe) int {
 	return 1
 }
 
-// Servings — сколько порций готовить в задаче.
-func Servings(t models.ScheduleTask) int {
+// Servings — сколько порций готовить в задаче, в половинках.
+func Servings(t models.ScheduleTask) models.Halves {
 	if t.Servings > 0 {
 		return t.Servings
 	}

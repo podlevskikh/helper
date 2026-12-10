@@ -67,7 +67,7 @@ type Routine struct {
 	Times    string `gorm:"type:text" json:"times"` // JSON []string
 	// «Другие дни» (только «по дням недели»): в эти дни недели своё время и свои порции блюд.
 	// Weekdays — все дни задачи, вместе с этими; остальные дни идут по Times и порциям блюд.
-	DayGroups []DayGroup `gorm:"serializer:json;type:text" json:"day_groups"`
+	DayGroups DayGroups `gorm:"type:text" json:"day_groups"`
 
 	AssignedToUserID uint `gorm:"index;not null" json:"assigned_to_user_id"`
 	// Задача из онбординга для человека, которого ещё нет в доме: стоит на том, кто собирал день, с меткой.
@@ -93,11 +93,48 @@ func (r Routine) TimeList() []string {
 }
 
 // DayGroup — «другие дни» задачи: дни недели (ISO, 1 = Пн), их время (как Times при том же TimeMode)
-// и порции блюд по номерам (только у еды; 0 — как у блюда).
+// и порции блюд по номерам в половинках (только у еды; 0 — как у блюда). В базе — DayGroups.
 type DayGroup struct {
 	Weekdays []int    `json:"weekdays"`
 	Times    []string `json:"times"`
-	Servings []int    `json:"servings,omitempty"`
+	Servings []Halves `json:"servings,omitempty"`
+	// Во входе пришли servings (старое приложение), а не servings_half: см. KeepHalves.
+	legacyInput bool
+}
+
+// KeepHalves — «другие дни» от старого приложения: целое, равное округлённому текущему (2½ показали как 3), — не правка,
+// ½ остаётся (models.ServingsIn). Текущая группа — с теми же днями недели.
+func (g *DayGroup) KeepHalves(current []DayGroup) {
+	if !g.legacyInput {
+		return
+	}
+	for _, c := range current {
+		if !sameDays(c.Weekdays, g.Weekdays) {
+			continue
+		}
+		for i := range g.Servings {
+			if i < len(c.Servings) {
+				sent := g.Servings[i]
+				g.Servings[i], _ = ServingsIn{Servings: &sent}.Resolve(c.Servings[i])
+			}
+		}
+	}
+}
+
+func sameDays(a, b []int) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	set := map[int]bool{}
+	for _, d := range a {
+		set[d] = true
+	}
+	for _, d := range b {
+		if !set[d] {
+			return false
+		}
+	}
+	return true
 }
 
 // isoWeekday — день недели по ISO: 1 = Пн … 7 = Вс.
@@ -150,11 +187,11 @@ func (r Routine) DishesOn(dishes []RoutineDish, date time.Time) []RoutineDish {
 
 // RoutineDish — блюдо приёма пищи: номер, тип, порции.
 type RoutineDish struct {
-	ID         uint `gorm:"primaryKey" json:"id"`
-	RoutineID  uint `gorm:"index;not null" json:"routine_id"`
-	Position   int  `gorm:"not null" json:"position"` // 1..5
-	DishTypeID uint `gorm:"not null" json:"dish_type_id"`
-	Servings   int  `gorm:"not null;default:2" json:"servings"`
+	ID         uint   `gorm:"primaryKey" json:"id"`
+	RoutineID  uint   `gorm:"index;not null" json:"routine_id"`
+	Position   int    `gorm:"not null" json:"position"` // 1..5
+	DishTypeID uint   `gorm:"not null" json:"dish_type_id"`
+	Servings   Halves `gorm:"column:servings_half" json:"servings"` // в половинках
 }
 
 // RoutineChecklistItem — пункт «Что входит».
@@ -201,12 +238,12 @@ type RoutineDayDecision struct {
 // TaskDish — блюдо задачи-приёма пищи на день: номер и тип из регулярной задачи, выбранный рецепт и
 // свои порции (0 — как у задачи). Нужно, когда у блюд разные порции (суп ×1 при остальных ×2).
 type TaskDish struct {
-	ID         uint  `gorm:"primaryKey" json:"id"`
-	TaskID     uint  `gorm:"index;not null" json:"task_id"`
-	Position   int   `gorm:"not null" json:"position"`
-	RecipeID   *uint `gorm:"index" json:"recipe_id,omitempty"`
-	DishTypeID *uint `json:"dish_type_id,omitempty"`
-	Servings   int   `gorm:"default:0" json:"servings"`
+	ID         uint   `gorm:"primaryKey" json:"id"`
+	TaskID     uint   `gorm:"index;not null" json:"task_id"`
+	Position   int    `gorm:"not null" json:"position"`
+	RecipeID   *uint  `gorm:"index" json:"recipe_id,omitempty"`
+	DishTypeID *uint  `json:"dish_type_id,omitempty"`
+	Servings   Halves `gorm:"column:servings_half" json:"servings"` // в половинках
 	// Откуда еда: nil — готовим, иначе пакет (Batch), который только разогреть.
 	BatchID *uint `gorm:"index" json:"batch_id,omitempty"`
 }
@@ -217,7 +254,7 @@ type TaskDishView struct {
 	RecipeID   *uint  `json:"recipe_id,omitempty"`
 	DishTypeID *uint  `json:"dish_type_id,omitempty"`
 	DishType   string `json:"dish_type,omitempty"`
-	Servings   int    `json:"servings"` // уже с учётом задачи: 0 у блюда → порции задачи
+	Servings   Halves `json:"servings"` // уже с учётом задачи: 0 у блюда → порции задачи
 	BatchID    *uint  `json:"batch_id,omitempty"`
 }
 
@@ -228,8 +265,8 @@ type ChecklistEntry struct {
 }
 
 // StandardServings — «стандартное» число порций приёма пищи: самое частое у блюд (при равенстве — большее).
-func StandardServings(dishes []RoutineDish) int {
-	cnt := map[int]int{}
+func StandardServings(dishes []RoutineDish) Halves {
+	cnt := map[Halves]int{}
 	best, bestN := DefaultMealServings, 0
 	for _, d := range dishes {
 		cnt[d.Servings]++

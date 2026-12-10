@@ -83,7 +83,7 @@ func TestMigrateRoutinesFromLegacy(t *testing.T) {
 			t.Errorf("%s: исполнитель %d, поставил %d", r.Title, r.AssignedToUserID, r.CreatedBy)
 		}
 	}
-	if r := byTitle["Обед"]; r.Kind != models.RoutineFood || len(r.Dishes) != 1 || r.Dishes[0].Servings != 2 || r.Times != `["13:00"]` {
+	if r := byTitle["Обед"]; r.Kind != models.RoutineFood || len(r.Dishes) != 1 || r.Dishes[0].Servings != 4 || r.Times != `["13:00"]` {
 		t.Errorf("обед: %+v", r)
 	}
 	if r := byTitle["Кухня"]; r.Kind != models.RoutineClean || r.Priority != "high" || len(r.Weekdays) == 0 {
