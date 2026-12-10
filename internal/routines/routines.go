@@ -716,7 +716,9 @@ func ClearDay(db *gorm.DB, routineID uint, date time.Time) error {
 const heldByBatch = `EXISTS (SELECT 1 FROM batches b WHERE (b.state = ? AND b.cook_id IN (SELECT c.id FROM cooks c WHERE c.task_id = schedule_tasks.id))
 	OR (b.eat_task_id = schedule_tasks.id AND b.state IN ?))`
 
-func heldArgs() []any { return []any{models.BatchPlanned, []string{models.BatchPlanned, models.BatchCooked}} }
+func heldArgs() []any {
+	return []any{models.BatchPlanned, []string{models.BatchPlanned, models.BatchCooked}}
+}
 
 // HeldTask — задача регулярной, которую держит партия, и её день.
 type HeldTask struct {
