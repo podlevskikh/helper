@@ -43,6 +43,21 @@ const (
 	RoutineKid   = "kid"
 	RoutinePet   = "pet"
 	RoutineOther = "other"
+	// День заготовки (PRD автоплана 4, 8.2; задача 07): без блюд и порций, с длительностью DurationMin. В нём несколько
+	// готовок (Cook с TaskID задачи дня) — пакеты в запас и части в еды. Меню, покупки по меню (кроме его готовок) и
+	// «начать готовить» его едой не считают: тип задачи дня — TaskPrep, а не "meal".
+	RoutinePrep = "prep"
+)
+
+// TaskPrep — тип задачи дня заготовки (ScheduleTask.TaskType).
+const TaskPrep = "prep"
+
+// Длительность дня заготовки, минуты: по умолчанию, пределы; из неё PrepCleanupMin — на уборку (H6).
+const (
+	DefaultPrepMin = 60
+	MinPrepMin     = 15
+	MaxPrepMin     = 300
+	PrepCleanupMin = 30
 )
 
 // MaxRoutineDishes — сколько блюд может быть в приёме пищи.
@@ -98,6 +113,8 @@ type Routine struct {
 	FeedMode string `gorm:"type:varchar(12);not null;default:'cook'" json:"feed_mode"`
 	// Для FeedFromMeal — еда этого дома, частью которой кормим (детский ужин из семейного). Иначе nil.
 	FeedFromRoutineID *uint `gorm:"index" json:"feed_from_routine_id"`
+	// Сколько длится день заготовки, минуты (только у RoutinePrep; у остальных 0).
+	DurationMin int `gorm:"not null;default:0" json:"duration_min,omitempty"`
 
 	AssignedToUserID uint `gorm:"index;not null" json:"assigned_to_user_id"`
 	// Задача из онбординга для человека, которого ещё нет в доме: стоит на том, кто собирал день, с меткой.

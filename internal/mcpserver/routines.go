@@ -46,7 +46,9 @@ type routineView struct {
 	ForKid   bool   `json:"for_kid,omitempty"`
 	FeedMode string `json:"feed_mode,omitempty"`
 	FeedFrom *uint  `json:"feed_from_routine_id,omitempty"`
-	Version  string `json:"version"`
+	// Только у дня заготовки: сколько длится, минут.
+	DurationMin int    `json:"duration_min,omitempty"`
+	Version     string `json:"version"`
 }
 
 type routineFields struct {
@@ -64,10 +66,11 @@ type routineFields struct {
 	ForKid    *bool          `json:"for_kid,omitempty" jsonschema:"meals only: a child's meal (servings 0.5 by default)"`
 	FeedMode  *string        `json:"feed_mode,omitempty" jsonschema:"meals only, how it is fed: cook (default), stock (from the freezer or fridge stock), from_meal (a part of another meal: feed_from_routine_id), nocook (no cooking, no shopping)"`
 	FeedFrom  *uint          `json:"feed_from_routine_id,omitempty" jsonschema:"the routine id of the meal it is a part of (sets feed_mode from_meal); that meal can't be from_meal itself"`
+	Duration  *int           `json:"duration_min,omitempty" jsonschema:"prep days only: how long the session is, 15 to 300 minutes (default 60)"`
 }
 
 type createRoutineInput struct {
-	Kind string `json:"kind" jsonschema:"food, clean, kid, pet or other"`
+	Kind string `json:"kind" jsonschema:"food, clean, kid, pet, other or prep (a prep day: cooking ahead for the stock and other meals; one time, no dishes; what to cook is set in the app)"`
 	routineFields
 	RequestID    string `json:"request_id" jsonschema:"a new random id for every new request; repeat the same id only when repeating the same request"`
 	ConfirmToken string `json:"confirm_token,omitempty"`
@@ -121,6 +124,9 @@ func (s *srv) routineView(w *who, r models.Routine, types map[uint]string) routi
 	}
 	if r.Kind == models.RoutineFood {
 		v.ForKid, v.FeedMode, v.FeedFrom = r.ForKid, r.FeedMode, r.FeedFromRoutineID
+	}
+	if r.Kind == models.RoutinePrep {
+		v.DurationMin = r.DurationMin
 	}
 	for _, c := range r.Checklist {
 		v.Includes = append(v.Includes, c.Text)
@@ -201,6 +207,9 @@ func routineBody(v routineView, f routineFields) map[string]any {
 			v.FeedMode = models.FeedFromMeal
 		}
 	}
+	if f.Duration != nil {
+		v.DurationMin = *f.Duration
+	}
 	repeat := models.RepeatWeekdays
 	if v.EveryN != 0 {
 		repeat = models.RepeatEveryN
@@ -209,9 +218,13 @@ func routineBody(v routineView, f routineFields) map[string]any {
 	if v.Important {
 		prio = "high"
 	}
-	return map[string]any{"kind": v.Kind, "title": v.Title, "description": v.Comment, "priority": prio, "repeat_kind": repeat, "weekdays": v.Weekdays,
+	body := map[string]any{"kind": v.Kind, "title": v.Title, "description": v.Comment, "priority": prio, "repeat_kind": repeat, "weekdays": v.Weekdays,
 		"every_n": v.EveryN, "start_date": v.StartDate, "time_mode": v.TimeMode, "times": v.Times, "assigned_to_user_id": v.Person.ID,
 		"dishes": dishesBody(v.Dishes), "checklist": v.Includes, "for_kid": v.ForKid, "feed_mode": v.FeedMode, "feed_from_routine_id": v.FeedFrom}
+	if v.Kind == models.RoutinePrep {
+		body["duration_min"] = v.DurationMin // 0 — по умолчанию час
+	}
+	return body
 }
 
 // dishesBody — блюда для обработчика приложения: порции в servings_half, чтобы 3 вместо 2½ было правкой,

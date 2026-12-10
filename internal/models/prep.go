@@ -1,0 +1,220 @@
+package models
+
+import (
+	"sort"
+	"time"
+
+	"gorm.io/gorm"
+)
+
+// День заготовки (PRD автоплана: словарь «День заготовки», С1, H1, H6, 10; задача 07). Задача дня вида TaskPrep; в ней
+// несколько готовок (Cook.Prep, Cook.TaskID — эта задача). Готовка раскладывается на пакеты в запас (часть без еды,
+// EatTaskID = 0) и части в конкретные еды (как «на два раза»). Пакеты получают «съесть до», когда готовку отметили.
+
+// MaxPrepCooks — сколько готовок в одном дне заготовки (H6 для автоплана — 3; руками можно чуть больше).
+const MaxPrepCooks = 6
+
+// MaxPrepParts — пакетов и частей у одной готовки дня заготовки.
+const MaxPrepParts = 12
+
+// Виды частей готовки дня заготовки в ответе.
+const (
+	PrepPartPack = "pack" // пакет в запас
+	PrepPartMeal = "meal" // часть в конкретную еду
+)
+
+// PrepView — день заготовки в ответе: сколько длится, сколько активных минут у готовок и сами готовки.
+type PrepView struct {
+	DurationMin int `json:"duration_min"`
+	// Σ активных минут готовок (Recipe.PlanActiveMin); Estimated — у кого-то минуты оценочные.
+	Minutes   int  `json:"minutes"`
+	Estimated bool `json:"estimated"`
+	// Не успеть: минут больше, чем длительность без уборки (H6).
+	Over  bool           `json:"over"`
+	Cooks []PrepCookView `json:"cooks"`
+	// MoveDate — куда «Перенести на завтра» (ближайший рабочий день исполнителя); только тому, кто ведёт расписание.
+	MoveDate string `json:"move_date,omitempty"`
+}
+
+// PrepCookView — готовка дня заготовки.
+type PrepCookView struct {
+	ID         uint   `json:"id"`
+	RecipeID   uint   `json:"recipe_id"`
+	RecipeName string `json:"recipe_name"`
+	Total      Halves `json:"total"`
+	State      string `json:"state"`
+	// Вышло меньше: сколько вышло.
+	Yield       *Halves        `json:"yield,omitempty"`
+	ActiveMin   int            `json:"active_min"`
+	ActiveKnown bool           `json:"active_known"`
+	Parts       []PrepPartView `json:"parts"`
+}
+
+// PrepPartView — пакет в запас или часть в еду. Для этикетки: название, порции, день готовки, «съесть до», «до соли».
+type PrepPartView struct {
+	ID         uint   `json:"id"`
+	Kind       string `json:"kind"` // pack | meal
+	Servings   Halves `json:"servings"`
+	Place      string `json:"place"`
+	State      string `json:"state"`
+	BeforeSalt bool   `json:"before_salt,omitempty"`
+	// Пакет: «съесть до» (до отметки — каким он будет, если приготовить в день заготовки).
+	BestBefore string `json:"best_before,omitempty"`
+	EatTaskID  uint   `json:"eat_task_id,omitempty"`
+	EatDate    string `json:"eat_date,omitempty"`
+	EatTime    string `json:"eat_time,omitempty"`
+	EatMeal    string `json:"eat_meal,omitempty"`
+	Kid        bool   `json:"kid,omitempty"`
+}
+
+// PrepEnd — когда кончается день заготовки (день, «ЧЧ:ММ» начала, минуты), в поясе loc. Без времени — конец дня.
+func PrepEnd(date time.Time, at string, minutes int, loc *time.Location) time.Time {
+	if loc == nil {
+		loc = time.UTC
+	}
+	start := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, loc)
+	if t, err := time.Parse("15:04", at); err == nil {
+		return start.Add(time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute()+minutes)*time.Minute)
+	}
+	return start.AddDate(0, 0, 1)
+}
+
+// AfterPrep — еда (день, «ЧЧ:ММ») после конца дня заготовки (H1: части — только на еду после сессии). Еда без времени
+// в тот же день — нет: когда она, не знаем.
+func AfterPrep(end time.Time, eatDate time.Time, eatAt string, loc *time.Location) bool {
+	if loc == nil {
+		loc = time.UTC
+	}
+	day := time.Date(eatDate.Year(), eatDate.Month(), eatDate.Day(), 0, 0, 0, 0, loc)
+	t, err := time.Parse("15:04", eatAt)
+	if err != nil {
+		return !day.Before(time.Date(end.Year(), end.Month(), end.Day(), 0, 0, 0, 0, loc).AddDate(0, 0, 1))
+	}
+	return !day.Add(time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute).Before(end)
+}
+
+// PrepDuration — длительность дня заготовки задачи (0 — по умолчанию).
+func PrepDuration(t ScheduleTask) int {
+	if t.Duration > 0 {
+		return t.Duration
+	}
+	return DefaultPrepMin
+}
+
+// FillPrep дописывает задачам дня заготовки их готовки (только в ответе).
+func FillPrep(db *gorm.DB, tasks []ScheduleTask) {
+	for i := range tasks {
+		if tasks[i].TaskType == TaskPrep {
+			v, err := PrepViewOf(db, tasks[i])
+			if err == nil {
+				tasks[i].Prep = v
+			}
+		}
+	}
+}
+
+// PrepViewOf — день заготовки задачи t: готовки (кроме отменённых) по порядку, части — пакеты, потом еды по времени.
+// Отменённые части видны только у готовки, где «вышло меньше»: это еды, которые потеряли источник.
+func PrepViewOf(db *gorm.DB, t ScheduleTask) (*PrepView, error) {
+	v := &PrepView{DurationMin: PrepDuration(t), Cooks: []PrepCookView{}}
+	var cooks []Cook
+	if err := db.Where("task_id = ? AND prep = ? AND state <> ?", t.ID, true, CookCancelled).Order("id").Find(&cooks).Error; err != nil {
+		return nil, err
+	}
+	if len(cooks) == 0 {
+		return v, nil
+	}
+	ids, recipeIDs := []uint{}, []uint{}
+	for _, c := range cooks {
+		ids, recipeIDs = append(ids, c.ID), append(recipeIDs, c.RecipeID)
+	}
+	var parts []Batch
+	if err := db.Where("cook_id IN ?", ids).Order("id").Find(&parts).Error; err != nil {
+		return nil, err
+	}
+	var recipes []Recipe
+	if err := db.Where("id IN ?", recipeIDs).Find(&recipes).Error; err != nil {
+		return nil, err
+	}
+	rec := map[uint]Recipe{}
+	for _, r := range recipes {
+		rec[r.ID] = r
+	}
+	eats := []uint{}
+	for _, b := range parts {
+		if b.EatTaskID != 0 {
+			eats = append(eats, b.EatTaskID)
+		}
+	}
+	meals := map[uint]ScheduleTask{}
+	kids := map[uint]bool{}
+	if len(eats) > 0 {
+		var ts []ScheduleTask
+		if err := db.Select("id", "title", "time", "routine_id").Where("id IN ?", eats).Find(&ts).Error; err != nil {
+			return nil, err
+		}
+		var kidIDs []uint
+		db.Model(&ScheduleTask{}).Joins("JOIN routines r ON r.id = schedule_tasks.routine_id").
+			Where("schedule_tasks.id IN ? AND r.for_kid = ?", eats, true).Pluck("schedule_tasks.id", &kidIDs)
+		for _, id := range kidIDs {
+			kids[id] = true
+		}
+		for _, x := range ts {
+			meals[x.ID] = x
+		}
+	}
+	byCook := map[uint][]PrepPartView{}
+	for _, b := range parts {
+		c := cookOf(cooks, b.CookID)
+		if b.State == BatchCancelled && c.State != CookPartial {
+			continue
+		}
+		p := PrepPartView{ID: b.ID, Kind: PrepPartPack, Servings: b.Servings, Place: b.Place, State: b.State, BeforeSalt: b.BeforeSalt}
+		if b.EatTaskID != 0 {
+			m := meals[b.EatTaskID]
+			p.Kind, p.EatTaskID, p.EatDate, p.EatTime, p.EatMeal, p.Kid = PrepPartMeal, b.EatTaskID, b.EatDate.Format("2006-01-02"),
+				m.Time, MealTitle(m.Title), kids[b.EatTaskID]
+		} else if b.BestBefore != nil {
+			p.BestBefore = b.BestBefore.Format("2006-01-02")
+		} else if b.State == BatchPlanned {
+			p.BestBefore = PackLimit(b.Place, c.Date, rec[b.RecipeID]).Format("2006-01-02")
+		}
+		byCook[b.CookID] = append(byCook[b.CookID], p)
+	}
+	for _, c := range cooks {
+		r, ok := rec[c.RecipeID]
+		mins, known := UnknownActiveMin, false
+		if ok {
+			mins, known = r.PlanActiveMin()
+		}
+		list := byCook[c.ID]
+		sort.SliceStable(list, func(i, j int) bool {
+			a, b := list[i], list[j]
+			if a.Kind != b.Kind {
+				return a.Kind == PrepPartPack
+			}
+			if a.EatDate != b.EatDate {
+				return a.EatDate < b.EatDate
+			}
+			return a.EatTime < b.EatTime
+		})
+		if list == nil {
+			list = []PrepPartView{}
+		}
+		v.Cooks = append(v.Cooks, PrepCookView{ID: c.ID, RecipeID: c.RecipeID, RecipeName: c.RecipeName, Total: c.Total, State: c.State,
+			Yield: c.Yield, ActiveMin: mins, ActiveKnown: known, Parts: list})
+		v.Minutes += mins
+		v.Estimated = v.Estimated || !known
+	}
+	v.Over = v.Minutes > v.DurationMin-PrepCleanupMin
+	return v, nil
+}
+
+func cookOf(list []Cook, id uint) Cook {
+	for _, c := range list {
+		if c.ID == id {
+			return c
+		}
+	}
+	return Cook{}
+}

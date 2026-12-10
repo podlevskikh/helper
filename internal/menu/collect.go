@@ -30,8 +30,10 @@ type DayMeal struct {
 	Meal     string        `json:"meal"`
 	Servings models.Halves `json:"servings"`
 	Passed   bool          `json:"passed"` // сегодня и уже прошёл (или отмечен сделанным) — не покупаем
-	Recipes  []DayRecipe   `json:"recipes"`
-	recipes  []models.Recipe
+	// День заготовки (задача 07): блюда — его готовки, порции — сколько всего (пакеты и части в еды; там — готовое).
+	Prep    bool        `json:"prep,omitempty"`
+	Recipes []DayRecipe `json:"recipes"`
+	recipes []models.Recipe
 	// Свои порции блюд (суп ×1 при остальных ×2): recipe_id → порции. Нет — порции приёма пищи.
 	perRecipe map[uint]models.Halves
 	// На два раза: что здесь готовое и на сколько порций больше готовить для другого дня.
@@ -153,8 +155,8 @@ func Servings(t models.ScheduleTask) models.Halves {
 func Menu(db *gorm.DB, orgID uint, from, to time.Time, now time.Time) ([]Day, error) {
 	var tasks []models.ScheduleTask
 	if err := db.Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
-		Where("schedule_tasks.organization_id = ? AND schedule_tasks.task_type = ? AND ds.date >= ? AND ds.date <= ?",
-			orgID, "meal", from, to).
+		Where("schedule_tasks.organization_id = ? AND schedule_tasks.task_type IN ? AND ds.date >= ? AND ds.date <= ?",
+			orgID, []string{"meal", models.TaskPrep}, from, to).
 		Preload("Recipes").Preload("Recipe").Order("schedule_tasks.time ASC, schedule_tasks.id ASC").
 		Find(&tasks).Error; err != nil {
 		return nil, err
@@ -175,6 +177,10 @@ func Menu(db *gorm.DB, orgID uint, from, to time.Time, now time.Time) ([]Day, er
 	for _, t := range tasks {
 		taskIDs = append(taskIDs, t.ID)
 	}
+	prepRecipes, err := prepCooks(db, tasks)
+	if err != nil {
+		return nil, err
+	}
 	overrides := models.DishServings(db, taskIDs)
 	ready, extra := batchInfo(db, taskIDs)
 	today := now.Format("2006-01-02")
@@ -188,6 +194,14 @@ func Menu(db *gorm.DB, orgID uint, from, to time.Time, now time.Time) ([]Day, er
 		recipes := TaskRecipes(t)
 		m := DayMeal{TaskID: t.ID, Time: t.Time, Meal: MealLabel(t.Title), Servings: Servings(t), recipes: recipes,
 			Recipes: []DayRecipe{}, perRecipe: overrides[t.ID], ready: ready[t.ID], extra: extra[t.ID]}
+		if t.TaskType == models.TaskPrep {
+			if len(prepRecipes[t.ID]) == 0 {
+				continue // готовок нет — покупать нечего
+			}
+			// Своей еды нет: только части готовок (extra), без порций по умолчанию.
+			m.Prep, m.Servings, m.recipes, m.perRecipe, m.ready = true, 0, prepRecipes[t.ID], nil, nil
+			recipes = m.recipes
+		}
 		m.Passed = t.Completed || (d == today && t.Time != "" && t.Time < hm)
 		for _, r := range recipes {
 			m.Recipes = append(m.Recipes, DayRecipe{ID: r.ID, Name: r.Name})
@@ -204,6 +218,45 @@ func Menu(db *gorm.DB, orgID uint, from, to time.Time, now time.Time) ([]Day, er
 		days = append(days, Day{Date: key, Meals: meals})
 	}
 	return days, nil
+}
+
+// prepCooks — рецепты готовок дней заготовки (кроме отменённых): задача → рецепты по порядку готовок. Рецепт удалили —
+// покупать по нему нечего.
+func prepCooks(db *gorm.DB, tasks []models.ScheduleTask) (map[uint][]models.Recipe, error) {
+	out := map[uint][]models.Recipe{}
+	ids := []uint{}
+	for _, t := range tasks {
+		if t.TaskType == models.TaskPrep {
+			ids = append(ids, t.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	var cooks []models.Cook
+	if err := db.Where("task_id IN ? AND prep = ? AND state <> ?", ids, true, models.CookCancelled).Order("id").Find(&cooks).Error; err != nil {
+		return nil, err
+	}
+	rids := []uint{}
+	for _, c := range cooks {
+		rids = append(rids, c.RecipeID)
+	}
+	var recipes []models.Recipe
+	if len(rids) > 0 {
+		if err := db.Where("id IN ?", rids).Find(&recipes).Error; err != nil {
+			return nil, err
+		}
+	}
+	by := map[uint]models.Recipe{}
+	for _, r := range recipes {
+		by[r.ID] = r
+	}
+	for _, c := range cooks {
+		if r, ok := by[c.RecipeID]; ok {
+			out[c.TaskID] = append(out[c.TaskID], r)
+		}
+	}
+	return out, nil
 }
 
 // DishNeeds — продукты рецепта на одну порцию (воду не покупаем). Рецепт записан на r.Servings порций — делим.

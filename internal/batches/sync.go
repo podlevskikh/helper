@@ -75,8 +75,17 @@ func plan(db *gorm.DB, org uint) ([]step, error) {
 	totals := map[uint]models.Halves{}
 	whole := map[uint]bool{} // у готовки все части сверены и задуманы — «всего» можно сверять
 	ready := map[uint]string{}
+	prepTotals := map[uint]models.Halves{}
 	for _, b := range list {
 		c := cooks[b.CookID]
+		if c.Prep { // день заготовки: своей еды нет (prep.go)
+			more, err := prepStep(db, org, today, b, c, prepTotals)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, more...)
+			continue
+		}
 		cook, err := loadMeal(db, org, c.TaskID)
 		if err != nil {
 			return nil, err
@@ -163,8 +172,92 @@ func plan(db *gorm.DB, org uint) ([]step, error) {
 			}})
 		}
 	}
+	for id, total := range prepTotals {
+		if c := cooks[id]; total != c.Total {
+			out = append(out, step{c: c, do: func(tx *gorm.DB, _ *models.Batch, c *models.Cook) error {
+				c.Total = total
+				return saveCook(tx, c.ID, map[string]any{"total_half": total})
+			}})
+		}
+	}
 	more, err := readySteps(db, org, today, ready)
 	return append(out, more...), err
+}
+
+// prepStep — сверка части готовки дня заготовки. Задуманная готовка: дня заготовки нет — часть отменяется; его отметили
+// сделанным — приготовили всё, как задумали. Часть в еду — как «на два раза»; пакет без еды не трогаем. totals — «всего»
+// задуманных готовок (пакеты и части с порциями своих еды); нет в totals — сверять нечего.
+func prepStep(db *gorm.DB, org uint, today time.Time, b models.Batch, c models.Cook, totals map[uint]models.Halves) ([]step, error) {
+	planned := c.State == models.CookPlanned
+	if planned {
+		var prep models.ScheduleTask
+		err := db.Select("id", "completed").Where("task_type = ?", models.TaskPrep).First(&prep, c.TaskID).Error
+		switch {
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			return []step{{b, c, onPart(cancel)}}, nil
+		case err != nil:
+			return nil, err
+		case prep.Completed:
+			return []step{{b, c, func(tx *gorm.DB, _ *models.Batch, c *models.Cook) error {
+				// Отметили всю задачу — готовки приготовлены. День «ещё не настал» (сменился пояс дома) не должен
+				// валить сверку всего дома: пропускаем шаг, готовка остаётся задуманной.
+				if _, err := PrepDone(tx, org, c.ID, nil); err != nil && !errors.Is(err, ErrNotPrepOK) {
+					return err
+				}
+				return nil
+			}}}, nil
+		}
+	}
+	if b.EatTaskID == 0 {
+		if planned {
+			totals[c.ID] += b.Servings
+		}
+		return nil, nil
+	}
+	eat, err := loadMeal(db, org, b.EatTaskID)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case eat == nil || !has(eat, b.RecipeID): // еду убрали или в ней уже другое
+		if b.State != models.BatchDone {
+			return []step{{b, c, onPart(cancel)}}, nil
+		}
+		return nil, nil
+	case eat.Completed || b.EatDate.Before(today.AddDate(0, 0, -1)):
+		if b.State != models.BatchDone {
+			return []step{{b, c, onPart(func(tx *gorm.DB, b *models.Batch) error {
+				b.State = models.BatchDone
+				return save(tx, b)
+			})}}, nil
+		}
+		return nil, nil
+	case b.State == models.BatchDone: // отметку еды сняли
+		return []step{{b, c, onPart(func(tx *gorm.DB, b *models.Batch) error {
+			b.State = models.BatchCooked
+			if planned {
+				b.State = models.BatchPlanned
+			}
+			return save(tx, b)
+		})}}, nil
+	}
+	if planned {
+		n := servingsOf(db, eat, b.RecipeID) // до готовки часть — сколько нужно её еде
+		totals[c.ID] += n
+		if n != b.Servings {
+			return []step{{b, c, onPart(func(tx *gorm.DB, b *models.Batch) error {
+				b.Servings = n
+				if err := save(tx, b); err != nil {
+					return err
+				}
+				return syncThaw(tx, b)
+			})}}, nil
+		}
+	}
+	if w, err := wantThaw(db, &b); err != nil || w == nil {
+		return nil, err
+	}
+	return []step{{b, c, onPart(syncThaw)}}, nil
 }
 
 // readySteps — «готово к» у еды, где готовят: want — у каких задач оно должно быть (остальным — пусто). У готовок — то же.

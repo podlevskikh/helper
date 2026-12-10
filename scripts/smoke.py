@@ -804,6 +804,33 @@ try:
     check("WP-12 съеденного в запасе нет", s == 200 and all(p.get("id") != pid for p in (js or {}).get("packs", [])), f"({s})")
     call("DELETE", f"/admin/api/recipes/{rec}", None, tokA, orgA)
 
+    section("День заготовки")
+    # WP-10: день заготовки без блюд, готовка с пакетами; в меню его нет, помощник готовки не задумывает.
+    s, js, _ = call("POST", "/admin/api/recipes", {"name": "Smoke заготовка", "ingredients": "Гречка — 80 г", "family_member": "all"}, tokA, orgA)
+    rec = (js or {}).get("id")
+    s, js, _ = call("POST", "/admin/api/routines", {"kind": "prep", "title": "Smoke заготовка", "repeat_kind": "weekdays",
+                                                    "weekdays": [1, 2, 3, 4, 5, 6, 7], "start_date": today, "time_mode": "exact",
+                                                    "times": ["23:00"], "duration_min": 90, "assigned_to_user_id": uidH}, tokA, orgA)
+    check("WP-10 день заготовки", s == 201 and (js or {}).get("kind") == "prep" and (js or {}).get("duration_min") == 90, f"({s} {js})")
+    prid, prep = (js or {}).get("id"), {}
+    for n in range(1, 8):
+        _, d, _ = call("GET", f"/helper/api/schedule/date/{(date.fromisoformat(today) + timedelta(days=n)).isoformat()}", token=tokA, org=orgA)
+        prep = next((t for t in (d or {}).get("tasks", []) if t.get("task_type") == "prep"), {})
+        if prep:
+            break
+    check("WP-10 в дне — заготовка на 90 мин без порций", prep.get("duration") == 90 and not prep.get("servings"), f"({prep})")
+    cook = {"recipe_id": rec, "packs": 2, "pack_servings": 0.5, "place": "freezer"}
+    s, _, _ = call("POST", f"/admin/api/tasks/{prep.get('id')}/prep/cooks", cook, tokH, orgA)
+    expect("WP-10 помощник готовки не задумывает", s, 403)
+    s, js, _ = call("POST", f"/admin/api/tasks/{prep.get('id')}/prep/cooks", cook, tokA, orgA)
+    cooks = (js or {}).get("cooks") or [{}]
+    check("WP-10 готовка: 2 пакета по ½", s == 200 and cooks[0].get("total") == 1 and len(cooks[0].get("parts") or []) == 2, f"({s} {js})")
+    s, js, _ = call("GET", f"/admin/api/tasks/{prep.get('id')}/prep", token=tokH, org=orgA)
+    check("WP-10 помощник видит готовки", s == 200 and len((js or {}).get("cooks") or []) == 1, f"({s} {js})")
+    s, _, _ = call("DELETE", f"/admin/api/prep-cooks/{cooks[0].get('id')}", None, tokA, orgA)
+    expect("WP-10 убрать готовку", s, 200)
+    call("DELETE", f"/admin/api/routines/{prid}", None, tokA, orgA)
+    call("DELETE", f"/admin/api/recipes/{rec}", None, tokA, orgA)
     section("Есть дома")
     # WP-32, ANL-26: помощник добавляет продукт руками («на этой неделе»), срок ставит сервер; кривое количество — 400;
     # «Закончилось» — записи нет.
