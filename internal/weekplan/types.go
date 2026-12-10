@@ -179,6 +179,8 @@ type Recipe struct {
 	KidOK         bool     `json:"kid_ok,omitempty"`
 	Audience      Audience `json:"audience,omitempty"` // пусто = family
 	Tags          []string `json:"tags,omitempty"`
+	// Products — продукты рецепта, имена как у OnHand.Product (6.8): сборка входа приводит обе стороны к одному ключу.
+	Products []string `json:"products,omitempty"`
 }
 
 // Minutes — активные минуты готовки рецепта (неизвестно → подготовка + готовка).
@@ -223,6 +225,21 @@ type Pack struct {
 	// ReservedFor — пакет уже отдан еде (зафиксировано, H8).
 	ReservedFor *SlotKey `json:"reserved_for,omitempty"`
 }
+
+// OnHand — продукт «дома» (PRD 6.8): купленное по списку, внесённое руками или «Использовать на этой неделе».
+// Бонус получает рецепт с этим продуктом, приготовленный не позже UseBy (F-P3) или на этой неделе (F-P7).
+type OnHand struct {
+	Product string  `json:"product"` // имя как в рецептах; сравнивается без регистра и пробелов по краям
+	Amount  float64 `json:"amount,omitempty"`
+	Unit    string  `json:"unit,omitempty"`
+	Bought  Date    `json:"bought,omitempty"`
+	UseBy   Date    `json:"use_by,omitempty"` // «использовать до», включительно; 0 — без срока
+	// UseSoon — «Использовать на этой неделе» (F-P7): бонус и без записи о покупке.
+	UseSoon bool `json:"use_soon,omitempty"`
+}
+
+// HardShelfDays — продукт со сроком не больше стольких дней (рыба, фарш, мясо) ставится строго до UseBy (F-P3).
+const HardShelfDays = 2
 
 // Served — что ели (история 4 недель).
 type Served struct {
@@ -277,6 +294,8 @@ type Input struct {
 	Rules    Rules     `json:"rules"`
 	History  []Served  `json:"history,omitempty"`
 	Refusals []Refusal `json:"refusals,omitempty"`
+	// OnHand — продукты «дома» и «Использовать на этой неделе» (6.8).
+	OnHand []OnHand `json:"on_hand,omitempty"`
 	// Now — момент сборки по часам дома: еды не позже него — прошедшие (H8).
 	Now      time.Time      `json:"now"`
 	Location *time.Location `json:"-"`
@@ -425,6 +444,7 @@ const (
 	ReasonNoSource        = "no_source"          // {slot, why}
 	ReasonSingleKidRecipe = "prep_single_recipe" // в дне заготовки один детский рецепт вместо двух
 	ReasonBuffer          = "kid_buffer"         // {packs}: буфер детских пакетов
+	ReasonUsesOnHand      = "uses_on_hand"       // {product, amount?, unit?, use_by?, hard?, use_soon?}: рецепт тратит продукт «дома»
 
 	WarnNoSource   = "no_source"         // {slot, why}
 	WarnOverBudget = "over_budget"       // {date, person_id, min, budget_min}

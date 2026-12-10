@@ -560,6 +560,8 @@ func deleteOrganization(tx *gorm.DB, orgID uint) error {
 		// Фото: строки — здесь, файлы в бакете без строки удалит ночная уборка (RunPhotoSweep).
 		&models.RecipePhoto{},
 		&models.RecipePhotoUpload{},
+		&models.PantryUse{},
+		&models.PantryItem{},
 		&models.ShoppingTrip{},
 		&models.ShoppingOp{},
 		&models.ShoppingEvent{},

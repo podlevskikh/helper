@@ -107,6 +107,15 @@ func (m DayMeal) Dishes() []Dish {
 	return out
 }
 
+// TaskDishes — блюда одной задачи-еды и сколько порций каждого в ней готовят: готовое (вторая часть, пакет) — 0,
+// на два раза — вместе с другими частями. Нужен Preload("Recipes") и Preload("Recipe").
+func TaskDishes(db *gorm.DB, t models.ScheduleTask) []Dish {
+	ready, extra := batchInfo(db, []uint{t.ID})
+	m := DayMeal{Servings: Servings(t), recipes: TaskRecipes(t), perRecipe: models.DishServings(db, []uint{t.ID})[t.ID],
+		ready: ready[t.ID], extra: extra[t.ID]}
+	return m.Dishes()
+}
+
 // MealLabel: «Обед - all» → «Обед».
 func MealLabel(title string) string { return models.MealTitle(title) }
 

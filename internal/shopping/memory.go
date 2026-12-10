@@ -94,7 +94,7 @@ func (s *Session) bought(it *models.ShoppingListItem) error {
 // productKeys — названия продуктов в рецептах (пункт могли переименовать).
 func (s *Session) productKeys(it *models.ShoppingListItem) []string {
 	var names []string
-	s.tx.Model(&models.ShoppingNeed{}).Where("item_id = ?", it.ID).Distinct().Pluck("name", &names)
+	s.tx.Model(&models.ShoppingNeed{}).Where("item_id = ?", it.ID).Distinct().Order("name").Pluck("name", &names) // порядок — для «Дома»: ключ записи — первый
 	if len(names) == 0 {
 		return []string{menu.Key(it.Item)}
 	}
