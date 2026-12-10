@@ -767,4 +767,5 @@ Rules:
   Freezer (Морозилка) — "no", "yes" or how long ("2 months");
   Kid ok (Малышу можно) — yes/no, the toddler's portion can be set aside before salt;
   Audience (Для кого) — family (everyone eats it) or child (only the toddler).
+  A value the app can't read stays in the description with warning plan_value: rewrite it in the form above.
 - Only "## Name" starts a recipe. A section after the steps ("### For the toddler", "### Storage") is not saved: the preview warns with dropped_section. Move what matters into the steps or the description.`, recipeimport.MaxRecipes, recipeimport.MaxBytes/1024)
