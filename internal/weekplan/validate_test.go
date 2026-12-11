@@ -3,6 +3,7 @@ package weekplan_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	wp "podlevskikh/awesomeProject/internal/weekplan"
 )
@@ -33,7 +34,8 @@ func TestValidate_CatchesBrokenPlans(t *testing.T) {
 		rule   string
 		mutate func(p *wp.Plan)
 	}{
-		{"kid gets a fridge part", "H3", func(p *wp.Plan) {
+		// H3 (ответ специалиста 10.12.2026): детской части холодильник можно, но как у взрослых — только на другой день.
+		{"kid fridge part on the same day", "H2", func(p *wp.Plan) {
 			s := findSlot(p, key(rKidDinner, mon+1, 17, 30))
 			s.Source.Place = wp.Fridge
 			c := findCook(p, s.Source.CookID)
@@ -97,6 +99,47 @@ func TestValidate_CatchesBrokenPlans(t *testing.T) {
 			}
 		})
 	}
+}
+
+// H3: размороженный пакет малышу — не позже 24 ч после «Достать».
+func TestValidate_KidThawedPackOver24h(t *testing.T) {
+	in := week()
+	p := wp.Build(in)
+	mustValid(t, in, p)
+	if s := slotOfPlan(p, key(rKidLunch, mon, 11, 30)); s.Source.PackID != 2 {
+		t.Fatalf("monday kid lunch: want pack 2, got %+v", s.Source)
+	}
+	// Тот же пакет 2 достали в четверг — к обеду понедельника он лежит в холодильнике дольше суток.
+	for i := range in.Stock {
+		if in.Stock[i].ID == 2 {
+			in.Stock[i].Place, in.Stock[i].TakenOut = wp.Fridge, time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)
+		}
+	}
+	if err := wp.Validate(in, p); err == nil || !strings.Contains(err.Error(), "H3:") {
+		t.Fatalf("want H3 violation, got %v", err)
+	}
+}
+
+// Детские пакеты выключены (выключатель): план с детским пакетом из запаса — нарушение H3.
+func TestValidate_KidPackWithStockOff(t *testing.T) {
+	in := week()
+	p := wp.Build(in)
+	if s := slotOfPlan(p, key(rKidLunch, mon, 11, 30)); s.Source.PackID != 2 {
+		t.Fatalf("monday kid lunch: want pack 2, got %+v", s.Source)
+	}
+	in.Rules.KidStockEnabled = false
+	if err := wp.Validate(in, p); err == nil || !strings.Contains(err.Error(), "H3:") {
+		t.Fatalf("want H3 violation, got %v", err)
+	}
+}
+
+func slotOfPlan(p wp.Plan, k wp.SlotKey) wp.SlotPlan {
+	for _, s := range p.Slots {
+		if s.Key == k {
+			return s
+		}
+	}
+	return wp.SlotPlan{}
 }
 
 // Ключи и id во входе уникальны: дубликаты — ошибка входа, иначе план зависел бы от порядка.

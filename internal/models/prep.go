@@ -177,7 +177,7 @@ func PrepViewOf(db *gorm.DB, t ScheduleTask) (*PrepView, error) {
 		} else if b.BestBefore != nil {
 			p.BestBefore = b.BestBefore.Format("2006-01-02")
 		} else if b.State == BatchPlanned {
-			p.BestBefore = PackLimit(b.Place, c.Date, rec[b.RecipeID]).Format("2006-01-02")
+			p.BestBefore = PackLimit(b.Place, c.Date, rec[b.RecipeID], b.BeforeSalt).Format("2006-01-02")
 		}
 		byCook[b.CookID] = append(byCook[b.CookID], p)
 	}

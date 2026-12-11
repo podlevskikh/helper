@@ -290,7 +290,8 @@ func (b *builder) pickPack(s *slotState) (*packState, []Reason) {
 	return best, bestPen
 }
 
-// packFits — пакет годится еде целиком: тип, количество, срок (H5), малышу — до соли и морозилка (H3, H4).
+// packFits — пакет годится еде целиком: тип, количество, срок (H5), малышу — до соли (H4), размороженный — не дольше
+// 24 ч после «Достать» (H3). Холодильник «до завтра» малышу можно (ответ специалиста 10.12.2026): срок — в BestBefore.
 func (b *builder) packFits(s *slotState, p Pack) bool {
 	if !slices.Contains(s.DishTypes, p.DishTypeID) || p.Halves < s.Servings || s.Key.Date > p.BestBefore {
 		return false
@@ -318,9 +319,9 @@ func (b *builder) packFits(s *slotState, p Pack) bool {
 	return true
 }
 
-// thawedInTime — пакет размораживается, и до еды малыша не больше 24 ч после «Достать» (H3).
+// thawedInTime — пакет не размораживается или до еды малыша не больше 24 ч после «Достать» (H3).
 func thawedInTime(p Pack, k SlotKey, loc *time.Location) bool {
-	return !p.TakenOut.IsZero() && moment(k.Date, k.Time) <= momentOf(p.TakenOut, loc)+thawLimit
+	return p.TakenOut.IsZero() || moment(k.Date, k.Time) <= momentOf(p.TakenOut, loc)+thawLimit
 }
 
 // prepFor — ближайший предыдущий день заготовки, пакет которого успеет к еде (H1): конец сессии не позже «Достать».
@@ -723,27 +724,30 @@ func (b *builder) fillPrep(p *PrepDay, group []*slotState, last bool) {
 	}
 	for i := 0; i < n; i++ {
 		c, r := cooks[(len(group)+i)%len(cooks)], chosen[(len(group)+i)%len(chosen)]
-		c.Packs = append(c.Packs, NewPack{Halves: head.Servings, Place: Freezer, BestBefore: freezerUntil(p.Date, r), BeforeSalt: true})
+		c.Packs = append(c.Packs, NewPack{Halves: head.Servings, Place: Freezer, BestBefore: kidFreezerUntil(p.Date, r), BeforeSalt: true})
 	}
 	if n > 0 {
 		cooks[0].Reasons = append(cooks[0].Reasons, Reason{Code: ReasonBuffer, Params: map[string]any{"packs": n}})
 	}
 }
 
-func freezerUntil(d Date, r Recipe) Date {
+// kidFreezerUntil — до какого дня детский пакет лежит в морозилке: срок рецепта (неизвестен — месяц), но не больше
+// KidFreezerMonths (ответ специалиста 10.12.2026).
+func kidFreezerUntil(d Date, r Recipe) Date {
 	m := r.FreezerMonths
 	if m <= 0 {
 		m = 1
 	}
-	return d.AddMonths(m)
+	return d.AddMonths(min(m, KidFreezerMonths))
 }
 
-// placeFrom — где лежит часть дня заготовки до еды: в тот же день «сразу», назавтра холодильник (не малышу, H2, H3), иначе морозилка.
+// placeFrom — где лежит часть дня заготовки до еды: в тот же день «сразу», назавтра холодильник (H2; малышу тоже —
+// H3 после ответа специалиста 10.12.2026), иначе морозилка.
 func (b *builder) placeFrom(p *PrepDay, s *slotState, r Recipe) Place {
 	switch days := int(s.Key.Date - p.Date); {
 	case days == 0:
 		return Now
-	case !s.ForKid && days <= min(r.FridgeDays, b.r.FridgeDays):
+	case days <= min(r.FridgeDays, b.r.FridgeDays):
 		return Fridge
 	default:
 		return Freezer

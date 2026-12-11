@@ -193,7 +193,8 @@ func (s *twice) kidMeal(day int, title, at string, recipe uint) models.ScheduleT
 	return tk
 }
 
-// WP-07: детская часть только «сразу» в тот же день, до соли и из рецепта «малышу можно»; солёная — 400.
+// WP-07: детская часть до соли и из рецепта «малышу можно»; солёная — 400. H3 (ответ специалиста 10.12.2026): малышу
+// и «сразу» в тот же день, и из холодильника на завтра, как взрослым; в морозилку — пока включены детские пакеты.
 func TestPartsKid(t *testing.T) {
 	s := newTwice(t, "parts-kid")
 	curry := s.recipe("Карри", "Курица — 150 г\nСоль")
@@ -204,29 +205,33 @@ func TestPartsKid(t *testing.T) {
 	monKid := s.kidMeal(0, "Ужин малыша", "17:30", puree)
 	tue := s.mealAt(1, "Ужин", "18:30", ragu, 2)
 	tueKid := s.kidMeal(1, "Ужин малыша", "17:30", puree)
+	wedKid := s.kidMeal(2, "Ужин малыша", "17:30", puree)
+	thuKid := s.kidMeal(3, "Ужин малыша", "17:30", puree)
 
 	// Карри не «малышу можно»: детская еда видна, но поставить нельзя.
 	opts := objs(s.must("GET", fmt.Sprintf("/tasks/%d/batch-days?recipe_id=%d&same_day=1", mon.ID, curry), nil)["days"])
-	kid := map[string]any{}
+	kid, next := map[string]any{}, map[string]any{}
 	for _, o := range opts {
 		if o["task_id"] == float64(monKid.ID) {
 			kid = o
 		}
 		if o["task_id"] == float64(tueKid.ID) {
-			t.Errorf("детская еда другого дня в выборе: %v", o)
+			next = o
 		}
 	}
 	if kid["kid"] != true || kid["salty"] != true || kid["place"] != "now" {
 		t.Errorf("детский ужин в выборе: %v", kid)
 	}
+	if next["kid"] != true || next["salty"] != true || next["place"] != "fridge" {
+		t.Errorf("детский ужин завтра в выборе: %v", next)
+	}
 	if r := s.setParts(mon.ID, curry, monKid.ID); r["_code"] != 400 || r["code"] != "salty" {
 		t.Errorf("солёное малышу: %v", r)
 	}
-	s.wantDishes("детский ужин свой", monKid.ID, "Пюре")
-	// Малышу из семейного — только в тот же день (H3).
-	if r := s.setParts(mon.ID, curry, tueKid.ID); r["code"] != "bad_day" {
-		t.Errorf("малышу назавтра: %v", r)
+	if r := s.setParts(mon.ID, curry, tueKid.ID); r["_code"] != 400 || r["code"] != "salty" {
+		t.Errorf("солёное малышу назавтра: %v", r)
 	}
+	s.wantDishes("детский ужин свой", monKid.ID, "Пюре")
 
 	// Рагу «малышу можно»: часть «сразу» до соли, ½; всего 2½; готово к 17:30.
 	if r := s.setParts(tue.ID, ragu, tueKid.ID); r["_code"] != 200 {
@@ -247,6 +252,36 @@ func TestPartsKid(t *testing.T) {
 	s.wantDishes("детский ужин после отмены", tueKid.ID, "Пюре")
 	if got := s.readyBy(tue.ID); got != "<nil>" {
 		t.Errorf("готово к после отмены: %s", got)
+	}
+
+	// H3: детская часть до соли на завтра — из холодильника; на послезавтра — из морозилки, только если блюдо морозится.
+	if r := s.setParts(tue.ID, ragu, thuKid.ID); r["code"] != "bad_day" {
+		t.Errorf("малышу в морозилку блюдо, которое не морозят: %v", r)
+	}
+	s.db.Model(&models.Recipe{}).Where("id = ?", ragu).Update("freezer_ok", true)
+	if r := s.setParts(tue.ID, ragu, wedKid.ID, thuKid.ID); r["_code"] != 200 {
+		t.Fatalf("малышу на завтра и послезавтра: %v", r)
+	}
+	if got := s.parts(wedKid.ID); got != "eat fridge 0.5/3 до соли" {
+		t.Errorf("детский ужин завтра: %s", got)
+	}
+	if got := s.parts(thuKid.ID); got != "eat freezer 0.5/3 до соли" {
+		t.Errorf("детский ужин послезавтра: %s", got)
+	}
+	s.wantDishes("детский ужин завтра", wedKid.ID, "Рагу")
+	s.setParts(tue.ID, ragu)
+	// Детские пакеты выключены (откат): из морозилки малышу нельзя, из холодильника на завтра — можно.
+	s.db.Model(&models.Organization{}).Where("id = ?", s.o.Org).Update("kid_stock_enabled", false)
+	for _, o := range objs(s.must("GET", fmt.Sprintf("/tasks/%d/batch-days?recipe_id=%d&same_day=1", tue.ID, ragu), nil)["days"]) {
+		if o["task_id"] == float64(thuKid.ID) {
+			t.Errorf("детская еда из морозилки в выборе без детских пакетов: %v", o)
+		}
+	}
+	if r := s.setParts(tue.ID, ragu, thuKid.ID); r["code"] != "bad_day" {
+		t.Errorf("малышу из морозилки без детских пакетов: %v", r)
+	}
+	if r := s.setParts(tue.ID, ragu, wedKid.ID); r["_code"] != 200 {
+		t.Errorf("малышу на завтра без детских пакетов: %v", r)
 	}
 }
 
