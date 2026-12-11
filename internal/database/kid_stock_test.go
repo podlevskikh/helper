@@ -65,20 +65,26 @@ func TestKidStockOnClampsKidPacks(t *testing.T) {
 	DB.Create(&org)
 	made := time.Date(2026, time.November, 1, 0, 0, 0, 0, time.UTC)
 	late, short := made.AddDate(0, 6, 0), made.AddDate(0, 1, 0)
-	c := models.Cook{OrganizationID: org.ID, RecipeName: "Рагу", Date: made, Total: 8, State: models.CookCooked}
+	rec := models.Recipe{OrganizationID: org.ID, Name: "Рагу"}
+	if err := DB.Create(&rec).Error; err != nil {
+		t.Fatal(err)
+	}
+	c := models.Cook{OrganizationID: org.ID, RecipeID: rec.ID, RecipeName: "Рагу", Date: made, Total: 8, State: models.CookCooked}
 	if err := DB.Create(&c).Error; err != nil {
 		t.Fatal(err)
 	}
-	pack := func(beforeSalt bool, state string, bb time.Time) uint {
-		b := models.Batch{OrganizationID: org.ID, CookID: c.ID, Place: models.PlaceFreezer, State: state, BeforeSalt: beforeSalt,
-			EatDate: made, BestBefore: &bb, Servings: 2}
+	pack := func(recipe uint, beforeSalt bool, state string, bb time.Time) uint {
+		b := models.Batch{OrganizationID: org.ID, CookID: c.ID, RecipeID: recipe, Place: models.PlaceFreezer, State: state,
+			BeforeSalt: beforeSalt, EatDate: made, BestBefore: &bb, Servings: 2}
 		if err := DB.Create(&b).Error; err != nil {
 			t.Fatal(err)
 		}
 		return b.ID
 	}
-	kid, kidShort, salted, eaten := pack(true, models.BatchInStock, late), pack(true, models.BatchInStock, short),
-		pack(false, models.BatchInStock, late), pack(true, models.BatchEaten, late)
+	kid, kidShort := pack(rec.ID, true, models.BatchInStock, late), pack(rec.ID, true, models.BatchInStock, short)
+	salted, eaten := pack(rec.ID, false, models.BatchInStock, late), pack(rec.ID, true, models.BatchEaten, late)
+	// Покупной пакет «до соли» со сроком с упаковки (задача 15): миграция его не укорачивает.
+	bought := pack(0, true, models.BatchInStock, late)
 	if err := DB.Transaction(kidStockOn); err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +93,7 @@ func TestKidStockOnClampsKidPacks(t *testing.T) {
 		DB.First(&b, id)
 		return b.BestBefore.Format("2006-01-02")
 	}
-	for id, want := range map[uint]string{kid: "2027-02-01", kidShort: "2026-12-01", salted: "2027-05-01", eaten: "2027-05-01"} {
+	for id, want := range map[uint]string{kid: "2027-02-01", kidShort: "2026-12-01", salted: "2027-05-01", eaten: "2027-05-01", bought: "2027-05-01"} {
 		if got := bb(id); got != want {
 			t.Errorf("пакет %d: съесть до %s, ждём %s", id, got, want)
 		}
