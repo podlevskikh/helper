@@ -4,7 +4,7 @@
   python3 scripts/landing/og.py            # нарисовать недостающие
   python3 scripts/landing/og.py --all      # перерисовать все (поменяли заголовок)
 
-Нужны Pillow и шрифт Nunito из node_modules фронта (../helper или HELPER_FRONT). Картинки кладутся в репозиторий,
+Нужны Pillow и шрифт Nunito из node_modules фронта (../app или HELPER_FRONT). Картинки кладутся в репозиторий,
 сборка сайта их только находит (scripts/landing/guides.py, og_image).
 """
 import html
@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import guides  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-FRONT = Path(os.environ.get("HELPER_FRONT", Path.home() / "Documents" / "helper"))
+FRONT = Path(os.environ.get("HELPER_FRONT", Path.home() / "Documents" / "Helper" / "app"))
 FONTS = FRONT / "node_modules" / "@expo-google-fonts" / "nunito"
 OUT = ROOT / "landing" / "site" / "guides"
 LABEL = {"en": "GUIDE", "ru": "ГАЙД", "fil": "GABAY", "id": "PANDUAN", "ne": "गाइड", "uk": "ГАЙД", "es": "GUÍA",
