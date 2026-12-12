@@ -46,6 +46,11 @@ type Recipe struct {
 	FreezerOK     bool `gorm:"column:freezer_ok;not null;default:false" json:"freezer_ok"` // можно заморозить
 	FreezerMonths *int `json:"freezer_months"`                                             // месяцев в морозилке
 	KidOK         bool `gorm:"column:kid_ok;not null;default:false" json:"kid_ok"`         // детскую часть можно отложить до соли
+	// Месяцев в морозилке в вакууме (дом с вакууматором); nil — вакуум срок не меняет.
+	FreezerMonthsVacuum *int `json:"freezer_months_vacuum"`
+	// Откуда сроки хранения: estimated — по справочнику («примерно»), manual — поправил человек, пусто — заданы до
+	// справочника или неизвестны (recipestore.SettleStorage).
+	StorageSource string `gorm:"type:varchar(10);not null;default:''" json:"storage_source"`
 	// Для кого: family — едят все, child — только малыш (детский рецепт идёт в детские еды).
 	Audience  string    `gorm:"type:varchar(10);not null;default:'family'" json:"audience"`
 	CreatedAt time.Time `json:"created_at"`

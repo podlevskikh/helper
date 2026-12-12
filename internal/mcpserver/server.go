@@ -402,6 +402,7 @@ type updateInput struct {
 	FridgeDays    *int    `json:"fridge_days,omitempty" jsonschema:"days it keeps in the fridge (0–30); 0 — unknown"`
 	FreezerOK     *bool   `json:"freezer_ok,omitempty" jsonschema:"can be frozen; false also removes freezer_months"`
 	FreezerMonths *int    `json:"freezer_months,omitempty" jsonschema:"months it keeps in the freezer (0–24); a number turns freezer_ok on; 0 — unknown"`
+	VacuumMonths  *int    `json:"freezer_months_vacuum,omitempty" jsonschema:"months it keeps in the freezer vacuum-sealed (0–24); 0 — vacuum doesn't change the term"`
 	KidOK         *bool   `json:"kid_ok,omitempty" jsonschema:"the toddler's portion can be set aside before salt"`
 	Audience      *string `json:"audience,omitempty" jsonschema:"family (everyone eats it) or child (only the toddler)"`
 }
@@ -411,7 +412,7 @@ func (in updateInput) patch() recipestore.Patch {
 		Instructions: in.Instructions, PrepTime: in.PrepTime, CookTime: in.CookTime, Servings: in.Servings, Kcal: in.Kcal,
 		Tags: in.Tags, VideoURL: in.VideoURL, SourceURL: in.SourceURL, DishTypeID: in.DishTypeID, IsActive: in.IsActive,
 		Plan: recipeimport.Plan{ActiveMin: in.ActiveMin, MakeAhead: in.MakeAhead, FridgeDays: in.FridgeDays, FreezerOK: in.FreezerOK,
-			FreezerMonths: in.FreezerMonths, KidOK: in.KidOK, Audience: in.Audience}}
+			FreezerMonths: in.FreezerMonths, VacuumMonths: in.VacuumMonths, KidOK: in.KidOK, Audience: in.Audience}}
 }
 
 func optID(v uint) *uint {
@@ -594,7 +595,7 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 		})
 
 	tool(reg, recipeRights, &mcp.Tool{Name: "get_recipe", Annotations: readOnly("Get a recipe"),
-		Description: "Get one recipe of the home: ingredients for 1 serving (one per line), how to cook, times, tags, links, week-plan fields (active_min — hands-on minutes, null if unknown; make_ahead; fridge_days; freezer_ok; freezer_months; kid_ok — the toddler's portion can be set aside before salt; audience — family or child), and how many photos of the finished dish it has (photos are added in the app)."},
+		Description: "Get one recipe of the home: ingredients for 1 serving (one per line), how to cook, times, tags, links, week-plan fields (active_min — hands-on minutes, null if unknown; make_ahead; fridge_days; freezer_ok; freezer_months; freezer_months_vacuum — in a vacuum bag; storage_source — estimated when the app picked the terms by dish kind, manual when a person set them; kid_ok — the toddler's portion can be set aside before salt; audience — family or child), and how many photos of the finished dish it has (photos are added in the app)."},
 		func(w *who, in idInput) *mcp.CallToolResult {
 			var r models.Recipe
 			if err := s.db.Where("organization_id = ?", w.orgID).First(&r, in.ID).Error; errors.Is(err, gorm.ErrRecordNotFound) {
@@ -695,7 +696,8 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 			for _, r := range rs {
 				out = append(out, map[string]any{"id": r.ID, "name": r.Name, "dish_type": typeName(types, r.DishTypeID),
 					"cooking_now": r.IsActive, "kcal": r.Kcal, "active_min": r.ActiveMin, "make_ahead": r.MakeAhead,
-					"fridge_days": r.FridgeDays, "freezer_ok": r.FreezerOK, "freezer_months": r.FreezerMonths, "kid_ok": r.KidOK,
+					"fridge_days": r.FridgeDays, "freezer_ok": r.FreezerOK, "freezer_months": r.FreezerMonths,
+					"freezer_months_vacuum": r.FreezerMonthsVacuum, "storage_source": r.StorageSource, "kid_ok": r.KidOK,
 					"audience": r.Audience})
 			}
 			return jsonResult(map[string]any{"updated": len(rs), "recipes": out})
@@ -767,7 +769,8 @@ func recipeView(r models.Recipe, types map[uint]string) map[string]any {
 		"prep_time": r.PrepTime, "cook_time": r.CookTime, "tags": tags, "video_url": r.VideoURL, "source_url": r.SourceURL,
 		"cooking_now": r.IsActive, "rating": int(r.Rating), "version": recipeVersion(r), "updated_at": r.UpdatedAt.Format(time.RFC3339),
 		"active_min": r.ActiveMin, "make_ahead": r.MakeAhead, "fridge_days": r.FridgeDays, "freezer_ok": r.FreezerOK,
-		"freezer_months": r.FreezerMonths, "kid_ok": r.KidOK, "audience": r.Audience}
+		"freezer_months": r.FreezerMonths, "freezer_months_vacuum": r.FreezerMonthsVacuum, "storage_source": r.StorageSource,
+		"kid_ok": r.KidOK, "audience": r.Audience}
 }
 
 var template = fmt.Sprintf(`Recipe text format for preview_recipe_import / import_recipes (up to %d recipes, %d KB):

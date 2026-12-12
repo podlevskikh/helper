@@ -407,7 +407,16 @@ func (s *shop) recipe(name, ingr string) uint {
 	w := s.do(req{method: "POST", path: "/admin/api/recipes", token: s.o.Token, org: s.o.Org, body: map[string]any{
 		"name": name, "ingredients": ingr, "family_member": "all", "is_active": true, "servings": 1}})
 	s.expect("рецепт "+name, w, 201)
-	return uint(s.json(w)["id"].(float64))
+	return s.noStorage(uint(s.json(w)["id"].(float64)))
+}
+
+// noStorage — рецепт без сроков хранения, как до справочника (ST-01): тесты запаса и автоплана задают их сами.
+// «manual» — чтобы правка рецепта в тесте не дополнила их снова.
+func (s *shop) noStorage(id uint) uint {
+	s.t.Helper()
+	s.db.Model(&models.Recipe{}).Where("id = ?", id).Updates(map[string]any{"fridge_days": nil, "freezer_ok": false,
+		"freezer_months": nil, "freezer_months_vacuum": nil, "storage_source": "manual"})
+	return id
 }
 
 func (s *shop) admin(method, path string, body any, code int) {

@@ -161,6 +161,22 @@ func (h *house) typeByName(tx *gorm.DB, orgID uint, name string) (*uint, error) 
 	return &t.ID, nil
 }
 
+// typeName — название типа блюда дома по id (и только что созданного загрузкой): справочнику сроков.
+func (h *house) typeName(id *uint) string {
+	if id == nil {
+		return ""
+	}
+	if t, ok := h.typeIDs[*id]; ok {
+		return t.Name
+	}
+	for _, t := range h.types {
+		if t.ID == *id {
+			return t.Name
+		}
+	}
+	return ""
+}
+
 // newRecipe — рецепт из загрузки: на всех; «готовим сейчас» — как в тексте (по умолчанию да).
 func newRecipe(orgID uint, who Actor, it recipeimport.Item, typeID *uint, importID uint) models.Recipe {
 	r := models.Recipe{OrganizationID: orgID, Name: it.Name, Description: it.Description,
@@ -352,6 +368,7 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 					return err
 				}
 				// Заменяем текст; оценка, заметки и ротации остаются; «готовим сейчас» — только если строка есть в тексте.
+				prev := r
 				r.Description, r.Ingredients, r.Instructions = it.Description, it.Ingredients, it.Instructions
 				r.PrepTime, r.CookTime, r.Servings, r.Tags = it.PrepTime, it.CookTime, it.Servings, it.Tags
 				if it.Kcal > 0 {
@@ -370,6 +387,8 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 					r.DishTypeID = typeID
 				}
 				setPlan(&r, it.Plan) // поля автоплана — только те, что есть в тексте
+				SaidNoFreezer(&r, it.Plan)
+				SettleStorage(&r, &prev, h.typeName(r.DishTypeID))
 				r.UpdatedByID, r.UpdatedByName = &who.UserID, who.Name
 				if err := tx.Omit("MealTimes").Save(&r).Error; err != nil {
 					return err
@@ -379,6 +398,8 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 				continue
 			}
 			r := newRecipe(orgID, who, it.Item, typeID, imp.ID)
+			SaidNoFreezer(&r, it.Plan)
+			SettleStorage(&r, nil, h.typeName(typeID))
 			if err := createRecipe(tx, &r); err != nil {
 				return err
 			}
@@ -609,6 +630,7 @@ func apply(db *gorm.DB, orgID uint, r *models.Recipe, p Patch) *Error {
 	if !Editable(*r) {
 		return fail(http.StatusForbidden, "read_only", "this recipe can't be edited")
 	}
+	prev := *r
 	if p.Name != nil {
 		n := strings.TrimSpace(*p.Name)
 		if n == "" || len([]rune(n)) > recipeimport.MaxName {
@@ -723,7 +745,12 @@ func apply(db *gorm.DB, orgID uint, r *models.Recipe, p Patch) *Error {
 	if p.IsActive != nil {
 		r.IsActive = *p.IsActive
 	}
-	return ApplyPlan(r, p.Plan)
+	if e := ApplyPlan(r, p.Plan); e != nil {
+		return e
+	}
+	SaidNoFreezer(r, p.Plan)
+	SettleStorage(r, &prev, DishTypeName(db.Where("organization_id = ?", orgID), r.DishTypeID))
+	return nil
 }
 
 // ActorName — имя для «Изменено: …»: имя человека и, если не из приложения, откуда.

@@ -24,7 +24,8 @@ func checkPlan(p recipeimport.Plan) *Error {
 		max   int
 		field string
 	}{{p.ActiveMin, recipeimport.MaxActiveMin, "active_min"}, {p.FridgeDays, recipeimport.MaxFridgeDays, "fridge_days"},
-		{p.FreezerMonths, recipeimport.MaxFreezerMonths, "freezer_months"}} {
+		{p.FreezerMonths, recipeimport.MaxFreezerMonths, "freezer_months"},
+		{p.VacuumMonths, recipeimport.MaxFreezerMonths, "freezer_months_vacuum"}} {
 		if n.v != nil && (*n.v < 0 || *n.v > n.max) {
 			return fail(http.StatusBadRequest, "bad_number", fmt.Sprintf("%s must be 0–%d", n.field, n.max))
 		}
@@ -34,7 +35,7 @@ func checkPlan(p recipeimport.Plan) *Error {
 			return fail(http.StatusBadRequest, "bad_value", "audience must be family or child")
 		}
 	}
-	if p.FreezerOK != nil && !*p.FreezerOK && p.FreezerMonths != nil && *p.FreezerMonths > 0 {
+	if p.FreezerOK != nil && !*p.FreezerOK && ((p.FreezerMonths != nil && *p.FreezerMonths > 0) || (p.VacuumMonths != nil && *p.VacuumMonths > 0)) {
 		return fail(http.StatusBadRequest, "bad_value", "freezer_months needs freezer_ok")
 	}
 	return nil
@@ -65,10 +66,11 @@ func setPlan(r *models.Recipe, p recipeimport.Plan) {
 		r.FreezerOK = *p.FreezerOK
 	}
 	num(p.FreezerMonths, &r.FreezerMonths)
+	num(p.VacuumMonths, &r.FreezerMonthsVacuum)
 	switch {
-	case !r.FreezerOK && p.FreezerOK != nil: // «нельзя» убирает и прежний срок
-		r.FreezerMonths = nil
-	case r.FreezerMonths != nil: // срок без «можно» — значит можно
+	case !r.FreezerOK && p.FreezerOK != nil: // «нельзя» убирает и прежние сроки
+		r.FreezerMonths, r.FreezerMonthsVacuum = nil, nil
+	case r.FreezerMonths != nil || r.FreezerMonthsVacuum != nil: // срок без «можно» — значит можно
 		r.FreezerOK = true
 	}
 	if p.Audience != nil {

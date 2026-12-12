@@ -37,6 +37,8 @@ type Rules struct {
 	ApproveAt      string `json:"approve_at"`
 	// KidSimpleUntil — «Малыш на простом» по этот день включительно (ГГГГ-ММ-ДД, пусто — нет).
 	KidSimpleUntil string `json:"kid_simple_until,omitempty"`
+	// Vacuum — в доме есть вакууматор: новые пакеты в морозилку получают вакуумный срок рецепта (PRD сроков, 4.3).
+	Vacuum bool `json:"vacuum"`
 }
 
 // DefaultRules — по умолчанию (PRD 6.7): автоплан выключен, пока владелица его не включит.

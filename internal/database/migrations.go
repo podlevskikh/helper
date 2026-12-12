@@ -8,6 +8,7 @@ import (
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/recipestore"
 	"podlevskikh/awesomeProject/internal/shopping"
 )
 
@@ -113,6 +114,8 @@ func dataMigrations(st migrationsState) []dataMigration {
 		}},
 		// Детские пакеты из запаса — во всех домах (ответ специалиста 10.12.2026, задача 14); флаг остаётся выключателем.
 		{id: "2026-12-kid-stock-on", run: kidStockOn},
+		// Сроки хранения у рецептов всех домов (PRD сроков, 4.1, решение 12.12.2026): пустые — по справочнику, «примерно».
+		{id: "2026-12-recipe-storage-estimated", run: recipestore.FillStorage},
 	}
 }
 

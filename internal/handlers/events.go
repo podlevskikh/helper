@@ -90,6 +90,8 @@ var serverEvents = map[string]bool{
 	// План недели (задачи 09, 10 автоплана): собрали и утвердили — сами по расписанию или руками.
 	"week_plan_built":    true, // how auto | manual
 	"week_plan_approved": true, // how auto | manual; changes — сколько блюд встало не как в черновике (только auto)
+	// Сроки хранения рецепта (PRD сроков, 4.1): поправили в приложении — was estimated | unknown | manual.
+	"recipe_storage_edited": true,
 }
 
 func set(v ...string) map[string]bool {

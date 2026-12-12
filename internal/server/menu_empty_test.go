@@ -140,5 +140,5 @@ func (s *shop) recipeOfType(name, ingr string, dishType uint) uint {
 	w := s.do(req{method: "POST", path: "/admin/api/recipes", token: s.o.Token, org: s.o.Org, body: map[string]any{
 		"name": name, "ingredients": ingr, "family_member": "all", "is_active": true, "servings": 1, "dish_type_id": dishType}})
 	s.expect("рецепт "+name, w, 201)
-	return uint(s.json(w)["id"].(float64))
+	return s.noStorage(uint(s.json(w)["id"].(float64)))
 }
