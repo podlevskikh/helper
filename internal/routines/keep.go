@@ -35,18 +35,21 @@ const handoverSlack = "3 minutes"
 
 // carried — рецепт одного из типов блюда (основной и совместимые), который стоял в этот день в задаче, убранной пересборкой, и сейчас нигде в дне
 // не стоит. Сначала — своей повторяющейся задачи, потом последней убранной; внутри задачи — в порядке блюд
-// (два супа на 1 и 2 порции не меняются местами: смоук RT-68 на выкатке 11).
-func carried(tx *gorm.DB, r models.Routine, scheduleID uint, date time.Time, dishTypes []uint, used map[uint]bool) *models.Recipe {
+// (два супа на 1 и 2 порции не меняются местами: смоук RT-68 на выкатке 11). Задача другой регулярной — только
+// в то же время (at) и убранная не раньше handoverSlack назад: деление обеда на будни и выходные, а не новая еда
+// после удаления другой (QA 12.12.2026: «Alice 1» 07:30 получила блюда удалённой «Alice 2» 10:00).
+func carried(tx *gorm.DB, r models.Routine, scheduleID uint, date time.Time, at string, dishTypes []uint, used map[uint]bool) *models.Recipe {
 	var ids []uint
 	tx.Raw(`SELECT rc.old_recipe_id FROM recipe_changes rc
 		JOIN recipes r ON r.id = rc.old_recipe_id
 		WHERE rc.organization_id = ? AND rc.task_date = ? AND rc.action = 'removed' AND rc.reason = ?
 		  AND rc.created_at > now() - interval '`+keepWindow+`'
+		  AND (rc.routine_id = ? OR (rc.task_time = ? AND rc.created_at > now() - interval '`+handoverSlack+`'))
 		  AND r.organization_id = ? AND r.is_active = true AND r.dish_type_id IN ?
 		  AND NOT EXISTS (SELECT 1 FROM meal_recipes mr JOIN schedule_tasks st ON st.id = mr.schedule_task_id
 		                  WHERE st.schedule_id = ? AND mr.recipe_id = r.id)
 		ORDER BY COALESCE(rc.routine_id = ?, false) DESC, rc.task_id DESC, rc.id`,
-		r.OrganizationID, day(date).Format("2006-01-02"), recipelog.ReasonRebuild,
+		r.OrganizationID, day(date).Format("2006-01-02"), recipelog.ReasonRebuild, r.ID, at,
 		r.OrganizationID, dishTypes, scheduleID, r.ID).Scan(&ids)
 	for _, id := range ids {
 		if used[id] {
@@ -76,8 +79,8 @@ func dishNames(db *gorm.DB, taskID uint) string {
 
 // Handover — после правки или удаления повторяющейся задачи: блюда сегодняшних приёмов пищи, которые ушли вместе
 // с задачей и ни во что не вернулись, переходят к задаче, что встала вместо убранной, — того же типа блюда, из
-// повторяющейся задачи, заведённой позже убранной задачи дня и не раньше чем за handoverSlack до убирания (и такая
-// одна). Её блюдо должно быть выбрано само (не руками, не заменой, не «на два раза»), и передаём одно блюдо
+// повторяющейся задачи, заведённой позже убранной задачи дня и не раньше чем за handoverSlack до убирания, в то же
+// время (и такая одна). Её блюдо должно быть выбрано само (не руками, не заменой, не «на два раза»), и передаём одно блюдо
 // на задачу. Действующее лицо — из контекста db.
 func Handover(db *gorm.DB, orgID uint) {
 	today := clock.OrgToday(db, orgID) // день задачи — полночь UTC; в журнале — дата
@@ -87,8 +90,9 @@ func Handover(db *gorm.DB, orgID uint) {
 		RoutineID     *uint
 		TaskCreatedAt time.Time
 		CreatedAt     time.Time
+		TaskTime      string
 	}
-	db.Raw(`SELECT rc.old_recipe_id, rc.dish_type_id, rc.routine_id, rc.task_created_at, rc.created_at FROM recipe_changes rc
+	db.Raw(`SELECT rc.old_recipe_id, rc.dish_type_id, rc.routine_id, rc.task_created_at, rc.created_at, rc.task_time FROM recipe_changes rc
 		WHERE rc.organization_id = ? AND rc.task_date = ? AND rc.action = 'removed' AND rc.reason = ?
 		  AND rc.created_at > now() - interval '`+keepWindow+`'
 		  AND rc.dish_type_id IS NOT NULL AND rc.task_created_at IS NOT NULL AND rc.old_recipe_id IS NOT NULL
@@ -109,7 +113,7 @@ func Handover(db *gorm.DB, orgID uint) {
 			JOIN routines ro ON ro.id = st.routine_id
 			WHERE ds.organization_id = ? AND ds.date = ? AND st.completed = false
 			  AND td.dish_type_id = ? AND td.recipe_id IS NOT NULL AND td.recipe_id <> ? AND td.batch_id IS NULL
-			  AND st.routine_id IS DISTINCT FROM ? AND ro.created_at > ?
+			  AND st.routine_id IS DISTINCT FROM ? AND ro.created_at > ? AND COALESCE(st.time, '') = ?
 			  AND ro.created_at >= ?::timestamptz - interval '`+handoverSlack+`'
 			  AND NOT EXISTS (SELECT 1 FROM meal_pins mp WHERE mp.task_id = st.id)
 			  AND NOT EXISTS (SELECT 1 FROM meal_swaps ms WHERE ms.task_id = st.id)
@@ -118,7 +122,7 @@ func Handover(db *gorm.DB, orgID uint) {
 			  AND NOT EXISTS (SELECT 1 FROM recipe_changes x WHERE x.task_id = st.id
 			                  AND (x.reason = ? OR (x.new_recipe_id = td.recipe_id AND x.reason NOT IN ?)))
 			ORDER BY ro.created_at DESC, td.position LIMIT 1`,
-			orgID, today, g.DishTypeID, g.OldRecipeID, g.RoutineID, g.TaskCreatedAt, g.CreatedAt,
+			orgID, today, g.DishTypeID, g.OldRecipeID, g.RoutineID, g.TaskCreatedAt, g.TaskTime, g.CreatedAt,
 			recipelog.ReasonHandover, []string{recipelog.ReasonAutoPick, recipelog.ReasonFillEmpty, recipelog.ReasonCarryOver}).Scan(&to).Error
 		if err != nil {
 			log.Printf("routines: handover in org %d: %v", orgID, err)
@@ -133,9 +137,9 @@ func Handover(db *gorm.DB, orgID uint) {
 			JOIN daily_schedules ds ON ds.id = st.schedule_id
 			JOIN routines ro ON ro.id = st.routine_id
 			WHERE ds.organization_id = ? AND ds.date = ? AND td.dish_type_id = ?
-			  AND st.routine_id IS DISTINCT FROM ? AND ro.created_at > ?
+			  AND st.routine_id IS DISTINCT FROM ? AND ro.created_at > ? AND COALESCE(st.time, '') = ?
 			  AND ro.created_at >= ?::timestamptz - interval '`+handoverSlack+`'`,
-			orgID, today, g.DishTypeID, g.RoutineID, g.TaskCreatedAt, g.CreatedAt).Scan(&fits)
+			orgID, today, g.DishTypeID, g.RoutineID, g.TaskCreatedAt, g.TaskTime, g.CreatedAt).Scan(&fits)
 		if fits != 1 {
 			continue
 		}

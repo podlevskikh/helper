@@ -15,8 +15,10 @@ type RecipeChange struct {
 	TaskDate       *time.Time `gorm:"type:date" json:"date,omitempty"`
 	TaskTitle      string     `gorm:"type:text" json:"task,omitempty"`
 	TaskCreatedAt  *time.Time `json:"-"` // для передачи блюда новой задаче вместо убранной (routines.Handover)
-	RoutineID      *uint      `json:"routine_id,omitempty"`
-	DishTypeID     *uint      `json:"dish_type_id,omitempty"`
+	// TaskTime — время задачи дня ("" — без времени): блюдо убранной еды переходит только еде в то же время.
+	TaskTime   string `gorm:"type:varchar(8);not null;default:''" json:"-"`
+	RoutineID  *uint  `json:"routine_id,omitempty"`
+	DishTypeID *uint  `json:"dish_type_id,omitempty"`
 	// Action: added — блюдо встало, removed — ушло, replaced — одно на место другого (в одной транзакции);
 	// recipe_created, recipe_edited (Fields — что поменяли), recipe_deleted — рецепт в библиотеке.
 	Action      string `gorm:"type:varchar(16);not null" json:"action"`

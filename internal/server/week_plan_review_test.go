@@ -362,3 +362,65 @@ func TestWeekPlanRemovedMarkSurvivesHeal(t *testing.T) {
 		"dishes": []map[string]any{{"dish_type_id": s.dinner, "servings": 2}}})
 	marked("время поменяли")
 }
+
+// A10 (QA 12.12.2026, раунд 2): в четверг блюдо «Alice 3» заменили руками, потом регулярную удалили — задача четверга
+// уходит из дня, как и остальные, план без «нужно пересобрать». Пометка «новая еда» про задачу, которой больше нет,
+// снимается сама.
+func TestWeekPlanDeleteMealWithHandSwap(t *testing.T) {
+	h := newGoneHome(t, "rv-swap-del")
+	task := h.mealOn(h.alice3, "2026-11-19")
+	var from uint
+	h.db.Model(&models.TaskDish{}).Where("task_id = ?", task).Pluck("recipe_id", &from)
+	to := h.recipeID("Оладьи")
+	if from == to {
+		to = h.recipeID("Сырники")
+	}
+	h.swap(task, from, to)
+	before := h.approved()
+	h.del(h.alice3)
+	for _, x := range h.dayTasks(h.o, "2026-11-19") {
+		if x["title"] == "Alice 3" {
+			t.Errorf("задача удалённой еды осталась в дне: %v", x["id"])
+		}
+	}
+	wantClean(t, before, h.approved(), "2026-11-17", h.alice3)
+
+	// Пометка, оставшаяся с прошлого раза: «новая еда» в четверг, которой в дне нет.
+	var row models.WeekPlan
+	h.db.Where("organization_id = ? AND state = ?", h.o.Org, models.PlanApproved).First(&row)
+	h.db.Model(&row).Updates(map[string]any{"needs_rebuild": true,
+		"rebuild": fmt.Sprintf(`[{"code":"slot_new","params":{"slot":"%.0f/2026-11-19/11:30/1"}}]`, h.alice3)})
+	plans.Tick(h.db)
+	if pl := h.approved(); pl["needs_rebuild"] != false {
+		t.Errorf("пометка о еде, которой нет, осталась: %v", pl["rebuild"])
+	}
+}
+
+// QA 12.12.2026, раунд 2: удалили еду и через минуту завели другую того же типа блюда — новая в другое время блюда
+// удалённой не берёт (carried); новая в то же время берёт (обед заменили новым, деление на будни и выходные —
+// TestRoutineSplitKeepsTodaySoup).
+func TestNewMealTakesRemovedDishesOnlyAtSameTime(t *testing.T) {
+	for _, c := range []struct {
+		name, at string
+		carry    bool
+	}{{"другое_время", "16:00", false}, {"то_же_время", "13:00", true}} {
+		t.Run(c.name, func(t *testing.T) {
+			s := newWP(t, "rv-carry-"+c.name, false)
+			mk := func(title, at string) float64 {
+				return s.twice.routine(s.o, map[string]any{"kind": "food", "title": title, "repeat_kind": "weekdays",
+					"weekdays": []int{1, 2, 3, 4, 5, 6}, "start_date": "2026-11-16", "time_mode": "exact", "times": []string{at},
+					"assigned_to_user_id": s.h.UserID, "dishes": []map[string]any{{"dish_type_id": s.dinner, "servings": 2}}})
+			}
+			lunch := mk("Обед", "13:00")
+			s.expect("удалить обед", s.do(req{method: "DELETE", path: fmt.Sprintf("/admin/api/routines/%.0f", lunch),
+				token: s.o.Token, org: s.o.Org}), 200)
+			mk("Полдник", c.at)
+			var n int64
+			s.db.Model(&models.RecipeChange{}).Where("organization_id = ? AND task_title = ? AND reason = ?", s.o.Org,
+				"Полдник", "carry_over").Count(&n)
+			if (n > 0) != c.carry {
+				t.Errorf("«Полдник» в %s взял блюда удалённого обеда: %d раз, ждали %v", c.at, n, c.carry)
+			}
+		})
+	}
+}

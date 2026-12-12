@@ -656,7 +656,7 @@ func (h *AdminHandler) DeleteRoutine(c *gin.Context) {
 	}
 	db := h.rdb(c, recipelog.CauseRoutineDelete)
 	_ = routines.ClearFuture(db, r.OrganizationID, r.ID)
-	_ = routines.ClearPinned(db, r.OrganizationID, r.ID)
+	_ = routines.ClearAll(db, r.OrganizationID, r.ID) // и дни, где блюдо заменили руками: регулярной больше нет (QA A10)
 	err := h.db.Transaction(func(tx *gorm.DB) error {
 		if err := dropFeedLinks(tx, *r); err != nil {
 			return err

@@ -600,7 +600,7 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 				}
 				if rec == nil {
 					// Пересобранная задача берёт показанный рецепт и в неделе автоплана (RT-68); нового не подбираем.
-					if rec = carried(tx, r, schedule.ID, date, d.DishTypes(), used); rec != nil {
+					if rec = carried(tx, r, schedule.ID, date, s.from, d.DishTypes(), used); rec != nil {
 						carry[len(dishes)] = true
 					} else if !wait {
 						rec = PickRecipe(tx, r, d, date, used)
@@ -802,14 +802,6 @@ func AssignPinned(db *gorm.DB, r models.Routine, was uint) {
 // ClearAll убирает все будущие несделанные дни регулярной задачи, и поправленные руками тоже.
 func ClearAll(db *gorm.DB, orgID, routineID uint) error {
 	if err := Unpin(db, orgID, routineID, true); err != nil {
-		return err
-	}
-	return ClearFuture(db, orgID, routineID)
-}
-
-// ClearPinned убирает и поставленные руками будущие дни: регулярную задачу удаляют.
-func ClearPinned(db *gorm.DB, orgID, routineID uint) error {
-	if err := Unpin(db, orgID, routineID, false); err != nil {
 		return err
 	}
 	return ClearFuture(db, orgID, routineID)

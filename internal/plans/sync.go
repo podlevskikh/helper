@@ -283,6 +283,7 @@ func diff(db *gorm.DB, org uint, p *Plan, ds *days, date time.Time) []action {
 	// Еды дня, которых в плане нет (новая рутина или новое время): план берёт их сам (add, heal); не сошлось — «нужно
 	// пересобрать»; меньше 48 часов — PickRecipe.
 	planned := map[uint]map[int]bool{}
+	wanted := map[string]bool{} // слоты дня, которые план мог бы взять
 	keys := make([]mealKey, 0, len(ds.meals))
 	for k := range ds.meals {
 		keys = append(keys, k)
@@ -310,12 +311,15 @@ func diff(db *gorm.DB, org uint, p *Plan, ds *days, date time.Time) []action {
 			}
 			if planned[k.routine][pos] {
 				out = append(out, action{kind: "add", slot: sk, meal: m})
+				wanted[sk.String()] = true
 			}
 			d := m.dishes[pos]
 			if d.RecipeID == nil && d.BatchID == nil && d.DishTypeID != nil && soon(db, org, date) {
 				out = append(out, action{kind: "pick", slot: sk, meal: m})
 			}
-			if !p.hasReason(RebuildSlotNew, sk) {
+			// Еду, которую план не возьмёт и при пересборке (регулярной нет, блюдо добавлено руками), «новой едой» не
+			// помечаем: «Обновить меню» эту пометку не сняло бы (QA 12.12.2026, A10).
+			if planned[k.routine][pos] && !p.hasReason(RebuildSlotNew, sk) {
 				out = append(out, action{kind: "rebuild", slot: sk, meal: m, why: weekplan.Reason{Code: RebuildSlotNew,
 					Params: map[string]any{"slot": sk.String()}}})
 			}
@@ -330,10 +334,30 @@ func diff(db *gorm.DB, org uint, p *Plan, ds *days, date time.Time) []action {
 		}
 		keep = append(keep, a)
 	}
+	// «Новая еда» этого дня, которой больше нет (убрали из дня, удалили регулярную) или которую план не возьмёт, —
+	// пометка ни о чём.
+	for _, r := range p.Rebuild {
+		if r.Code != RebuildSlotNew {
+			continue
+		}
+		slot := fmt.Sprint(r.Params["slot"])
+		if parts := strings.Split(slot, "/"); len(parts) == 4 && parts[1] == wd.String() && !wanted[slot] && !inPlanStr(inPlan, slot) {
+			keep = append(keep, action{kind: "forget", why: r})
+		}
+	}
 	if len(p.stale()) > 0 {
 		keep = append(keep, action{kind: "unflag"})
 	}
 	return keep
+}
+
+func inPlanStr(in map[weekplan.SlotKey]bool, slot string) bool {
+	for k := range in {
+		if k.String() == slot {
+			return true
+		}
+	}
+	return false
 }
 
 // ahead — день ещё не заведён: рецепт плана выключили или удалили, еды больше нет (пауза, удаление, другие дни
@@ -605,6 +629,10 @@ func apply(tx *gorm.DB, org uint, p *Plan, date time.Time) (changed bool, grew [
 			}
 		case "unflag":
 			if p.unflag() {
+				changed = true
+			}
+		case "forget":
+			if p.forget(a.why) {
 				changed = true
 			}
 		case "servings":
@@ -938,6 +966,21 @@ func (p *Plan) stale() []int {
 		}
 	}
 	return out
+}
+
+// forget — снять пометку r; true — сняли.
+func (p *Plan) forget(r weekplan.Reason) bool {
+	keep := p.Rebuild[:0]
+	gone := false
+	for _, x := range p.Rebuild {
+		if x.Code == r.Code && fmt.Sprint(x.Params["slot"]) == fmt.Sprint(r.Params["slot"]) {
+			gone = true
+			continue
+		}
+		keep = append(keep, x)
+	}
+	p.Rebuild = keep
+	return gone
 }
 
 // unflag — снять пометки stale; true — что-то сняли.

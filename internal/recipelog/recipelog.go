@@ -212,6 +212,7 @@ DECLARE
 	v_routine bigint;
 	v_date   date;
 	v_tcreated timestamptz;
+	v_ttime  text;
 	v_name   text;
 	v_type   bigint;
 	v_rorg   bigint;
@@ -226,8 +227,8 @@ BEGIN
 		v_task := OLD.schedule_task_id; v_recipe := OLD.recipe_id;
 	END IF;
 	-- День хранится полуночью UTC (clock.Day): в дату — по UTC, а не по поясу сеанса.
-	SELECT st.organization_id, st.title, st.routine_id, (ds.date AT TIME ZONE 'UTC')::date, st.created_at
-		INTO v_org, v_title, v_routine, v_date, v_tcreated
+	SELECT st.organization_id, st.title, st.routine_id, (ds.date AT TIME ZONE 'UTC')::date, st.created_at, st.time
+		INTO v_org, v_title, v_routine, v_date, v_tcreated, v_ttime
 		FROM schedule_tasks st LEFT JOIN daily_schedules ds ON ds.id = st.schedule_id WHERE st.id = v_task;
 	SELECT r.name, r.dish_type_id, r.organization_id INTO v_name, v_type, v_rorg FROM recipes r WHERE r.id = v_recipe;
 	v_org := COALESCE(v_org, v_rorg);
@@ -243,9 +244,9 @@ BEGIN
 				reason = v_reason, cause = v_cause, actor_kind = v_actor, actor_user_id = v_user WHERE id = v_pair;
 			RETURN NULL;
 		END IF;
-		INSERT INTO recipe_changes (organization_id, created_at, task_id, task_date, task_title, task_created_at, routine_id,
+		INSERT INTO recipe_changes (organization_id, created_at, task_id, task_date, task_title, task_created_at, task_time, routine_id,
 			dish_type_id, action, new_recipe_id, new_name, old_name, actor_kind, actor_user_id, cause, reason, tx_id)
-		VALUES (v_org, clock_timestamp(), v_task, v_date, COALESCE(v_title, ''), v_tcreated, v_routine,
+		VALUES (v_org, clock_timestamp(), v_task, v_date, COALESCE(v_title, ''), v_tcreated, COALESCE(v_ttime, ''), v_routine,
 			v_type, 'added', v_recipe, COALESCE(v_name, ''), '', v_actor, v_user, v_cause, v_reason, txid_current());
 	ELSE
 		SELECT id INTO v_pair FROM recipe_changes
@@ -256,9 +257,9 @@ BEGIN
 				WHERE id = v_pair;
 			RETURN NULL;
 		END IF;
-		INSERT INTO recipe_changes (organization_id, created_at, task_id, task_date, task_title, task_created_at, routine_id,
+		INSERT INTO recipe_changes (organization_id, created_at, task_id, task_date, task_title, task_created_at, task_time, routine_id,
 			dish_type_id, action, old_recipe_id, old_name, new_name, actor_kind, actor_user_id, cause, reason, tx_id)
-		VALUES (v_org, clock_timestamp(), v_task, v_date, COALESCE(v_title, ''), v_tcreated, v_routine,
+		VALUES (v_org, clock_timestamp(), v_task, v_date, COALESCE(v_title, ''), v_tcreated, COALESCE(v_ttime, ''), v_routine,
 			v_type, 'removed', v_recipe, COALESCE(v_name, ''), '', v_actor, v_user, v_cause, v_reason, txid_current());
 	END IF;
 	RETURN NULL;

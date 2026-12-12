@@ -390,8 +390,8 @@ func TestWeekPlanGoneFlagHeals(t *testing.T) {
 
 // Удалили обед — блюдо обеда не переходит к сегодняшним приёмам пищи того же типа блюда, заведённым раньше
 // (routines.Handover, 12.12.2026): ни давно (ужин), ни за 10 минут до удаления (завтрак), ни когда только что
-// завели две новые — неясно, какая из них вместо обеда. Одна новая, заведённая только что, — получает (деление
-// обеда, как в TestRoutineSplitKeepsTodaySoup).
+// завели две новые — неясно, какая из них вместо обеда, ни новая в другое время. Одна новая в то же время,
+// заведённая только что, — получает (деление обеда, как в TestRoutineSplitKeepsTodaySoup).
 func TestDeleteMealKeepsOtherTodayDish(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -400,7 +400,8 @@ func TestDeleteMealKeepsOtherTodayDish(t *testing.T) {
 	}{
 		{"завтрак_за_10_минут", []string{"10 minutes"}, false},
 		{"две_новые", []string{"0 seconds", "0 seconds"}, false},
-		{"одна_новая", []string{"0 seconds"}, true},
+		{"одна_новая_в_другое_время", []string{"0 seconds"}, false},
+		{"одна_новая_в_то_же_время", []string{"0 seconds"}, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s := newWP(t, "rm-meal-ho-"+c.name, false)
@@ -415,7 +416,11 @@ func TestDeleteMealKeepsOtherTodayDish(t *testing.T) {
 			s.db.Exec("UPDATE routines SET created_at = created_at - interval '2 hours' WHERE id = ?", uint(s.routine))
 			titles := []string{"Завтрак", "Перекус"}
 			for i, age := range c.ages {
-				id := mk(titles[i], fmt.Sprintf("%02d:00", 8+2*i))
+				at := fmt.Sprintf("%02d:00", 8+2*i)
+				if c.moved {
+					at = "13:00" // в то же время, что обед: обед заменили новым
+				}
+				id := mk(titles[i], at)
 				s.db.Exec("UPDATE routines SET created_at = created_at - ?::interval WHERE id = ?", age, uint(id))
 			}
 			today := func() map[string]string {
