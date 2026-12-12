@@ -228,6 +228,7 @@ func diff(db *gorm.DB, org uint, p *Plan, ds *days, date time.Time) []action {
 	now := weekplan.Input{Now: clock.Now(), Location: clock.OrgLocation(db, org)}
 	past := func(k weekplan.SlotKey) bool { return passed(now, k) }
 	inPlan := map[weekplan.SlotKey]bool{}
+	settled := map[string]bool{} // слоты, где день совпадает с планом: пометки про них ни о чём
 	for _, sp := range p.Core.Slots {
 		if sp.Key.Date != wd {
 			continue
@@ -267,6 +268,9 @@ func diff(db *gorm.DB, org uint, p *Plan, ds *days, date time.Time) []action {
 		free := dish.RecipeID == nil && dish.BatchID == nil && m.eats[sp.Key.Position] == nil
 		if sv := m.servings(sp.Key.Position); weekplan.Halves(sv) != sp.Servings && !m.task.Completed {
 			out = append(out, action{kind: "servings", slot: sp.Key, meal: m, sv: sv})
+		}
+		if got == sp.RecipeID && (sp.RecipeID == 0 || recipes[sp.RecipeID]) {
+			settled[sp.Key.String()] = true
 		}
 		switch {
 		case got == sp.RecipeID:
@@ -345,10 +349,31 @@ func diff(db *gorm.DB, org uint, p *Plan, ds *days, date time.Time) []action {
 			keep = append(keep, action{kind: "forget", why: r})
 		}
 	}
+	keep = append(keep, settle(p, settled, settledDay)...)
 	if len(p.stale()) > 0 {
 		keep = append(keep, action{kind: "unflag"})
 	}
 	return keep
+}
+
+// settledDay — пометки, которые снимаются, когда слот в заведённом дне совпал с планом: еда на месте, в своё время,
+// с блюдом плана, рецепт в доме. «Блюдо поменяли руками» не снимается: его снимает только принятие правки (absorb).
+var settledDay = map[string]bool{RebuildSlotGone: true, RebuildSlotMoved: true, RebuildRecipeGone: true,
+	RebuildProjectFail: true}
+
+// settledAhead — то же для незаведённого дня (проекции там не было: «не встал в день» не про него).
+var settledAhead = map[string]bool{RebuildSlotGone: true, RebuildSlotMoved: true, RebuildRecipeGone: true}
+
+// settle — снять пометки codes про слоты settled: день с планом сошёлся, а пометка осталась (поставлена раньше, день
+// потом завели заново). Иначе красная плашка висит, а «Обновить меню» её не уберёт (прод 13.12.2026, план 4).
+func settle(p *Plan, settled map[string]bool, codes map[string]bool) []action {
+	var out []action
+	for _, r := range p.Rebuild {
+		if codes[r.Code] && settled[fmt.Sprint(r.Params["slot"])] {
+			out = append(out, action{kind: "forget", why: r})
+		}
+	}
+	return out
 }
 
 func inPlanStr(in map[weekplan.SlotKey]bool, slot string) bool {
@@ -367,6 +392,7 @@ func ahead(db *gorm.DB, org uint, p *Plan, date time.Time) []action {
 	var recipes map[uint]activeRecipe
 	var meals map[uint]plannedMeal
 	var out []action
+	settled := map[string]bool{}
 	for _, sp := range p.Core.Slots {
 		if sp.Key.Date != wd || sp.Fixed {
 			continue
@@ -387,6 +413,9 @@ func ahead(db *gorm.DB, org uint, p *Plan, date time.Time) []action {
 			recipes = activeRecipeTypes(db, org)
 		}
 		types := d.DishTypes()
+		if r, active := recipes[sp.RecipeID]; sp.RecipeID == 0 || (active && slices.Contains(types, r.dishType)) {
+			settled[sp.Key.String()] = true
+		}
 		switch r, active := recipes[sp.RecipeID]; {
 		case sp.RecipeID == 0:
 			// Блюда нет (рецептов этого типа не было), а теперь подходящие есть (добавили тип блюда, рецепты): план
@@ -408,6 +437,7 @@ func ahead(db *gorm.DB, org uint, p *Plan, date time.Time) []action {
 			keep = append(keep, a)
 		}
 	}
+	keep = append(keep, settle(p, settled, settledAhead)...)
 	if len(p.stale()) > 0 {
 		keep = append(keep, action{kind: "unflag"})
 	}
@@ -947,15 +977,22 @@ func (p *Plan) shape() string {
 var slotBound = map[string]bool{RebuildSlotGone: true, RebuildSlotMoved: true, RebuildSlotEdited: true,
 	RebuildRecipeGone: true, RebuildProjectFail: true}
 
-// stale — номера пометок, которые уже ни о чём: про слот, которого в плане нет, и «новая еда», которая в плане уже
-// есть.
+// stale — номера пометок, которые уже ни о чём: повтор такой же пометки, про слот, которого в плане нет, и «новая
+// еда», которая в плане уже есть.
 func (p *Plan) stale() []int {
 	in := map[string]bool{}
 	for _, sp := range p.Core.Slots {
 		in[sp.Key.String()] = true
 	}
 	var out []int
+	seen := map[string]bool{}
 	for i, r := range p.Rebuild {
+		b, _ := json.Marshal(r)
+		if seen[string(b)] {
+			out = append(out, i)
+			continue
+		}
+		seen[string(b)] = true
 		slot, ok := r.Params["slot"]
 		if !ok {
 			continue

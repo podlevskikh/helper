@@ -424,3 +424,50 @@ func TestNewMealTakesRemovedDishesOnlyAtSameTime(t *testing.T) {
 		})
 	}
 }
+
+// Прод 13.12.2026, план 4: пометки «еды больше нет» про слоты, которые в плане есть и с днём совпадают (день завели
+// заново после пометки), — красная плашка навсегда: «Обновить меню» её не снимала. Сверка снимает их сама, одной
+// правкой плана; повтор сверки ничего не меняет. Повторы одной и той же пометки сводятся к одной.
+func TestWeekPlanStaleFlagsCleared(t *testing.T) {
+	h := newGoneHome(t, "rv-stale-flags")
+	h.mealOn(h.lunch, "2026-11-19") // день заведён
+	by := slotsBy(h.approved())
+	var keys []string
+	for k, sl := range by {
+		if dateOf(sl) == "2026-11-19" && (routineOf(sl) == h.lunch || routineOf(sl) == h.routine) {
+			keys = append(keys, k)
+		}
+	}
+	if len(keys) != 2 {
+		t.Fatalf("слоты обеда и ужина в четверг: %v", keys)
+	}
+	set := func(rebuild string) float64 {
+		var row models.WeekPlan
+		h.db.Where("organization_id = ? AND state = ?", h.o.Org, models.PlanApproved).First(&row)
+		h.db.Model(&row).Updates(map[string]any{"needs_rebuild": true, "rebuild": rebuild})
+		return h.approved()["version"].(float64)
+	}
+	v := set(fmt.Sprintf(`[{"code":"slot_gone","params":{"slot":%q}},{"code":"project_fail","params":{"slot":%q,"error":"bad_day"}},`+
+		`{"code":"slot_moved","params":{"slot":%q,"to":"14:00"}},{"code":"recipe_gone","params":{"slot":%q,"recipe_id":1}}]`,
+		keys[0], keys[0], keys[1], keys[1]))
+	plans.Tick(h.db)
+	pl := h.approved()
+	if pl["needs_rebuild"] != false {
+		t.Errorf("пометки про слоты, совпавшие с днём, остались: %v", pl["rebuild"])
+	}
+	if pl["version"].(float64) != v+1 {
+		t.Errorf("версия %v → %v, ждали +1", v, pl["version"])
+	}
+	plans.Tick(h.db)
+	if again := h.approved(); again["version"] != pl["version"] {
+		t.Errorf("повтор сверки снова поменял план: %v → %v", pl["version"], again["version"])
+	}
+
+	// Повторы: «день заготовки не состоялся» три раза — одна пометка (она про день, а не про слот: остаётся).
+	set(`[{"code":"prep_missed","params":{"date":"2026-11-20"}},{"code":"prep_missed","params":{"date":"2026-11-20"}},` +
+		`{"code":"prep_missed","params":{"date":"2026-11-20"}}]`)
+	plans.Tick(h.db)
+	if r := objs(h.approved()["rebuild"]); len(r) != 1 {
+		t.Errorf("повторы пометки не свелись к одной: %v", r)
+	}
+}
