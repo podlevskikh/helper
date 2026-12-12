@@ -21,7 +21,8 @@ const appleTeamID = "HWS3L964NU"
 var teamIDRe = regexp.MustCompile(`^[A-Z0-9]{10}$`)
 
 // Экраны, которые ссылка открывает в приложении. Остальное (политика, вход Claude, лендинг) — в браузере.
-var appLinkScreens = []string{"reset-password", "confirm-email", "cancel-email", "revert-email", "invite"}
+// qr — вход на сайт по QR: код после #, в путь он не входит.
+var appLinkScreens = []string{"reset-password", "confirm-email", "cancel-email", "revert-email", "invite", "qr"}
 
 // AppleAppSiteAssociation — GET /.well-known/apple-app-site-association.
 func AppleAppSiteAssociation(c *gin.Context) {

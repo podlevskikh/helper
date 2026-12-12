@@ -150,7 +150,7 @@ func (w *Worker) SendDue() {
 			end := prefs.quietEnd(local)
 			for _, n := range ready {
 				switch Kind(n.Kind) {
-				case KindTest:
+				case KindTest, KindQRLogin: // проверка и предупреждение о входе — сразу
 					continue
 				case KindReminder, KindLeft: // «ещё N на сегодня» утром уже неправда
 					mark(w.DB, []uint{n.ID}, models.NotificationSkipped, "quiet hours")
@@ -160,7 +160,7 @@ func (w *Worker) SendDue() {
 			}
 			var tests []models.Notification
 			for _, n := range ready {
-				if Kind(n.Kind) == KindTest {
+				if k := Kind(n.Kind); k == KindTest || k == KindQRLogin {
 					tests = append(tests, n)
 				}
 			}
@@ -206,10 +206,18 @@ func (w *Worker) SendDue() {
 			if home != "" {
 				msg.Title = home + " · " + msg.Title
 			}
+			queued := false
 			for _, d := range devices {
+				if skip := unit[0].SkipSession; len(unit) == 1 && skip != "" && d.SessionID == skip {
+					continue // вход по QR подтвердили на этом телефоне: он знает
+				}
 				m := msg
 				m.To = d.Token
 				out = append(out, outgoing{notifs: unit, device: d, msg: m})
+				queued = true
+			}
+			if !queued {
+				mark(w.DB, idsOf(unit), models.NotificationSkipped, "no devices")
 			}
 		}
 	}
@@ -280,6 +288,9 @@ func (w *Worker) disableDevice(id uint) {
 // homeLabel — название дома в начале заголовка, если у человека домов несколько: иначе не понять, где эта задача.
 // Название — чужой текст любого направления: отделяем его (FSI…PDI), чтобы остаток заголовка не переставлялся.
 func homeLabel(db *gorm.DB, userID, orgID uint) string {
+	if orgID == 0 { // уведомление человеку, а не дому (вход по QR)
+		return ""
+	}
 	var homes int64
 	db.Model(&models.Membership{}).Where("user_id = ? AND status = ?", userID, models.MembershipActive).Count(&homes)
 	if homes < 2 {
@@ -319,7 +330,10 @@ func (w *Worker) message(unit []models.Notification, locale string, orgID uint) 
 		title, body = Render(kind, locale, paramsOf(n))
 		url = n.URL
 	}
-	data := map[string]any{"kind": string(kind), "org_id": orgID, "notification_id": n.ID}
+	data := map[string]any{"kind": string(kind), "notification_id": n.ID}
+	if orgID != 0 {
+		data["org_id"] = orgID
+	}
 	if url != "" {
 		data["url"] = url
 	}

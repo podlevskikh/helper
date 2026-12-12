@@ -93,6 +93,7 @@ var personTables = map[string]string{
 	"memberships":           "user_id = @user",
 	"refresh_tokens":        "user_id = @user",
 	"password_resets":       "user_id = @user",
+	"qr_logins":             "user_id = @user",
 	"email_changes":         "user_id = @user",
 	"user_identities":       "user_id = @user",
 	"auth_tickets":          "user_id = @user OR email = @email",
@@ -553,6 +554,7 @@ func mkPersonal(t *testing.T, db *gorm.DB, p person, home uint) {
 	create(&models.TaskMark{OrganizationID: home, TaskID: 1, UserID: p.ID, Role: "helper", Source: "web", Done: true})
 	create(&models.AppEvent{Name: "usage_summary", OrganizationID: &home, UserID: &p.ID, Role: "helper"})
 	create(&models.PasswordReset{UserID: p.ID, TokenHash: "p-" + u, ExpiresAt: soon})
+	create(&models.QRLogin{ID: "qr-" + u, CodeHash: "qc-" + u, PollHash: "qp-" + u, Status: models.QRScanned, UserID: &p.ID, Browser: "Chrome", OS: "macOS", IP: "192.0.2.1", ExpiresAt: soon})
 	create(&models.EmailChange{UserID: p.ID, NewEmail: "new" + p.Email, OldEmail: p.Email, TokenHash: "e-" + u, CancelTokenHash: "ec-" + u, ExpiresAt: soon, SentAt: time.Now()})
 	create(&models.UserIdentity{UserID: p.ID, Provider: "apple", Subject: "sub-" + p.mark, Email: p.Email, ClientID: "app", RefreshTokenEnc: "enc-" + u})
 	create(&models.AuthTicket{TokenHash: "a-" + u, Kind: models.TicketLink, UserID: p.ID, Email: p.Email, Name: p.Name, ExpiresAt: soon})

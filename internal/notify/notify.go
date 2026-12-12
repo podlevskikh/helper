@@ -75,7 +75,7 @@ func channel(k Kind) string {
 		return "shopping"
 	case KindDigest, KindQuietSummary, KindDayOff, KindLeft:
 		return "digest"
-	case KindMemberJoined, KindAccountGone, KindAppConnected:
+	case KindMemberJoined, KindAccountGone, KindAppConnected, KindQRLogin:
 		return "team"
 	}
 	return "tasks"
@@ -88,7 +88,7 @@ func invalidate(k Kind) []string {
 		return []string{"shopping"}
 	case KindMemberJoined, KindAccountGone:
 		return []string{"members"}
-	case KindTest, KindQuietSummary, KindAppConnected:
+	case KindTest, KindQuietSummary, KindAppConnected, KindQRLogin:
 		return nil
 	}
 	return []string{"schedule"}
@@ -106,6 +106,8 @@ type Item struct {
 	Params   Params
 	URL      string
 	At       time.Time // когда отправить; ноль — сразу
+	// SkipSession — не слать на устройства этого входа.
+	SkipSession string
 }
 
 // Enqueue кладёт уведомление в очередь. Повтор DedupKey молча пропускается.
@@ -131,6 +133,7 @@ func Enqueue(db *gorm.DB, it Item) {
 		URL:            it.URL,
 		ScheduledFor:   at,
 		Status:         models.NotificationQueued,
+		SkipSession:    it.SkipSession,
 	}
 	if err := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&n).Error; err != nil {
 		log.Printf("notify: enqueue %s for user %d: %v", it.Kind, it.UserID, err)

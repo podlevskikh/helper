@@ -55,7 +55,7 @@ func appleRedirectURI(c *gin.Context) string { return siteOrigin(c) + "/auth/app
 
 // Providers — GET /auth/providers: какие способы включены. Клиент прячет остальные кнопки.
 func (h *AuthHandler) Providers(c *gin.Context) {
-	out := gin.H{"email_code": emailCodesEnabled(), "google": nil, "apple": nil}
+	out := gin.H{"email_code": emailCodesEnabled(), "google": nil, "apple": nil, "qr": qrLoginEnabled()}
 	if s := h.Social; s.Enabled(social.Google) {
 		out["google"] = gin.H{"ios_client_id": s.GoogleIOSClientID, "web_client_id": s.GoogleWebClientID, "web_redirect_uri": webOrigin(c) + "/social-callback"}
 	}

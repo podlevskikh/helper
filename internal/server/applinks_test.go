@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// LINK-01: файл универсальных ссылок — только с верным Team ID; в нём экраны из писем и приглашений, без лишних.
+// LINK-01: файл универсальных ссылок — только с верным Team ID; в нём экраны из писем и приглашений и вход по QR, без лишних.
 func TestAppleAppSiteAssociation(t *testing.T) {
 	t.Chdir("../..")
 	r := NewRouter(Deps{})
@@ -54,7 +54,7 @@ func TestAppleAppSiteAssociation(t *testing.T) {
 	for _, c := range d.Components {
 		paths = append(paths, c["/"])
 	}
-	want := "/app/reset-password /app/confirm-email /app/cancel-email /app/revert-email /app/invite"
+	want := "/app/reset-password /app/confirm-email /app/cancel-email /app/revert-email /app/invite /app/qr"
 	if got := strings.Join(paths, " "); got != want {
 		t.Errorf("пути: %s", got)
 	}

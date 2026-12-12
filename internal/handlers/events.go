@@ -90,6 +90,11 @@ var serverEvents = map[string]bool{
 	// План недели (задачи 09, 10 автоплана): собрали и утвердили — сами по расписанию или руками.
 	"week_plan_built":    true, // how auto | manual
 	"week_plan_approved": true, // how auto | manual; changes — сколько блюд встало не как в черновике (только auto)
+	// Вход на сайт по QR (qr_login.go): воронка «отсканирован → подтверждён → вошёл», отказы. Без полей, кроме stage.
+	"qr_login_scanned":   true, // приложение открыло код с экрана сайта
+	"qr_login_approved":  true, // нажали «Войти» в приложении
+	"qr_login_declined":  true, // stage pending | scanned | approved — на каком шаге отказались
+	"qr_login_completed": true, // сайт получил вход (событие запроса сайта: client web, браузер)
 }
 
 func set(v ...string) map[string]bool {

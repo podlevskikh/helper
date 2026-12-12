@@ -359,7 +359,21 @@ s, _, h = call("OPTIONS", "/auth/login", headers={"Origin": "https://evil.exampl
 check("SEC-10 CORS: чужой Origin не разрешён", h.get("Access-Control-Allow-Origin") is None, f"({h.get('Access-Control-Allow-Origin')})")
 
 s, js, _ = call("GET", "/auth/providers")
-check("SOC-04 /auth/providers отвечает, секретов нет", s == 200 and set(js or {}) == {"email_code", "google", "apple"}, f"({s} {js})")
+check("SOC-04 /auth/providers отвечает, секретов нет", s == 200 and set(js or {}) == {"email_code", "google", "apple", "qr"}, f"({s} {js})")
+# QRL-09: вход на сайт по QR — флаг QR_LOGIN_ENABLED (на проде по умолчанию выключен).
+_qr = (js or {}).get("qr")
+check("QRL-09 /auth/providers: qr — да или нет", isinstance(_qr, bool), f"({_qr!r})")
+if _qr is False:
+    s, js, _ = call("POST", "/auth/qr")
+    check("QRL-09 вход по QR выключен — запрос не создаётся", s == 404 and (js or {}).get("code") == "method_disabled", f"({s} {js})")
+elif _qr and LOCAL:  # на проде запросы не заводим
+    s, js, _ = call("POST", "/auth/qr")
+    _id, _sec = (js or {}).get("id", ""), (js or {}).get("poll_secret", "")
+    check("QRL-01 запрос входа по QR: ссылка /app/qr#код", s == 200 and "/app/qr#" in (js or {}).get("qr_url", ""), f"({s})")
+    s, js, _ = call("GET", f"/auth/qr/{_id}", headers={"X-QR-Secret": _sec})
+    check("QRL-01 сайт опрашивает запрос", s == 200 and (js or {}).get("status") == "pending", f"({s} {js})")
+    s, js, _ = call("GET", f"/auth/qr/{_id}", headers={"X-QR-Secret": "wrong"})
+    check("QRL-02 чужой секрет опроса — 404", s == 404 and (js or {}).get("code") == "qr_not_found", f"({s} {js})")
 s, _, _ = call("GET", "/auth/methods")
 expect("SOC-16 /auth/methods без входа", s, 401)
 

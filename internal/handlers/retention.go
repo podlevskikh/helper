@@ -33,6 +33,8 @@ func RunRetention(db *gorm.DB) {
 		{"staff_former_days", db.Where("former_id IN (?)", db.Model(&models.StaffFormer{}).Select("id").Where("delete_after < ?", time.Now())), &models.StaffFormerDay{}},
 		{"staff_formers", db.Where("delete_after < ?", time.Now()), &models.StaffFormer{}},
 		// Ответы на запросы ИИ-приложений (в них бывают имена и задачи): нужны двое суток, от повторов.
+		// Запросы входа по QR живут минуты; сутки — чтобы считать лимит подтверждений и разбирать жалобы.
+		{"qr_logins", db.Where("created_at < ?", time.Now().Add(-24*time.Hour)), &models.QRLogin{}},
 		{"mcp_ops", db.Where("created_at < ?", time.Now().Add(-48*time.Hour)), &models.MCPOp{}},
 		// Отзыв Apple не получился за месяц (например, вход через Apple выключен) — токен больше не храним.
 		{"apple_revocations", db.Where("created_at < ?", old), &models.AppleRevocation{}},

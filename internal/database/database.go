@@ -74,6 +74,7 @@ func Initialize(databaseURL string) error {
 		&models.AuthTicket{},
 		&models.EmailCode{},
 		&models.AppleRevocation{},
+		&models.QRLogin{}, // вход на сайт по QR из приложения
 		// Домен
 		&models.Recipe{},
 		&models.MealTime{},

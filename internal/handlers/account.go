@@ -371,6 +371,7 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.NotificationPref{}).Error },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.PushDevice{}).Error },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.PasswordReset{}).Error },
+		func() error { return tx.Where("user_id = ?", userID).Delete(&models.QRLogin{}).Error },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.EmailChange{}).Error },
 		func() error { return dropOAuth(tx, "user_id = ?", userID) },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.OAuthRequest{}).Error },

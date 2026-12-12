@@ -12,7 +12,8 @@ import (
 var idParams = map[string]bool{"id": true, "itemId": true, "recipe_id": true, "zone_id": true, "userId": true, "orgId": true, "photo_id": true}
 
 // textIDs — маршруты, где :id не номер, а случайная строка.
-var textIDs = map[string]bool{"/oauth/requests/:id": true, "/oauth/requests/:id/decision": true, "/oauth/requests/:id/release": true}
+var textIDs = map[string]bool{"/oauth/requests/:id": true, "/oauth/requests/:id/decision": true, "/oauth/requests/:id/release": true,
+	"/auth/qr/:id": true}
 
 // NumericIDs пропускает в обработчики только номера: gorm понимает нечисловую строку на месте номера как условие запроса.
 // Не номер — такой строки нет, 404.

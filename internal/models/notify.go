@@ -62,6 +62,8 @@ type Notification struct {
 	Error          string     `json:"error,omitempty"`
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
+	// SkipSession — не слать на устройства этого входа (вход по QR: подтвердивший телефон и так знает).
+	SkipSession string `gorm:"type:varchar(32);not null;default:''" json:"-"`
 }
 
 // PushTicket — квитанция Expo на одно сообщение (уведомление × устройство);

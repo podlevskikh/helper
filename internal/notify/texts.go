@@ -38,6 +38,9 @@ type Params struct {
 	Cooks    int `json:"cooks,omitempty"`
 	DayMin   int `json:"day_min,omitempty"`
 	Warnings int `json:"warnings,omitempty"`
+	// Вход на сайт по QR: браузер и система из User-Agent сайта.
+	Browser string `json:"browser,omitempty"`
+	OS      string `json:"os,omitempty"`
 }
 
 const maxTitle = 60
@@ -273,6 +276,8 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 	case KindQuietSummary:
 		title = tr(l, "quiet.title")
 		body = upperFirst(strings.Join(p.Titles, "; "))
+	case KindQRLogin:
+		title, body = tr(l, "qr_login.title"), qrLoginBody(l, p)
 	case KindTest:
 		title = tr(l, "test.title")
 		body = tr(l, "test.body")

@@ -78,7 +78,7 @@ func NewRouter(d Deps) *gin.Engine {
 	appCORS := cors.New(cors.Config{
 		AllowOrigins:     webOrigins,
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "X-Org-Id", "X-App-Version", "X-App-Platform", "X-App-PWA", "X-App-Device"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "X-Org-Id", "X-App-Version", "X-App-Platform", "X-App-PWA", "X-App-Device", "X-QR-Secret"},
 		ExposeHeaders:    []string{"Content-Length"},
 		AllowCredentials: true,
 	})
@@ -174,6 +174,11 @@ func NewRouter(d Deps) *gin.Engine {
 	// с ротацией IP можно исчерпать общую квоту почты и спамить чужие ящики. Запас много выше реальной нагрузки.
 	emailGlobalLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 2000, Per: time.Hour, Global: true})
 	nonceLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute})
+	// Вход на сайт по QR (internal/handlers/qr_login.go): страница входа создаёт запрос раз в 60 с до 5 минут
+	// и опрашивает его раз в 2 с; приложение шлёт код, «Войти» и «Отмена» (лимит подтверждений — в самом обработчике).
+	qrCreateLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute})
+	qrPollLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 600, Per: 15 * time.Minute})
+	qrAppLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute, ByUser: true})
 
 	// Подключение ИИ-приложений: OAuth (вход и согласие) и MCP-сервер /mcp (docs/work/recipes-mcp/PRD.md).
 	oauthServer := oauth.New(db)
@@ -211,6 +216,11 @@ func NewRouter(d Deps) *gin.Engine {
 		authGroup.POST("/email/revert", linkLimit, authHandler.RevertEmailChange)
 		authGroup.GET("/providers", authHandler.Providers)
 		authGroup.POST("/nonce", nonceLimit, authHandler.Nonce)
+		authGroup.POST("/qr", qrCreateLimit, authHandler.CreateQR)
+		authGroup.GET("/qr/:id", qrPollLimit, authHandler.PollQR)
+		authGroup.POST("/qr/scan", authMw, qrAppLimit, authHandler.ScanQR)
+		authGroup.POST("/qr/approve", authMw, qrAppLimit, authHandler.ApproveQR)
+		authGroup.POST("/qr/decline", authMw, qrAppLimit, authHandler.DeclineQR)
 		authGroup.POST("/social/:provider", loginLimit, authHandler.SocialSignIn)
 		authGroup.POST("/code", emailGlobalLimit, codeLimit, authHandler.RequestCode)
 		authGroup.POST("/code/verify", loginLimit, authHandler.VerifyCode)

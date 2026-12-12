@@ -71,6 +71,7 @@ GET /auth/me
 GET /auth/me/homes
 GET /auth/methods
 GET /auth/providers
+GET /auth/qr/:id
 GET /en
 GET /en/
 GET /favicon.ico
@@ -191,6 +192,10 @@ POST /auth/password
 POST /auth/password/forgot
 POST /auth/password/reset
 POST /auth/password/reset/check
+POST /auth/qr
+POST /auth/qr/approve
+POST /auth/qr/decline
+POST /auth/qr/scan
 POST /auth/reauth/code
 POST /auth/reauth/code/verify
 POST /auth/reauth/password

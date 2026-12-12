@@ -62,6 +62,9 @@ func clientKey(c *gin.Context) string {
 	return ipKey(peer)
 }
 
+// ClientKey — адрес клиента так же, как его считают лимиты (IPv6 — сеть /64).
+func ClientKey(c *gin.Context) string { return clientKey(c) }
+
 func ipKey(s string) string {
 	ip := net.ParseIP(s)
 	if ip == nil || ip.To4() != nil {

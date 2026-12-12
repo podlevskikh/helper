@@ -57,6 +57,8 @@ var routePolicy = map[string]policy{
 	// Вход через Apple, Google и код из письма
 	"GET /auth/providers": pub(), "POST /auth/nonce": pub(), "POST /auth/social/:provider": pub(), "POST /auth/apple/callback": pub(),
 	"POST /auth/code": pub(), "POST /auth/code/verify": pub(), "POST /auth/ticket/signup": pub(), "POST /auth/ticket/link": pub(),
+	// Вход на сайт по QR: сайт без входа (секрет опроса — в заголовке), подтверждает вошедшее приложение
+	"POST /auth/qr": pub(), "GET /auth/qr/:id": pub(), "POST /auth/qr/scan": authOnly(), "POST /auth/qr/approve": authOnly(), "POST /auth/qr/decline": authOnly(),
 	"GET /auth/methods": authOnly(), "POST /auth/methods/:provider": authOnly(), "DELETE /auth/methods/:provider": authOnly(),
 	"POST /auth/reauth/social/:provider": authOnly(), "POST /auth/reauth/code": authOnly(), "POST /auth/reauth/password": authOnly(), "POST /auth/reauth/code/verify": authOnly(),
 	"GET /me/web-push": authOnly(), "POST /me/devices": authOnly(), "DELETE /me/devices/:token": authOnly(),
