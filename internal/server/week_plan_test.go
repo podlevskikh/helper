@@ -573,8 +573,9 @@ func TestWeekPlanKid(t *testing.T) {
 	}
 }
 
-// WP-29: рецепт удалили, рутину поставили на паузу — в незаведённых днях утверждённого плана сразу «нужно
-// пересобрать» (без тихих отмен); помощнице правка плана недоступна, но план она видит.
+// WP-29: рецепт удалили — в незаведённых днях утверждённого плана похожее блюдо, без «нужно пересобрать»
+// (recipe-cleanup); рутину поставили на паузу — сразу «нужно пересобрать» (без тихих отмен); помощнице правка плана
+// недоступна, но план она видит.
 func TestWeekPlanAhead(t *testing.T) {
 	s := newWP(t, "wp-ahead", false)
 	p := s.approve(s.build("2026-11-23", 0))
@@ -594,11 +595,11 @@ func TestWeekPlanAhead(t *testing.T) {
 	s.db.Model(&models.Recipe{}).Where("organization_id = ? AND name = ?", s.o.Org, name).Pluck("id", &id)
 	s.expect("удалить рецепт", s.do(req{method: "DELETE", path: fmt.Sprintf("/admin/api/recipes/%d", id), token: s.o.Token, org: s.o.Org}), 200)
 	pl := week()
-	if pl["needs_rebuild"] != true || !strings.Contains(codes(pl), "recipe_gone") {
+	if pl["needs_rebuild"] == true || strings.Contains(codes(pl), "recipe_gone") {
 		t.Fatalf("рецепт удалили: %v %v", pl["needs_rebuild"], pl["rebuild"])
 	}
-	if got := slotOf(pl, "2026-11-24")["recipe_name"]; got != nil && got != name {
-		t.Errorf("план тихо заменил рецепт: %v", got)
+	if got := slotOf(pl, "2026-11-24")["recipe_name"]; got == nil || got == name {
+		t.Errorf("план не заменил удалённый рецепт: %v", got)
 	}
 	s.must("PATCH", fmt.Sprintf("/routines/%.0f/active", s.routine), map[string]any{"active": false})
 	if c := codes(week()); !strings.Contains(c, "slot_gone") {

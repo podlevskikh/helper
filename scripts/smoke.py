@@ -1067,6 +1067,29 @@ try:
     check("RIMP-04 отменить загрузку", s == 200 and (js or {}).get("deleted") == 1, f"({s} {js})")
     s, _, _ = call("GET", f"/admin/api/recipes/{new_id}", token=tokA, org=orgA)
     expect("RIMP-04 рецепт загрузки удалён", s, 404)
+    # Убранные рецепты и правило оценок (recipe-cleanup): 1–2 убирает, 3–5 возвращает, руками — remove/restore.
+    s, js, _ = call("POST", "/admin/api/recipes", {"name": "Smoke убрать", "ingredients": "Рис — 80 г", "servings": 1}, tokA, orgA)
+    rm_id = (js or {}).get("id")
+    s, js, _ = call("PUT", f"/admin/api/recipes/{rm_id}/rating", {"rating": 2}, tokA, orgA)
+    check("REC-19 оценка 2 убирает рецепт", s == 200 and (js or {}).get("is_active") is False
+          and (js or {}).get("removed_reason") == "rating" and isinstance((js or {}).get("replaced"), list), f"({s} {js})")
+    s, js, _ = call("PUT", f"/admin/api/recipes/{rm_id}/rating", {"rating": 4}, tokA, orgA)
+    check("REC-19 оценка 4 возвращает убранный оценкой", s == 200 and (js or {}).get("is_active") is True
+          and (js or {}).get("restored") is True and (js or {}).get("rated_at"), f"({s} {js})")
+    s, js, _ = call("GET", f"/admin/api/recipes/{rm_id}/menu-use", token=tokA, org=orgA)
+    check("REC-16 где стоит в меню", s == 200 and isinstance((js or {}).get("uses"), list), f"({s} {js})")
+    s, _, _ = call("POST", f"/admin/api/recipes/{rm_id}/remove", {}, tokH, orgA)
+    expect("REC-16 помощник не убирает", s, 403)
+    s, js, _ = call("POST", f"/admin/api/recipes/{rm_id}/remove", {}, tokA, orgA)
+    check("REC-16 убрать руками", s == 200 and ((js or {}).get("recipe") or {}).get("removed_reason") == "manual"
+          and isinstance((js or {}).get("replaced"), list), f"({s} {js})")
+    s, js, _ = call("PUT", f"/admin/api/recipes/{rm_id}/rating", {"rating": 5}, tokA, orgA)
+    check("REC-19 оценка не возвращает убранный руками", s == 200 and (js or {}).get("is_active") is False, f"({s} {js})")
+    s, js, _ = call("POST", f"/admin/api/recipes/{rm_id}/restore", {}, tokA, orgA)
+    check("REC-17 вернуть: оценка снята", s == 200 and (js or {}).get("is_active") is True and (js or {}).get("rating") == 0, f"({s} {js})")
+    s, js, _ = call("POST", f"/admin/api/recipes/{rm_id}/fix-done", {}, tokA, orgA)
+    check("REC-21 «Оставить как есть»", s == 200 and (js or {}).get("fix_done_at"), f"({s} {js})")
+    call("DELETE", f"/admin/api/recipes/{rm_id}", None, tokA, orgA)
     table = ("Название (обязательно);Тип блюда (обязательно);Ингредиенты (обязательно)\n"
              "Smoke CSV;Smoke тип;Рис — 80 г\nSmoke импорт;Smoke тип;Рис — 80 г\nSmoke пусто;Smoke тип;\n")
     b64 = base64.b64encode(table.encode()).decode()

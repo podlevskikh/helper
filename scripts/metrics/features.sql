@@ -35,8 +35,8 @@ GROUP BY 1, 2 ORDER BY 1, 2;
 \echo '== D. Что заведено в домах сейчас: сколько домов пользуется и сколько записей =='
 WITH h AS (SELECT o.id, ow.is_internal AS own FROM organizations o JOIN users ow ON ow.id = o.owner_user_id),
 f AS (
-  SELECT 'рецепты: готовим сейчас' AS feature, organization_id AS org FROM recipes WHERE is_active
-  UNION ALL SELECT 'рецепты: выключены', organization_id FROM recipes WHERE NOT is_active
+  SELECT 'рецепты: в доме' AS feature, organization_id AS org FROM recipes WHERE is_active
+  UNION ALL SELECT 'рецепты: убраны', organization_id FROM recipes WHERE NOT is_active
   UNION ALL SELECT 'рецепты: с оценкой', organization_id FROM recipes WHERE rating > 0
   UNION ALL SELECT 'рецепты: с фото', organization_id FROM recipe_photos
   UNION ALL SELECT 'рецепты: комментарии', organization_id FROM recipe_comments

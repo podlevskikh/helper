@@ -45,8 +45,8 @@ func TestRecipeBulk(t *testing.T) {
 	if _, c := e.toolJSON(access, "import_recipes", map[string]any{"text": text}); c != "" {
 		t.Fatalf("загрузка: %s", c)
 	}
-	if r := byName("Торт"); r.ID == 0 || r.IsActive {
-		t.Fatalf("«Сейчас готовим: нет» не выключил рецепт: %+v", r)
+	if r := byName("Торт"); r.ID == 0 || r.IsActive || r.RemovedReason != "manual" || r.RemovedAt == nil {
+		t.Fatalf("«Сейчас готовим: нет» не убрал рецепт: %+v", r)
 	}
 	if r := byName("Сырники"); r.IsActive || r.Kcal != 380 {
 		t.Fatalf("Cooking now: no: %+v", r)
@@ -94,8 +94,9 @@ func TestRecipeBulk(t *testing.T) {
 		}
 		return names
 	}
-	if n := find(map[string]any{"dish_type_id": dessert}); fmt.Sprint(n) != "[Сырники Торт Эклер]" {
-		t.Fatalf("все десерты: %v", n)
+	// Убранные (recipe-cleanup) — только по cooking_now: false; по умолчанию — рецепты дома.
+	if n := find(map[string]any{"dish_type_id": dessert}); fmt.Sprint(n) != "[]" {
+		t.Fatalf("десерты по умолчанию — все убраны: %v", n)
 	}
 	if n := find(map[string]any{"cooking_now": false}); fmt.Sprint(n) != "[Сырники Торт Эклер]" {
 		t.Fatalf("не готовим: %v", n)
@@ -103,10 +104,10 @@ func TestRecipeBulk(t *testing.T) {
 	if n := find(map[string]any{"cooking_now": true, "dish_type_id": lunch}); fmt.Sprint(n) != "[Плов Суп]" {
 		t.Fatalf("обеды, которые готовим: %v", n)
 	}
-	if n := find(map[string]any{"no_kcal": true, "dish_type_id": dessert}); fmt.Sprint(n) != "[Торт Эклер]" {
+	if n := find(map[string]any{"no_kcal": true, "dish_type_id": dessert, "cooking_now": false}); fmt.Sprint(n) != "[Торт Эклер]" {
 		t.Fatalf("десерты без ккал: %v", n)
 	}
-	if n := find(map[string]any{"offset": 4}); fmt.Sprint(n) != "[Эклер]" {
+	if n := find(map[string]any{"offset": 4, "cooking_now": false}); fmt.Sprint(n) != "[]" {
 		t.Fatalf("offset: %v", n)
 	}
 	if _, isErr := e.tool(access, "find_recipes", map[string]any{"offset": -1}); !isErr {
