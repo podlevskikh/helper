@@ -145,15 +145,22 @@ type Edit struct {
 	RecipeID uint
 }
 
+// InDay — еда слота уже в заведённом дне: задача и рецепт блюда в ней сейчас (0 — блюдо без рецепта).
+type InDay struct {
+	TaskID   uint
+	RecipeID uint
+}
+
 // EditPlan — «Заменить», «Оставить», «Снять» в черновике или утверждённом плане. Пересобирается только компонента
-// графа «готовка → части → слоты» правленого слота (PRD 6.5, WP-26). Слот в уже заведённом дне правят в дне (ErrInDay):
-// замена блюда дня закрепляет слот при сверке.
-func EditPlan(db *gorm.DB, org, id uint, expect int, e Edit) (*Plan, uint, error) {
+// графа «готовка → части → слоты» правленого слота (PRD 6.5, WP-26). Слот в уже заведённом дне (WP-63): блюдо без
+// рецепта правится в плане как обычно; «Заменить» на то, что уже стоит в дне, закрепляет слот; иначе — ErrInDay с
+// задачей и рецептом дня: вызывающий меняет блюдо дня (как «Заменить» в дне) и повторяет правку.
+func EditPlan(db *gorm.DB, org, id uint, expect int, e Edit) (*Plan, InDay, error) {
 	var out *Plan
-	var inDay uint
+	var inDay InDay
 	row, err := Load(db, org, id)
 	if err != nil {
-		return nil, 0, err
+		return nil, inDay, err
 	}
 	err = db.Transaction(func(tx *gorm.DB) error {
 		if err := lockWeek(tx, org, row.Row.Week); err != nil {
@@ -177,11 +184,23 @@ func EditPlan(db *gorm.DB, org, id uint, expect int, e Edit) (*Plan, uint, error
 		if err != nil {
 			return err
 		}
+		inDayOK := false
 		if m := ds.meals[mealKey{e.Slot.RoutineID, e.Slot.Date, p.at(e.Slot)}]; m != nil {
-			inDay = m.task.ID
-			return ErrInDay
+			if m.task.Completed || tdate(e.Slot.Date).Before(clock.OrgToday(tx, org)) {
+				return ErrState // еду уже отметили или день прошёл (H8)
+			}
+			got, free := dayRecipe(m, e.Slot.Position)
+			switch {
+			case e.Action == "replace" && got == e.RecipeID && got != 0:
+				inDayOK = true // блюдо дня уже заменили — план закрепляет его
+			case free:
+				inDayOK = true // блюдо ждёт план: правка плана встанет в день при сверке
+			default:
+				inDay = InDay{TaskID: m.task.ID, RecipeID: got}
+				return ErrInDay
+			}
 		}
-		if sp.Fixed && !p.Pinned[e.Slot] { // прошедшее или готовка из базы (H8); закреплённое человеком — правится
+		if sp.Fixed && !p.Pinned[e.Slot] && !inDayOK { // прошедшее или готовка из базы (H8); закреплённое человеком — правится
 			return ErrState
 		}
 		pins := pinsOf(p)
@@ -229,6 +248,34 @@ func EditPlan(db *gorm.DB, org, id uint, expect int, e Edit) (*Plan, uint, error
 		}
 	}
 	return out, inDay, err
+}
+
+// dayRecipe — рецепт блюда pos в еде дня (свой или той готовки, что его кормит) и свободно ли блюдо (ни рецепта, ни
+// готовки): такое ждёт план.
+func dayRecipe(m *dayMeal, pos int) (uint, bool) {
+	d := m.dishes[pos]
+	if d == nil {
+		return 0, true
+	}
+	if d.RecipeID != nil {
+		return *d.RecipeID, false
+	}
+	if b := m.eats[pos]; b != nil {
+		return b.RecipeID, false
+	}
+	return 0, d.BatchID == nil
+}
+
+// CheckReplace — рецепт годится в слот плана id (до замены блюда дня, чтобы не поменять день тем, что план не примет).
+func CheckReplace(db *gorm.DB, org, id uint, k weekplan.SlotKey, recipe uint) error {
+	p, err := Load(db, org, id)
+	if err != nil {
+		return err
+	}
+	if p.slotPlan(k) == nil {
+		return ErrBadSlot
+	}
+	return checkRecipe(db, org, p, k, recipe)
 }
 
 // checkRecipe — рецепт годится в слот: из дома, «Сейчас готовим», того же или совместимого типа, малышу — «малышу можно».
@@ -291,10 +338,15 @@ func Approve(db *gorm.DB, org, id uint, expect int, actor *uint, auto bool) (*Pl
 		}
 		g.in.Seed = p.Core.Seed
 		if err := weekplan.Validate(g.in, p.Core); err != nil {
-			// Время шло (еды прошли) или дни поправили после сборки: досбираем только новое, остальное как в черновике.
-			core := weekplan.Replan(p.Core, g.in, weekplan.SlotKey{})
+			// Время шло (еды прошли) или дни поправили после сборки: досбираем новое и то, что в днях поменяли руками
+			// (WP-65: правка дня — это решение владелицы, а не повод пересобирать), остальное как в черновике.
+			core := weekplan.Replan(p.Core, g.in, dayEdited(p.Core, g.in)...)
 			if verr := weekplan.Validate(g.in, core); verr != nil {
-				return fmt.Errorf("%w: %v", ErrStale, err)
+				// Не сошлось и так — собираем неделю заново: закреплённое и уже стоящее в днях остаётся (H8, RT-68).
+				core = weekplan.Build(g.in)
+				if berr := weekplan.Validate(g.in, core); berr != nil {
+					return fmt.Errorf("%w: %v", ErrStale, err)
+				}
 			}
 			core.Warnings = append(core.Warnings, collected(tx, org, p.Row.Week)...)
 			p.Core = core
@@ -320,6 +372,22 @@ func Approve(db *gorm.DB, org, id uint, expect int, actor *uint, auto bool) (*Pl
 		return out, err
 	}
 	return Load(db, org, id)
+}
+
+// dayEdited — слоты, у которых блюдо в дне (закреплённое, Pin входа) уже не то, что в плане: их поправили в дне после
+// сборки.
+func dayEdited(prev weekplan.Plan, in weekplan.Input) []weekplan.SlotKey {
+	was := map[weekplan.SlotKey]uint{}
+	for _, sp := range prev.Slots {
+		was[sp.Key] = sp.RecipeID
+	}
+	out := []weekplan.SlotKey{{}}
+	for _, s := range in.Slots {
+		if r, ok := was[s.Key]; ok && s.Pin != 0 && r != s.Pin {
+			out = append(out, s.Key)
+		}
+	}
+	return out
 }
 
 // Week — черновик и утверждённый план недели (nil — нет).

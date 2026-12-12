@@ -249,12 +249,22 @@ func TestWeekPlanEdit(t *testing.T) {
 	if got := slotOf(r, "2026-11-25"); got["recipe_name"] != to || got["pinned"] != true {
 		t.Errorf("пересборка сняла закреплённое: %v", got)
 	}
-	// Эта неделя: дни заведены — правят в дне.
+	// Эта неделя: дни заведены — «Заменить» меняет блюдо дня сразу (WP-63, подробно — TestWeekPlanEditInDay).
 	cur := s.build("2026-11-16", 0)
-	task, _ := s.dinnerOn("2026-11-18")
+	_, was := s.dinnerOn("2026-11-18")
+	if was == to {
+		to = "Плов"
+		if was == to {
+			to = "Рагу"
+		}
+		s.db.Model(&models.Recipe{}).Where("organization_id = ? AND name = ?", s.o.Org, to).Pluck("id", &toID)
+	}
 	if r := s.api(s.o, "POST", fmt.Sprintf("/week-plans/%.0f/edit", cur["id"]), map[string]any{"version": cur["version"], "action": "replace",
-		"slot": slotOf(cur, "2026-11-18")["key"], "recipe_id": toID}); r["_code"] != 409 || r["code"] != "in_day" || r["task_id"] != float64(task) {
-		t.Errorf("in_day: %v (задача %d)", r, task)
+		"slot": slotOf(cur, "2026-11-18")["key"], "recipe_id": toID}); r["_code"] != 200 {
+		t.Errorf("замена в заведённом дне: %v", r)
+	}
+	if _, now := s.dinnerOn("2026-11-18"); now != to {
+		t.Errorf("в дне %q, ждали %q", now, to)
 	}
 }
 

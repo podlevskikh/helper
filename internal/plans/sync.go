@@ -445,9 +445,11 @@ func apply(tx *gorm.DB, org uint, p *Plan, date time.Time) (changed bool, grew [
 			// а этот слот виден в «нужно пересобрать».
 			if err := tx.Transaction(func(sp *gorm.DB) error { return fill(sp, org, p, a.meal, a.slot, date) }); err != nil {
 				log.Printf("plans: project %s for org %d: %v", a.slot, org, err)
-				p.Rebuild = append(p.Rebuild, weekplan.Reason{Code: RebuildProjectFail,
-					Params: map[string]any{"slot": a.slot.String(), "error": errCode(err)}})
-				changed = true
+				if !p.hasReason(RebuildProjectFail, a.slot) { // сверка идёт часто: одна пометка на слот, а не по разу на заход
+					p.Rebuild = append(p.Rebuild, weekplan.Reason{Code: RebuildProjectFail,
+						Params: map[string]any{"slot": a.slot.String(), "error": errCode(err)}})
+					changed = true
+				}
 			}
 		}
 	}
