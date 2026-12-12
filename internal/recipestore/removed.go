@@ -536,14 +536,47 @@ const SweepID = "2026-12-removed-recipes-sweep"
 // (бывшие выключенные и с оценкой 1–2) уходят из меню с завтрашнего дня тем же путём, что Remove. Дом, где не
 // вышло, — в журнал; отметка ставится, только когда вышло везде (иначе — снова при следующем старте).
 func SweepRemoved(db *gorm.DB) {
+	sweepOnce(db, SweepID, "SELECT DISTINCT organization_id FROM recipes WHERE is_active = false ORDER BY 1",
+		func(tx *gorm.DB, org uint, from time.Time) ([]Replaced, error) {
+			var ids []uint
+			if err := tx.Raw(`SELECT r.id FROM recipes r WHERE r.organization_id = ? AND r.is_active = false AND EXISTS (
+				SELECT 1 FROM schedule_tasks st JOIN daily_schedules ds ON ds.id = st.schedule_id
+				WHERE st.organization_id = r.organization_id AND st.task_type = 'meal' AND st.completed = false AND ds.date >= ?
+				  AND (st.recipe_id = r.id OR EXISTS (SELECT 1 FROM meal_recipes mr WHERE mr.schedule_task_id = st.id AND mr.recipe_id = r.id)
+				       OR EXISTS (SELECT 1 FROM task_dishes td WHERE td.task_id = st.id AND td.recipe_id = r.id)))
+				ORDER BY r.id`, org, from).Scan(&ids).Error; err != nil {
+				return nil, err
+			}
+			return replaceFrom(tx, org, ids, from)
+		})
+}
+
+// SweepPlansID — отметка в schema_migrations: убранные рецепты, оставшиеся в планах недели, заменены.
+const SweepPlansID = "2026-12-removed-recipes-sweep-plans"
+
+// SweepRemovedPlans — один раз после SweepRemoved (ведущий сервер, при старте): там, где план недели разошёлся с
+// днями, замена в плане не сходилась, и убранный рецепт оставался в черновике и утверждённом плане (прод 12.12.2026:
+// любая правка такой недели — 500). Теперь план пересобирает разошедшееся вместе с заменой (plans.ReplaceGone):
+// черновики и утверждённые планы недель с завтрашнего дня получают похожее блюдо. Дни не трогаем — их заменил
+// SweepRemoved.
+func SweepRemovedPlans(db *gorm.DB) {
+	sweepOnce(db, SweepPlansID, `SELECT DISTINCT organization_id FROM week_plans WHERE state IN ('draft', 'approved') ORDER BY 1`,
+		func(tx *gorm.DB, org uint, from time.Time) ([]Replaced, error) {
+			return replaceFrom(tx, org, nil, from)
+		})
+}
+
+// sweepOnce — шаг переноса id один раз: для каждого дома из orgsSQL — each в своей транзакции под замками, как у
+// Remove (журнал замен — системный, batches.Lock). Дом, где не вышло, — в журнал; отметка ставится, только когда вышло
+// везде (иначе — снова при следующем старте).
+func sweepOnce(db *gorm.DB, id, orgsSQL string, each func(tx *gorm.DB, org uint, from time.Time) ([]Replaced, error)) {
 	var n int64
-	if err := db.Raw("SELECT count(*) FROM schema_migrations WHERE id = ?", SweepID).Scan(&n).Error; err != nil || n > 0 {
+	if err := db.Raw("SELECT count(*) FROM schema_migrations WHERE id = ?", id).Scan(&n).Error; err != nil || n > 0 {
 		return
 	}
 	var orgs []uint
-	if err := db.Model(&models.Recipe{}).Where("is_active = ?", false).Distinct("organization_id").
-		Pluck("organization_id", &orgs).Error; err != nil {
-		log.Printf("recipestore: sweep removed: %v", err)
+	if err := db.Raw(orgsSQL).Scan(&orgs).Error; err != nil {
+		log.Printf("recipestore: %s: %v", id, err)
 		return
 	}
 	ok := true
@@ -556,30 +589,20 @@ func SweepRemoved(db *gorm.DB) {
 			if err := batches.Lock(tx, org); err != nil {
 				return err
 			}
-			from := tomorrow(tx, org)
-			var ids []uint
-			if err := tx.Raw(`SELECT r.id FROM recipes r WHERE r.organization_id = ? AND r.is_active = false AND EXISTS (
-				SELECT 1 FROM schedule_tasks st JOIN daily_schedules ds ON ds.id = st.schedule_id
-				WHERE st.organization_id = r.organization_id AND st.task_type = 'meal' AND st.completed = false AND ds.date >= ?
-				  AND (st.recipe_id = r.id OR EXISTS (SELECT 1 FROM meal_recipes mr WHERE mr.schedule_task_id = st.id AND mr.recipe_id = r.id)
-				       OR EXISTS (SELECT 1 FROM task_dishes td WHERE td.task_id = st.id AND td.recipe_id = r.id)))
-				ORDER BY r.id`, org, from).Scan(&ids).Error; err != nil {
-				return err
-			}
-			got, err := replaceFrom(tx, org, ids, from)
+			got, err := each(tx, org, tomorrow(tx, org))
 			if err == nil && len(got) > 0 {
-				log.Printf("recipestore: sweep removed: org %d, %d dishes replaced", org, len(got))
+				log.Printf("recipestore: %s: org %d, %d dishes replaced", id, org, len(got))
 			}
 			return err
 		})
 		if err != nil {
 			ok = false
-			log.Printf("recipestore: sweep removed for org %d: %v", org, err)
+			log.Printf("recipestore: %s for org %d: %v", id, org, err)
 		}
 	}
 	if ok {
-		if err := db.Exec("INSERT INTO schema_migrations (id) VALUES (?) ON CONFLICT DO NOTHING", SweepID).Error; err != nil {
-			log.Printf("recipestore: sweep removed mark: %v", err)
+		if err := db.Exec("INSERT INTO schema_migrations (id) VALUES (?) ON CONFLICT DO NOTHING", id).Error; err != nil {
+			log.Printf("recipestore: %s mark: %v", id, err)
 		}
 	}
 }

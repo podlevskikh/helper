@@ -75,6 +75,12 @@ func build(db *gorm.DB, org uint, week time.Time, expect int, onlyNew bool) (*Pl
 			return ErrVersion
 		}
 		pins := pinsOf(base)
+		if base != nil {
+			// Рецепт, которого уже нет в доме, закреплённым не остаётся: сборка ставит похожее блюдо.
+			for _, k := range base.goneKeys(activeRecipes(tx, org), tomorrow(tx, org)) {
+				delete(pins, k)
+			}
+		}
 		p := draft
 		if p == nil {
 			p = &Plan{Row: models.WeekPlan{OrganizationID: org, Week: week, State: models.PlanDraft}}
@@ -203,7 +209,14 @@ func EditPlan(db *gorm.DB, org, id uint, expect int, e Edit) (*Plan, InDay, erro
 		if sp.Fixed && !p.Pinned[e.Slot] && !inDayOK { // прошедшее или готовка из базы (H8); закреплённое человеком — правится
 			return ErrState
 		}
+		// Рецепт ушёл из дома, а план его ещё держит (замена не сошлась или план не трогали): правка ставит туда похожее
+		// блюдо, как ReplaceGone, — иначе вход без него и любая правка недели падала бы (прод 12.12.2026).
+		active := activeRecipes(tx, org)
+		gone := p.goneKeys(active, tomorrow(tx, org))
 		pins := pinsOf(p)
+		for _, k := range gone {
+			delete(pins, k)
+		}
 		switch e.Action {
 		case "replace":
 			if err := checkRecipe(tx, org, p, e.Slot, e.RecipeID); err != nil {
@@ -213,6 +226,9 @@ func EditPlan(db *gorm.DB, org, id uint, expect int, e Edit) (*Plan, InDay, erro
 		case "pin":
 			if sp.Source.Kind != weekplan.SourceCook || sp.RecipeID == 0 {
 				return ErrNotPinnable
+			}
+			if !active[sp.RecipeID] {
+				return ErrBadRecipe // рецепта уже нет в доме: оставить его нельзя
 			}
 			pins[e.Slot] = sp.RecipeID
 		case "unpin":
@@ -224,9 +240,9 @@ func EditPlan(db *gorm.DB, org, id uint, expect int, e Edit) (*Plan, InDay, erro
 		if err != nil {
 			return err
 		}
-		core := weekplan.Replan(p.Core, g.in, e.Slot)
-		if err := weekplan.Validate(g.in, core); err != nil {
-			return fmt.Errorf("%w: %v", ErrInvalid, err)
+		core, err := p.replan(tx, g.in, gone, e.Slot)
+		if err != nil {
+			return err
 		}
 		core.Warnings = append(core.Warnings, collected(tx, org, p.Row.Week)...)
 		p.Core = core
@@ -332,21 +348,30 @@ func Approve(db *gorm.DB, org, id uint, expect int, actor *uint, auto bool) (*Pl
 		if expect != 0 && expect != p.Row.Version {
 			return ErrVersion
 		}
-		g, err := gather(tx, org, p.Row.Week, p.Row.Version, pinsOf(p), nil)
+		// Рецепт ушёл из дома после сборки черновика — в слот похожее блюдо (как ReplaceGone).
+		gone := p.goneKeys(activeRecipes(tx, org), tomorrow(tx, org))
+		pins := pinsOf(p)
+		for _, k := range gone {
+			delete(pins, k)
+			delete(p.Pinned, k)
+		}
+		g, err := gather(tx, org, p.Row.Week, p.Row.Version, pins, nil)
 		if err != nil {
 			return err
 		}
 		g.in.Seed = p.Core.Seed
-		if err := weekplan.Validate(g.in, p.Core); err != nil {
+		if err := weekplan.Validate(g.in, p.Core); err != nil || len(gone) > 0 {
 			// Время шло (еды прошли) или дни поправили после сборки: досбираем новое и то, что в днях поменяли руками
 			// (WP-65: правка дня — это решение владелицы, а не повод пересобирать), остальное как в черновике.
-			core := weekplan.Replan(p.Core, g.in, dayEdited(p.Core, g.in)...)
-			if verr := weekplan.Validate(g.in, core); verr != nil {
+			core, rerr := p.replan(tx, g.in, gone)
+			if errors.Is(rerr, ErrInvalid) {
 				// Не сошлось и так — собираем неделю заново: закреплённое и уже стоящее в днях остаётся (H8, RT-68).
 				core = weekplan.Build(g.in)
 				if berr := weekplan.Validate(g.in, core); berr != nil {
-					return fmt.Errorf("%w: %v", ErrStale, err)
+					return fmt.Errorf("%w: %v", ErrStale, rerr)
 				}
+			} else if rerr != nil {
+				return rerr
 			}
 			core.Warnings = append(core.Warnings, collected(tx, org, p.Row.Week)...)
 			p.Core = core

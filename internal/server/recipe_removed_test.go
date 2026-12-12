@@ -675,3 +675,118 @@ func TestRecipeMenuUseSkipsCooked(t *testing.T) {
 	s.must("POST", fmt.Sprintf("/recipes/%d/remove", x), nil)
 	s.wantDishes("еда из готовки остаётся", tomorrowTask, today)
 }
+
+// leftInPlans — как на проде 12.12: у недели 23.11 утверждённый план и черновик; дни до 26.11 заведены, ужин 24.11
+// поправили в дне (утверждённый план закрепил блюдо дня, черновик разошёлся с днём); рецепты ужина 28.11 обоих
+// планов (дня ещё нет) убраны оценкой 1 переносом, а планы их держат: замена в плане не сошлась. Возвращает
+// черновик, утверждённый план и убранные рецепты.
+func (s *wp) leftInPlans() (draft, approved map[string]any, gone []uint) {
+	s.t.Helper()
+	approved = s.approve(s.build("2026-11-23", 0))
+	draft = s.build("2026-11-23", approved["version"])
+	withNow(s.t, "2026-11-20T07:00:00Z")
+	task, was := s.dinnerOn("2026-11-24")
+	s.swap(task, s.recipeID(was), s.other(was))
+	for _, p := range []map[string]any{approved, draft} {
+		gone = append(gone, s.recipeID(slotOf(p, "2026-11-28")["recipe_name"]))
+	}
+	s.db.Model(&models.Recipe{}).Where("id IN ?", gone).Updates(map[string]any{"is_active": false, "removed_reason": "rating",
+		"rating": 1, "removed_at": clock.Now()})
+	return draft, approved, gone
+}
+
+// hasGone — в плане с 27.11 (дни ещё не заведены: в заведённых план следует дню) ещё стоит один из рецептов gone —
+// в слоте или в готовке.
+func hasGone(p map[string]any, gone []uint) bool {
+	for _, k := range []string{"slots", "cooks"} {
+		for _, x := range objs(p[k]) {
+			date := x["date"]
+			if key, ok := x["key"].(map[string]any); ok {
+				date = key["date"]
+			}
+			for _, id := range gone {
+				if x["recipe_id"] == float64(id) && fmt.Sprint(date) >= "2026-11-27" {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func (s *wp) planOf(state string) map[string]any {
+	s.t.Helper()
+	p, _ := s.weekPlans(s.o, "2026-11-23")[state].(map[string]any)
+	return p
+}
+
+// wantReplaced — слот 28.11 плана: похожее блюдо с пометкой recipe_removed, убранных рецептов в плане нет.
+func (s *wp) wantReplaced(name string, p map[string]any, gone []uint) {
+	s.t.Helper()
+	if hasGone(p, gone) {
+		s.t.Errorf("%s: убранный рецепт остался в плане: %v", name, slots(p))
+	}
+	if sl := slotOf(p, "2026-11-28"); !strings.Contains(fmt.Sprint(sl["reasons"]), "recipe_removed") {
+		s.t.Errorf("%s: у замены нет пометки recipe_removed: %v", name, sl)
+	}
+}
+
+// Прод 12.12: убранный рецепт остался в черновике и утверждённом плане (не в днях), планы разошлись с днями —
+// «Заменить» в другом слоте и утверждение не падают 500: план сам ставит похожее блюдо вместо убранного.
+func TestRemovedRecipeLeftInPlans(t *testing.T) {
+	s := newWP(t, "rm-plan-left", false)
+	_, _, gone := s.leftInPlans()
+	for _, state := range []string{"approved", "draft"} {
+		cur := s.planOf(state)
+		sl := slotOf(cur, "2026-11-27")
+		to := s.other(fmt.Sprint(sl["recipe_name"]), s.recipeRow(gone[0]).Name, s.recipeRow(gone[1]).Name)
+		e := s.api(s.o, "POST", fmt.Sprintf("/week-plans/%.0f/edit", cur["id"]), map[string]any{"version": cur["version"],
+			"action": "replace", "slot": sl["key"], "recipe_id": to})
+		if e["_code"] != 200 {
+			t.Fatalf("%s: «Заменить»: %v", state, e)
+		}
+		if got := slotOf(e, "2026-11-27")["recipe_id"]; got != float64(to) {
+			t.Errorf("%s: заменили не на то: %v", state, got)
+		}
+		s.wantReplaced(state, e, gone)
+	}
+}
+
+// То же для утверждения черновика (без правок) и «Оставить» на убранном рецепте (400 bad_recipe).
+func TestRemovedRecipeLeftInDraftApprove(t *testing.T) {
+	s := newWP(t, "rm-plan-approve", false)
+	draft, _, gone := s.leftInPlans()
+	sl := slotOf(draft, "2026-11-28")
+	if r := s.api(s.o, "POST", fmt.Sprintf("/week-plans/%.0f/edit", draft["id"]), map[string]any{"version": draft["version"],
+		"action": "pin", "slot": sl["key"]}); r["code"] != "bad_recipe" {
+		t.Errorf("«Оставить» убранный: %v", r)
+	}
+	a := s.api(s.o, "POST", fmt.Sprintf("/week-plans/%.0f/approve", draft["id"]), map[string]any{"version": draft["version"]})
+	if a["_code"] != 200 {
+		t.Fatalf("утверждение: %v", a)
+	}
+	s.wantReplaced("утверждённый", a, gone)
+}
+
+// Перенос 2026-12-removed-recipes-sweep-plans: убранные, что остались только в планах, заменяются один раз.
+func TestSweepRemovedPlans(t *testing.T) {
+	s := newWP(t, "rm-sweep-plans", false)
+	_, _, gone := s.leftInPlans()
+	s.db.Exec("DELETE FROM schema_migrations WHERE id = ?", recipestore.SweepPlansID)
+	recipestore.SweepRemovedPlans(s.db)
+	for _, state := range []string{"approved", "draft"} {
+		s.wantReplaced(state, s.planOf(state), gone)
+	}
+	var n int64
+	s.db.Raw("SELECT count(*) FROM schema_migrations WHERE id = ?", recipestore.SweepPlansID).Scan(&n)
+	if n != 1 {
+		t.Fatal("нет отметки переноса")
+	}
+	// Второй раз — ничего: отметка стоит.
+	d := s.planOf("draft")
+	s.db.Model(&models.Recipe{}).Where("id = ?", s.recipeID(slotOf(d, "2026-11-27")["recipe_name"])).Update("is_active", false)
+	recipestore.SweepRemovedPlans(s.db)
+	if got := s.planOf("draft"); got["version"] != d["version"] {
+		t.Errorf("перенос прошёл второй раз: версия %v → %v", d["version"], got["version"])
+	}
+}

@@ -1,7 +1,10 @@
 package plans
 
 import (
+	"errors"
+	"fmt"
 	"log"
+	"slices"
 	"time"
 
 	"gorm.io/gorm"
@@ -64,13 +67,112 @@ func (p *Plan) goneKeys(active map[uint]bool, from time.Time) []weekplan.SlotKey
 	return out
 }
 
-// replanGone — пересобрать слоты keys (остальное как было, weekplan.Replan). restore — слоты, куда вернуть рецепт
-// (закрепляется). Блюда заведённых дней закреплены во входе (gather): план встаёт за ними. ok=false — не сошлось:
-// план не меняется.
-func (p *Plan) replanGone(tx *gorm.DB, org uint, keys []weekplan.SlotKey, restore map[weekplan.SlotKey]uint) ([]SlotChange, bool, error) {
-	if len(keys) == 0 {
-		return nil, true, nil
+// goneCook — в плане с дня from есть готовка рецепта не из дома (её слот уже мог получить блюдо дня, а сама готовка
+// осталась: Plan.pin). Приготовленное (Fixed) — настоящая еда: не трогаем.
+func (p *Plan) goneCook(active map[uint]bool, from time.Time) bool {
+	for _, c := range p.Core.Cooks {
+		if !c.Fixed && !active[c.RecipeID] && !tdate(c.Date).Before(from) {
+			return true
+		}
 	}
+	return false
+}
+
+// drift — слоты, где план разошёлся с домом и weekplan.Validate его так не пропустит: блюдо в дне поправили после
+// сборки (dayEdited), сверка закрепила за слотом блюдо дня без готовки (Plan.pin), или готовка кормит слот, который
+// уже берёт еду из другого места. Их пересобирают вместе с любой правкой плана, иначе правка падала бы (прод
+// 12.12.2026: после переноса убранных рецептов любая правка недели — 500).
+func (p *Plan) drift(in weekplan.Input) []weekplan.SlotKey {
+	out := dayEdited(p.Core, in)[1:]
+	feeds := map[weekplan.SlotKey]string{}
+	for _, sp := range p.Core.Slots {
+		feeds[sp.Key] = sp.Source.CookID
+		if sp.Fixed || (sp.Source.Kind != weekplan.SourceCook && sp.Source.Kind != weekplan.SourcePart) {
+			continue
+		}
+		c := p.cook(sp.Source.CookID)
+		if c == nil || c.RecipeID != sp.RecipeID || !feedsSlot(*c, sp.Key) {
+			out = append(out, sp.Key)
+		}
+	}
+	for _, c := range p.Core.Cooks {
+		if c.Fixed {
+			continue
+		}
+		for _, pt := range c.Parts {
+			if id, ok := feeds[pt.Slot]; ok && id != c.ID {
+				out = append(out, pt.Slot)
+			}
+		}
+	}
+	return out
+}
+
+func feedsSlot(c weekplan.Cook, k weekplan.SlotKey) bool {
+	for _, pt := range c.Parts {
+		if pt.Slot == k {
+			return true
+		}
+	}
+	return false
+}
+
+// replan — weekplan.Replan по changed, gone и слотам, которые разошлись с домом (drift), и проверка. gone — слоты с
+// рецептом не из дома (закрепление с них вызывающий уже снял): где рецепт сменился — пометка ReasonRecipeRemoved.
+// Не сошлось — ErrInvalid.
+func (p *Plan) replan(tx *gorm.DB, in weekplan.Input, gone []weekplan.SlotKey, changed ...weekplan.SlotKey) (weekplan.Plan, error) {
+	seeds := append(append(slices.Clone(changed), gone...), p.drift(in)...)
+	core := weekplan.Replan(p.Core, in, seeds...)
+	if err := weekplan.Validate(in, core); err != nil {
+		return core, fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	if err := p.markRemoved(tx, &core, gone); err != nil {
+		return core, err
+	}
+	return core, nil
+}
+
+// markRemoved — слотам keys в core, где рецепт сменился против плана p, пометка ReasonRecipeRemoved: какой рецепт ушёл
+// и когда его убрали.
+func (p *Plan) markRemoved(tx *gorm.DB, core *weekplan.Plan, keys []weekplan.SlotKey) error {
+	if len(keys) == 0 {
+		return nil
+	}
+	was := map[weekplan.SlotKey]uint{}
+	for _, sp := range p.Core.Slots {
+		was[sp.Key] = sp.RecipeID
+	}
+	var gone []uint
+	mark := map[weekplan.SlotKey]bool{}
+	for _, k := range keys {
+		if was[k] != 0 {
+			mark[k] = true
+			gone = append(gone, was[k])
+		}
+	}
+	stamps, err := removedAt(tx, gone)
+	if err != nil {
+		return err
+	}
+	for i := range core.Slots {
+		sp := &core.Slots[i]
+		old := was[sp.Key]
+		if !mark[sp.Key] || sp.RecipeID == old {
+			continue
+		}
+		params := map[string]any{"from_recipe": old}
+		if at := stamps[old]; at != "" {
+			params["removed_at"] = at
+		}
+		sp.Reasons = append(sp.Reasons, weekplan.Reason{Code: ReasonRecipeRemoved, Params: params})
+	}
+	return nil
+}
+
+// replanGone — пересобрать слоты keys (остальное как было, weekplan.Replan; и то, что разошлось с домом, — drift).
+// restore — слоты, куда вернуть рецепт (закрепляется). Блюда заведённых дней закреплены во входе (gather): план встаёт
+// за ними. ok=false — не сошлось: план не меняется.
+func (p *Plan) replanGone(tx *gorm.DB, org uint, keys []weekplan.SlotKey, restore map[weekplan.SlotKey]uint) ([]SlotChange, bool, error) {
 	was := map[weekplan.SlotKey]uint{}
 	for _, sp := range p.Core.Slots {
 		was[sp.Key] = sp.RecipeID
@@ -86,41 +188,28 @@ func (p *Plan) replanGone(tx *gorm.DB, org uint, keys []weekplan.SlotKey, restor
 	if err != nil {
 		return nil, false, err
 	}
-	core := weekplan.Replan(p.Core, g.in, keys...)
-	if err := weekplan.Validate(g.in, core); err != nil {
+	gone := keys
+	if restore != nil {
+		gone = nil
+	}
+	core, err := p.replan(tx, g.in, gone, keys...)
+	if errors.Is(err, ErrInvalid) {
 		log.Printf("plans: replace gone recipes in plan %d of org %d: %v", p.Row.ID, org, err)
 		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
 	}
 	core.Warnings = append(core.Warnings, collected(tx, org, p.Row.Week)...)
 	seed := map[weekplan.SlotKey]bool{}
 	for _, k := range keys {
 		seed[k] = true
 	}
-	var gone []uint
-	if restore == nil {
-		for _, k := range keys {
-			if was[k] != 0 {
-				gone = append(gone, was[k])
-			}
-		}
-	}
-	stamps, err := removedAt(tx, gone)
-	if err != nil {
-		return nil, false, err
-	}
 	var out []SlotChange
-	for i := range core.Slots {
-		sp := &core.Slots[i]
+	for _, sp := range core.Slots {
 		old := was[sp.Key]
 		if !seed[sp.Key] || sp.RecipeID == old {
 			continue
-		}
-		if restore == nil && old != 0 {
-			params := map[string]any{"from_recipe": old}
-			if at := stamps[old]; at != "" {
-				params["removed_at"] = at
-			}
-			sp.Reasons = append(sp.Reasons, weekplan.Reason{Code: ReasonRecipeRemoved, Params: params})
 		}
 		out = append(out, SlotChange{Slot: sp.Key, Date: tdate(sp.Key.Date), RoutineID: sp.Key.RoutineID,
 			Made: g.days.made[sp.Key.Date], Old: old, New: sp.RecipeID})
@@ -160,7 +249,8 @@ func plansFrom(tx *gorm.DB, org uint, from time.Time) ([]models.WeekPlan, error)
 	return rows, err
 }
 
-// ReplaceGone — во всех планах дома с дня from слоты с рецептом не из дома получают похожее блюдо. Заведённые дни
+// ReplaceGone — во всех планах дома с дня from слоты с рецептом не из дома получают похожее блюдо (готовка такого
+// рецепта, которая осталась без своего слота, уходит). Заведённые дни
 // вызывающий меняет раньше (их блюда план берёт как есть). Внутри транзакции вызывающего, после batches.Lock.
 func ReplaceGone(tx *gorm.DB, org uint, from time.Time) ([]SlotChange, error) {
 	rows, err := plansFrom(tx, org, from)
@@ -171,9 +261,11 @@ func ReplaceGone(tx *gorm.DB, org uint, from time.Time) ([]SlotChange, error) {
 	var out []SlotChange
 	for _, row := range rows {
 		var n int64
-		if err := tx.Model(&models.WeekPlanSlot{}).Where(`week_plan_id = ? AND date >= ? AND recipe_id IS NOT NULL AND source <> ?
-			AND recipe_id NOT IN (SELECT id FROM recipes WHERE organization_id = ? AND is_active)`,
-			row.ID, from, string(weekplan.SourcePack), org).Count(&n).Error; err != nil {
+		if err := tx.Raw(`SELECT (SELECT count(*) FROM week_plan_slots WHERE week_plan_id = ? AND date >= ? AND recipe_id IS NOT NULL
+			AND source <> ? AND recipe_id NOT IN (SELECT id FROM recipes WHERE organization_id = ? AND is_active))
+			+ (SELECT count(*) FROM week_plan_cooks WHERE week_plan_id = ? AND date >= ? AND NOT fixed
+			AND recipe_id NOT IN (SELECT id FROM recipes WHERE organization_id = ? AND is_active))`,
+			row.ID, from, string(weekplan.SourcePack), org, row.ID, from, org).Scan(&n).Error; err != nil {
 			return nil, err
 		}
 		if n == 0 {
@@ -190,6 +282,9 @@ func ReplaceGone(tx *gorm.DB, org uint, from time.Time) ([]SlotChange, error) {
 			continue
 		}
 		keys := p.goneKeys(active, from)
+		if len(keys) == 0 && !p.goneCook(active, from) {
+			continue
+		}
 		ch, ok, err := p.replanGone(tx, org, keys, nil)
 		if err != nil {
 			return nil, err
