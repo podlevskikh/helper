@@ -151,10 +151,11 @@ func main() {
 				f()
 			}
 			log.Println("Generating initial schedules...")
+			// Разовые чистки — отдельными шагами: паника в них не должна оставить дом без расписаний на 7 дней.
+			// Один раз после переноса «выключенных» в «убранные»: их места в меню с завтра — похожие блюда.
+			guard("sweep-removed", func() { recipestore.SweepRemoved(db) })
+			guard("sweep-removed-plans", func() { recipestore.SweepRemovedPlans(db) }) // убранные, что остались только в планах недели
 			guard("initial", func() {
-				// Один раз после переноса «выключенных» в «убранные»: их места в меню с завтра — похожие блюда.
-				recipestore.SweepRemoved(db)
-				recipestore.SweepRemovedPlans(db) // убранные, что остались только в планах недели
 				if err := sched.GenerateScheduleForNextDays(7); err != nil {
 					log.Printf("Warning: Failed to generate initial schedules: %v", err)
 				}
