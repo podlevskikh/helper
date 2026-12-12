@@ -43,10 +43,9 @@ var eventFields = map[string]map[string]string{
 	"push_opened":            {"type": "k"},
 	"translate_used":         {"place": "k", "method": "k", "result": "k"},
 	// Ключевые действия (05.12.2026): редкие — поштучно, частые — сводкой usage_summary раз в день с устройства.
-	"history_exported": {"people": "n"},
-	"support_opened":   {"place": "k"},
+	"support_opened": {"place": "k"},
 	"usage_summary": {"days": "n", "recipe_opened": "n", "recipe_from_task": "n", "menu_opened": "n",
-		"shopping_opened": "n", "items_added": "n", "history_opened": "n", "rated_in_day": "n", "rated_on_card": "n",
+		"shopping_opened": "n", "items_added": "n", "rated_in_day": "n", "rated_on_card": "n",
 		// Нажали бледный кружок задачи будущего дня — пробуют отметить заранее (05.12.2026, ANL-19).
 		"early_check_tapped": "n",
 		// Дописали продукты в покупки из карточки рецепта (07.12.2026, SHOP-49, ANL-20); они же в items_added.

@@ -512,11 +512,6 @@ try:
     check("TEAM-SETUP-03 выходные сохранили — 1 из 2, карточка закрыта", s == 200 and (st or {}).get("days_off") is True and (st or {}).get("done") == 1 and (st or {}).get("hidden") is True, f"({s} {st})")
     switches("NOTIF-42 переключатели: ведёт дом с помощником", tokA, orgA, ["digest", "important"], False)
     switches("NOTIF-42 переключатели: помощник", tokH, orgA, ["morning", "remind", "changes", "bought"], False)
-    s, js, _ = call("GET", f"/orgs/{orgA}/members/{uidH}/day-history", None, tokA, orgA)
-    expect("CAL-07 история дней: смена графика в журнале", s, 200)
-    check("CAL-07 смена выходных в журнале", any(e.get("kind") == "days_off" for e in (js or {}).get("events", [])))
-    s, _, _ = call("GET", f"/orgs/{orgA}/former-members", None, tokA, orgA)
-    expect("CAL-11 ушедшие", s, 200)
     s, _, _ = call("POST", f"/invites/{inv.get('token')}/accept", {"name": "ещё раз", "password": PW, "email": email("h")})
     expect("INV-05 повторное принятие", s, 410)
     s, js, _ = call("POST", f"/orgs/{orgA}/invites", {"role": "helper", "name": "Smoke Мария"}, tokA, orgA)
@@ -955,7 +950,7 @@ try:
     expect("ANL-01 ANL-02 события этапа 2 с общими свойствами", s, 204)
     s, _, _ = call("POST", "/events", {"events": [
         {"name": "usage_summary", "days": 1, "recipe_opened": 1, "items_added": 2, "early_check_tapped": 1, "items_from_recipe": 1},
-        {"name": "support_opened", "place": "settings"}, {"name": "history_exported", "people": 1}]},
+        {"name": "support_opened", "place": "settings"}]},
         tokO, orgO, {"X-App-Platform": "ios", "X-App-Version": "1.0.0",
                      "X-App-Device": "build=1&osv=18.2&model=iPhone15%2C2&tz=UTC&screen=393x852&dlang=en-US"})
     expect("ANL-13 ANL-14 ключевые действия и устройство", s, 204)

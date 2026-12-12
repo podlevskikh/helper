@@ -37,7 +37,6 @@ const (
 	KindRestTask      Kind = "task_from_rest"   // помощнику дали выходной — его разовая на сегодня или завтра перешла к вам
 	KindImportantDone Kind = "important_done"   // Н4 нанимателю: важная задача выполнена
 	KindMemberJoined  Kind = "member_joined"    // Н5 нанимателю: новый человек в доме
-	KindAccountGone   Kind = "account_deleted"  // админам: человек удалил аккаунт, его дни ещё месяц без имени
 	KindQuietSummary  Kind = "quiet_summary"    // склейка накопленного за тихие часы
 	KindTest          Kind = "test"
 	KindLeft          Kind = "tasks_left" // дом без помощников, вечером: что из своих задач на сегодня ещё не сделано
@@ -75,7 +74,7 @@ func channel(k Kind) string {
 		return "shopping"
 	case KindDigest, KindQuietSummary, KindDayOff, KindLeft:
 		return "digest"
-	case KindMemberJoined, KindAccountGone, KindAppConnected, KindQRLogin:
+	case KindMemberJoined, KindAppConnected, KindQRLogin:
 		return "team"
 	}
 	return "tasks"
@@ -86,7 +85,7 @@ func invalidate(k Kind) []string {
 	switch k {
 	case KindListSent, KindListAdded, KindListClosed:
 		return []string{"shopping"}
-	case KindMemberJoined, KindAccountGone:
+	case KindMemberJoined:
 		return []string{"members"}
 	case KindTest, KindQuietSummary, KindAppConnected, KindQRLogin:
 		return nil
@@ -480,18 +479,5 @@ func MemberJoined(db *gorm.DB, orgID, userID uint) {
 		Enqueue(db, Item{OrgID: orgID, UserID: uid, Kind: KindMemberJoined,
 			DedupKey: fmt.Sprintf("joined:%d:%d:%d", orgID, userID, uid),
 			Params:   Params{Name: name, Leads: leads}, URL: fmt.Sprintf("/person?id=%d", userID)}) // сразу его карточка: там «Настроить день»
-	}
-}
-
-// AccountDeleted — человек удалил аккаунт: админы могут скачать его дни, пока не прошёл месяц. Без имени.
-func AccountDeleted(db *gorm.DB, orgID, formerID, userID uint) {
-	var admins []uint
-	for _, m := range activeMembers(db, orgID, models.RoleOwner, models.RoleAdmin) {
-		admins = append(admins, m.UserID)
-	}
-	for _, uid := range without(admins, userID) {
-		Enqueue(db, Item{OrgID: orgID, UserID: uid, Kind: KindAccountGone,
-			DedupKey: fmt.Sprintf("account-gone:%d:%d", formerID, uid),
-			Params:   Params{Count: models.FormerDays}, URL: "/members"})
 	}
 }

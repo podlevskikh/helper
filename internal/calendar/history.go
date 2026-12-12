@@ -76,7 +76,7 @@ func CloseYesterday(db *gorm.DB, m models.Membership) error {
 // holidayWait — сколько дней ждём праздники страны, которые ещё не загрузились.
 const holidayWait = 7
 
-// closeFinished — то же без спешки (ежечасно и при чтении): пока праздники страны не загружены, день не записываем,
+// closeFinished — то же без спешки (ежечасно): пока праздники страны не загружены, день не записываем,
 // иначе праздник навсегда остался бы рабочим днём. Уже записано — не блокируем членство.
 func closeFinished(db *gorm.DB, m models.Membership) error {
 	to := clock.OrgToday(db, m.OrganizationID).AddDate(0, 0, -1)
@@ -96,9 +96,6 @@ func closeFinished(db *gorm.DB, m models.Membership) error {
 	}
 	return CloseMember(db, m, to)
 }
-
-// CloseForRead — перед показом истории: вчерашний день мог закончиться, а ежечасная запись ещё не прошла.
-func CloseForRead(db *gorm.DB, m models.Membership) error { return closeFinished(db, m) }
 
 // StartDate — с какого дня человек работает: дата, которую поставил админ, или день вступления.
 func StartDate(db *gorm.DB, m models.Membership) time.Time {
@@ -179,57 +176,7 @@ type HistoryDay struct {
 	Corrected    bool   `json:"corrected,omitempty"` // особый день поменяли, когда он уже прошёл
 }
 
-// HistoryTotals — итоги: только дни, без денег.
-type HistoryTotals struct {
-	Days        int `json:"days"` // сколько дней записано
-	Working     int `json:"working"`
-	NotWorking  int `json:"not_working"`
-	WeekendWork int `json:"weekend_work"` // вышел в постоянный выходной
-	HolidayWork int `json:"holiday_work"` // вышел в праздник
-	Vacation    int `json:"vacation"`
-	DayOff      int `json:"day_off"`
-	DayOffPaid  int `json:"day_off_paid"`
-	DayOffFree  int `json:"day_off_unpaid"`
-	Holidays    int `json:"holidays"` // праздники, в которые отдыхал
-	Weekly      int `json:"weekly"`   // постоянные выходные, в которые отдыхал
-}
-
-// Totals считает итоги.
-func Totals(days []HistoryDay) HistoryTotals {
-	t := HistoryTotals{Days: len(days)}
-	for _, d := range days {
-		if d.Working {
-			t.Working++
-			if !d.UsualWorking {
-				if d.Holiday != "" {
-					t.HolidayWork++
-				} else {
-					t.WeekendWork++
-				}
-			}
-			continue
-		}
-		t.NotWorking++
-		switch d.Reason {
-		case ReasonVacation:
-			t.Vacation++
-		case ReasonDayOff:
-			t.DayOff++
-			if d.Paid != nil && *d.Paid {
-				t.DayOffPaid++
-			} else if d.Paid != nil {
-				t.DayOffFree++
-			}
-		case ReasonHoliday:
-			t.Holidays++
-		case ReasonWeekly:
-			t.Weekly++
-		}
-	}
-	return t
-}
-
-// History — записанные дни участника с from по to; дни до начала работы не входят.
+// History — записанные дни участника с from по to; дни до начала работы не входят (keepFormer при удалении аккаунта).
 func History(db *gorm.DB, m models.Membership, from, to time.Time) ([]HistoryDay, error) {
 	from, to = day(from), day(to)
 	if start := StartDate(db, m); from.Before(start) {
@@ -277,21 +224,6 @@ func History(db *gorm.DB, m models.Membership, from, to time.Time) ([]HistoryDay
 		out = append(out, x)
 	}
 	return out, nil
-}
-
-// Bounds — первый и последний записанный день участника (ok=false — записей нет).
-func Bounds(db *gorm.DB, m models.Membership) (first, last time.Time, ok bool) {
-	var b struct{ Min, Max *time.Time }
-	db.Model(&models.StaffDay{}).Select("min(date) AS min, max(date) AS max").
-		Where("organization_id = ? AND user_id = ?", m.OrganizationID, m.UserID).Scan(&b)
-	if b.Min == nil || b.Max == nil {
-		return first, last, false
-	}
-	first, last = day(*b.Min), day(*b.Max)
-	if start := StartDate(db, m); first.Before(start) {
-		first = start
-	}
-	return first, last, !last.Before(first)
 }
 
 // Restore — дни с from по to по текущему графику, с пометкой «восстановлен» (первый запуск истории).

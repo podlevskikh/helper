@@ -42,9 +42,6 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 	e.db.Create(&item)
 	ov := models.StaffDayOverride{OrganizationID: a.Org, UserID: helperA.UserID, Kind: "day_off", StartDate: day, EndDate: day}
 	e.db.Create(&ov)
-	former := models.StaffFormer{OrganizationID: a.Org, FirstDate: day, LastDate: day, DeleteAfter: time.Now().Add(24 * time.Hour)}
-	e.db.Create(&former)
-	e.db.Create(&models.StaffFormerDay{FormerID: former.ID, OrganizationID: a.Org, Date: day})
 	dish := models.DishType{OrganizationID: a.Org, Name: "Обед-idor"}
 	e.db.Create(&dish)
 	routine := models.Routine{OrganizationID: a.Org, Kind: "other", Title: "полить цветы", Active: true, RepeatKind: "weekdays",
@@ -104,8 +101,6 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 			return fmt.Sprint(item.ID)
 		case strings.Contains(path, "/shopping-lists/:id"), strings.Contains(path, "/shopping/history/:id"):
 			return fmt.Sprint(list.ID)
-		case strings.Contains(path, "/former-staff/:id"):
-			return fmt.Sprint(former.ID)
 		case strings.Contains(path, "/day-overrides/:id"):
 			return fmt.Sprint(ov.ID)
 		case strings.Contains(path, "/routines/:id"):

@@ -104,7 +104,7 @@ func TestPushesFilled(t *testing.T) {
 	base := Params{Actor: "Анна", Name: "Мария", Title: "Обед", Time: "13:00", Day: "today", Lead: 15, Important: true, HighCount: 1, FirstTime: "08:00",
 		Items: []string{"А", "Б", "В", "Г", "Д", "Е"}, Done: 1, Total: 3, Left: 2, At: "15:40", Titles: []string{"х", "у"}, Reason: "vacation"}
 	kinds := []Kind{KindMorning, KindReminder, KindTaskNew, KindTaskMoved, KindTaskCancelled, KindListClosed, KindListSent, KindListAdded,
-		KindDigest, KindDayOff, KindImportantDone, KindMemberJoined, KindAccountGone, KindQuietSummary, KindTest, KindLeft}
+		KindDigest, KindDayOff, KindImportantDone, KindMemberJoined, KindQuietSummary, KindTest, KindLeft}
 	for l := range catalogs {
 		for _, n := range []int{0, 1, 2, 5, 11, 21, 100} {
 			for _, k := range kinds {
