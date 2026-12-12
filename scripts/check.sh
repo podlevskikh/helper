@@ -12,6 +12,7 @@ go build ./...
 CGO_ENABLED=0 GOOS=linux go build -o /dev/null ./cmd/server   # как в Dockerfile
 go vet ./...
 python3 scripts/landing/build.py --check   # лендинг собран из шаблона и строк (scripts/landing)
+python3 scripts/landing/check_colors.py    # цвета сайта — только из scripts/landing/tokens.css
 if [ -z "${TEST_DATABASE_URL:-}" ]; then
   DB="helper_check_$$"
   psql -q "$PG" -c "CREATE DATABASE $DB" >/dev/null
