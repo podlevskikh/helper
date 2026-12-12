@@ -17,13 +17,20 @@ import (
 // при этом рецепт выбирался заново, наугад. Теперь:
 //   - carried: задача, вставшая на место убранной (та же повторяющаяся или новая вместо неё), берёт те же рецепты;
 //   - Handover: приём пищи на сегодня убрали, а вместо него уже стоит новый (обед разделили на будни и выходные,
-//     новую задачу завели раньше, чем поправили старую), — сегодняшнее блюдо переходит к нему;
+//     новую задачу завели раньше, чем поправили старую), — сегодняшнее блюдо переходит к нему. «Вместо» — регулярная
+//     заведена незадолго до убирания (handoverSlack): давно живущий приём пищи того же типа блюда не трогаем
+//     (12.12.2026: удалили обед — сегодняшний завтрак получил блюдо обеда);
 //   - пустое блюдо сегодняшнего дня, которое опустело не само (рецепт удалили, блюдо убрали), не заполняется
 //     наугад (notEmptiedToday).
 // Всё это видно в журнале (models.RecipeChange): reason carry_over, handover.
 
 // keepWindow — сколько помним блюда убранных задач (пересборка и новая задача — обычно в одну минуту).
 const keepWindow = "24 hours"
+
+// handoverSlack — насколько раньше убирания могла появиться регулярная, вставшая вместо убранной: в приложении
+// новую заводят, потом правят или удаляют старую — обычно в пределах минут. Раньше — это другой, давно живущий
+// приём пищи: блюдо ему не передаём.
+const handoverSlack = "30 minutes"
 
 // carried — рецепт одного из типов блюда (основной и совместимые), который стоял в этот день в задаче, убранной пересборкой, и сейчас нигде в дне
 // не стоит. Сначала — своей повторяющейся задачи, потом последней убранной; внутри задачи — в порядке блюд
@@ -68,8 +75,8 @@ func dishNames(db *gorm.DB, taskID uint) string {
 
 // Handover — после правки или удаления повторяющейся задачи: блюда сегодняшних приёмов пищи, которые ушли вместе
 // с задачей и ни во что не вернулись, переходят к задаче, что встала вместо убранной, — того же типа блюда, из
-// повторяющейся задачи, заведённой позже убранной задачи дня. Её блюдо должно быть выбрано само (не руками,
-// не заменой, не «на два раза»), и передаём одно блюдо на задачу. Действующее лицо — из контекста db.
+// повторяющейся задачи, заведённой позже убранной задачи дня и не раньше чем за handoverSlack до убирания. Её блюдо
+// должно быть выбрано само (не руками, не заменой, не «на два раза»), и передаём одно блюдо на задачу. Действующее лицо — из контекста db.
 func Handover(db *gorm.DB, orgID uint) {
 	today := clock.OrgToday(db, orgID) // день задачи — полночь UTC; в журнале — дата
 	var gone []struct {
@@ -77,8 +84,9 @@ func Handover(db *gorm.DB, orgID uint) {
 		DishTypeID    uint
 		RoutineID     *uint
 		TaskCreatedAt time.Time
+		CreatedAt     time.Time
 	}
-	db.Raw(`SELECT rc.old_recipe_id, rc.dish_type_id, rc.routine_id, rc.task_created_at FROM recipe_changes rc
+	db.Raw(`SELECT rc.old_recipe_id, rc.dish_type_id, rc.routine_id, rc.task_created_at, rc.created_at FROM recipe_changes rc
 		WHERE rc.organization_id = ? AND rc.task_date = ? AND rc.action = 'removed' AND rc.reason = ?
 		  AND rc.created_at > now() - interval '`+keepWindow+`'
 		  AND rc.dish_type_id IS NOT NULL AND rc.task_created_at IS NOT NULL AND rc.old_recipe_id IS NOT NULL
@@ -100,6 +108,7 @@ func Handover(db *gorm.DB, orgID uint) {
 			WHERE ds.organization_id = ? AND ds.date = ? AND st.completed = false
 			  AND td.dish_type_id = ? AND td.recipe_id IS NOT NULL AND td.recipe_id <> ? AND td.batch_id IS NULL
 			  AND st.routine_id IS DISTINCT FROM ? AND ro.created_at > ?
+			  AND ro.created_at >= ?::timestamptz - interval '`+handoverSlack+`'
 			  AND NOT EXISTS (SELECT 1 FROM meal_pins mp WHERE mp.task_id = st.id)
 			  AND NOT EXISTS (SELECT 1 FROM meal_swaps ms WHERE ms.task_id = st.id)
 			  AND NOT EXISTS (SELECT 1 FROM cooks c WHERE c.task_id = st.id)
@@ -107,7 +116,7 @@ func Handover(db *gorm.DB, orgID uint) {
 			  AND NOT EXISTS (SELECT 1 FROM recipe_changes x WHERE x.task_id = st.id
 			                  AND (x.reason = ? OR (x.new_recipe_id = td.recipe_id AND x.reason NOT IN ?)))
 			ORDER BY ro.created_at DESC, td.position LIMIT 1`,
-			orgID, today, g.DishTypeID, g.OldRecipeID, g.RoutineID, g.TaskCreatedAt,
+			orgID, today, g.DishTypeID, g.OldRecipeID, g.RoutineID, g.TaskCreatedAt, g.CreatedAt,
 			recipelog.ReasonHandover, []string{recipelog.ReasonAutoPick, recipelog.ReasonFillEmpty, recipelog.ReasonCarryOver}).Scan(&to).Error
 		if err != nil {
 			log.Printf("routines: handover in org %d: %v", orgID, err)
