@@ -11,6 +11,7 @@
 Какой язык открыть на / — решает сервер (internal/handlers/landing.go, siteLangs).
 Гайды (/guides/, /ru/guides/) собираются тем же запуском из scripts/landing/guides/*.md — см. guides.py и guides/README.md.
 Анкета «Договорённости и первая неделя» (/tool/, /<язык>/tool/) — тоже, из scripts/landing/tool/*.json — см. tool.py.
+Страница 404 — из scripts/landing/404.html. Цвета всех страниц — scripts/landing/tokens.css (check_colors.py).
 """
 import html
 import json
@@ -19,6 +20,7 @@ import sys
 from pathlib import Path
 
 import guides
+import style
 import tool
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -44,25 +46,8 @@ def path_of(code):
     return "/" if code == "en" else f"/{code}/"
 
 
+# Только лендинг (переключатель языков и общее — scripts/landing/site.css, цвета — tokens.css).
 CSS = (
-    ".langs{position:relative}"
-    ".langs summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:44px;"
-    "box-sizing:border-box;padding:8px 14px;border:1px solid rgba(250,236,210,0.3);border-radius:999px;color:#FAECD2;"
-    "font-size:14px;font-weight:800}"
-    ".langs summary::-webkit-details-marker{display:none}"
-    ".langs summary:focus-visible{outline:3px solid #D5B272;outline-offset:3px}"
-    ".langs[open] summary{background:rgba(250,236,210,0.12)}"
-    ".langs[open] .chev{transform:rotate(180deg)}"
-    ".langs ul{position:absolute;z-index:20;top:calc(100% + 8px);inset-inline-end:0;margin:0;padding:6px;list-style:none;"
-    "min-width:220px;background:#FFF8EE;border:1px solid #EADFC4;border-radius:18px;box-shadow:0 18px 40px rgba(20,4,10,0.28)}"
-    ".langs a{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border-radius:12px;color:#3A0E1C;"
-    "text-decoration:none;font-size:16px;font-weight:700}"
-    ".langs a:hover{background:rgba(213,178,114,0.2);color:#3A0E1C}"
-    ".langs a[aria-current]{background:rgba(213,178,114,0.32);font-weight:900}"
-    ".langs a svg{margin-inline-start:auto}"
-    # на телефоне кнопка — код языка: самоназвание с логотипом в одну строку не влезает (375px)
-    ".langs .code{display:none}"
-    "@media (max-width:640px){.langs .name{display:none}.langs .code{display:inline}}"
     # Арабское письмо связное: разрядка рвёт буквы. Деванагари, сингальское и арабское выше латиницы — заголовкам нужна высота строки.
     ":lang(ar) *{letter-spacing:0 !important}"
     ":lang(ar) h1,:lang(ne) h1,:lang(si) h1{line-height:1.3 !important}"
@@ -82,7 +67,7 @@ GLOBE = ('<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="cu
          '<path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>')
 CHEV = ('<svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" '
         'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>')
-CHECK = ('<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#65132A" stroke-width="2.6" '
+CHECK = ('<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" '
          'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>')
 
 # Короткое имя языка на кнопке, где самоназвание длинное.
@@ -148,7 +133,8 @@ RTL = [
     ("text-align: right", "text-align: left"),
     ("margin-right: 6px", "margin-left: 6px"),
     ("padding: 7px 12px 7px 10px", "padding: 7px 10px 7px 12px"),
-    ('aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/>', 'aria-hidden="true" style="transform: scaleX(-1)"><path d="M5 12h13M13 6l6 6-6 6"/>'),
+    ('aria-hidden="true" style="color: var(--gold)"><path d="M5 12h13M13 6l6 6-6 6"/>',
+     'aria-hidden="true" style="color: var(--gold); transform: scaleX(-1)"><path d="M5 12h13M13 6l6 6-6 6"/>'),
 ]
 
 
@@ -161,7 +147,7 @@ def guides_links(code):
     if code not in GUIDE_LANGS:
         return "", ""
     href, label = guides.index_path(code), guides.UI[code]["guides"]
-    return (f'      <a href="{href}" class="tap wide-only" style="color: #FAECD2; text-decoration: none">{label}</a>\n',
+    return (f'      <a href="{href}" class="tap wide-only plain">{label}</a>\n',
             f'      <a class="tap" href="{href}">{label}</a>\n')
 
 
@@ -176,7 +162,10 @@ def render(code, og_locale, direction, strings):
         "og_locale": og_locale,
         "ldjson": ldjson(code, strings),
         "switcher": switcher(code, strings["language"]),
+        "tokens_css": style.TOKENS,
+        "site_css": style.SITE,
         "extra_css": CSS + "\n",
+        "theme_color": style.hex_of("cherry"),
         "script": SCRIPT + guides.UTM_SCRIPT,
     }
     values["guides_nav"], values["guides_footer"] = guides_links(code)
@@ -235,6 +224,10 @@ def main():
                   ("--partial" not in sys.argv or (SRC / "tool" / f"{l[0]}.json").exists())]
     tool_files, tool_urls = tool.build(ROOT, tool_langs, site_strings)
     files.update(tool_files)
+    # 404: свой шаблон, без языков (тексты на английском и русском внутри), цвета — tokens.css
+    page404 = (SRC / "404.html").read_text(encoding="utf-8")
+    files[ROOT / "landing" / "404.html"] = (page404.replace("{{tokens_css}}", style.TOKENS)
+                                             .replace("{{theme_color}}", style.hex_of("cherry")))
     sm = ROOT / "landing" / "sitemap.xml"
     files[sm] = sitemap(sm.read_text(encoding="utf-8"), guide_urls + tool_urls)
 

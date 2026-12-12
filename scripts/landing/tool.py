@@ -16,6 +16,8 @@ import re
 import sys
 from pathlib import Path
 
+import style
+
 SRC = Path(__file__).resolve().parent
 STRINGS = SRC / "tool"
 SITE = "https://www.helperday.app"
@@ -92,6 +94,7 @@ def build(root, langs, site_strings):
             "home": "/?lang=en" if code == "en" else f"/{code}/", "switcher": switch, "lang_name": name,
             "lang_label": html.escape(site_strings[code]["language"]), "langs_list": langs_list,
             "ui_json": json.dumps(ui, ensure_ascii=False).replace("</", "<\\/"),
+            "tokens_css": style.TOKENS, "theme_color": style.hex_of("cherry"),
             "css_v": version(assets / "tool.css"), "js_v": version(assets / "tool.js"), "sheet_v": sheet_v,
         }
         for k, v in page.items():

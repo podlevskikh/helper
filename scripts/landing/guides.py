@@ -12,6 +12,8 @@ import re
 import sys
 from pathlib import Path
 
+import style
+
 SRC = Path(__file__).resolve().parent / "guides"
 SITE = "https://www.helperday.app"
 # все 10 языков сайта, порядок как на лендинге (hreflang, sitemap); x-default — английская
@@ -333,6 +335,7 @@ def page(tpl, lang, values):
         "guides": ui["guides"], "guides_href": index_path(lang), "open_app": ui["open_app"], "app_href": app_href(lang),
         "docs": ui["docs"], "privacy": ui["privacy"], "terms": ui["terms"], "support": ui["support"],
         "cta_title": ui["cta_title"], "cta_text": ui["cta_text"], "try": ui["try"], "script": UTM_SCRIPT,
+        "tokens_css": style.TOKENS, "site_css": style.SITE, "theme_color": style.hex_of("cherry"),
     }
     base.update(values)
 
@@ -358,7 +361,7 @@ def lang_link(lang, by_lang):
     if not o:
         return ""
     return (f'<a href="{by_lang[o]}" hreflang="{o}" lang="{o}" '
-            f'class="tap wide-only" style="color: #FAECD2; text-decoration: none">{LANG_NAME[o]}</a>')
+            f'class="tap wide-only plain">{LANG_NAME[o]}</a>')
 
 
 def also_in(lang, by_lang):

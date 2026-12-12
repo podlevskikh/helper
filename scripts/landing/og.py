@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import guides  # noqa: E402
+import style  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 FRONT = Path(os.environ.get("HELPER_FRONT", Path.home() / "Documents" / "Helper" / "app"))
@@ -38,7 +39,7 @@ const { chromium } = require(process.argv[2]);
 """
 
 W, H = 1200, 630
-MAROON, CREAM, GOLD, SAND = (101, 19, 42), (250, 236, 210), (213, 178, 114), (234, 211, 166)
+MAROON, CREAM, GOLD, SAND = (style.rgb_of(n) for n in ("cherry", "cream", "gold", "sand"))  # цвета — scripts/landing/tokens.css
 
 
 def font(weight, size):
@@ -83,7 +84,7 @@ def head(d, g):
     lab = font("bold", 24)
     tw = d.textlength(LABEL[g["lang"]], font=lab)
     d.rounded_rectangle((72, 64, 72 + tw + 40, 64 + 46), radius=23, fill=GOLD)
-    d.text((92, 64 + 23), LABEL[g["lang"]], font=lab, fill=(58, 14, 28), anchor="lm")
+    d.text((92, 64 + 23), LABEL[g["lang"]], font=lab, fill=style.rgb_of("cherry-deep"), anchor="lm")
 
     for size in (68, 60, 54, 48):
         f = font("black", size)
@@ -104,7 +105,7 @@ def shaped_head(g):
 body{{margin:0;background:transparent;font-family:Nunito,'Kohinoor Devanagari','Sinhala Sangam MN','SF Arabic','Geeza Pro',
 'Helvetica Neue',sans-serif}}
 #box{{width:760px;padding:0;direction:{'rtl' if g['lang'] == 'ar' else 'ltr'}}}
-.lab{{display:inline-block;background:rgb{GOLD};color:#3A0E1C;font-weight:700;font-size:24px;line-height:46px;
+.lab{{display:inline-block;background:rgb{GOLD};color:{style.hex_of("cherry-deep")};font-weight:700;font-size:24px;line-height:46px;
 padding:0 20px;border-radius:23px}}
 h1{{margin:32px 0 0;color:rgb{CREAM};font-weight:{900 if g['lang'] == 'el' else 700};font-size:{52 if g['lang'] == 'el' else 50 if g['lang'] == 'si' else 56}px;line-height:1.3;width:740px}}
 </style><div id="box"><span class="lab">{html.escape(LABEL[g["lang"]])}</span><h1>{html.escape(g["title"]).replace("Helper&#x27;s Day", "<bdi style=\"white-space:nowrap\">Helper&#x27;s Day</bdi>")}</h1></div>"""
