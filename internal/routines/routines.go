@@ -344,6 +344,25 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 			}
 		}
 	}
+	// Сделанная еда удалённой регулярной с тем же названием и временем — та же еда: регулярную удалили и завели
+	// заново (QA 12.12.2026: в дне две «Alice 1» 07:30, сделанная и новая, у помощницы — «Не ела»). Новая регулярная
+	// берёт сделанную себе, а не ставит вторую.
+	var done []models.ScheduleTask
+	db.Select("id", "routine_id", "title", "time").Where("schedule_id = ? AND completed = ? AND routine_id IS NOT NULL", schedule.ID, true).
+		Where("NOT EXISTS (SELECT 1 FROM routines ro WHERE ro.id = schedule_tasks.routine_id)").Order("id").Find(&done)
+	adopt := func(r models.Routine, at string) bool {
+		for i, t := range done {
+			if t.ID == 0 || t.Time != at || !strings.EqualFold(strings.TrimSpace(t.Title), strings.TrimSpace(r.Title)) {
+				continue
+			}
+			if db.Model(&models.ScheduleTask{}).Where("id = ?", t.ID).Update("routine_id", r.ID).Error != nil {
+				return false
+			}
+			done[i].ID = 0
+			return true
+		}
+		return false
+	}
 	// Работает ли исполнитель — один раз на человека.
 	working := map[uint]bool{}
 	isWorking := func(uid uint) bool {
@@ -379,6 +398,10 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 		}
 		for _, s := range slots(r, date) {
 			if have[slotKey(r.ID, s.from)] {
+				continue
+			}
+			if adopt(r, s.from) {
+				have[slotKey(r.ID, s.from)] = true
 				continue
 			}
 			if p := pinned[r.ID]; len(p) > 0 {

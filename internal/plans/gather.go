@@ -485,6 +485,12 @@ func (g *gathered) stockAndCooks(db *gorm.DB, org uint, week, end time.Time) err
 		return err
 	}
 	for _, c := range cooks {
+		if !c.Prep && c.TaskID == 0 {
+			// Пакет «положили руками» (Запас → + Пакет, batches.AddPack): готовки ни в еде, ни в дне заготовки нет,
+			// пакет уже во входе — в запасе, с резервом за едой. Готовкой он не вход: без своего дня ядро её не
+			// пропустит (H9, QA 12.12.2026: «нужно пересобрать» после любого удаления и 500 у «Обновить меню»).
+			continue
+		}
 		wc, ok := g.dbCook(db, c)
 		if !ok {
 			continue
