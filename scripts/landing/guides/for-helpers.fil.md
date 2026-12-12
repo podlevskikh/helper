@@ -10,7 +10,7 @@ keyword: app para sa mga helper
 queries: app para sa domestic helper, app para sa nanny at housekeeper, schedule ng helper araw-araw, listahan ng gawain ng helper, paano iplano ang araw ko bilang nanny, app para makita ang gawain ko ngayong araw, app para sa helper sa Hong Kong, app para sa helper sa Singapore, app para sa helper sa Dubai, paano humingi ng malinaw na bilin sa pamilya, paano imungkahi ang app sa pamilyang pinagtatrabahuhan ko
 card: Para sa mga helper: makikita nang maaga ang buong araw, may oras, recipe at mga day off ninyo, sa sarili ninyong wika. Paano magsimula at paano ito imungkahi sa pamilya.
 published: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-12
 related: house-rules, no-reminders, nanny-routine
 cta_title: Tingnan ang araw ninyo bago pa ito magsimula
 cta_text: Ipapadala sa inyo ng pamilyang pinagtatrabahuhan ninyo ang link. Buksan ito sa browser ng phone, piliin ang wika ninyo, at nandoon na ang mga gawain ninyo ngayon.
@@ -55,9 +55,7 @@ At masarap din sa pakiramdam. Isa-isa ninyong nilalagyan ng check ang mga gawain
 
 ## Ang oras at mga day off ninyo
 
-Itinatago rin ng Helper's Day ang mga araw ng trabaho ninyo. Sa **Kasaysayan ng aking mga araw**, makikita ninyo kung kailan kayo may pasok at kailan wala: mga araw na may pasok, day off, bakasyon at holiday, buwan-buwan. Ito ang mga araw na napagkasunduan ninyo ng pamilya. Galing ang mga ito sa schedule, at walang check-in.
-
-Puwede ninyong i-download ang kasaysayan bilang spreadsheet file (CSV) anumang oras. Magagamit ito kapag gusto ninyong bilangin kung ilang day off na ang nagamit ninyo ngayong taon, o kung gusto ninyong magtago ng sariling record.
+Ang mga araw na may pasok at day off ninyo ay ang mga napagkasunduan ninyo ng pamilya. Galing ang mga ito sa schedule na inaayos ng pamilya, at walang check-in.
 
 Hindi alam ng Helper's Day kung nasaan kayo. Walang location tracking ito at hindi nito ginagamit ang camera ninyo.
 
@@ -96,8 +94,8 @@ Hindi. Walang location tracking ang Helper's Day at hindi nito ginagamit ang cam
 Oo. Iisang account ang gamit ninyo, at lumilipat kayo mula sa isang bahay papunta sa iba sa "Mga bahay ko". May sariling mga gawain ang bawat bahay.
 ### Paano kung nakasulat ang gawain sa wikang hindi ko masyadong nababasa?
 Piliin ang wika ninyo sa app. Kung nasa ibang wika ang gawain o recipe, i-tap ang "Isalin" sa ilalim nito para mabasa ito sa wika ninyo.
-### Ano ang mangyayari sa kasaysayan ng mga araw ko kung titigil na ako sa isang pamilya?
-I-download ang kasaysayan ng mga araw ninyo bago kayo umalis sa team ng bahay. Pagkaalis ninyo, hindi na ninyo makikita ang mga gawain sa bahay na iyon.
+### Ano ang mangyayari kung titigil na ako sa isang pamilya?
+Pagkaalis ninyo sa team ng bahay, hindi na ninyo makikita ang mga gawain sa bahay na iyon. Mananatili gaya ng dati ang iba ninyong bahay.
 ### Nalagyan ko ng check ang gawain nang hindi sinasadya. Puwede ko pa bang bawiin?
 Oo. I-tap agad ang "Ibalik", o buksan ang gawain at piliin ang "Markahang hindi pa tapos".
 :::

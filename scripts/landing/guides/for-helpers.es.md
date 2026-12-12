@@ -10,7 +10,7 @@ keyword: app para niñeras
 queries: app para empleadas del hogar, app para trabajadoras del hogar, app para asistentas, app de tareas para niñeras, lista de tareas de la empleada del hogar, horario diario de una niñera, cómo organizar mi día como niñera, app para ver mis tareas del día, app para niñeras en España, app para niñeras en Estados Unidos, cómo pedir a la familia instrucciones claras, cómo proponer una app a la familia para la que trabajo
 card: Para quienes ayudan en casa: todo el día de antemano, con horas, recetas y sus días libres, en su idioma. Cómo empezar y cómo proponérselo a la familia.
 published: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-12
 related: house-rules, no-reminders, nanny-routine
 cta_title: Vea su día antes de que empiece
 cta_text: La familia con la que trabaja le envía un enlace. Ábralo en el navegador del teléfono, elija su idioma, y ahí están sus tareas de hoy.
@@ -56,9 +56,7 @@ Y además es agradable. Va marcando una tarea tras otra, y al final del día la 
 
 ## Su tiempo y sus días libres
 
-Helper's Day también guarda sus días de trabajo. En **Mi historial de días** ve cuándo trabajó y cuándo descansó: días laborables, días libres, vacaciones y festivos, mes a mes. Son los días que acordó con la familia. Salen del horario, y no hay que registrar la entrada ni la salida.
-
-Puede descargar su historial como hoja de cálculo (CSV) cuando quiera. Le sirve para comprobar cuántos días libres tuvo este año o para guardar su propio registro.
+Sus días de trabajo y sus días libres son los que acordó con la familia. Salen del horario que lleva la familia, y no hay que registrar la entrada ni la salida.
 
 Helper's Day no sabe dónde está usted. No tiene seguimiento de ubicación y no usa la cámara.
 
@@ -97,8 +95,8 @@ No. Helper's Day no tiene seguimiento de ubicación y no usa la cámara. La fami
 Sí. Usa una sola cuenta y cambia de casa en «Mis casas». Cada casa tiene sus propias tareas.
 ### ¿Y si una tarea está escrita en un idioma que no leo bien?
 Elija su idioma en la app. Si una tarea o una receta está en otro idioma, toque «Traducir» debajo para leerla en el suyo.
-### ¿Qué pasa con mi historial de días si dejo de trabajar con una familia?
-Descargue su historial de días antes de salir del equipo de la casa. Cuando sale, ya no ve las tareas de esa casa.
+### ¿Qué pasa si dejo de trabajar con una familia?
+Cuando sale del equipo de la casa, ya no ve las tareas de esa casa. Sus otras casas siguen igual.
 ### Marqué una tarea por error. ¿Puedo deshacerlo?
 Sí. Toque «Deshacer» enseguida, o abra la tarea y elija «Marcar como no hecha».
 :::

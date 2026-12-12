@@ -10,7 +10,7 @@ keyword: app for nannies and housekeepers
 queries: app for domestic helpers, nanny app for daily tasks, housekeeper task list app, daily schedule for domestic helper, how to plan my day as a nanny, app to see my tasks for the day, app for helpers in Hong Kong, app for helpers in Singapore, app for helpers in Dubai, how to ask the family for clear instructions, how to suggest an app to the family I work for
 card: For helpers: see the whole day ahead, with times, recipes and your days off, in your language. How to start and how to suggest it to the family.
 published: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-12
 related: house-rules, no-reminders, nanny-routine
 cta_title: See your day before it starts
 cta_text: The family you work with sends you a link. Open it in your phone's browser, pick your language, and your tasks for today are there.
@@ -56,9 +56,7 @@ And it simply feels good. You tick off one task after another, and at the end of
 
 ## Your time and your days off
 
-Helper's Day keeps your working days too. In **My day history** you see when you worked and when you were off: working days, days off, vacation and public holidays, month by month. These are the days you agreed with the family. They're from the schedule, and there are no check-ins.
-
-You can download your history as a spreadsheet file (CSV) at any time. It's useful when you want to check how many days off you had this year, or keep a record for yourself.
+Your working days and days off are the ones you agreed with the family. They come from the schedule the family sets up, and there are no check-ins.
 
 Helper's Day doesn't know where you are. It has no location tracking and doesn't use your camera.
 
@@ -97,8 +95,8 @@ No. Helper's Day has no location tracking and doesn't use the camera. The family
 Yes. You use one account and switch between homes under My homes. Each home has its own tasks.
 ### What if a task is written in a language I don't read well?
 Choose your language in the app. If a task or recipe is in another language, tap Translate under it to read it in yours.
-### What happens to my day history if I stop working for a family?
-Download your day history before you leave the home team. After you leave, you no longer see that home's tasks.
+### What happens if I stop working for a family?
+After you leave the home team, you no longer see that home's tasks. Your other homes stay as they are.
 ### I ticked a task by mistake. Can I undo it?
 Yes. Tap Undo right after, or open the task and choose Mark as not done.
 :::
