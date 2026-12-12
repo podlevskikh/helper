@@ -106,6 +106,8 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	var input struct {
 		models.Recipe
 		MealTimeIDs []uint `json:"meal_time_ids"`
+		// «Сейчас готовим: нет» в форме старого приложения: false — рецепт сразу убран руками; нет поля — в доме.
+		IsActive *bool `json:"is_active"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -124,8 +126,10 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	recipe.ImportID = nil
 	// «Изменил …» ставит сервер при правке, не тело запроса.
 	recipe.UpdatedByID, recipe.UpdatedByName = nil, ""
-	// Новый рецепт — в доме; когда убран, оценён и поправлен, решает сервер, а не тело (recipe-cleanup).
-	recipe.IsActive, recipe.RemovedAt, recipe.RemovedReason, recipe.RatedAt, recipe.FixDoneAt = true, nil, "", nil, nil
+	// Новый рецепт — в доме, а is_active: false — убран руками сейчас (как в загрузке списком); когда убран, оценён и
+	// поправлен, решает сервер, а не тело (recipe-cleanup).
+	recipe.IsActive = input.IsActive == nil || *input.IsActive
+	recipe.RemovedAt, recipe.RemovedReason, recipe.RatedAt, recipe.FixDoneAt = nil, "", nil, nil
 	src, ok := cleanSource(recipe.SourceURL)
 	if !ok {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "source_url must be an http(s) link", "code": "bad_source_url"})
@@ -183,7 +187,7 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	rating := recipe.Rating
 	recipe.Rating = 0
 	if err := h.tagged(c, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeAdd, func(tx *gorm.DB) error {
-		if err := tx.Create(&recipe).Error; err != nil {
+		if err := recipestore.Create(tx, &recipe); err != nil {
 			return err
 		}
 		if rating == 0 {
@@ -228,6 +232,8 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Recipe not found"})
 		return
 	}
+	// Снимок до любых правок (и ккал, короткого названия, источника): по нему MarkFixed видит правку текста.
+	before := recipe
 
 	var input struct {
 		models.Recipe
@@ -293,7 +299,6 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 		input.VideoURL = video
 	}
 
-	before := recipe
 	// Текст рецепта правит любой участник (CapEditRecipes): кто готовит, тот и уточняет состав и способ.
 	recipe.Name = input.Name
 	recipe.Description = input.Description
@@ -308,6 +313,7 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 	// Для кого блюдо, фото, «готовим сейчас» и приёмы пищи влияют на меню — только с CapManageRecipes.
 	m := middleware.MustMembership(c)
 	canManage := middleware.Can(m, middleware.CapManageRecipes)
+	fixed := false
 	// Оценка — «как нам понравилось»: одна на рецепт, ставит тот, кто ведёт дом (docs/work/recipe-rating). Помощник шлёт
 	// старую оценку из формы — её молча оставляем как была.
 	if !canManage {
@@ -323,7 +329,7 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 			return
 		}
 		// Поправили текст — рецепт уходит из «Поправить» (recipe-cleanup).
-		recipestore.MarkFixed(before, &recipe)
+		fixed = recipestore.MarkFixed(before, &recipe)
 		// Поля автоплана решают, что попадёт в меню, — тоже только с CapManageRecipes.
 		plan := recipeimport.Plan{ActiveMin: input.ActiveMin, MakeAhead: input.MakeAhead, FridgeDays: input.FridgeDays,
 			FreezerOK: input.FreezerOK, FreezerMonths: input.FreezerMonths, KidOK: input.KidOK, Audience: input.Audience}
@@ -353,7 +359,14 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 		recipe.UpdatedByName = editor.Name
 	}
 
-	if err := h.tagged(c, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeEdit, func(tx *gorm.DB) error {
+	err := h.tagged(c, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeEdit, func(tx *gorm.DB) error {
+		// Строка — под замок (как у «Убрать» и оценки), состояние — свежее: форма прочитана до транзакции, и Save всех
+		// колонок не должен затереть оценку или «Убрать», сделанные между чтением и записью.
+		cur, err := h.lockedRecipe(c, tx, recipe.ID)
+		if err != nil {
+			return err
+		}
+		recipestore.KeepState(&recipe, *cur, fixed)
 		if err := tx.Save(&recipe).Error; err != nil {
 			return err
 		}
@@ -372,7 +385,12 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 			return err
 		}
 		return nil
-	}); err != nil {
+	})
+	if errors.Is(err, errNoRecipe) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Recipe not found"})
+		return
+	}
+	if err != nil {
 		serverError(c, err)
 		return
 	}
@@ -451,15 +469,22 @@ func (h *AdminHandler) SetRecipeRating(c *gin.Context) {
 	c.JSON(http.StatusOK, rateView(r, res))
 }
 
+// DeleteRecipe — удалить рецепт насовсем. Строка рецепта — под замок первой (как у «Убрать» и оценки), потом
+// recipestore.Delete берёт batches.Lock: обратный порядок давал взаимную блокировку.
 func (h *AdminHandler) DeleteRecipe(c *gin.Context) {
 	id := middleware.ID(c, "id")
-
-	var recipe models.Recipe
-	if err := h.orgDB(c).First(&recipe, id).Error; err != nil {
+	err := h.tagged(c, recipelog.CauseRecipeDelete, recipelog.ReasonRecipeGone, func(tx *gorm.DB) error {
+		r, err := h.lockedRecipe(c, tx, id)
+		if err != nil {
+			return err
+		}
+		return recipestore.Delete(tx, *r)
+	})
+	if errors.Is(err, errNoRecipe) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Recipe not found"})
 		return
 	}
-	if err := h.tagged(c, recipelog.CauseRecipeDelete, recipelog.ReasonRecipeGone, func(tx *gorm.DB) error { return recipestore.Delete(tx, recipe) }); err != nil {
+	if err != nil {
 		serverError(c, err)
 		return
 	}

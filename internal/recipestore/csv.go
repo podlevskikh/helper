@@ -98,7 +98,7 @@ func ImportCSV(db *gorm.DB, orgID uint, who Actor, data []byte) (*CSVResult, *Er
 				return err
 			}
 			r := newRecipe(orgID, who, it, typeID, imp.ID)
-			if err := createRecipe(tx, &r); err != nil {
+			if err := Create(tx, &r); err != nil {
 				return err
 			}
 			byName[k] = r

@@ -2,9 +2,14 @@ package server
 
 import (
 	"fmt"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"gorm.io/gorm"
+
+	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/recipestore"
 )
@@ -321,7 +326,8 @@ func TestRecipeRemoveApprovedWeek(t *testing.T) {
 }
 
 // REC: старое приложение — is_active в правке убирает (с заменой) и возвращает; «Поправить» — правка текста ведущим
-// и «Оставить как есть» ставят fix_done_at, правка помощника и оценка — нет; новый рецепт игнорирует removed_* тела.
+// и «Оставить как есть» ставят fix_done_at, правка помощника и оценка — нет; новый рецепт с is_active: false — сразу
+// убран руками (как в загрузке списком), removed_*, fix_done_at и updated_by_* тела игнорирует.
 func TestRecipeLegacyToggleAndFix(t *testing.T) {
 	s := newWP(t, "rm-legacy", false)
 	tomorrowTask, was := s.dinnerOn("2026-11-17")
@@ -361,14 +367,30 @@ func TestRecipeLegacyToggleAndFix(t *testing.T) {
 	if r := s.must("POST", fmt.Sprintf("/recipes/%d/fix-done", y), nil); r["fix_done_at"] == nil || r["rating"] != 4.0 || r["rated_at"] == nil {
 		t.Fatalf("fix-done: %v", r)
 	}
-	// Новый рецепт: removed_* и is_active из тела не берём; оценка 2 в форме — сразу убран оценкой.
+	// Новый рецепт с «Сейчас готовим: нет» (is_active: false) — сразу убран руками, сейчас; removed_at, removed_reason,
+	// fix_done_at и updated_by_* из тела не берём; оценка 2 в форме — сразу убран оценкой.
 	w := s.do(req{method: "POST", path: "/admin/api/recipes", token: s.o.Token, org: s.o.Org, body: map[string]any{
 		"name": "Новый", "servings": 1, "is_active": false, "removed_at": "2020-01-01T00:00:00Z", "removed_reason": "rating",
-		"fix_done_at": "2020-01-01T00:00:00Z", "dish_type_id": s.dinner, "updated_by_id": 999999, "updated_by_name": "Чужой"}})
+		"fix_done_at": "2020-01-01T00:00:00Z", "rated_at": "2020-01-01T00:00:00Z", "dish_type_id": s.dinner,
+		"updated_by_id": 999999, "updated_by_name": "Чужой"}})
 	s.expect("новый", w, 201)
-	if m := s.json(w); m["is_active"] != true || m["removed_at"] != nil || m["fix_done_at"] != nil ||
+	if m := s.json(w); m["is_active"] != false || m["removed_reason"] != "manual" || m["fix_done_at"] != nil || m["rated_at"] != nil ||
 		m["updated_by_id"] != nil || m["updated_by_name"] != nil {
-		t.Fatalf("новый рецепт: %v", m)
+		t.Fatalf("новый рецепт с is_active false: %v", m)
+	}
+	if r := s.recipeRow(s.recipeID("Новый")); r.RemovedAt == nil || !r.RemovedAt.Equal(clock.Now()) {
+		t.Fatalf("новый убранный: removed_at %v, ждали сейчас", r.RemovedAt)
+	}
+	// Без is_active и с is_active: true — в доме.
+	for name, body := range map[string]map[string]any{
+		"Без поля":   {"name": "Без поля", "servings": 1, "removed_reason": "manual"},
+		"С галочкой": {"name": "С галочкой", "servings": 1, "is_active": true, "removed_at": "2020-01-01T00:00:00Z"},
+	} {
+		w := s.do(req{method: "POST", path: "/admin/api/recipes", token: s.o.Token, org: s.o.Org, body: body})
+		s.expect(name, w, 201)
+		if m := s.json(w); m["is_active"] != true || m["removed_at"] != nil || m["removed_reason"] != "" {
+			t.Fatalf("новый %q: %v", name, m)
+		}
 	}
 	w = s.do(req{method: "POST", path: "/admin/api/recipes", token: s.o.Token, org: s.o.Org, body: map[string]any{
 		"name": "Невкусный", "servings": 1, "rating": 2}})
@@ -437,4 +459,219 @@ func TestSweepRemoved(t *testing.T) {
 	if s.dishes(tomorrowTask) != was {
 		t.Error("перенос прошёл второй раз")
 	}
+}
+
+// kidOn — задача «Ужин малыша» дня и её блюда.
+func (s *wp) kidOn(date string) (uint, string) {
+	s.t.Helper()
+	if x := findTask(s.dayTasks(s.o, date), "Ужин малыша"); x != nil {
+		id := uint(x["id"].(float64))
+		return id, s.dishes(id)
+	}
+	s.t.Fatalf("%s: нет ужина малыша", date)
+	return 0, ""
+}
+
+// REC: замена убранного — для кого, как у плана недели: еде малыша только «малышу можно» или детский, взрослой — не
+// детский; подходящего нет — блюдо пустое, а не чужое.
+func TestRecipeRemoveKidMeal(t *testing.T) {
+	s := newWP(t, "rm-kid", false)
+	s.twice.routine(s.o, map[string]any{"kind": "food", "title": "Ужин малыша", "repeat_kind": "weekdays",
+		"weekdays": []int{1, 2, 3, 4, 5, 6}, "start_date": "2026-11-16", "time_mode": "exact", "times": []string{"17:30"},
+		"assigned_to_user_id": s.h.UserID, "for_kid": true, "dishes": []map[string]any{{"dish_type_id": s.dinner}}})
+	kidTask, a := s.kidOn("2026-11-17")
+	if a == "" {
+		t.Fatal("ужин малыша без блюда")
+	}
+	setKid := func(names ...string) {
+		s.db.Model(&models.Recipe{}).Where("organization_id = ?", s.o.Org).Update("kid_ok", false)
+		s.db.Model(&models.Recipe{}).Where("organization_id = ? AND name IN ?", s.o.Org, names).Update("kid_ok", true)
+	}
+	// «Малышу можно» — только он и ещё один: убрали — у малыша встаёт тот, а не взрослое блюдо.
+	p := s.other(a)
+	pName := s.recipeRow(p).Name
+	setKid(a, pName)
+	s.must("POST", fmt.Sprintf("/recipes/%d/remove", s.recipeID(a)), nil)
+	s.wantDishes("малышу — «малышу можно»", kidTask, pName)
+	// Других «малышу можно» нет — блюдо малыша пустое.
+	setKid(pName)
+	s.must("POST", fmt.Sprintf("/recipes/%d/remove", p), nil)
+	s.wantDishes("малышу нечего", kidTask, "")
+	// Взрослый ужин: детские рецепты (audience = child) ему не ставим.
+	adultTask, d := s.dinnerOn("2026-11-17")
+	if d == "" || d == a || d == pName {
+		t.Fatalf("взрослый ужин: %q", d)
+	}
+	s.db.Model(&models.Recipe{}).Where("organization_id = ? AND is_active AND name <> ?", s.o.Org, d).Update("audience", "child")
+	s.must("POST", fmt.Sprintf("/recipes/%d/remove", s.recipeID(d)), nil)
+	s.wantDishes("взрослому — не детское", adultTask, "")
+}
+
+// REC: удалить рецепт в доме — как убрать: с завтрашнего дня похожее блюдо, а не пустое; удалённую строку день больше
+// не держит; чужой дом — 404.
+func TestRecipeDeleteReplaces(t *testing.T) {
+	s := newWP(t, "rm-delete", false)
+	_, today := s.dinnerOn("2026-11-16")
+	tomorrowTask, was := s.dinnerOn("2026-11-17")
+	x := s.recipeID(today)
+	if was != today {
+		s.swap(tomorrowTask, s.recipeID(was), x)
+	}
+	other := s.owner("rm-delete-other")
+	if w := s.do(req{method: "DELETE", path: fmt.Sprintf("/admin/api/recipes/%d", x), token: other.Token, org: other.Org}); w.Code != 404 {
+		t.Fatalf("чужой дом: %d", w.Code)
+	}
+	s.expect("удалить", s.do(req{method: "DELETE", path: fmt.Sprintf("/admin/api/recipes/%d", x), token: s.o.Token, org: s.o.Org}), 200)
+	if got := s.dishes(tomorrowTask); got == "" || got == today {
+		t.Fatalf("завтра после удаления: %q", got)
+	}
+	var n int64
+	s.db.Model(&models.Recipe{}).Where("id = ?", x).Count(&n)
+	if n != 0 {
+		t.Fatal("рецепт не удалён")
+	}
+	s.db.Model(&models.RecipeChange{}).Where("organization_id = ? AND reason = ? AND action = 'replaced' AND old_recipe_id = ?",
+		s.o.Org, "recipe_removed", x).Count(&n)
+	if n == 0 {
+		t.Error("в журнале нет замены удалённого")
+	}
+}
+
+// REC: оценка 3–5 возвращает в плане недели только замены последнего убирания оценкой: убрали руками → «Вернуть» →
+// оценка 2 → оценка 5 — слот, заменённый ручным убиранием, остаётся.
+func TestRecipeRatingRevertsOnlyLastRemoval(t *testing.T) {
+	s := newWP(t, "rm-revert", false)
+	p := s.approve(s.build("2026-11-23", 0))
+	week := func() map[string]any { return s.weekPlans(s.o, "2026-11-23")["approved"].(map[string]any) }
+	name := slotOf(p, "2026-11-24")["recipe_name"]
+	x := s.recipeID(name)
+	s.must("POST", fmt.Sprintf("/recipes/%d/remove", x), nil)
+	sub := slotOf(week(), "2026-11-24")["recipe_name"]
+	if sub == nil || sub == name {
+		t.Fatalf("ручное убирание не заменило слот: %v", sub)
+	}
+	s.must("POST", fmt.Sprintf("/recipes/%d/restore", x), nil)
+	withNow(t, "2026-11-16T08:00:00Z") // следующее убирание — позже
+	if r := s.rate(x, 2); r["is_active"] != false || r["removed_reason"] != "rating" {
+		t.Fatalf("оценка 2: %v", r)
+	}
+	withNow(t, "2026-11-16T09:00:00Z")
+	if r := s.rate(x, 5); r["is_active"] != true || r["restored"] != true {
+		t.Fatalf("оценка 5: %v", r)
+	}
+	if got := slotOf(week(), "2026-11-24")["recipe_name"]; got != sub {
+		t.Errorf("оценка 5 вернула слот прежнего ручного убирания: %v, ждали %v", got, sub)
+	}
+}
+
+// REC: «Поправить» — правка только ккал или короткого названия тоже поправка (снимок до правки).
+func TestRecipeFixKcalShortName(t *testing.T) {
+	s := newWP(t, "rm-fix-kcal", false)
+	_, was := s.dinnerOn("2026-11-17")
+	x := s.recipeID(was)
+	ingr := s.recipeRow(x).Ingredients
+	path := fmt.Sprintf("/recipes/%d", x)
+	if r := s.must("PUT", path, map[string]any{"name": was, "ingredients": ingr, "servings": 1, "kcal": 350}); r["fix_done_at"] == nil {
+		t.Errorf("правка ккал — не поправлено: %v", r)
+	}
+	y := s.other(was)
+	yr := s.recipeRow(y)
+	if r := s.must("PUT", fmt.Sprintf("/recipes/%d", y), map[string]any{"name": yr.Name, "ingredients": yr.Ingredients, "servings": 1,
+		"short_name": "Коротко"}); r["fix_done_at"] == nil {
+		t.Errorf("правка короткого названия — не поправлено: %v", r)
+	}
+}
+
+// REC: правка формы читает рецепт до транзакции — вечерняя оценка 1 между чтением и записью не теряется (рецепт
+// остаётся убранным оценкой).
+func TestRecipeUpdateKeepsConcurrentRating(t *testing.T) {
+	s := newWP(t, "rm-race", false)
+	_, was := s.dinnerOn("2026-11-17")
+	x := s.recipeID(was)
+	s.rate(x, 3)
+	ingr := s.recipeRow(x).Ingredients
+	armed := true
+	// Первое чтение рецепта в правке (вне транзакции) — тут же «вечерняя оценка 1» из другого соединения.
+	if err := s.db.Callback().Query().After("gorm:query").Register("test:concurrent_rating", func(d *gorm.DB) {
+		if !armed || d.Statement.Table != "recipes" {
+			return
+		}
+		armed = false
+		s.db.Exec(`UPDATE recipes SET rating = 1, rated_at = now(), is_active = false, removed_at = now(),
+			removed_reason = 'rating' WHERE id = ?`, x)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	s.must("PUT", fmt.Sprintf("/recipes/%d", x), map[string]any{"name": was, "ingredients": ingr, "servings": 1, "description": "Новое"})
+	armed = false
+	r := s.recipeRow(x)
+	if r.Rating != 1 || r.IsActive || r.RemovedReason != "rating" || r.RemovedAt == nil || r.Description != "Новое" {
+		t.Fatalf("правка затёрла оценку: rating %v, is_active %v, reason %q, description %q", r.Rating, r.IsActive, r.RemovedReason, r.Description)
+	}
+}
+
+// REC: удаление берёт замки в том же порядке, что «Убрать» и оценка: сначала строку рецепта, потом batches.Lock.
+// Пока строку держит другая транзакция, удаление не должно занять замок партий дома.
+func TestRecipeDeleteLockOrder(t *testing.T) {
+	s := newWP(t, "rm-lock", false)
+	_, was := s.dinnerOn("2026-11-17")
+	x := s.recipeID(was)
+	hold := s.db.Begin()
+	defer hold.Rollback()
+	if err := hold.Exec("SELECT id FROM recipes WHERE id = ? FOR UPDATE", x).Error; err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		done <- s.do(req{method: "DELETE", path: fmt.Sprintf("/admin/api/recipes/%d", x), token: s.o.Token, org: s.o.Org})
+	}()
+	// Ждём, пока удаление встанет на замке.
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var n int64
+		s.db.Raw(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&n)
+		if n > 0 {
+			break
+		}
+		select {
+		case w := <-done:
+			t.Fatalf("удаление прошло мимо замка строки: %d", w.Code)
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("удаление не встало на замке")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	free := false
+	if err := s.db.Transaction(func(tx *gorm.DB) error {
+		return tx.Raw("SELECT pg_try_advisory_xact_lock(?::int, 1)", int32(s.o.Org)).Scan(&free).Error
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !free {
+		t.Error("удаление держит batches.Lock, ожидая строку рецепта: обратный порядок замков")
+	}
+	hold.Rollback()
+	if w := <-done; w.Code != 200 {
+		t.Fatalf("удаление: %d %s", w.Code, w.Body.String())
+	}
+}
+
+// REC: «где стоит» не показывает еду, которую кормит уже приготовленное (готовка раньше на два раза): убирание её
+// не тронет.
+func TestRecipeMenuUseSkipsCooked(t *testing.T) {
+	s := newWP(t, "rm-use-cooked", false)
+	todayTask, today := s.dinnerOn("2026-11-16")
+	tomorrowTask, _ := s.dinnerOn("2026-11-17")
+	x := s.recipeID(today)
+	s.set(todayTask, x, tomorrowTask)
+	s.wantDishes("завтра из готовки", tomorrowTask, today)
+	for _, u := range objs(s.must("GET", fmt.Sprintf("/recipes/%d/menu-use", x), nil)["uses"]) {
+		if u["date"] == "2026-11-17" {
+			t.Errorf("menu-use показал еду из готовки: %v", u)
+		}
+	}
+	s.must("POST", fmt.Sprintf("/recipes/%d/remove", x), nil)
+	s.wantDishes("еда из готовки остаётся", tomorrowTask, today)
 }

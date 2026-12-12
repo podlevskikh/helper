@@ -14,9 +14,34 @@ import (
 // Рецепт ушёл из дома (убран или удалён, docs/work/recipe-cleanup во фронте): в плане недели с завтрашнего дня его
 // слоты получают похожее блюдо, как при сборке, а не пометку «нужно пересобрать». Сегодня и прошлое не меняются.
 
-// ReasonRecipeRemoved — у слота: блюдо встало вместо рецепта, которого больше нет в доме ({from_recipe} — какого;
-// экран недели получает и from_recipe_name). По ней новая оценка 3–5 возвращает рецепт, если слот с тех пор не трогали.
+// ReasonRecipeRemoved — у слота: блюдо встало вместо рецепта, которого больше нет в доме ({from_recipe} — какого,
+// {removed_at} — когда его убрали; экран недели получает и from_recipe_name). По ней новая оценка 3–5 возвращает
+// рецепт, если слот с тех пор не трогали и замена — от того же убирания (removed_at совпадает).
 const ReasonRecipeRemoved = "recipe_removed"
+
+// removedStamp — removed_at рецепта в пометке слота: UTC с точностью базы (микросекунды). Пусто — времени нет.
+func removedStamp(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return t.UTC().Truncate(time.Microsecond).Format(time.RFC3339Nano)
+}
+
+// removedAt — когда убрали рецепты ids (удалённого нет — пусто).
+func removedAt(tx *gorm.DB, ids []uint) (map[uint]string, error) {
+	out := map[uint]string{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	var rows []models.Recipe
+	if err := tx.Select("id", "removed_at").Where("id IN ?", ids).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		out[r.ID] = removedStamp(r.RemovedAt)
+	}
+	return out, nil
+}
 
 // SlotChange — слот плана, где сменился рецепт. Made — день уже заведён (его блюдо меняет вызывающий, план следует).
 type SlotChange struct {
@@ -71,6 +96,18 @@ func (p *Plan) replanGone(tx *gorm.DB, org uint, keys []weekplan.SlotKey, restor
 	for _, k := range keys {
 		seed[k] = true
 	}
+	var gone []uint
+	if restore == nil {
+		for _, k := range keys {
+			if was[k] != 0 {
+				gone = append(gone, was[k])
+			}
+		}
+	}
+	stamps, err := removedAt(tx, gone)
+	if err != nil {
+		return nil, false, err
+	}
 	var out []SlotChange
 	for i := range core.Slots {
 		sp := &core.Slots[i]
@@ -79,7 +116,11 @@ func (p *Plan) replanGone(tx *gorm.DB, org uint, keys []weekplan.SlotKey, restor
 			continue
 		}
 		if restore == nil && old != 0 {
-			sp.Reasons = append(sp.Reasons, weekplan.Reason{Code: ReasonRecipeRemoved, Params: map[string]any{"from_recipe": old}})
+			params := map[string]any{"from_recipe": old}
+			if at := stamps[old]; at != "" {
+				params["removed_at"] = at
+			}
+			sp.Reasons = append(sp.Reasons, weekplan.Reason{Code: ReasonRecipeRemoved, Params: params})
 		}
 		out = append(out, SlotChange{Slot: sp.Key, Date: tdate(sp.Key.Date), RoutineID: sp.Key.RoutineID,
 			Made: g.days.made[sp.Key.Date], Old: old, New: sp.RecipeID})
@@ -173,9 +214,14 @@ func ReplaceGone(tx *gorm.DB, org uint, from time.Time) ([]SlotChange, error) {
 	return out, nil
 }
 
-// RevertGone — рецепт recipe вернулся в дом (новая оценка 3–5): слоты с дня from, где его заменили (пометка
-// ReasonRecipeRemoved) и с тех пор не пересобирали, снова им. Внутри транзакции вызывающего, после batches.Lock.
-func RevertGone(tx *gorm.DB, org, recipe uint, from time.Time) ([]SlotChange, error) {
+// RevertGone — рецепт recipe вернулся в дом (новая оценка 3–5): слоты с дня from, где его заменило убирание removed
+// (пометка ReasonRecipeRemoved с тем же removed_at) и с тех пор не пересобирали, снова им. Замены от прежних убираний
+// (убрали руками, вернули, снова убрали оценкой) не возвращаются. Внутри транзакции вызывающего, после batches.Lock.
+func RevertGone(tx *gorm.DB, org, recipe uint, removed *time.Time, from time.Time) ([]SlotChange, error) {
+	stamp := removedStamp(removed)
+	if stamp == "" {
+		return nil, nil
+	}
 	rows, err := plansFrom(tx, org, from)
 	if err != nil {
 		return nil, err
@@ -207,7 +253,8 @@ func RevertGone(tx *gorm.DB, org, recipe uint, from time.Time) ([]SlotChange, er
 				continue
 			}
 			for _, r := range sp.Reasons {
-				if id, ok := recipeParam(r.Params["from_recipe"]); r.Code == ReasonRecipeRemoved && ok && id == recipe {
+				if id, ok := recipeParam(r.Params["from_recipe"]); r.Code == ReasonRecipeRemoved && ok && id == recipe &&
+					r.Params["removed_at"] == stamp {
 					restore[sp.Key] = recipe
 					keys = append(keys, sp.Key)
 					break

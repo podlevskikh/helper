@@ -188,7 +188,8 @@ func TestRoutineSplitKeepsTodaySoup(t *testing.T) {
 	}
 }
 
-// Удалили рецепт, который стоит сегодня: блюдо ждёт человека, наугад не заполняется. Завтра — новый рецепт по кругу.
+// Удалили рецепт, который стоит сегодня: блюдо ждёт человека, наугад не заполняется. Удалили завтрашний — завтра
+// сразу похожий суп, как при «Убрать» (recipe-cleanup), а не пустое блюдо.
 func TestDeletedRecipeLeavesTodayEmpty(t *testing.T) {
 	x := newSoupHome(t, "rtdel")
 	x.e.routine(x.hm.o, x.lunch("Обед", []int{1, 2, 3, 4, 5, 6, 7}, 2))
@@ -197,19 +198,24 @@ func TestDeletedRecipeLeavesTodayEmpty(t *testing.T) {
 		x.e.expect("удалить рецепт", x.e.do(req{method: "DELETE", path: fmt.Sprintf("/admin/api/recipes/%v", id),
 			token: x.hm.o.Token, org: x.hm.o.Org}), 200)
 	}
-	// Новый рецепт супа — заполнение пустых блюд в заведённых днях.
+	if got := x.soupOn("2026-12-06", "Обед"); got <= 0 || got == tomorrow || got == today {
+		t.Errorf("завтра после удаления: %v", got)
+	}
+	// Новый рецепт супа — заполнение пустых блюд в заведённых днях; сегодняшнее остаётся пустым.
 	x.rec[x.e.recipe(x.hm.o, "Минестроне", x.soup)] = "Минестроне"
 	if got := x.soupOn(lunchDay, "Обед"); got > 0 {
 		t.Errorf("сегодня блюдо заполнилось само: «%s»", x.rec[got])
 	}
-	if got := x.soupOn("2026-12-06", "Обед"); got <= 0 {
-		t.Errorf("завтра блюдо осталось пустым")
-	}
 	var n int64
 	x.e.db.Model(&models.RecipeChange{}).Where("organization_id = ? AND action = 'removed' AND reason = 'recipe_deleted' AND cause = 'recipe_delete' AND actor_kind = 'user'",
 		x.hm.o.Org).Count(&n)
-	if n < 2 {
+	if n < 1 {
 		t.Errorf("удаление рецепта в журнале: %d строк", n)
+	}
+	x.e.db.Model(&models.RecipeChange{}).Where("organization_id = ? AND action = 'replaced' AND reason = 'recipe_removed' AND cause = 'recipe_delete' AND old_recipe_id = ?",
+		x.hm.o.Org, uint(tomorrow)).Count(&n)
+	if n < 1 {
+		t.Errorf("замена удалённого завтра в журнале: %d строк", n)
 	}
 	x.e.db.Model(&models.RecipeChange{}).Where("organization_id = ? AND action = 'recipe_deleted' AND task_id = 0", x.hm.o.Org).Count(&n)
 	if n != 2 {

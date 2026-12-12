@@ -218,7 +218,8 @@ func hasDish(t *models.ScheduleTask, id uint) bool {
 }
 
 // substitute — похожее блюдо вместо рецепта id в еде task: тот же тип блюда (и совместимые у блюда распорядка), по
-// кругу, как при заведении дня (routines.PickRecipe), без повторов в этой еде. nil — подходящего нет.
+// кругу, как при заведении дня (routines.PickRecipe), без повторов в этой еде. Для кого — как у плана недели
+// (weekplan): еде малыша — только «малышу можно» или детский (FeedsKid), взрослой — не детский. nil — подходящего нет.
 func substitute(tx *gorm.DB, org uint, task *models.ScheduleTask, id uint, day time.Time) (*models.Recipe, error) {
 	var dish models.TaskDish
 	if err := tx.Where("task_id = ? AND recipe_id = ?", task.ID, id).Order("position, id").Limit(1).Find(&dish).Error; err != nil {
@@ -241,7 +242,24 @@ func substitute(tx *gorm.DB, org uint, task *models.ScheduleTask, id uint, day t
 	}
 	rt := models.Routine{OrganizationID: org}
 	if task.RoutineID != nil {
+		if err := tx.Select("id", "for_kid").Where("organization_id = ?", org).Limit(1).Find(&rt, *task.RoutineID).Error; err != nil {
+			return nil, err
+		}
 		rt.ID = *task.RoutineID
+	}
+	// Не для этой еды: малышу — рецепты без «малышу можно» и не детские, взрослым — детские.
+	q := tx.Model(&models.Recipe{}).Where("organization_id = ? AND is_active", org)
+	if rt.ForKid {
+		q = q.Where("NOT (kid_ok OR audience = ?)", "child")
+	} else {
+		q = q.Where("audience = ?", "child")
+	}
+	var other []uint
+	if err := q.Pluck("id", &other).Error; err != nil {
+		return nil, err
+	}
+	for _, x := range other {
+		used[x] = true
 	}
 	pos := dish.Position
 	if pos == 0 {
@@ -313,7 +331,14 @@ func Uses(db *gorm.DB, r models.Recipe) ([]MenuUse, error) {
 		return nil, err
 	}
 	for _, row := range rows {
-		add(MenuUse{Date: row.Date.UTC().Format(dayFormat), Meal: row.Title})
+		// Еду кормит уже приготовленное (пакет запаса, готовка раньше) — убирание её не тронет (replaceInDays).
+		cooked, err := fedByCooked(db, row.ID, r.ID, from)
+		if err != nil {
+			return nil, err
+		}
+		if !cooked {
+			add(MenuUse{Date: row.Date.UTC().Format(dayFormat), Meal: row.Title})
+		}
 	}
 	var slots []struct {
 		Date  time.Time
@@ -371,15 +396,27 @@ func SetInHome(tx *gorm.DB, r *models.Recipe, in *bool) error {
 }
 
 // MarkFixed — текст рецепта поправили (название, описание, состав, способ, порции, время, ккал, теги): он уходит
-// из «Поправить» (fix_done_at). Оценка, фото и поля меню — не правка текста.
-func MarkFixed(before models.Recipe, after *models.Recipe) {
+// из «Поправить» (fix_done_at). Оценка, фото и поля меню — не правка текста. true — поставил fix_done_at.
+func MarkFixed(before models.Recipe, after *models.Recipe) bool {
 	if before.Name == after.Name && before.ShortName == after.ShortName && before.Description == after.Description &&
 		before.Ingredients == after.Ingredients && before.Instructions == after.Instructions && before.Servings == after.Servings &&
 		before.PrepTime == after.PrepTime && before.CookTime == after.CookTime && before.Kcal == after.Kcal && before.Tags == after.Tags {
-		return
+		return false
 	}
 	now := clock.Now()
 	after.FixDoneAt = &now
+	return true
+}
+
+// KeepState — состояние рецепта (в доме или убран, оценка, «Поправить») из свежей строки cur, взятой под замок в
+// транзакции правки: правка прочла рецепт раньше, и Save всех колонок затёр бы то, что поменяли между чтением и
+// записью (вечерняя оценка 1, «Убрать»). fixed — правка сама поставила fix_done_at (MarkFixed): его оставляем.
+func KeepState(r *models.Recipe, cur models.Recipe, fixed bool) {
+	r.IsActive, r.RemovedAt, r.RemovedReason = cur.IsActive, cur.RemovedAt, cur.RemovedReason
+	r.Rating, r.RatedAt = cur.Rating, cur.RatedAt
+	if !fixed {
+		r.FixDoneAt = cur.FixDoneAt
+	}
 }
 
 // RateResult — что сделала оценка: убрала рецепт (Replaced — что встало вместо) или вернула (Reverted — какие
@@ -431,6 +468,7 @@ func restoreAfterRating(tx *gorm.DB, r *models.Recipe) ([]Replaced, error) {
 		return nil, err
 	}
 	defer recipelog.Scope(tx, recipelog.ReasonRecipeRestored)()
+	removedAt := r.RemovedAt // по нему план недели отличает замены этого убирания от прежних
 	if err := tx.Model(&models.Recipe{}).Where("id = ?", r.ID).UpdateColumns(map[string]any{
 		"is_active": true, "removed_at": nil, "removed_reason": ""}).Error; err != nil {
 		return nil, err
@@ -477,7 +515,7 @@ func restoreAfterRating(tx *gorm.DB, r *models.Recipe) ([]Replaced, error) {
 		}
 		out = append(out, Replaced{Date: row.Date.UTC().Format(dayFormat), Meal: row.Title, RecipeID: r.ID, RecipeName: r.Name})
 	}
-	slots, err := plans.RevertGone(tx, org, r.ID, from)
+	slots, err := plans.RevertGone(tx, org, r.ID, removedAt, from)
 	if err != nil {
 		return nil, err
 	}

@@ -20,8 +20,10 @@ import (
 	"podlevskikh/awesomeProject/internal/recipeimport"
 	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/routines"
+	"podlevskikh/awesomeProject/internal/shopping"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // UndoWindow — сколько после загрузки работает «Отменить загрузку».
@@ -173,9 +175,9 @@ func newRecipe(orgID uint, who Actor, it recipeimport.Item, typeID *uint, import
 	return r
 }
 
-// createRecipe — сохранить новый рецепт. У is_active в базе default:true, и GORM не пишет false при вставке:
-// «Сейчас готовим: нет» ставим вторым шагом в той же транзакции.
-func createRecipe(tx *gorm.DB, r *models.Recipe) error {
+// Create — сохранить новый рецепт (загрузка списком, CSV, форма нового рецепта). У is_active в базе default:true,
+// и GORM не пишет false при вставке: «Сейчас готовим: нет» ставим вторым шагом в той же транзакции.
+func Create(tx *gorm.DB, r *models.Recipe) error {
 	active := r.IsActive
 	if err := tx.Create(r).Error; err != nil {
 		return err
@@ -336,6 +338,21 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 			return nil, nil // явно «без типа» (dish_type_id: 0)
 		}
 
+		// Заменяемые рецепты — под замок все сразу, по номеру: до batches.Lock первого «Сейчас готовим: нет»
+		// (порядок замков как у «Убрать»), и оценка между чтением и записью не потеряется.
+		var replaced []uint
+		for _, it := range h.items {
+			if d, ok := dec[it.Index]; ok && d.Action == "replace" && it.DuplicateOf != nil && it.Status != "error" {
+				replaced = append(replaced, it.DuplicateOf.ID)
+			}
+		}
+		if len(replaced) > 0 {
+			var locked []uint
+			if err := tx.Model(&models.Recipe{}).Clauses(clause.Locking{Strength: "UPDATE"}).
+				Where("organization_id = ? AND id IN ?", orgID, replaced).Order("id").Pluck("id", &locked).Error; err != nil {
+				return err
+			}
+		}
 		for _, it := range h.items {
 			d, ok := dec[it.Index]
 			if !ok || d.Action == "skip" || it.Status == "error" {
@@ -393,7 +410,7 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 				continue
 			}
 			r := newRecipe(orgID, who, it.Item, typeID, imp.ID)
-			if err := createRecipe(tx, &r); err != nil {
+			if err := Create(tx, &r); err != nil {
 				return err
 			}
 			imp.Created++
@@ -431,8 +448,10 @@ func UndoImport(db *gorm.DB, orgID, importID uint) (deleted int, replaced int, e
 		if err := recipelog.Tag(tx, recipelog.CauseRecipeEdit, recipelog.ReasonImportUndo); err != nil {
 			return err
 		}
+		// Строки рецептов — под замок все сразу, до batches.Lock в Delete (порядок замков как у «Убрать»).
 		var recipes []models.Recipe
-		if err := tx.Where("organization_id = ? AND import_id = ?", imp.OrganizationID, imp.ID).Find(&recipes).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("organization_id = ? AND import_id = ?", imp.OrganizationID, imp.ID).
+			Order("id").Find(&recipes).Error; err != nil {
 			return err
 		}
 		for _, r := range recipes {
@@ -460,7 +479,17 @@ func RecentImports(db *gorm.DB, orgID uint) ([]models.RecipeImport, error) {
 
 // Delete удаляет рецепт и всё, что на него ссылается: ротации приёмов пищи, блюда задач (meal_recipes),
 // замены на день, старое поле schedule_tasks.recipe_id, блюда «Ритма дома» на день, заметки.
+// Рецепт в доме сначала убирается (Remove): с завтрашнего дня в меню похожее блюдо, а не пустое. Сегодня и прошлое
+// замены не получают; ссылки на удалённую строку у них снимаются (иначе ключ на несуществующий рецепт).
+// Замки — в том же порядке, что у «Убрать» и оценки: строка рецепта, потом batches.Lock (иначе взаимная блокировка).
 func Delete(tx *gorm.DB, recipe models.Recipe) error {
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("organization_id = ?", recipe.OrganizationID).
+		First(&recipe, recipe.ID).Error; err != nil {
+		return err
+	}
+	if _, err := Remove(tx, &recipe, RemovedManual); err != nil {
+		return err
+	}
 	// На два раза: партии этого блюда отменяются, пока у задач ещё видно, что стояло.
 	if err := batches.Lock(tx, recipe.OrganizationID); err != nil {
 		return err
@@ -491,8 +520,14 @@ func Delete(tx *gorm.DB, recipe models.Recipe) error {
 		return err
 	}
 	// План недели: с завтрашнего дня слоты удалённого рецепта — похожее блюдо, как у убранного (recipe-cleanup).
-	_, err := plans.ReplaceGone(tx, recipe.OrganizationID, tomorrow(tx, recipe.OrganizationID))
-	return err
+	if _, err := plans.ReplaceGone(tx, recipe.OrganizationID, tomorrow(tx, recipe.OrganizationID)); err != nil {
+		return err
+	}
+	// Партии и покупки — по тому, что осталось в днях (как после Remove).
+	if err := batches.SyncTx(tx, recipe.OrganizationID); err != nil {
+		return err
+	}
+	return shopping.SyncTx(tx, recipe.OrganizationID, nil)
 }
 
 // MaxKcal — предел ккал на порцию (как в загрузке списком).
@@ -532,26 +567,38 @@ type Patch struct {
 func Editable(r models.Recipe) bool { return true }
 
 // Update — правка рецепта дома по Patch. Возвращает обновлённый рецепт.
+// Рецепт читается под замком строки в транзакции правки: Save всех колонок не затрёт оценку или «Убрать», сделанные
+// одновременно, а замки идут в том же порядке, что у «Убрать» (строка, потом batches.Lock).
 func Update(db *gorm.DB, orgID, recipeID uint, who Actor, p Patch) (*models.Recipe, *Error) {
 	var r models.Recipe
-	if err := db.Where("organization_id = ?", orgID).First(&r, recipeID).Error; err != nil {
-		return nil, fail(http.StatusNotFound, "not_found", "Recipe not found")
-	}
-	before := r
-	if e := apply(db, orgID, &r, p); e != nil {
-		return nil, e
-	}
-	MarkFixed(before, &r)
-	r.UpdatedByID, r.UpdatedByName = &who.UserID, who.Name
-	if err := db.Transaction(func(tx *gorm.DB) error {
+	var failed *Error
+	err := db.Transaction(func(tx *gorm.DB) error {
 		if err := recipelog.Tag(tx, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeEdit); err != nil {
 			return err
 		}
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("organization_id = ?", orgID).First(&r, recipeID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				failed = fail(http.StatusNotFound, "not_found", "Recipe not found")
+				return failed
+			}
+			return err
+		}
+		before := r
+		if e := apply(tx, orgID, &r, p); e != nil {
+			failed = e
+			return e
+		}
+		MarkFixed(before, &r)
+		r.UpdatedByID, r.UpdatedByName = &who.UserID, who.Name
 		if err := tx.Omit("MealTimes").Save(&r).Error; err != nil {
 			return err
 		}
 		return SetInHome(tx, &r, p.IsActive)
-	}); err != nil {
+	})
+	if failed != nil {
+		return nil, failed
+	}
+	if err != nil {
 		return nil, dbFail(err)
 	}
 	routines.FillRecipes(db, orgID)
@@ -595,8 +642,10 @@ func UpdateMany(db *gorm.DB, orgID uint, who Actor, list []BulkPatch) ([]models.
 		if err := recipelog.Tag(tx, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeEdit); err != nil {
 			return err
 		}
+		// Все строки — под замок сразу, по номеру: до batches.Lock первого «убрать» (порядок замков как у «Убрать»).
 		var found []models.Recipe
-		if err := tx.Where("organization_id = ? AND id IN ?", orgID, ids).Find(&found).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("organization_id = ? AND id IN ?", orgID, ids).
+			Order("id").Find(&found).Error; err != nil {
 			return err
 		}
 		byID := make(map[uint]models.Recipe, len(found))
