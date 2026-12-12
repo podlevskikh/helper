@@ -387,3 +387,39 @@ func TestWeekPlanGoneFlagHeals(t *testing.T) {
 	wantClean(t, before, h.approved(), "2026-11-17", h.alice3, h.lunch)
 	h.noRebuildPush()
 }
+
+// Удалили обед — сегодняшние ужин и завтрак (приёмы пищи того же типа блюда, заведённые до удаления) не получают
+// блюдо обеда (routines.Handover, 12.12.2026). Передача блюда новой регулярной, заведённой вместо старой, —
+// TestRoutineSplitKeepsTodaySoup.
+func TestDeleteMealKeepsOtherTodayDish(t *testing.T) {
+	s := newWP(t, "rm-meal-handover", false)
+	mk := func(title, at string) float64 {
+		return s.twice.routine(s.o, map[string]any{"kind": "food", "title": title, "repeat_kind": "weekdays",
+			"weekdays": []int{1, 2, 3, 4, 5, 6}, "start_date": "2026-11-16", "time_mode": "exact", "times": []string{at},
+			"assigned_to_user_id": s.h.UserID, "dishes": []map[string]any{{"dish_type_id": s.dinner, "servings": 2}}})
+	}
+	lunch := mk("Обед", "13:00")
+	breakfast := mk("Завтрак", "08:00")
+	// Как в жизни: задачу обеда на сегодня завели 3 часа назад, завтрак и ужин — 2 часа назад, задолго до удаления.
+	s.db.Exec("UPDATE schedule_tasks SET created_at = created_at - interval '3 hours' WHERE routine_id = ?", uint(lunch))
+	s.db.Exec("UPDATE routines SET created_at = created_at - interval '2 hours' WHERE id IN ?",
+		[]uint{uint(breakfast), uint(s.routine)})
+	today := func() map[string]string {
+		out := map[string]string{}
+		for _, x := range s.dayTasks(s.o, "2026-11-16") {
+			if x["title"] != "Обед" {
+				out[fmt.Sprint(x["title"])] = s.dishes(uint(x["id"].(float64)))
+			}
+		}
+		return out
+	}
+	before := today()
+	if before["Завтрак"] == "" || before["Ужин"] == "" {
+		t.Fatalf("сегодня без блюд: %v", before)
+	}
+	s.expect("удалить обед", s.do(req{method: "DELETE", path: fmt.Sprintf("/admin/api/routines/%.0f", lunch), token: s.o.Token,
+		org: s.o.Org}), 200)
+	if got := today(); fmt.Sprint(got) != fmt.Sprint(before) {
+		t.Errorf("удалили обед — сегодняшние блюда: были %v, стали %v", before, got)
+	}
+}
