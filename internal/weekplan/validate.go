@@ -12,7 +12,7 @@ import (
 // Зафиксированное (H8) проверяется только на неизменность: его правила проверялись, когда его ставили.
 func Validate(in Input, p Plan) error {
 	v := &validator{in: in, p: p, r: withDefaults(in.Rules), recipes: map[uint]Recipe{}, slots: map[SlotKey]Slot{},
-		cooks: map[string]Cook{}, packs: map[uint]Pack{}}
+		cooks: map[string]Cook{}, packs: map[uint]Pack{}, given: map[string]bool{}}
 	if !in.Now.IsZero() {
 		v.now = momentOf(in.Now, in.Location)
 	}
@@ -40,6 +40,9 @@ func Validate(in Input, p Plan) error {
 	for _, c := range p.Cooks {
 		v.cooks[c.ID] = c
 	}
+	for _, c := range in.Cooks {
+		v.given[c.ID] = true
+	}
 	for _, pk := range in.Stock {
 		if _, dup := v.packs[pk.ID]; dup {
 			v.fail("input", "pack %d twice", pk.ID)
@@ -64,6 +67,7 @@ type validator struct {
 	slots   map[SlotKey]Slot
 	cooks   map[string]Cook
 	packs   map[uint]Pack
+	given   map[string]bool // готовки входа: уже в днях (H8)
 	errs    []error
 }
 
@@ -105,8 +109,10 @@ func (v *validator) sources() {
 			continue
 		}
 		if sp.Fixed {
-			// Закреплённое человеком на будущее — всё равно не солёное малышу (H4 важнее H8).
-			if c, isCook := v.cooks[sp.Source.CookID]; s.ForKid && s.Pin != 0 && isCook && sp.Source.Kind == SourceCook &&
+			// Закреплённое человеком на будущее — всё равно не солёное малышу (H4 важнее H8). Готовка, которая уже
+			// в днях (вход), — выбор человека там: план её не меняет и из-за неё не падает (QA 12.12.2026: удаление
+			// любой еды давало «нужно пересобрать» всей неделе).
+			if c, isCook := v.cooks[sp.Source.CookID]; s.ForKid && s.Pin != 0 && isCook && !v.given[c.ID] && sp.Source.Kind == SourceCook &&
 				moment(sp.Key.Date, sp.Key.Time) > v.now && !v.recipes[c.RecipeID].KidOK {
 				v.fail("H4", "pinned kid slot %s: recipe %d not kid_ok", sp.Key, c.RecipeID)
 			}

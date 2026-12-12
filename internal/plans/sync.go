@@ -1,9 +1,11 @@
 package plans
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -335,42 +337,50 @@ func diff(db *gorm.DB, org uint, p *Plan, ds *days, date time.Time) []action {
 }
 
 // ahead — день ещё не заведён: рецепт плана выключили или удалили, еды больше нет (пауза, удаление, другие дни
-// рутины) — «нужно пересобрать» сразу, а не когда день заведётся (PRD 6.6).
+// рутины, «Не делать», некому готовить) — слот уходит из плана сразу, а не когда день заведётся (PRD 6.6).
 func ahead(db *gorm.DB, org uint, p *Plan, date time.Time) []action {
 	wd := wdate(date)
-	var recipes map[uint]bool
-	routinesOf := map[uint]*models.Routine{}
+	var recipes map[uint]activeRecipe
+	var meals map[uint]plannedMeal
 	var out []action
 	for _, sp := range p.Core.Slots {
 		if sp.Key.Date != wd || sp.Fixed {
 			continue
 		}
-		r, ok := routinesOf[sp.Key.RoutineID]
-		if !ok {
-			var row models.Routine
-			if db.Where("organization_id = ?", org).Limit(1).Find(&row, sp.Key.RoutineID); row.ID != 0 {
-				r = &row
-			}
-			routinesOf[sp.Key.RoutineID] = r
+		if meals == nil {
+			meals = plannedOn(db, org, p, date)
 		}
-		if r == nil || !r.Active || !routines.DueByRule(*r, date) {
+		m, ok := meals[sp.Key.RoutineID]
+		d, has := m.dishes[sp.Key.Position]
+		// Удалили, пауза, не по правилу, «Не делать», блюдо убрали, время поменяли — слот уходит (у еды в новое время
+		// свой слот, с тем же блюдом: keepRecipes).
+		if !ok || !has || !m.times[p.at(sp.Key)] {
 			out = append(out, action{kind: "drop", slot: sp.Key,
 				why: weekplan.Reason{Code: RebuildSlotGone, Params: map[string]any{"slot": sp.Key.String()}}})
 			continue
 		}
-		if sp.RecipeID == 0 {
-			continue
-		}
 		if recipes == nil {
-			recipes = activeRecipes(db, org)
+			recipes = activeRecipeTypes(db, org)
 		}
-		if !recipes[sp.RecipeID] && sp.Source.Kind != weekplan.SourcePack {
-			out = append(out, gone(db, org, sp, date, nil))
+		types := d.DishTypes()
+		switch r, active := recipes[sp.RecipeID]; {
+		case sp.RecipeID == 0:
+			// Блюда нет (рецептов этого типа не было), а теперь подходящие есть (добавили тип блюда, рецепты): план
+			// подбирает сам (QA 12.12.2026: «Полдник» в незаведённые дни — «нет подходящего рецепта»).
+			if sp.Source.Kind == weekplan.SourceNone && m.cook && anyOfTypes(recipes, types, m.kid) {
+				out = append(out, action{kind: "absorb", slot: sp.Key})
+			}
+		case !active:
+			if sp.Source.Kind != weekplan.SourcePack {
+				out = append(out, gone(db, org, sp, date, nil))
+			}
+		case !slices.Contains(types, r.dishType) && sp.Source.Kind != weekplan.SourcePack:
+			out = append(out, action{kind: "absorb", slot: sp.Key}) // тип блюда у еды поменяли
 		}
 	}
 	keep := out[:0]
 	for _, a := range out {
-		if a.kind == "drop" || !p.hasReason(a.why.Code, a.slot) {
+		if a.kind == "drop" || a.kind == "absorb" || !p.hasReason(a.why.Code, a.slot) {
 			keep = append(keep, a)
 		}
 	}
@@ -378,6 +388,88 @@ func ahead(db *gorm.DB, org uint, p *Plan, date time.Time) []action {
 		keep = append(keep, action{kind: "unflag"})
 	}
 	return keep
+}
+
+// plannedMeal — еда регулярной в незаведённый день, как её возьмёт gather: блюда по номеру и времена.
+type plannedMeal struct {
+	dishes map[int]models.RoutineDish
+	times  map[string]bool
+	cook   bool // готовим в этой еде (не из запаса, не часть другой еды, не без готовки)
+	kid    bool
+}
+
+// plannedOn — еды регулярных слотов плана в день date (незаведённый): регулярная на ходу, по правилу в этот день, не
+// «Не делать», не перенесена (как gather). Несколько запросов на день, а не на регулярную: сверка зовётся после
+// каждой правки.
+func plannedOn(db *gorm.DB, org uint, p *Plan, date time.Time) map[uint]plannedMeal {
+	out := map[uint]plannedMeal{}
+	wd := wdate(date)
+	var ids []uint
+	for _, sp := range p.Core.Slots {
+		if sp.Key.Date == wd && !slices.Contains(ids, sp.Key.RoutineID) {
+			ids = append(ids, sp.Key.RoutineID)
+		}
+	}
+	if len(ids) == 0 {
+		return out
+	}
+	var list []models.Routine
+	db.Preload("Dishes", func(q *gorm.DB) *gorm.DB { return q.Order("position") }).
+		Where("organization_id = ? AND id IN ? AND active = ? AND kind = ? AND start_date <= ?", org, ids, true, models.RoutineFood, date).
+		Find(&list)
+	off := map[uint]bool{}
+	var skipped []uint
+	db.Model(&models.RoutineSkip{}).Where("routine_id IN ? AND date = ?", ids, date).Pluck("routine_id", &skipped)
+	var decided []uint
+	db.Model(&models.RoutineDayDecision{}).Where("routine_id IN ? AND date = ? AND action IN ?", ids, date,
+		[]string{models.DecisionSkip, models.DecisionMove}).Pluck("routine_id", &decided)
+	for _, id := range append(skipped, decided...) {
+		off[id] = true
+	}
+	for _, r := range list {
+		if off[r.ID] || !routines.DueByRule(r, date) {
+			continue
+		}
+		m := plannedMeal{dishes: map[int]models.RoutineDish{}, times: map[string]bool{}, kid: r.ForKid,
+			cook: r.FeedMode == "" || r.FeedMode == models.FeedCook}
+		for _, d := range r.DishesOn(r.Dishes, date) {
+			m.dishes[d.Position] = d
+		}
+		for _, at := range routines.SlotTimes(r, date) {
+			m.times[at] = true
+		}
+		out[r.ID] = m
+	}
+	return out
+}
+
+type activeRecipe struct {
+	dishType uint
+	kidOK    bool
+}
+
+// activeRecipeTypes — рецепты дома, которые можно ставить, с типом блюда.
+func activeRecipeTypes(db *gorm.DB, org uint) map[uint]activeRecipe {
+	var rows []struct {
+		ID         uint
+		DishTypeID uint
+		KidOK      bool
+	}
+	db.Model(&models.Recipe{}).Select("id, dish_type_id, kid_ok").Where("organization_id = ? AND is_active = ?", org, true).Scan(&rows)
+	out := make(map[uint]activeRecipe, len(rows))
+	for _, r := range rows {
+		out[r.ID] = activeRecipe{dishType: r.DishTypeID, kidOK: r.KidOK}
+	}
+	return out
+}
+
+func anyOfTypes(recipes map[uint]activeRecipe, types []uint, kid bool) bool {
+	for _, r := range recipes {
+		if slices.Contains(types, r.dishType) && (!kid || r.kidOK) {
+			return true
+		}
+	}
+	return false
 }
 
 // gone — рецепта слота нет в доме (убран или удалён): с завтрашнего дня слот получает похожее блюдо (replan, без
@@ -489,11 +581,11 @@ func apply(tx *gorm.DB, org uint, p *Plan, date time.Time) (changed bool, grew [
 		}
 	}
 	if len(heal) > 0 {
-		ok, err := p.heal(tx, org, heal)
+		ok, moved, err := p.heal(tx, org, heal)
 		if err != nil {
 			return false, nil, err
 		}
-		changed = changed || ok
+		changed = changed || moved
 		if !ok {
 			for _, k := range linked {
 				if !p.hasReason(RebuildSlotEdited, k) {
@@ -757,22 +849,29 @@ func prepPart(tx *gorm.DB, org uint, p *Plan, c *weekplan.Cook, m *dayMeal) erro
 
 // heal — пересобрать компоненты слотов keys (еды нет — слот уходит из плана; правку дня план принимает), остальное
 // как было (replan: Replan + то, что разошлось с днями). Готовка, которая кормила и ушедший, и оставшийся слот,
-// становится меньше; готовка только ушедшего слота уходит. ok=false — не сошлось: план не меняется.
-func (p *Plan) heal(tx *gorm.DB, org uint, keys []weekplan.SlotKey) (bool, error) {
+// становится меньше; готовка только ушедшего слота уходит. ok=false — не сошлось: план не меняется; changed — план
+// после пересборки другой (shape).
+func (p *Plan) heal(tx *gorm.DB, org uint, keys []weekplan.SlotKey) (ok, changed bool, err error) {
+	was := p.shape()
 	pins := pinsOf(p)
 	g, err := gather(tx, org, p.Row.Week, p.Row.Version+1, pins, nil)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	core, err := p.replan(tx, g, nil, keys...)
 	if errors.Is(err, ErrInvalid) {
 		log.Printf("plans: heal plan %d of org %d: %v", p.Row.ID, org, err)
-		return false, nil
+		return false, false, nil
 	}
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	core.Warnings = append(core.Warnings, collected(tx, org, p.Row.Week)...)
+	for to, from := range moved(p.Core, g.in) {
+		if r := pins[from]; r != 0 { // закреплённое переходит к еде в новое время
+			pins[to] = r
+		}
+	}
 	p.Core = core
 	p.Pinned = map[weekplan.SlotKey]bool{}
 	for k := range pins {
@@ -794,7 +893,26 @@ func (p *Plan) heal(tx *gorm.DB, org uint, keys []weekplan.SlotKey) (bool, error
 	}
 	p.Rebuild = keep
 	p.unflag()
-	return true, nil
+	return true, p.shape() != was, nil
+}
+
+// shape — то, что видит дом в плане: слоты, готовки, закреплённое, пометки. Сверка, после которой оно то же, — не
+// правка плана: версия и список покупок не трогаются (Tick раз в 10 минут).
+func (p *Plan) shape() string {
+	pinned := make([]string, 0, len(p.Pinned))
+	for k, on := range p.Pinned {
+		if on {
+			pinned = append(pinned, k.String())
+		}
+	}
+	sort.Strings(pinned)
+	b, _ := json.Marshal(struct {
+		Slots   []weekplan.SlotPlan
+		Cooks   []weekplan.Cook
+		Pinned  []string
+		Rebuild []weekplan.Reason
+	}{p.Core.Slots, p.Core.Cooks, pinned, p.Rebuild})
+	return string(b)
 }
 
 // slotBound — пометки «нужно пересобрать» про слот, которые теряют смысл, когда слота в плане больше нет.

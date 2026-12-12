@@ -236,6 +236,22 @@ func Assignee(db *gorm.DB, r models.Routine, date time.Time) (uint, bool) {
 // Внутри чужой транзакции (решения на день) детскую еду из семейного не собирает: та держит блокировку дня, а части
 // берут блокировку партий раньше неё. Такой день останется со своим детским блюдом.
 func MaterializeDay(db *gorm.DB, orgID uint, schedule *models.DailySchedule, date time.Time) bool {
+	created := materializeDay(db, orgID, schedule, date)
+	if created && ProjectDay != nil && !inTx(db) {
+		ProjectDay(db, orgID, day(date))
+	}
+	return created
+}
+
+func inTx(db *gorm.DB) bool {
+	committer, ok := db.Statement.ConnPool.(gorm.TxCommitter)
+	return ok && committer != nil
+}
+
+// materializeDay — MaterializeDay без проекции плана: EnsureDays проецирует, когда заведены все дни (правка
+// регулярной убирает дни и ставит заново — сверка одного дня не должна видеть следующие ещё пустыми: еда, которую
+// перенесли на другое время, теряла блюдо плана).
+func materializeDay(db *gorm.DB, orgID uint, schedule *models.DailySchedule, date time.Time) bool {
 	date = day(date)
 	created := false
 	var kids []uint
@@ -250,15 +266,11 @@ func MaterializeDay(db *gorm.DB, orgID uint, schedule *models.DailySchedule, dat
 		log.Printf("routines: day %s for org %d: %v", date.Format("2006-01-02"), orgID, err)
 		return created
 	}
-	committer, inTx := db.Statement.ConnPool.(gorm.TxCommitter)
-	if inTx && committer != nil {
+	if inTx(db) {
 		return created
 	}
 	if len(kids) > 0 && FeedKids != nil {
 		FeedKids(db, orgID, date, kids)
-	}
-	if created && ProjectDay != nil {
-		ProjectDay(db, orgID, date)
 	}
 	return created
 }
@@ -332,6 +344,25 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 			}
 		}
 	}
+	// Сделанная еда удалённой регулярной с тем же названием и временем — та же еда: регулярную удалили и завели
+	// заново (QA 12.12.2026: в дне две «Alice 1» 07:30, сделанная и новая, у помощницы — «Не ела»). Новая регулярная
+	// берёт сделанную себе, а не ставит вторую.
+	var done []models.ScheduleTask
+	db.Select("id", "routine_id", "title", "time").Where("schedule_id = ? AND completed = ? AND routine_id IS NOT NULL", schedule.ID, true).
+		Where("NOT EXISTS (SELECT 1 FROM routines ro WHERE ro.id = schedule_tasks.routine_id)").Order("id").Find(&done)
+	adopt := func(r models.Routine, at string) bool {
+		for i, t := range done {
+			if t.ID == 0 || t.Time != at || !strings.EqualFold(strings.TrimSpace(t.Title), strings.TrimSpace(r.Title)) {
+				continue
+			}
+			if db.Model(&models.ScheduleTask{}).Where("id = ?", t.ID).Update("routine_id", r.ID).Error != nil {
+				return false
+			}
+			done[i].ID = 0
+			return true
+		}
+		return false
+	}
 	// Работает ли исполнитель — один раз на человека.
 	working := map[uint]bool{}
 	isWorking := func(uid uint) bool {
@@ -367,6 +398,10 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 		}
 		for _, s := range slots(r, date) {
 			if have[slotKey(r.ID, s.from)] {
+				continue
+			}
+			if adopt(r, s.from) {
+				have[slotKey(r.ID, s.from)] = true
 				continue
 			}
 			if p := pinned[r.ID]; len(p) > 0 {
@@ -960,6 +995,7 @@ func EnsureDays(db *gorm.DB, orgID uint, days int) {
 		return
 	}
 	today := clock.OrgToday(db, orgID)
+	var made []time.Time
 	for i := 0; i < days; i++ {
 		d := today.AddDate(0, 0, i)
 		s, err := models.EnsureDailySchedule(db, orgID, d, false)
@@ -967,7 +1003,15 @@ func EnsureDays(db *gorm.DB, orgID uint, days int) {
 			log.Printf("routines: day %s for org %d: %v", d.Format("2006-01-02"), orgID, err)
 			continue
 		}
-		MaterializeDay(db, orgID, &s, d)
+		if materializeDay(db, orgID, &s, d) {
+			made = append(made, day(d))
+		}
+	}
+	if ProjectDay == nil || inTx(db) {
+		return
+	}
+	for _, d := range made {
+		ProjectDay(db, orgID, d)
 	}
 }
 
