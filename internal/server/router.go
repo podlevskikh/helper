@@ -366,6 +366,11 @@ func NewRouter(d Deps) *gin.Engine {
 			api.POST("/recipes", middleware.Require(middleware.CapManageRecipes), recipeCreateLimit, adminHandler.CreateRecipe)
 			api.PUT("/recipes/:id", middleware.Require(middleware.CapEditRecipes), adminHandler.UpdateRecipe)
 			api.PUT("/recipes/:id/rating", middleware.Require(middleware.CapManageRecipes), adminHandler.SetRecipeRating)
+			// Убранные рецепты и «Поправить» (docs/work/recipe-cleanup во фронте): только тот, кто ведёт дом.
+			api.GET("/recipes/:id/menu-use", middleware.Require(middleware.CapManageRecipes), adminHandler.GetRecipeMenuUse)
+			api.POST("/recipes/:id/remove", middleware.Require(middleware.CapManageRecipes), adminHandler.RemoveRecipe)
+			api.POST("/recipes/:id/restore", middleware.Require(middleware.CapManageRecipes), adminHandler.RestoreRecipe)
+			api.POST("/recipes/:id/fix-done", middleware.Require(middleware.CapManageRecipes), adminHandler.RecipeFixDone)
 			api.DELETE("/recipes/:id", middleware.Require(middleware.CapManageRecipes), adminHandler.DeleteRecipe)
 			// Загрузка рецептов: файл CSV; текст — предпросмотр (dry_run) и сохранение (старые версии приложения); отмена — сутки.
 			api.GET("/recipe-imports", middleware.Require(middleware.CapManageRecipes), adminHandler.RecentRecipeImports)

@@ -55,7 +55,12 @@ func (h *AdminHandler) orgID(c *gin.Context) uint {
 
 func (h *AdminHandler) GetRecipes(c *gin.Context) {
 	var recipes []models.Recipe
-	if err := h.orgDB(c).Preload("MealTimes").Order("created_at DESC").Find(&recipes).Error; err != nil {
+	q := h.orgDB(c)
+	// Убранные видит только тот, кто ведёт дом (раздел «Убранные», recipe-cleanup): помощнику их нет в списке.
+	if !middleware.Can(middleware.MustMembership(c), middleware.CapManageRecipes) {
+		q = q.Where("is_active = ?", true)
+	}
+	if err := q.Preload("MealTimes").Order("created_at DESC").Find(&recipes).Error; err != nil {
 		serverError(c, err)
 		return
 	}
@@ -117,6 +122,8 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	recipe.ID, recipe.MealTimes = 0, nil
 	recipe.OrganizationID = h.orgID(c)
 	recipe.ImportID = nil
+	// Новый рецепт — в доме; когда убран, оценён и поправлен, решает сервер, а не тело (recipe-cleanup).
+	recipe.IsActive, recipe.RemovedAt, recipe.RemovedReason, recipe.RatedAt, recipe.FixDoneAt = true, nil, "", nil, nil
 	src, ok := cleanSource(recipe.SourceURL)
 	if !ok {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "source_url must be an http(s) link", "code": "bad_source_url"})
@@ -171,8 +178,18 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	}
 
 	// Create the recipe first
+	rating := recipe.Rating
+	recipe.Rating = 0
 	if err := h.tagged(c, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeAdd, func(tx *gorm.DB) error {
-		return tx.Create(&recipe).Error
+		if err := tx.Create(&recipe).Error; err != nil {
+			return err
+		}
+		if rating == 0 {
+			return nil
+		}
+		// Оценка в форме нового рецепта — по тому же правилу (1–2 — сразу убран; в меню его ещё нет).
+		_, err := recipestore.Rate(tx, &recipe, rating)
+		return err
 	}); err != nil {
 		serverError(c, err)
 		return
@@ -227,6 +244,10 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 		FreezerMonths *int    `json:"freezer_months"`
 		KidOK         *bool   `json:"kid_ok"`
 		Audience      *string `json:"audience"`
+		// В доме / убран и оценка — тоже указатели: нет поля — не трогаем. is_active: false убирает рецепт (с заменой
+		// в меню), true возвращает убранный — так делает старое приложение; новое убирает и возвращает своими маршрутами.
+		IsActive *bool    `json:"is_active"`
+		Rating   *float64 `json:"rating"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -270,6 +291,7 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 		input.VideoURL = video
 	}
 
+	before := recipe
 	// Текст рецепта правит любой участник (CapEditRecipes): кто готовит, тот и уточняет состав и способ.
 	recipe.Name = input.Name
 	recipe.Description = input.Description
@@ -295,10 +317,11 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 		}
 	}
 	if canManage {
-		if !validRating(c, input.Rating) {
+		if input.Rating != nil && !validRating(c, *input.Rating) {
 			return
 		}
-		recipe.Rating = input.Rating
+		// Поправили текст — рецепт уходит из «Поправить» (recipe-cleanup).
+		recipestore.MarkFixed(before, &recipe)
 		// Поля автоплана решают, что попадёт в меню, — тоже только с CapManageRecipes.
 		plan := recipeimport.Plan{ActiveMin: input.ActiveMin, MakeAhead: input.MakeAhead, FridgeDays: input.FridgeDays,
 			FreezerOK: input.FreezerOK, FreezerMonths: input.FreezerMonths, KidOK: input.KidOK, Audience: input.Audience}
@@ -310,7 +333,6 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 			recipestore.LegacyAudience(&recipe, input.FamilyMember)
 		}
 		recipe.ImageURL = input.ImageURL
-		recipe.IsActive = input.IsActive
 		// Тип блюда — только если прислали (старые клиенты поле не шлют — тип не затираем).
 		if input.DishTypeID != nil {
 			if !h.validDishType(c, input.DishTypeID) {
@@ -330,7 +352,24 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 	}
 
 	if err := h.tagged(c, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeEdit, func(tx *gorm.DB) error {
-		return tx.Save(&recipe).Error
+		if err := tx.Save(&recipe).Error; err != nil {
+			return err
+		}
+		if !canManage {
+			return nil
+		}
+		wasRemoved := !recipe.IsActive
+		if err := recipestore.SetInHome(tx, &recipe, input.IsActive); err != nil {
+			return err
+		}
+		if wasRemoved && recipe.IsActive {
+			return nil // вернули: оценка снята (как «Вернуть»), прежняя оценка из формы не возвращается
+		}
+		if input.Rating != nil && *input.Rating != recipe.Rating {
+			_, err := recipestore.Rate(tx, &recipe, *input.Rating)
+			return err
+		}
+		return nil
 	}); err != nil {
 		serverError(c, err)
 		return
@@ -370,8 +409,9 @@ func validRating(c *gin.Context, r float64) bool {
 	return true
 }
 
-// SetRecipeRating — поставить оценку одним касанием: после еды в дне или в карточке рецепта (docs/work/recipe-rating).
-// Только оценка: текст, меню и журнал блюд не трогаем. Права — CapManageRecipes (оценка одна, её ставит тот, кто ведёт дом).
+// SetRecipeRating — поставить оценку одним касанием: вечерняя карточка дня или карточка рецепта (docs/work/recipe-rating,
+// recipe-cleanup). Ставит rated_at и применяет правило: 1–2 убирает рецепт (с заменой в меню с завтра), 3–5 или 0 у
+// убранного оценкой возвращает его. Текст и updated_at не трогает. Права — CapManageRecipes. Ответ — rateView.
 func (h *AdminHandler) SetRecipeRating(c *gin.Context) {
 	id := middleware.ID(c, "id")
 	// Сначала — есть ли рецепт в этом доме: чужой номер — 404 при любом теле (как у остальных маршрутов с :id).
@@ -394,16 +434,19 @@ func (h *AdminHandler) SetRecipeRating(c *gin.Context) {
 	if !validRating(c, *input.Rating) {
 		return
 	}
-	res := h.orgDB(c).Model(&models.Recipe{}).Where("id = ?", id).UpdateColumn("rating", *input.Rating)
-	if res.Error != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": res.Error.Error()})
+	var res recipestore.RateResult
+	r, ok := h.recipeChange(c, recipelog.ReasonRecipeEdit, func(tx *gorm.DB, r *models.Recipe) error {
+		var err error
+		res, err = recipestore.Rate(tx, r, *input.Rating)
+		return err
+	})
+	if !ok {
 		return
 	}
-	if res.RowsAffected == 0 { // удалили между проверкой и записью
-		c.JSON(http.StatusNotFound, gin.H{"error": "Recipe not found"})
-		return
+	if res.Restored {
+		routines.FillRecipes(h.rdb(c, recipelog.CauseRecipeEdit), r.OrganizationID)
 	}
-	c.JSON(http.StatusOK, gin.H{"id": id, "rating": *input.Rating})
+	c.JSON(http.StatusOK, rateView(r, res))
 }
 
 func (h *AdminHandler) DeleteRecipe(c *gin.Context) {
