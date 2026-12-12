@@ -11,7 +11,7 @@ type TaskMark struct {
 	TaskID         uint      `gorm:"not null;index"`
 	UserID         uint      `gorm:"not null;default:0"`                  // кто нажал; 0 — аккаунт удалён
 	Role           string    `gorm:"type:varchar(8);not null;default:''"` // роль в доме в момент отметки
-	Source         string    `gorm:"type:varchar(4);not null;default:''"` // app | web | mcp
+	Source         string    `gorm:"type:varchar(4);not null;default:''"` // app | web | mcp | push (кнопка в уведомлении)
 	Done           bool      `gorm:"not null"`                            // true — отметили, false — сняли отметку
 	Routine        bool      `gorm:"not null;default:false"`              // задача из «Регулярного» или повторяющаяся
 	Backdated      bool      `gorm:"not null;default:false"`              // день задачи раньше сегодняшнего (по времени дома)

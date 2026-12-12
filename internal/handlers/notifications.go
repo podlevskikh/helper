@@ -170,11 +170,19 @@ func (h *NotificationsHandler) GetPrefs(c *gin.Context) {
 	var devices int64
 	notify.ActiveDevices(h.db, h.Web != nil, m.UserID).Count(&devices)
 	switches, noHelpers := notify.Switches(h.db, m.OrganizationID, m.Role)
+	// marked_days — в скольких днях человек отметил задачу в этом доме (не больше 3): с 3 подсказки отмечать
+	// стихают (docs/отметка-задач/PRD.md), а помощнику появляются переключатели вечерней просьбы и «готово?».
+	marked := notify.MarkedDays(h.db, m.OrganizationID, m.UserID)
+	if m.Role == models.RoleHelper && marked >= notify.MarkedDaysEnough {
+		switches = append(switches, "marks", "checks")
+	}
 	c.JSON(http.StatusOK, gin.H{
-		"prefs":      notify.LoadPrefs(h.db, m.UserID, m.OrganizationID),
-		"devices":    devices,
-		"switches":   switches,
-		"no_helpers": noHelpers,
+		"prefs":       notify.LoadPrefs(h.db, m.UserID, m.OrganizationID),
+		"devices":     devices,
+		"switches":    switches,
+		"no_helpers":  noHelpers,
+		"marked_days": marked,
+		"opt_in":      notify.OptInKeys, // эти переключатели включены, если ключ есть в prefs.enabled (а не нет в disabled)
 	})
 }
 
@@ -188,6 +196,9 @@ func (h *NotificationsHandler) UpdatePrefs(c *gin.Context) {
 	}
 	if p.Disabled == nil {
 		p.Disabled = []string{}
+	}
+	if p.OptIn == nil {
+		p.OptIn = []string{}
 	}
 	if err := p.Validate(); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})

@@ -380,17 +380,25 @@ func (h *HelperHandler) CompleteTask(c *gin.Context) {
 	if !h.saveDone(c, &task) {
 		return
 	}
-	batches.SyncNow(h.db, task.OrganizationID) // готовку на два раза отметили: вторая часть лежит
-	if !wasDone && task.TaskType == "meal" {
-		h.usePantry(&task, true)
-	}
-	if !wasDone {
-		recordTaskMark(c, h.db, &task, true, date)
-		notify.TaskCompleted(h.db, currentUserID(c), &task)
-		firstDone(h.db, task.OrganizationID)
+	if wasDone {
+		batches.SyncNow(h.db, task.OrganizationID)
+	} else {
+		h.afterDone(&task, func() { recordTaskMark(c, h.db, &task, true, date) }, currentUserID(c))
 	}
 
 	c.JSON(http.StatusOK, task)
+}
+
+// afterDone — что следует за новой отметкой (в приложении, на сайте и кнопкой в уведомлении — одинаково): вторая часть
+// готовки, продукты «дома», журнал отметок (mark), пуш нанимателю о важной и первая отметка дома.
+func (h *HelperHandler) afterDone(task *models.ScheduleTask, mark func(), actorID uint) {
+	batches.SyncNow(h.db, task.OrganizationID) // готовку на два раза отметили: вторая часть лежит
+	if task.TaskType == "meal" {
+		h.usePantry(task, true)
+	}
+	mark()
+	notify.TaskCompleted(h.db, actorID, task)
+	firstDone(h.db, task.OrganizationID)
 }
 
 // UncompleteTask marks a task as not completed

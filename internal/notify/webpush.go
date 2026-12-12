@@ -267,12 +267,16 @@ func (p *WebPush) authorization(u *url.URL) (string, error) {
 
 // webPayload — что получит service worker (public/sw.js фронта).
 func webPayload(m Message) []byte {
-	raw, _ := json.Marshal(map[string]any{
+	payload := map[string]any{
 		"title": clipRunes(m.Title, 120),
 		"body":  clipRunes(m.Body, 400),
 		"tag":   webTag(m),
 		"data":  m.Data,
-	})
+	}
+	if len(m.Actions) > 0 { // кнопки — где браузер их показывает; иначе нажатие просто открывает задачу
+		payload["actions"] = m.Actions
+	}
+	raw, _ := json.Marshal(payload)
 	return raw
 }
 
@@ -294,8 +298,11 @@ func clipRunes(s string, n int) string {
 
 // webTTL — сколько служба ждёт, пока телефон появится в сети: напоминание через час уже не нужно.
 func webTTL(m Message) int {
-	if m.Data["kind"] == string(KindReminder) {
+	switch m.Data["kind"] {
+	case string(KindReminder), string(KindTaskCheck):
 		return 3600
+	case string(KindMarkLeft):
+		return 3 * 3600
 	}
 	return 12 * 3600
 }

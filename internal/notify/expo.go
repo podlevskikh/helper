@@ -21,6 +21,16 @@ type Message struct {
 	CollapseID string         `json:"collapseId,omitempty"`
 	Tag        string         `json:"tag,omitempty"`
 	ThreadID   string         `json:"threadId,omitempty"`
+	// CategoryID — категория уведомления с кнопками (expo-notifications, setNotificationCategoryAsync в приложении).
+	CategoryID string `json:"categoryId,omitempty"`
+	// Actions — те же кнопки для браузера (service worker, showNotification actions). В Expo не уходят.
+	Actions []WebAction `json:"-"`
+}
+
+// WebAction — кнопка уведомления в браузере: action — что сделать, title — подпись на языке получателя.
+type WebAction struct {
+	Action string `json:"action"`
+	Title  string `json:"title"`
 }
 
 // Ticket — ответ Expo на одно сообщение (в том же порядке, что и сообщения).

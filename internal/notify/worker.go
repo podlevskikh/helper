@@ -152,7 +152,7 @@ func (w *Worker) SendDue() {
 				switch Kind(n.Kind) {
 				case KindTest, KindQRLogin: // проверка и предупреждение о входе — сразу
 					continue
-				case KindReminder, KindLeft: // «ещё N на сегодня» утром уже неправда
+				case KindReminder, KindLeft, KindMarkLeft, KindTaskCheck: // «ещё N на сегодня», «готово?» утром уже неправда
 					mark(w.DB, []uint{n.ID}, models.NotificationSkipped, "quiet hours")
 				default:
 					w.DB.Model(&n).Updates(map[string]any{"scheduled_for": end, "deferred": true})
@@ -342,6 +342,9 @@ func (w *Worker) message(unit []models.Notification, locale string, orgID uint) 
 	}
 	ch := channel(kind)
 	m := Message{Title: title, Body: body, Data: data, Sound: "default", ChannelID: ch, ThreadID: ch, Priority: "default"}
+	if len(unit) == 1 {
+		w.doneAction(&m, kind, n, Lang(locale), orgID)
+	}
 	if ch == "tasks" {
 		m.Priority = "high"
 	}
@@ -515,6 +518,10 @@ func (w *Worker) timedForOrg(orgID uint) {
 	// П2 — напоминания о задачах со временем.
 	w.reminders(orgID, local, tasks, func(t *models.ScheduleTask) []uint { return taskAssignees(w.DB, t) })
 
+	// Д — «готово?» через 45 минут после задачи; В — вечером «отметьте, что успели» (marks.go).
+	w.taskChecks(orgID, local, tasks, helperIDs)
+	w.markEvening(orgID, local, tasks, helperIDs, employerIDs)
+
 	// Н3 — итог дня по каждому помощнику.
 	for _, eid := range employerIDs {
 		p := LoadPrefs(w.DB, eid, orgID)
@@ -596,7 +603,7 @@ func (w *Worker) reminders(orgID uint, local time.Time, tasks []models.ScheduleT
 				continue
 			}
 			params := Params{Title: t.Title, TaskType: t.TaskType, Time: t.Time, StartAt: start,
-				Lead: p.ReminderLeadMin, Important: EffectivePriority(w.DB, t) == "high"}
+				Lead: p.ReminderLeadMin, Important: EffectivePriority(w.DB, t) == "high", TaskID: t.ID, Date: day}
 			if t.Thaw != nil {
 				params.Dish, params.Meal = t.Thaw.Recipe, t.Thaw.EatMeal
 			}

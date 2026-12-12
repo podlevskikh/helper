@@ -34,12 +34,20 @@ func recordTaskMark(c *gin.Context, db *gorm.DB, task *models.ScheduleTask, done
 			role = string(mb.Role)
 		}
 	}
+	saveTaskMark(db, task, currentUserID(c), role, markSource(c), done, day)
+}
+
+// markSourcePush — отметка кнопкой в уведомлении («Да, готово», «Уже готово»): POST /notify/done.
+const markSourcePush = "push"
+
+// saveTaskMark — строка task_marks: кто (userID, role), откуда (app | web | mcp | push).
+func saveTaskMark(db *gorm.DB, task *models.ScheduleTask, userID uint, role, source string, done bool, day time.Time) {
 	mark := models.TaskMark{
 		OrganizationID: task.OrganizationID,
 		TaskID:         task.ID,
-		UserID:         currentUserID(c),
+		UserID:         userID,
 		Role:           role,
-		Source:         markSource(c),
+		Source:         source,
 		Done:           done,
 		Routine:        task.RoutineID != nil || task.RecurringTaskID != nil,
 		Backdated:      !day.IsZero() && clock.Day(day).Before(clock.OrgToday(db, task.OrganizationID)),
@@ -100,15 +108,15 @@ func RunHomeDaySummaries(db *gorm.DB) {
 // homeDayCounts — отметки дома за [from, to): сколько отмечено и снято, кем (помощник или админы) и откуда.
 func homeDayCounts(db *gorm.DB, orgID uint, from, to time.Time) map[string]any {
 	var r struct {
-		Marks, Unmarks, ByHelper, ByAdmin, App, Web, MCP, Backdated, Routine int
+		Marks, Unmarks, ByHelper, ByAdmin, App, Web, MCP, Push, Backdated, Routine int
 	}
 	db.Raw(`SELECT count(*) FILTER (WHERE done) AS marks, count(*) FILTER (WHERE NOT done) AS unmarks,
 			count(*) FILTER (WHERE done AND role = 'helper') AS by_helper,
 			count(*) FILTER (WHERE done AND role IN ('owner', 'admin', 'manager')) AS by_admin,
 			count(*) FILTER (WHERE done AND source = 'app') AS app, count(*) FILTER (WHERE done AND source = 'web') AS web,
-			count(*) FILTER (WHERE done AND source = 'mcp') AS mcp,
+			count(*) FILTER (WHERE done AND source = 'mcp') AS mcp, count(*) FILTER (WHERE done AND source = 'push') AS push,
 			count(*) FILTER (WHERE done AND backdated) AS backdated, count(*) FILTER (WHERE done AND routine) AS routine
 		FROM task_marks WHERE organization_id = ? AND created_at >= ? AND created_at < ?`, orgID, from, to).Scan(&r)
 	return map[string]any{"marks": r.Marks, "unmarks": r.Unmarks, "by_helper": r.ByHelper, "by_admin": r.ByAdmin,
-		"app": r.App, "web": r.Web, "mcp": r.MCP, "backdated": r.Backdated, "routine": r.Routine}
+		"app": r.App, "web": r.Web, "mcp": r.MCP, "push": r.Push, "backdated": r.Backdated, "routine": r.Routine}
 }

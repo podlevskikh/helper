@@ -77,7 +77,13 @@ func (h *pushHome) clear() {
 // lines — очередь дома строками «вид кому адрес | заголовок | текст», по алфавиту.
 func (h *pushHome) lines() []string {
 	var ns []models.Notification
-	h.e.db.Where("organization_id = ?", h.o.Org).Find(&ns)
+	// «grouped» — служебные строки «об этой задаче уже спросили вместе с другими» (notify/marks.go), не пуши.
+	h.e.db.Where("organization_id = ? AND error IS DISTINCT FROM 'grouped'", h.o.Org).Find(&ns)
+	return h.render(ns)
+}
+
+// render — уведомления строками «вид кому адрес | заголовок | текст», по алфавиту.
+func (h *pushHome) render(ns []models.Notification) []string {
 	out := []string{}
 	for _, n := range ns {
 		var p notify.Params
@@ -139,7 +145,9 @@ func TestPushHomeWithHelperUnchanged(t *testing.T) {
 	h.tick(sat + "T14:46")
 	h.expect("без исполнителя", "task_reminder Мария /task | Через 15 мин · Забрать посылку | 15:00")
 	h.tick(sat + "T15:46")
-	h.expect("своя админа", "task_reminder Анна /task | Через 15 мин · Счета | 16:00")
+	h.expect("своя админа", "task_reminder Анна /task | Через 15 мин · Счета | 16:00",
+		// С 12.12.2026 (отметка задач, Д): через 45 минут после «Забрать посылку» помощнику — «готово?».
+		"task_check Мария /task | Мария, «Забрать посылку»: готово? | Нажмите «Да, готово», и Анна будет знать.")
 	h.done(mary, food)
 	h.expect("важная", "important_done Анна /task | Сделано: Завтрак | Мария, ЧЧ:ММ")
 	h.tick(sat + "T19:01")

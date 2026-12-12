@@ -41,6 +41,10 @@ const (
 	KindQuietSummary  Kind = "quiet_summary"    // склейка накопленного за тихие часы
 	KindTest          Kind = "test"
 	KindLeft          Kind = "tasks_left" // дом без помощников, вечером: что из своих задач на сегодня ещё не сделано
+	// Помощник отмечает сделанное (docs/отметка-задач/PRD.md): вечером «отметьте, что успели» (В) и через 45 минут
+	// после задачи «готово?» с кнопкой (Д). См. marks.go.
+	KindMarkLeft  Kind = "tasks_left_helper"
+	KindTaskCheck Kind = "task_check"
 )
 
 // prefKey — какой переключатель в «Настройках → Уведомления» управляет видом.
@@ -61,12 +65,20 @@ func prefKey(k Kind) string {
 		return "digest"
 	case KindImportantDone:
 		return "important"
+	case KindMarkLeft:
+		return "marks"
 	}
+	// KindTaskCheck решает сам планировщик (marks.go): о важной спрашиваем всегда, об обычной — пока человек
+	// не отмечает сам или если он включил «checks».
 	return ""
 }
 
-// PrefKeys — все ключи переключателей (для проверки ввода).
-var PrefKeys = []string{"morning", "remind", "changes", "bought", "lists", "digest", "important"}
+// PrefKeys — все ключи переключателей (для проверки ввода): включены, пока человек их не выключил.
+var PrefKeys = []string{"morning", "remind", "changes", "bought", "lists", "digest", "important", "marks"}
+
+// OptInKeys — переключатели, выключенные по умолчанию (prefs.enabled): «готово?» об обычных задачах, когда
+// человек уже сам отмечает (3 дня с отметками и больше).
+var OptInKeys = []string{"checks"}
 
 // channel — канал Android (на iOS — группа в Центре уведомлений).
 func channel(k Kind) string {

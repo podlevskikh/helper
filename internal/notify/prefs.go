@@ -12,7 +12,9 @@ import (
 
 // Prefs — настройки уведомлений пользователя в доме (то, что видит экран «Уведомления»).
 type Prefs struct {
-	Disabled        []string `json:"disabled"`
+	Disabled []string `json:"disabled"`
+	// Enabled — включённые переключатели из OptInKeys (по умолчанию выключены).
+	OptIn           []string `json:"enabled"`
 	MorningTime     string   `json:"morning_time"`
 	DigestTime      string   `json:"digest_time"`
 	ReminderLeadMin int      `json:"reminder_lead_min"`
@@ -25,6 +27,7 @@ type Prefs struct {
 func DefaultPrefs() Prefs {
 	return Prefs{
 		Disabled:        []string{},
+		OptIn:           []string{},
 		MorningTime:     "07:30",
 		DigestTime:      "19:00",
 		ReminderLeadMin: 15,
@@ -45,6 +48,16 @@ func (p Prefs) Enabled(k Kind) bool {
 		}
 	}
 	return true
+}
+
+// OptedIn — включён ли переключатель из OptInKeys.
+func (p Prefs) OptedIn(key string) bool {
+	for _, e := range p.OptIn {
+		if e == key {
+			return true
+		}
+	}
+	return false
 }
 
 // Switches — какие переключатели экрана «Уведомления» относятся к человеку этой роли в этом доме сейчас;
@@ -71,6 +84,9 @@ func LoadPrefs(db *gorm.DB, userID, orgID uint) Prefs {
 	}
 	if row.Disabled != "" {
 		p.Disabled = strings.Split(row.Disabled, ",")
+	}
+	if row.Enabled != "" {
+		p.OptIn = strings.Split(row.Enabled, ",")
 	}
 	if validHHMM(row.MorningTime) {
 		p.MorningTime = row.MorningTime
@@ -102,6 +118,15 @@ func (p Prefs) Validate() error {
 			return fmt.Errorf("unknown notification kind %q", d)
 		}
 	}
+	optIn := map[string]bool{}
+	for _, k := range OptInKeys {
+		optIn[k] = true
+	}
+	for _, e := range p.OptIn {
+		if !optIn[e] {
+			return fmt.Errorf("unknown opt-in notification kind %q", e)
+		}
+	}
 	for _, t := range []string{p.MorningTime, p.DigestTime, p.QuietFrom, p.QuietTo} {
 		if !validHHMM(t) {
 			return fmt.Errorf("time must be HH:MM, got %q", t)
@@ -120,6 +145,7 @@ func SavePrefs(db *gorm.DB, userID, orgID uint, p Prefs) error {
 	row := models.NotificationPref{UserID: userID, OrganizationID: orgID}
 	db.Where("user_id = ? AND organization_id = ?", userID, orgID).First(&row)
 	row.Disabled = strings.Join(p.Disabled, ",")
+	row.Enabled = strings.Join(p.OptIn, ",")
 	row.MorningTime = p.MorningTime
 	row.DigestTime = p.DigestTime
 	row.ReminderLeadMin = p.ReminderLeadMin

@@ -35,6 +35,7 @@ type NotificationPref struct {
 	UserID          uint      `gorm:"uniqueIndex:idx_notif_pref_user_org;not null" json:"-"`
 	OrganizationID  uint      `gorm:"uniqueIndex:idx_notif_pref_user_org;not null" json:"-"`
 	Disabled        string    `gorm:"type:text" json:"-"` // ключи выключенных видов через запятую
+	Enabled         string    `gorm:"type:text" json:"-"` // ключи включённых видов, выключенных по умолчанию (notify.OptInKeys)
 	MorningTime     string    `gorm:"type:varchar(5)" json:"morning_time"`
 	DigestTime      string    `gorm:"type:varchar(5)" json:"digest_time"`
 	ReminderLeadMin int       `json:"reminder_lead_min"`

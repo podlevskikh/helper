@@ -288,6 +288,11 @@ func NewRouter(d Deps) *gin.Engine {
 	router.GET("/tool/unsubscribe", middleware.RateLimit(middleware.RateLimitOptions{Max: 30, Per: 15 * time.Minute}), handlers.ToolUnsubscribe(db))
 	router.POST("/tool/unsubscribe", middleware.RateLimit(middleware.RateLimitOptions{Max: 30, Per: 15 * time.Minute}), handlers.ToolUnsubscribe(db))
 
+	// Кнопка «Да, готово» / «Уже готово» в уведомлении (internal/handlers/notify_done.go): входа нет, право — одноразовый
+	// токен из пуша (HMAC, одна задача и один человек). Перебрать подпись нельзя; предел — от повторов и мусора.
+	router.POST("/notify/done", middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute}),
+		middleware.RateLimit(middleware.RateLimitOptions{Max: 20, Per: 15 * time.Minute, OnlyFailures: true}), helperHandler.DoneFromPush)
+
 	router.POST("/orgs", authMw, middleware.RateLimit(middleware.RateLimitOptions{Max: 20, Per: time.Hour}), authHandler.CreateHome)
 
 	// Org routes (auth + org context required)

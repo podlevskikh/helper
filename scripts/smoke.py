@@ -376,6 +376,9 @@ elif _qr and LOCAL:  # на проде запросы не заводим
     check("QRL-02 чужой секрет опроса — 404", s == 404 and (js or {}).get("code") == "qr_not_found", f"({s} {js})")
 s, _, _ = call("GET", "/auth/methods")
 expect("SOC-16 /auth/methods без входа", s, 401)
+# MARK-09: кнопка «Да, готово» в уведомлении (POST /notify/done) без верного токена ничего не отмечает. Без записи в базу.
+s, js, _ = call("POST", "/notify/done", {"token": "d1.1.1.2026-01-01.1.bad"})
+check("MARK-09 /notify/done: чужой токен — 400 bad_token", s == 400 and (js or {}).get("code") == "bad_token", f"({s} {js})")
 
 if not LOCAL:
     print(f"\nИтог: {passed} ✓, {len(fails)} ✗ (полный прогон — только на локальном адресе)")

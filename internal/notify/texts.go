@@ -41,6 +41,10 @@ type Params struct {
 	// Вход на сайт по QR: браузер и система из User-Agent сайта.
 	Browser string `json:"browser,omitempty"`
 	OS      string `json:"os,omitempty"`
+	// Отметка из уведомления (task_check, task_reminder): какая задача и её день — из них при отправке собирается
+	// одноразовый токен кнопки «Да, готово» / «Уже готово». Сам токен в очереди не лежит.
+	TaskID uint   `json:"task_id,omitempty"`
+	Date   string `json:"date,omitempty"`
 }
 
 const maxTitle = 60
@@ -278,6 +282,8 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 		body = upperFirst(strings.Join(p.Titles, "; "))
 	case KindQRLogin:
 		title, body = tr(l, "qr_login.title"), qrLoginBody(l, p)
+	case KindMarkLeft, KindTaskCheck:
+		title, body = renderMarks(kind, l, locale, task, p)
 	case KindTest:
 		title = tr(l, "test.title")
 		body = tr(l, "test.body")
