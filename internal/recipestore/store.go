@@ -13,8 +13,10 @@ import (
 	"time"
 
 	"podlevskikh/awesomeProject/internal/batches"
+	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/ingredientai"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/plans"
 	"podlevskikh/awesomeProject/internal/recipeimport"
 	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/routines"
@@ -181,8 +183,10 @@ func createRecipe(tx *gorm.DB, r *models.Recipe) error {
 	if active {
 		return nil
 	}
-	r.IsActive = false
-	return tx.Model(r).Update("is_active", false).Error
+	// «Сейчас готовим: нет» — рецепт сразу убран (руками): в меню его ещё нет, заменять нечего.
+	now := clock.Now()
+	r.IsActive, r.RemovedAt, r.RemovedReason = false, &now, RemovedManual
+	return tx.Model(r).UpdateColumns(map[string]any{"is_active": false, "removed_at": now, "removed_reason": RemovedManual}).Error
 }
 
 func load(db *gorm.DB, orgID uint, in ImportInput) (*house, *Error) {
@@ -360,9 +364,6 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 				if it.ShortName != "" {
 					r.ShortName = it.ShortName // так же: нет строки — прежнее короткое название остаётся
 				}
-				if it.CookingSet {
-					r.IsActive = it.CookingNow
-				}
 				if it.VideoURL != "" {
 					r.VideoURL = it.VideoURL
 				}
@@ -376,6 +377,16 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 				r.UpdatedByID, r.UpdatedByName = &who.UserID, who.Name
 				if err := tx.Omit("MealTimes").Save(&r).Error; err != nil {
 					return err
+				}
+				// «Сейчас готовим» в тексте: нет — убрать (с заменой в меню), да — вернуть убранный.
+				if it.CookingSet && !it.CookingNow && r.IsActive {
+					if _, err := Remove(tx, &r, RemovedManual); err != nil {
+						return err
+					}
+				} else if it.CookingSet && it.CookingNow && !r.IsActive {
+					if err := Restore(tx, &r); err != nil {
+						return err
+					}
 				}
 				imp.Replaced++
 				saved = append(saved, IDName{r.ID, r.Name})
@@ -476,7 +487,12 @@ func Delete(tx *gorm.DB, recipe models.Recipe) error {
 	if err := tx.Where("recipe_id = ?", recipe.ID).Delete(&models.RecipeComment{}).Error; err != nil {
 		return err
 	}
-	return tx.Delete(&recipe).Error
+	if err := tx.Delete(&recipe).Error; err != nil {
+		return err
+	}
+	// План недели: с завтрашнего дня слоты удалённого рецепта — похожее блюдо, как у убранного (recipe-cleanup).
+	_, err := plans.ReplaceGone(tx, recipe.OrganizationID, tomorrow(tx, recipe.OrganizationID))
+	return err
 }
 
 // MaxKcal — предел ккал на порцию (как в загрузке списком).
@@ -507,7 +523,7 @@ type Patch struct {
 	VideoURL          *string   `json:"video_url,omitempty"`
 	SourceURL         *string   `json:"source_url,omitempty"`
 	DishTypeID        *uint     `json:"dish_type_id,omitempty"` // 0 — без типа
-	IsActive          *bool     `json:"is_active,omitempty"`
+	IsActive          *bool     `json:"is_active,omitempty"`    // false — убрать (с заменой в меню), true — вернуть
 	recipeimport.Plan           // поля автоплана; 0 у чисел — «неизвестно»
 }
 
@@ -521,15 +537,20 @@ func Update(db *gorm.DB, orgID, recipeID uint, who Actor, p Patch) (*models.Reci
 	if err := db.Where("organization_id = ?", orgID).First(&r, recipeID).Error; err != nil {
 		return nil, fail(http.StatusNotFound, "not_found", "Recipe not found")
 	}
+	before := r
 	if e := apply(db, orgID, &r, p); e != nil {
 		return nil, e
 	}
+	MarkFixed(before, &r)
 	r.UpdatedByID, r.UpdatedByName = &who.UserID, who.Name
 	if err := db.Transaction(func(tx *gorm.DB) error {
 		if err := recipelog.Tag(tx, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeEdit); err != nil {
 			return err
 		}
-		return tx.Omit("MealTimes").Save(&r).Error
+		if err := tx.Omit("MealTimes").Save(&r).Error; err != nil {
+			return err
+		}
+		return SetInHome(tx, &r, p.IsActive)
 	}); err != nil {
 		return nil, dbFail(err)
 	}
@@ -595,13 +616,18 @@ func UpdateMany(db *gorm.DB, orgID uint, who Actor, list []BulkPatch) ([]models.
 		}
 		for i, x := range list {
 			r := byID[x.ID]
+			before := r
 			if e := apply(tx, orgID, &r, x.Patch); e != nil {
 				e.Extra = map[string]any{"index": i + 1, "id": x.ID}
 				failed = e
 				return e
 			}
+			MarkFixed(before, &r)
 			r.UpdatedByID, r.UpdatedByName = &who.UserID, who.Name
 			if err := tx.Omit("MealTimes").Save(&r).Error; err != nil {
+				return err
+			}
+			if err := SetInHome(tx, &r, x.Patch.IsActive); err != nil {
 				return err
 			}
 			out = append(out, r)
@@ -741,9 +767,7 @@ func apply(db *gorm.DB, orgID uint, r *models.Recipe, p Patch) *Error {
 			r.DishTypeID = &id
 		}
 	}
-	if p.IsActive != nil {
-		r.IsActive = *p.IsActive
-	}
+	// is_active (в доме / убран) — не здесь: после сохранения, SetInHome (с заменой в меню).
 	return ApplyPlan(r, p.Plan)
 }
 
