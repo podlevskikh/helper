@@ -144,17 +144,17 @@ func TestTaskCheckTiming(t *testing.T) {
 	h.tick(markSat + "T10:44")
 	w.expect("ещё 44 минуты")
 	h.tick(markSat + "T10:45")
-	w.expect("через 45 минут", "task_check Мария /task | Мария, «Завтрак»: готово? | Нажмите «Да, готово», и Анна будет знать.")
+	w.expect("через 45 минут", "task_check Мария /task | Мария, уже сделали «Завтрак»? | Нажмите «Да, готово», и Анна будет знать.")
 	h.tick(markSat + "T10:55")
 	h.tick(markSat + "T11:40")
 	w.expect("«Перекус» ждёт: час ещё не прошёл")
 	h.tick(markSat + "T11:46")
-	w.expect("через час — следующая", "task_check Мария /task | Мария, «Перекус»: готово? | Нажмите «Да, готово», и Анна будет знать.",
+	w.expect("через час — следующая", "task_check Мария /task | Мария, уже сделали «Перекус»? | Нажмите «Да, готово», и Анна будет знать.",
 		"task_reminder Мария /task | Через 15 мин · Уборка | 12:00")
 	h.tick(markSat + "T12:46")
 	w.expect("«Уборка» до 14:00 — спросим после конца")
 	h.tick(markSat + "T14:45")
-	w.expect("после end_time", "task_check Мария /task | Мария, «Уборка»: готово? | Нажмите «Да, готово», и Анна будет знать.")
+	w.expect("после end_time", "task_check Мария /task | Мария, уже сделали «Уборка»? | Нажмите «Да, готово», и Анна будет знать.")
 	h.tick(markSat + "T16:45")
 	w.expect("две сразу — одним пушем без кнопки",
 		"task_check Мария /today | Мария, что уже готово? | Полдник, Прогулка. Откройте день и отметьте, что успели.")
@@ -197,10 +197,10 @@ func TestTaskCheckThreeDays(t *testing.T) {
 
 	h.tick(markSat + "T13:45")
 	h.expect("отмечает сама — только важная",
-		"task_check Мария /task | Мария, «Лекарство»: готово? | Это важная задача. Нажмите «Да, готово», и Анна будет знать.")
+		"task_check Мария /task | Мария, уже сделали «Лекарство»? | Это важная задача. Нажмите «Да, готово», и Анна будет знать.")
 	h.prefs(mary, map[string]any{"enabled": []string{"checks"}})
 	h.tick(markSat + "T17:45")
-	h.expect("включила «готово?» обо всех", "task_check Мария /task | Мария, «Ужин»: готово? | Нажмите «Да, готово», и Анна будет знать.")
+	h.expect("включила «готово?» обо всех", "task_check Мария /task | Мария, уже сделали «Ужин»? | Нажмите «Да, готово», и Анна будет знать.")
 
 	w := h.e.do(req{method: "PUT", path: fmt.Sprintf("/orgs/%d/notification-prefs", h.o.Org), token: mary.Token, org: h.o.Org,
 		body: map[string]any{"enabled": []string{"morning"}}})
