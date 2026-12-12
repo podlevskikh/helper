@@ -236,6 +236,22 @@ func Assignee(db *gorm.DB, r models.Routine, date time.Time) (uint, bool) {
 // Внутри чужой транзакции (решения на день) детскую еду из семейного не собирает: та держит блокировку дня, а части
 // берут блокировку партий раньше неё. Такой день останется со своим детским блюдом.
 func MaterializeDay(db *gorm.DB, orgID uint, schedule *models.DailySchedule, date time.Time) bool {
+	created := materializeDay(db, orgID, schedule, date)
+	if created && ProjectDay != nil && !inTx(db) {
+		ProjectDay(db, orgID, day(date))
+	}
+	return created
+}
+
+func inTx(db *gorm.DB) bool {
+	committer, ok := db.Statement.ConnPool.(gorm.TxCommitter)
+	return ok && committer != nil
+}
+
+// materializeDay — MaterializeDay без проекции плана: EnsureDays проецирует, когда заведены все дни (правка
+// регулярной убирает дни и ставит заново — сверка одного дня не должна видеть следующие ещё пустыми: еда, которую
+// перенесли на другое время, теряла блюдо плана).
+func materializeDay(db *gorm.DB, orgID uint, schedule *models.DailySchedule, date time.Time) bool {
 	date = day(date)
 	created := false
 	var kids []uint
@@ -250,15 +266,11 @@ func MaterializeDay(db *gorm.DB, orgID uint, schedule *models.DailySchedule, dat
 		log.Printf("routines: day %s for org %d: %v", date.Format("2006-01-02"), orgID, err)
 		return created
 	}
-	committer, inTx := db.Statement.ConnPool.(gorm.TxCommitter)
-	if inTx && committer != nil {
+	if inTx(db) {
 		return created
 	}
 	if len(kids) > 0 && FeedKids != nil {
 		FeedKids(db, orgID, date, kids)
-	}
-	if created && ProjectDay != nil {
-		ProjectDay(db, orgID, date)
 	}
 	return created
 }
@@ -960,6 +972,7 @@ func EnsureDays(db *gorm.DB, orgID uint, days int) {
 		return
 	}
 	today := clock.OrgToday(db, orgID)
+	var made []time.Time
 	for i := 0; i < days; i++ {
 		d := today.AddDate(0, 0, i)
 		s, err := models.EnsureDailySchedule(db, orgID, d, false)
@@ -967,7 +980,15 @@ func EnsureDays(db *gorm.DB, orgID uint, days int) {
 			log.Printf("routines: day %s for org %d: %v", d.Format("2006-01-02"), orgID, err)
 			continue
 		}
-		MaterializeDay(db, orgID, &s, d)
+		if materializeDay(db, orgID, &s, d) {
+			made = append(made, day(d))
+		}
+	}
+	if ProjectDay == nil || inTx(db) {
+		return
+	}
+	for _, d := range made {
+		ProjectDay(db, orgID, d)
 	}
 }
 

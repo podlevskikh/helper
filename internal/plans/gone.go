@@ -146,14 +146,95 @@ func (p *Plan) replan(tx *gorm.DB, g *gathered, gone []weekplan.SlotKey, changed
 	prev, orphans := pruned(p.Core, in)
 	cut := &Plan{Core: prev, Pinned: p.Pinned}
 	seeds := append(append(append(slices.Clone(changed), gone...), orphans...), cut.drift(in)...)
-	core := p.keepDone(weekplan.Replan(prev, in, seeds...), g)
-	if err := weekplan.Validate(in, core); err != nil {
-		return core, fmt.Errorf("%w: %v", ErrInvalid, err)
+	try := func(in weekplan.Input) (weekplan.Plan, error) {
+		core := p.keepDone(weekplan.Replan(prev, in, seeds...), g)
+		if err := weekplan.Validate(in, core); err != nil {
+			return core, fmt.Errorf("%w: %v", ErrInvalid, err)
+		}
+		return core, nil
+	}
+	core, err := weekplan.Plan{}, ErrInvalid
+	if kept, hold := p.keepRecipes(in, orphans, gone); hold {
+		core, err = try(kept)
+	}
+	if err != nil {
+		core, err = try(in) // то же блюдо не сошлось — источник и блюдо ищутся заново
+	}
+	if err != nil {
+		return core, err
 	}
 	if err := p.markRemoved(tx, &core, gone); err != nil {
 		return core, err
 	}
 	return core, nil
+}
+
+// keepRecipes — вход, где слоты, которые иначе получили бы блюдо заново, держат блюдо плана (Pin): часть готовки,
+// чья еда ушла (orphans: ужин удалили — завтрашний обед из него готовится сам, с тем же блюдом), и еда, которую
+// перенесли на другое время того же дня (moved: ждущее блюдо дня получает то, что показывал план). Рецепт ушёл из
+// дома (gone) — не держим. ok=false — держать нечего.
+func (p *Plan) keepRecipes(in weekplan.Input, orphans, gone []weekplan.SlotKey) (weekplan.Input, bool) {
+	active := map[uint]bool{}
+	for _, r := range in.Recipes {
+		active[r.ID] = r.Active
+	}
+	keep := map[weekplan.SlotKey]uint{}
+	for _, k := range orphans {
+		if sp := p.slotPlan(k); sp != nil && sp.RecipeID != 0 {
+			keep[k] = sp.RecipeID
+		}
+	}
+	for to, from := range moved(p.Core, in) {
+		if sp := p.slotPlan(from); sp != nil && sp.RecipeID != 0 {
+			keep[to] = sp.RecipeID
+		}
+	}
+	for _, k := range gone {
+		delete(keep, k)
+	}
+	out := in
+	out.Slots = slices.Clone(in.Slots)
+	any := false
+	for i, s := range out.Slots {
+		if r, hold := keep[s.Key]; hold && s.Pin == 0 && active[r] && !passed(in, s.Key) {
+			out.Slots[i].Pin = r
+			any = true
+		}
+	}
+	return out, any
+}
+
+// moved — слоты входа, которых в плане нет, а у плана в тот же день у той же регулярной то же блюдо стоит в другое
+// время, которого во входе уже нет (время еды поменяли): новый слот → прежний.
+func moved(prev weekplan.Plan, in weekplan.Input) map[weekplan.SlotKey]weekplan.SlotKey {
+	inKeys := map[weekplan.SlotKey]bool{}
+	for _, s := range in.Slots {
+		inKeys[s.Key] = true
+	}
+	type place struct {
+		routine uint
+		date    weekplan.Date
+		pos     int
+	}
+	was := map[place][]weekplan.SlotKey{}
+	have := map[weekplan.SlotKey]bool{}
+	for _, sp := range prev.Slots {
+		have[sp.Key] = true
+		if !inKeys[sp.Key] {
+			k := place{sp.Key.RoutineID, sp.Key.Date, sp.Key.Position}
+			was[k] = append(was[k], sp.Key)
+		}
+	}
+	out := map[weekplan.SlotKey]weekplan.SlotKey{}
+	for _, s := range in.Slots {
+		if have[s.Key] {
+			continue
+		}
+		if old := was[place{s.Key.RoutineID, s.Key.Date, s.Key.Position}]; len(old) == 1 {
+			out[s.Key] = old[0]
+		}
+	}
+	return out
 }
 
 // keepDone — слоты плана, которых нет в core (во входе их нет: регулярную удалили или поставили на паузу), но еда

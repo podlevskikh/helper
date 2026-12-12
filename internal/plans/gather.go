@@ -282,13 +282,14 @@ func gather(db *gorm.DB, org uint, week time.Time, version int, pins map[weekpla
 				if made != nil && made.task.AssignedToUserID != nil {
 					cook = *made.task.AssignedToUserID
 				}
-				// Заведённый день без этой еды (её удалили, «Не делать») или еда без этого блюда (блюдо убрали) — слота
-				// нет: план его не держит, а не просит пересобрать неделю (сверка, Sync).
+				// Заведённый день без этой еды (её удалили, «Не делать») или еда без этого блюда (блюдо убрали, в том
+				// числе все) — слота нет: план его не держит, а не просит пересобрать неделю. Так же решает сверка (diff):
+				// иначе она убирала бы слот каждые 10 минут, а gather возвращал.
 				if ds.made[wd] && made == nil {
 					continue
 				}
 				for _, dish := range day {
-					if made != nil && len(made.dishes) > 0 && made.dishes[dish.Position] == nil {
+					if made != nil && made.dishes[dish.Position] == nil {
 						continue
 					}
 					s := g.slot(r, dish, std, mk, made, typeNames, cook)

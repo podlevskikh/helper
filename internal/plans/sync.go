@@ -1,6 +1,7 @@
 package plans
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -335,25 +336,20 @@ func diff(db *gorm.DB, org uint, p *Plan, ds *days, date time.Time) []action {
 }
 
 // ahead — день ещё не заведён: рецепт плана выключили или удалили, еды больше нет (пауза, удаление, другие дни
-// рутины) — «нужно пересобрать» сразу, а не когда день заведётся (PRD 6.6).
+// рутины, «Не делать», некому готовить) — слот уходит из плана сразу, а не когда день заведётся (PRD 6.6).
 func ahead(db *gorm.DB, org uint, p *Plan, date time.Time) []action {
 	wd := wdate(date)
 	var recipes map[uint]bool
-	routinesOf := map[uint]*models.Routine{}
+	planned := map[uint]map[int]bool{}
 	var out []action
 	for _, sp := range p.Core.Slots {
 		if sp.Key.Date != wd || sp.Fixed {
 			continue
 		}
-		r, ok := routinesOf[sp.Key.RoutineID]
-		if !ok {
-			var row models.Routine
-			if db.Where("organization_id = ?", org).Limit(1).Find(&row, sp.Key.RoutineID); row.ID != 0 {
-				r = &row
-			}
-			routinesOf[sp.Key.RoutineID] = r
+		if _, ok := planned[sp.Key.RoutineID]; !ok {
+			planned[sp.Key.RoutineID] = plannedDishes(db, org, sp.Key.RoutineID, date)
 		}
-		if r == nil || !r.Active || !routines.DueByRule(*r, date) {
+		if !planned[sp.Key.RoutineID][sp.Key.Position] { // удалили, пауза, не по правилу, «Не делать», блюдо убрали
 			out = append(out, action{kind: "drop", slot: sp.Key,
 				why: weekplan.Reason{Code: RebuildSlotGone, Params: map[string]any{"slot": sp.Key.String()}}})
 			continue
@@ -489,11 +485,11 @@ func apply(tx *gorm.DB, org uint, p *Plan, date time.Time) (changed bool, grew [
 		}
 	}
 	if len(heal) > 0 {
-		ok, err := p.heal(tx, org, heal)
+		ok, moved, err := p.heal(tx, org, heal)
 		if err != nil {
 			return false, nil, err
 		}
-		changed = changed || ok
+		changed = changed || moved
 		if !ok {
 			for _, k := range linked {
 				if !p.hasReason(RebuildSlotEdited, k) {
@@ -757,22 +753,29 @@ func prepPart(tx *gorm.DB, org uint, p *Plan, c *weekplan.Cook, m *dayMeal) erro
 
 // heal — пересобрать компоненты слотов keys (еды нет — слот уходит из плана; правку дня план принимает), остальное
 // как было (replan: Replan + то, что разошлось с днями). Готовка, которая кормила и ушедший, и оставшийся слот,
-// становится меньше; готовка только ушедшего слота уходит. ok=false — не сошлось: план не меняется.
-func (p *Plan) heal(tx *gorm.DB, org uint, keys []weekplan.SlotKey) (bool, error) {
+// становится меньше; готовка только ушедшего слота уходит. ok=false — не сошлось: план не меняется; changed — план
+// после пересборки другой (shape).
+func (p *Plan) heal(tx *gorm.DB, org uint, keys []weekplan.SlotKey) (ok, changed bool, err error) {
+	was := p.shape()
 	pins := pinsOf(p)
 	g, err := gather(tx, org, p.Row.Week, p.Row.Version+1, pins, nil)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	core, err := p.replan(tx, g, nil, keys...)
 	if errors.Is(err, ErrInvalid) {
 		log.Printf("plans: heal plan %d of org %d: %v", p.Row.ID, org, err)
-		return false, nil
+		return false, false, nil
 	}
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	core.Warnings = append(core.Warnings, collected(tx, org, p.Row.Week)...)
+	for to, from := range moved(p.Core, g.in) {
+		if r := pins[from]; r != 0 { // закреплённое переходит к еде в новое время
+			pins[to] = r
+		}
+	}
 	p.Core = core
 	p.Pinned = map[weekplan.SlotKey]bool{}
 	for k := range pins {
@@ -794,7 +797,26 @@ func (p *Plan) heal(tx *gorm.DB, org uint, keys []weekplan.SlotKey) (bool, error
 	}
 	p.Rebuild = keep
 	p.unflag()
-	return true, nil
+	return true, p.shape() != was, nil
+}
+
+// shape — то, что видит дом в плане: слоты, готовки, закреплённое, пометки. Сверка, после которой оно то же, — не
+// правка плана: версия и список покупок не трогаются (Tick раз в 10 минут).
+func (p *Plan) shape() string {
+	pinned := make([]string, 0, len(p.Pinned))
+	for k, on := range p.Pinned {
+		if on {
+			pinned = append(pinned, k.String())
+		}
+	}
+	sort.Strings(pinned)
+	b, _ := json.Marshal(struct {
+		Slots   []weekplan.SlotPlan
+		Cooks   []weekplan.Cook
+		Pinned  []string
+		Rebuild []weekplan.Reason
+	}{p.Core.Slots, p.Core.Cooks, pinned, p.Rebuild})
+	return string(b)
 }
 
 // slotBound — пометки «нужно пересобрать» про слот, которые теряют смысл, когда слота в плане больше нет.

@@ -650,7 +650,7 @@ func (h *AdminHandler) DeleteRoutine(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := batches.CancelRoutine(h.db, r.OrganizationID, r.ID, func(models.ScheduleTask, time.Time) bool { return true }); err != nil {
+	if err := batches.DropRoutine(h.db, r.OrganizationID, r.ID); err != nil {
 		serverError(c, err)
 		return
 	}

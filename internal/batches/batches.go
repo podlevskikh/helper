@@ -760,7 +760,11 @@ func saveCook(tx *gorm.DB, id uint, fields map[string]any) error {
 	return tx.Model(&models.Cook{}).Where("id = ?", id).Updates(fields).Error
 }
 
-func cancel(tx *gorm.DB, b *models.Batch) error {
+func cancel(tx *gorm.DB, b *models.Batch) error { return cancelKeep(tx, b, false) }
+
+// cancelKeep — cancel; keep — вторая еда оставляет блюдо, которое ела из партии (готовку убрали вместе с её едой:
+// блюдо в плане и в дне то же, готовят его теперь сами), а не возвращает то, что стояло до партии.
+func cancelKeep(tx *gorm.DB, b *models.Batch, keep bool) error {
 	if b.IsPack() { // пакет запаса не пропадает: снова лежит в запасе (PRD 6.6)
 		return release(tx, b)
 	}
@@ -771,7 +775,7 @@ func cancel(tx *gorm.DB, b *models.Batch) error {
 			return err
 		}
 	}
-	if eat != nil && has(eat, b.RecipeID) && !eat.Completed {
+	if eat != nil && has(eat, b.RecipeID) && !eat.Completed && !keep {
 		if err := restore(tx, eat, b); err != nil {
 			return err
 		}
@@ -896,6 +900,16 @@ func DropRecipe(tx *gorm.DB, recipe uint) error {
 // CancelRoutine отменяет партии, в которых участвует еда регулярной задачи в подходящие дни (её удаляют, ставят на
 // паузу или не делают в этот день). match — какие задачи уходят.
 func CancelRoutine(db *gorm.DB, org, routineID uint, match func(t models.ScheduleTask, date time.Time) bool) error {
+	return cancelRoutine(db, org, routineID, match, false)
+}
+
+// DropRoutine — регулярную удаляют: её партии отменяются, а еда, которая ела из её готовки, оставляет то же блюдо
+// (ревью релиза 20: удалили завтрак — «Alice 1» на завтра получала прежнее блюдо, не то, что показывал план).
+func DropRoutine(db *gorm.DB, org, routineID uint) error {
+	return cancelRoutine(db, org, routineID, func(models.ScheduleTask, time.Time) bool { return true }, true)
+}
+
+func cancelRoutine(db *gorm.DB, org, routineID uint, match func(t models.ScheduleTask, date time.Time) bool, keep bool) error {
 	var n int64
 	if err := active(db.Model(&models.Batch{})).Where("organization_id = ?", org).Count(&n).Error; err != nil || n == 0 {
 		return err
@@ -924,7 +938,7 @@ func CancelRoutine(db *gorm.DB, org, routineID uint, match func(t models.Schedul
 				return err
 			}
 			for i := range list {
-				if err := cancel(tx, &list[i]); err != nil {
+				if err := cancelKeep(tx, &list[i], keep); err != nil {
 					return err
 				}
 			}
