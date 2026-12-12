@@ -4,7 +4,10 @@
 #   2. копия прод-подобной базы (helper_prodsim_base) с уникальным именем;
 #   3. сервер на свободном порту (MAIL_DEV_LOG=1, PUSH_DRY_RUN=1, RATE_LIMIT_SCALE=100) — миграции на «старых» данных;
 #   4. полный смоук (scripts/smoke.py) с проверкой писем через лог;
-#   5. уборка: сервер остановлен, база удалена.
+#   5. планы недели (cmd/plancheck): после миграций и разовых чисток каждый план во всех домах можно править и
+#      утверждать, в нём нет убранных и удалённых рецептов. Планы, что лежали в базе до миграций, — как есть; в домах
+#      без планов (шаблон снят до автоплана) они сначала собираются и утверждаются, как планировщиком (-seed);
+#   6. уборка: сервер остановлен, база удалена.
 # Печатает только провалы и итог. Код выхода 0 — можно пушить.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,14 +24,14 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "1/4 check.sh"
+echo "1/5 check.sh"
 ./scripts/check.sh > "$WORK/check.log" 2>&1 || { grep -E "^(---|FAIL|panic)|_test.go|error" "$WORK/check.log" | head -40; echo "✗ check.sh"; exit 1; }
 
-echo "2/4 копия прод-данных $TEMPLATE → $DB"
+echo "2/5 копия прод-данных $TEMPLATE → $DB"
 psql -q "$PG" -c "CREATE DATABASE $DB TEMPLATE $TEMPLATE" >/dev/null
 
 PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')"
-echo "3/4 сервер на :$PORT"
+echo "3/5 сервер на :$PORT"
 go build -o "$WORK/server" ./cmd/server
 TZ=UTC MAIL_DEV_LOG=1 AUTH_EMAIL_CODE=1 PUSH_DRY_RUN=1 RATE_LIMIT_SCALE=100 GIT_SHA="$(git rev-parse --short HEAD)" \
   DATABASE_URL="${PG%/*}/$DB?sslmode=disable" PORT="$PORT" "$WORK/server" > "$LOG" 2>&1 &
@@ -40,5 +43,9 @@ for _ in $(seq 1 90); do
 done
 curl -sf "http://localhost:$PORT/healthz" >/dev/null || { tail -30 "$LOG"; echo "✗ /healthz не ответил"; exit 1; }
 
-echo "4/4 смоук"
+echo "4/5 смоук"
 python3 scripts/smoke.py "http://localhost:$PORT" --quiet --mail-log "$LOG"
+
+echo "5/5 планы недели"
+go build -o "$WORK/plancheck" ./cmd/plancheck
+DATABASE_URL="${PG%/*}/$DB?sslmode=disable" "$WORK/plancheck" -seed || { echo "✗ планы недели"; exit 1; }
