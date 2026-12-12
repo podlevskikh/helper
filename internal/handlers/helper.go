@@ -373,18 +373,25 @@ func (h *HelperHandler) CompleteTask(c *gin.Context) {
 		return
 	}
 
-	wasDone := task.Completed
-	task.Completed = true
+	// Условная запись: отметка в приложении и кнопкой в уведомлении (или два нажатия) одновременно — последствия один раз.
 	now := time.Now()
-	task.CompletedAt = &now
-	if !h.saveDone(c, &task) {
+	res := h.db.Model(&models.ScheduleTask{}).Where("id = ? AND organization_id = ? AND completed = ?", task.ID, task.OrganizationID, false).
+		Updates(map[string]any{"completed": true, "completed_at": now})
+	if res.Error != nil {
+		serverError(c, res.Error)
 		return
 	}
-	if wasDone {
+	if res.RowsAffected == 0 { // уже отмечена или за это время убрана из дня
+		if err := h.db.Where("organization_id = ?", task.OrganizationID).First(&task, task.ID).Error; err != nil {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Task not found"})
+			return
+		}
 		batches.SyncNow(h.db, task.OrganizationID)
-	} else {
-		h.afterDone(&task, func() { recordTaskMark(c, h.db, &task, true, date) }, currentUserID(c))
+		c.JSON(http.StatusOK, task)
+		return
 	}
+	task.Completed, task.CompletedAt = true, &now
+	h.afterDone(&task, func() { recordTaskMark(c, h.db, &task, true, date) }, currentUserID(c))
 
 	c.JSON(http.StatusOK, task)
 }

@@ -317,6 +317,8 @@ func TestDoneFromPush(t *testing.T) {
 		t.Fatalf("повтор: %d %v", code, js)
 	}
 	h.expect("повтор без последствий")
+	h.done(mary, lunch) // и в приложении следом: уже отмечена — без второй строки журнала и второго пуша
+	h.expect("отметка в приложении после кнопки")
 	var marks []models.TaskMark
 	h.e.db.Where("task_id = ?", uint(lunch)).Find(&marks)
 	if len(marks) != 1 || marks[0].Source != "push" || marks[0].UserID != mary.UserID || marks[0].Role != "helper" {

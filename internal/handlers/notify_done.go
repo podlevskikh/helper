@@ -11,12 +11,17 @@ import (
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/notify"
+	"podlevskikh/awesomeProject/internal/plans"
 )
 
 // DoneFromPush — POST /notify/done {token}: кнопка «Да, готово» / «Уже готово» в уведомлении отмечает задачу, не открывая
 // приложение (docs/отметка-задач/PRD.md, Д). Входа нет: приложение в фоне и service worker браузера шлют токен из пуша
 // (notify.DoneToken — одна задача, один человек, её день, до конца следующего дня). Права — как у отметки в приложении
 // в момент нажатия: человек всё ещё в доме, задача его или без исполнителя, день не будущий. Повтор — 200 без последствий.
+//
+// Принятый риск (проверка безопасности 12.12.2026): токен не одноразовый и обычный выход его не гасит (гасит смена
+// пароля и «выйти везде»). Пуш, оставшийся на чужом или потерянном телефоне, до конца следующего дня может снова
+// отметить эту одну задачу, если её отметку сняли. Хуже от этого не станет ничему, кроме одной галочки.
 //
 // Ответы: 200 {ok, task_id, already}; 400 bad_token; 410 token_expired; 404 task_not_found; 409 task_in_future.
 func (h *HelperHandler) DoneFromPush(c *gin.Context) {
@@ -83,5 +88,6 @@ func (h *HelperHandler) DoneFromPush(c *gin.Context) {
 	}
 	task.Completed, task.CompletedAt = true, &now
 	h.afterDone(&task, func() { saveTaskMark(h.db, &task, m.UserID, string(m.Role), markSourcePush, true, date) }, m.UserID)
+	plans.SyncFrom(h.db, task.OrganizationID) // как planSync у /helper/api после отметки в приложении
 	c.JSON(http.StatusOK, gin.H{"ok": true, "task_id": task.ID, "already": false})
 }

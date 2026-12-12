@@ -290,8 +290,9 @@ func NewRouter(d Deps) *gin.Engine {
 
 	// Кнопка «Да, готово» / «Уже готово» в уведомлении (internal/handlers/notify_done.go): входа нет, право — одноразовый
 	// токен из пуша (HMAC, одна задача и один человек). Перебрать подпись нельзя; предел — от повторов и мусора.
-	router.POST("/notify/done", middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute}),
-		middleware.RateLimit(middleware.RateLimitOptions{Max: 20, Per: 15 * time.Minute, OnlyFailures: true}), helperHandler.DoneFromPush)
+	// Без отдельного предела на неудачи: истёкшие кнопки (410) у нескольких помощников за одним адресом оператора
+	// не должны блокировать верные нажатия.
+	router.POST("/notify/done", middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute}), helperHandler.DoneFromPush)
 
 	router.POST("/orgs", authMw, middleware.RateLimit(middleware.RateLimitOptions{Max: 20, Per: time.Hour}), authHandler.CreateHome)
 
