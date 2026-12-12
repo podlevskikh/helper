@@ -119,7 +119,8 @@ var eventValues = map[string]map[string]bool{
 	"translate_used.result":         set("ok", "fail"),
 	"support_opened.place":          set("settings", "auth", "mcp"),
 	"week_plan_action.action": set("replace", "pin", "unpin", "prep_move", "prep_rebuild",
-		"rules_saved", "autoplan_on", "autoplan_off", "kid_simple"),
+		"rules_saved", "autoplan_on", "autoplan_off", "kid_simple",
+		"quick_swap", "review_open", "approve_all", "to_shopping"), // проверка меню, задача 16
 	"week7.answer": set("much", "little", "not_yet"),
 }
 
