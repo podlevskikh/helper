@@ -156,6 +156,12 @@ func SendFeedback(db *gorm.DB) gin.HandlerFunc {
 			c.JSON(status, gin.H{"error": "mail unavailable", "code": "mail_unavailable"})
 			return
 		}
+		// Сколько пишут в поддержку и откуда (ANL-34): без текста, только вид письма.
+		kind := "problem"
+		if req.Kind == "week7" {
+			kind = "week7"
+		}
+		trackEvent(db, eventWho{c: c, user: user.ID}, "problem_reported", map[string]any{"kind": kind})
 		c.Status(http.StatusNoContent)
 	}
 }

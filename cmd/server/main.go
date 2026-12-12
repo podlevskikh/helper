@@ -18,6 +18,7 @@ import (
 	"podlevskikh/awesomeProject/internal/database"
 	"podlevskikh/awesomeProject/internal/handlers"
 	"podlevskikh/awesomeProject/internal/leader"
+	"podlevskikh/awesomeProject/internal/mcpserver"
 	"podlevskikh/awesomeProject/internal/mail"
 	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/observability"
@@ -226,6 +227,8 @@ func main() {
 	case <-time.After(5 * time.Second):
 		log.Println("shutdown: фоновые задачи не успели остановиться")
 	}
+	// Счётчики MCP за неполный час (mcp_summary) — до хвоста PostHog, чтобы ушли и туда.
+	mcpserver.FlushUsage(db)
 	// Хвост событий PostHog и Meta: Railway гасит сервер на каждой выкатке.
 	analyticsCtx, analyticsCancel := context.WithTimeout(context.Background(), 8*time.Second)
 	analytics.Close(analyticsCtx)

@@ -54,6 +54,9 @@ func NewRouter(d Deps) *gin.Engine {
 	router.Use(securityHeaders())
 	router.Use(canonicalHost())
 	router.Use(middleware.AppVersion())
+	// 5xx на маршрутах человека → событие request_failed (аналитика сбоев, ANL-34). Человек и дом — из контекста,
+	// который ставит authMw маршрута: смотрим после ответа.
+	router.Use(handlers.ServerFailures(db))
 	registerHealth(router, db)
 	// До CORS: Apple возвращает форму с чужого адреса (Origin: https://appleid.apple.com), и CORS ответил бы 403.
 	photos := d.Photos // бакет подключает только cmd/server; тесты без него — фото выключены

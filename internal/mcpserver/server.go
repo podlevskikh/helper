@@ -53,6 +53,7 @@ const maxBody = 1 << 20
 // api — само приложение: изменения идут через его обработчики (api.go).
 func Handler(db *gorm.DB, o *oauth.Server, api http.Handler) http.Handler {
 	s := &srv{db: db, api: api, limits: newLimits(), confirms: newConfirms(), homes: map[uint]chan struct{}{}, servers: map[string]*mcp.Server{}}
+	toolUsage.loop(db)
 	h := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
 		info := auth.TokenInfoFromContext(r.Context())
 		if info == nil {
@@ -441,11 +442,13 @@ func tool[In any](reg *registry, need []string, t *mcp.Tool, fn func(w *who, in 
 		return
 	}
 	s, reads := reg.s, t.Annotations != nil && t.Annotations.ReadOnlyHint
-	mcp.AddTool(reg.server, t, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
+	mcp.AddTool(reg.server, t, func(ctx context.Context, req *mcp.CallToolRequest, in In) (res *mcp.CallToolResult, _ any, _ error) {
 		w, err := s.who(req)
 		if err != nil {
 			return errResult(toolError{Code: "unauthorized", Message: "not authorized"}), nil, nil
 		}
+		// Аналитика: вызов и его исход, включая отказы по правам и лимитам (usage.go).
+		defer func() { toolUsage.record(s.db, w, t.Name, !reads, res, time.Now()) }()
 		if !hasAny(w.rights, need) {
 			return noAccess(offeredOf(need)), nil, nil
 		}

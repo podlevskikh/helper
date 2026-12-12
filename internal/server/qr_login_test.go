@@ -169,7 +169,8 @@ func TestQRLoginHappyPath(t *testing.T) {
 
 	var events []string
 	e.db.Model(&models.AppEvent{}).Where("user_id = ? AND name LIKE 'qr_login_%'", o.UserID).Order("name").Pluck("name", &events)
-	if strings.Join(events, " ") != "qr_login_approved qr_login_completed qr_login_scanned" {
+	// qr_login_failed — «скан после входа» (used, ANL-34); отмена отказов не пишет.
+	if strings.Join(events, " ") != "qr_login_approved qr_login_completed qr_login_failed qr_login_scanned" {
 		t.Errorf("события: %v", events)
 	}
 }

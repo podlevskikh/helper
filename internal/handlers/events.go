@@ -58,7 +58,12 @@ var eventFields = map[string]map[string]string{
 		// Убранные рецепты и оценки (recipe-cleanup, релиз 20): оценили в вечерней карточке; убрали и вернули руками;
 		// рецепт убрался сам оценкой 1–2; открыли и сохранили «Поправить». rated_in_day — старые версии приложения.
 		"rated_in_evening": "n", "recipe_removed": "n", "recipe_restored": "n", "recipe_auto_removed": "n",
-		"fix_opened": "n", "fix_saved": "n"},
+		"fix_opened": "n", "fix_saved": "n",
+		// Открыли «Запас» и «Есть дома» (12.12.2026): действия там считает сервер, а сколько смотрят — только так.
+		"stock_opened": "n", "pantry_opened": "n"},
+	// Не получилось (12.12.2026, ANL-33): действие, вид сбоя, короткий код сервера (code — ключ без списка).
+	// Приложение шлёт не больше 10 одинаковых в день с устройства.
+	"action_failed": {"action": "k", "status": "k", "code": "k"},
 	// Вечерняя карточка «Как вам сегодняшняя еда?»: крестик — «позже» (карточка уходит вниз «Моего дня»).
 	"evening_card_later": {},
 	// Автоплан (задача 11): действие владелицы на экранах «Неделя» и «Кухня» (редкое — поштучно). Сборку и
@@ -100,6 +105,12 @@ var serverEvents = map[string]bool{
 	"qr_login_approved":  true, // нажали «Войти» в приложении
 	"qr_login_declined":  true, // stage pending | scanned | approved — на каком шаге отказались
 	"qr_login_completed": true, // сайт получил вход (событие запроса сайта: client web, браузер)
+	"qr_login_failed":    true, // stage scan | approve, reason invalid | expired | used | too_many | native_only | session_ended
+	// Сбои (12.12.2026, ANL-34): 5xx запросов приложения, сайта и MCP (failures.go), неудачи инструментов MCP.
+	"request_failed":   true, // route — метод и путь без номеров (post_week_plans_edit), status — 500 | 502 | 503 | 504 | 5xx
+	"mcp_tool_failed":  true, // tool — имя инструмента MCP, code — код отказа (server_error, version_conflict…)
+	"mcp_summary":      true, // calls, writes, failed — вызовы инструментов MCP человека в доме за час
+	"problem_reported": true, // отправили «Сообщить о проблеме» (kind problem | week7); без текста
 }
 
 func set(v ...string) map[string]bool {
@@ -127,6 +138,13 @@ var eventValues = map[string]map[string]bool{
 		"rules_saved", "autoplan_on", "autoplan_off", "kid_simple",
 		"quick_swap", "review_open", "approve_all", "to_shopping"), // проверка меню, задача 16
 	"week7.answer": set("much", "little", "not_yet"),
+	// Не получилось (12.12.2026): список — FailAction в core/features/analytics/failures.ts приложения.
+	"action_failed.action": set("plan_build", "plan_approve", "plan_swap", "plan_replace", "plan_pin", "plan_prep_missed",
+		"kitchen_rules", "task_mark", "task_save", "dish_swap", "servings", "batch", "kid_refused",
+		"recipe_save", "recipe_rate", "recipe_remove", "recipe_fix", "recipe_import", "photo_upload",
+		"stock_add", "stock_close", "stock_to_meal", "pantry_change", "pantry_take", "prep_cook", "shop_menu", "shop_item",
+		"shop_trip", "time_off", "invite", "member", "rhythm", "settings", "connection", "push_done", "qr_scan", "qr_approve"),
+	"action_failed.status": set("network", "400", "403", "404", "409", "410", "413", "422", "426", "429", "5xx", "local", "other"),
 }
 
 // invite_joined и first_done пишет сам сервер: в списке выше их нет, клиент их не пришлёт.

@@ -174,16 +174,40 @@ LANGUAGE sql STABLE AS $f$
   CROSS JOIN LATERAL (
     SELECT j.key AS action, j.value::int AS n FROM jsonb_each_text(e.props::jsonb) j
       WHERE e.name = 'usage_summary' AND j.key IN ('recipe_opened', 'recipe_from_task', 'menu_opened', 'shopping_opened', 'items_added', 'early_check_tapped', 'items_from_recipe', 'recipe_photo_viewed', 'dept_changed', 'shopping_by_dept', 'parts_same_day', 'parts_kid', 'week_opened', 'kid_refused',
-        'rated_in_day', 'rated_on_card', 'rated_in_evening', 'recipe_removed', 'recipe_restored', 'recipe_auto_removed', 'fix_opened', 'fix_saved')
+        'rated_in_day', 'rated_on_card', 'rated_in_evening', 'recipe_removed', 'recipe_restored', 'recipe_auto_removed', 'fix_opened', 'fix_saved',
+        'stock_opened', 'pantry_opened')
     UNION ALL
     SELECT e.name, 1 WHERE e.name IN ('translate_used', 'support_opened', 'language_changed', 'time_off_set',
       'recipes_imported', 'mcp_connected', 'push_opened', 'recipe_photo_added', 'stock_pack_added', 'stock_pack_closed',
       'stock_pack_to_meal', 'prep_cook_added', 'prep_cook_done', 'pantry_from_trip', 'pantry_item_changed', 'pantry_swap_warned',
-      'week_plan_built', 'week_plan_approved', 'week_plan_action', 'evening_card_later')
+      'week_plan_built', 'week_plan_approved', 'week_plan_action', 'evening_card_later', 'problem_reported')
+    UNION ALL
+    -- Вызовы инструментов MCP (сводка раз в час): action = mcp_calls, total — сколько вызовов.
+    SELECT 'mcp_calls', (e.props::jsonb ->> 'calls')::int WHERE e.name = 'mcp_summary'
   ) x
   WHERE e.created_at >= date_trunc('week', now()) - make_interval(weeks => weeks)
     AND coalesce(e.props::jsonb ->> 'internal', '') <> 'true'
   GROUP BY 1, 2 ORDER BY 1 DESC, 5 DESC
+$f$`},
+	// Неудачи по неделям (12.12.2026, ANL-33, ANL-34): что не получилось и почему. source — app (action_failed
+	// приложения), server (5xx маршрута), mcp (отказ инструмента), qr (отказ входа по QR). Свои аккаунты не считаем.
+	{"analytics_failures_weekly", `CREATE FUNCTION analytics_failures_weekly(weeks int DEFAULT 4)
+RETURNS TABLE(week date, source text, action text, reason text, people bigint, homes bigint, total bigint)
+LANGUAGE sql STABLE AS $f$
+  SELECT date_trunc('week', e.created_at)::date, x.source, x.action, x.reason,
+         count(DISTINCT e.user_id), count(DISTINCT e.organization_id), count(*)
+  FROM app_events e
+  CROSS JOIN LATERAL (SELECT e.props::jsonb AS p) j
+  CROSS JOIN LATERAL (
+    SELECT 'app' AS source, p ->> 'action' AS action, concat_ws(' ', p ->> 'status', p ->> 'code') AS reason
+      WHERE e.name = 'action_failed'
+    UNION ALL SELECT 'server', p ->> 'route', p ->> 'status' WHERE e.name = 'request_failed'
+    UNION ALL SELECT 'mcp', p ->> 'tool', p ->> 'code' WHERE e.name = 'mcp_tool_failed'
+    UNION ALL SELECT 'qr', p ->> 'stage', p ->> 'reason' WHERE e.name = 'qr_login_failed'
+  ) x
+  WHERE e.created_at >= date_trunc('week', now()) - make_interval(weeks => weeks)
+    AND coalesce(e.props::jsonb ->> 'internal', '') <> 'true'
+  GROUP BY 1, 2, 3, 4 ORDER BY 1 DESC, 7 DESC
 $f$`},
 }
 

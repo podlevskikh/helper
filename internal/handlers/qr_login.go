@@ -48,7 +48,22 @@ var (
 )
 
 func qrError(c *gin.Context, status int, code, msg string) {
+	c.Set(qrFailKey, code)
 	c.JSON(status, gin.H{"error": msg, "code": code})
+}
+
+// qrFailKey — код отказа в контексте запроса: trackQRFail пишет его в qr_login_failed.
+const qrFailKey = "qr_fail"
+
+// trackQRFail — отказ приложению при открытии или подтверждении кода (ANL-34): stage scan | approve,
+// reason — код без приставки qr_ (expired, used, invalid, too_many, native_only, session_ended). Вызывать через defer.
+func (h *AuthHandler) trackQRFail(c *gin.Context, stage string) {
+	v, ok := c.Get(qrFailKey)
+	code, _ := v.(string)
+	if !ok || code == "" {
+		return
+	}
+	trackEvent(h.db, eventWho{c: c}, "qr_login_failed", map[string]any{"stage": stage, "reason": strings.TrimPrefix(code, "qr_")})
 }
 
 func qrInvalid(c *gin.Context) { qrError(c, http.StatusNotFound, "qr_invalid", "unknown sign-in code") }
@@ -252,6 +267,7 @@ func ownedBy(row *models.QRLogin, userID uint) bool {
 // ScanQR — POST /auth/qr/scan {code} (приложение): запрос привязывается к человеку, сайт видит «отсканирован».
 // → {browser, os, created_at, expires_in} — время на подтверждение. Повтор тем же человеком — тот же ответ.
 func (h *AuthHandler) ScanQR(c *gin.Context) {
+	defer h.trackQRFail(c, "scan")
 	codeHash, ok := qrFromApp(c)
 	if !ok {
 		return
@@ -320,6 +336,7 @@ var errQRRefused = errors.New("qr refused")
 // ApproveQR — POST /auth/qr/approve {code} (приложение): «Войти». Сайт заберёт вход при следующем опросе (60 с);
 // на другие устройства человека — пуш «Новый вход на сайте». Не больше 10 входов по QR в час на аккаунт.
 func (h *AuthHandler) ApproveQR(c *gin.Context) {
+	defer h.trackQRFail(c, "approve")
 	codeHash, ok := qrFromApp(c)
 	if !ok {
 		return
@@ -372,9 +389,7 @@ func (h *AuthHandler) ApproveQR(c *gin.Context) {
 			}
 		}
 		if !alive {
-			refuse = func(c *gin.Context) {
-				c.JSON(http.StatusUnauthorized, gin.H{"error": "session ended", "code": "session_ended"})
-			}
+			refuse = func(c *gin.Context) { qrError(c, http.StatusUnauthorized, "session_ended", "session ended") }
 			return errQRRefused
 		}
 		var recent int64
