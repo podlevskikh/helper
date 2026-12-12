@@ -185,7 +185,7 @@ func ParseCSV(data []byte) ([]CSVRow, error) {
 func csvRow(n int, cell func(key) string) CSVRow {
 	b := &block{line: n, name: cleanName(strings.Join(strings.Fields(cell(kName)), " ")), isRecipe: true, meta: map[key]string{},
 		ings: strings.FieldsFunc(cell(kIngredients), func(r rune) bool { return r == '\n' || r == ';' })}
-	for _, k := range []key{kType, kServings, kKcal, kPrep, kCook, kTotal, kTags, kVideo, kLink, kCooking,
+	for _, k := range []key{kShortName, kType, kServings, kKcal, kPrep, kCook, kTotal, kTags, kVideo, kLink, kCooking,
 		kActive, kMakeAhead, kFridge, kFreezer, kKidOK, kAudience} {
 		if v := strings.Join(strings.Fields(cell(k)), " "); v != "" {
 			b.meta[k] = v

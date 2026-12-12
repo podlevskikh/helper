@@ -1085,6 +1085,18 @@ try:
     check("REC-10 больше 5000 → 400 bad_kcal", s == 400 and (js or {}).get("code") == "bad_kcal", f"({s} {js})")
     call("DELETE", f"/admin/api/recipes/{kid}", None, tokA, orgA)
 
+    section("Короткое название рецепта")
+    s, js, _ = call("POST", "/admin/api/recipes", {"name": "Smoke бирьяни с креветками по-хайдарабадски", "ingredients": "Рис — 80 г",
+                                                   "servings": 1, "short_name": " Smoke бирьяни "}, tokA, orgA)
+    sid = (js or {}).get("id")
+    check("WP-62 создать рецепт с short_name (пробелы убраны)", s == 201 and (js or {}).get("short_name") == "Smoke бирьяни", f"({s} {js})")
+    call("PUT", f"/admin/api/recipes/{sid}", {"name": "Smoke бирьяни с креветками по-хайдарабадски", "servings": 1}, tokA, orgA)
+    s, js, _ = call("GET", f"/admin/api/recipes/{sid}", token=tokA, org=orgA)
+    check("WP-62 правка без поля не стирает short_name", s == 200 and (js or {}).get("short_name") == "Smoke бирьяни", f"({s} {js})")
+    s, js, _ = call("PUT", f"/admin/api/recipes/{sid}", {"name": "Smoke бирьяни", "short_name": "я" * 41}, tokA, orgA)
+    check("WP-62 short_name длиннее 40 → 400 bad_short_name", s == 400 and (js or {}).get("code") == "bad_short_name", f"({s} {js})")
+    call("DELETE", f"/admin/api/recipes/{sid}", None, tokA, orgA)
+
     section("Фото рецепта")
     s, js, _ = call("POST", "/admin/api/recipes", {"name": "Smoke фото", "ingredients": "Рис — 80 г", "family_member": "all",
                                                    "servings": 1}, tokA, orgA)

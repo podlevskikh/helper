@@ -212,3 +212,27 @@ func TestParseKcal(t *testing.T) {
 		t.Fatalf("без строки ккал: %+v", items[2])
 	}
 }
+
+// Короткое название — подпись под фото в сетке меню: подпись по-русски и по-английски, пробелы сжимаются,
+// длиннее MaxShortName — ошибка рецепта.
+func TestParseShortName(t *testing.T) {
+	items := Parse("## Бирьяни с креветками по-хайдарабадски\nКороткое название:  Бирьяни   с креветками\nИнгредиенты:\nРис — 80 г\n\n" +
+		"## Hyderabadi shrimp biryani\n**Short name:** Shrimp biryani · Kcal: 520\nIngredients:\nRice — 80 g\n\n" +
+		"## Soup\nShort name: " + strings.Repeat("a", MaxShortName+1) + "\nIngredients:\nBeet — 80 g\n\n" +
+		"## Каша\nИнгредиенты:\nГречка — 60 г")
+	if len(items) != 4 {
+		t.Fatalf("ждали 4 рецепта: %+v", items)
+	}
+	if items[0].ShortName != "Бирьяни с креветками" || !items[0].OK() {
+		t.Fatalf("короткое название по-русски: %+v", items[0])
+	}
+	if items[1].ShortName != "Shrimp biryani" || items[1].Kcal != 520 || !items[1].OK() {
+		t.Fatalf("Short name в строке с ккал: %+v", items[1])
+	}
+	if items[2].OK() || items[2].Errors[0].Code != ErrShortTooLong || items[2].Errors[0].Field != "short_name" {
+		t.Fatalf("длинное короткое название должно быть ошибкой: %+v", items[2])
+	}
+	if items[3].ShortName != "" || !items[3].OK() {
+		t.Fatalf("без строки: %+v", items[3])
+	}
+}

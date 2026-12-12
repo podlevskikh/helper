@@ -163,7 +163,7 @@ func (h *house) typeByName(tx *gorm.DB, orgID uint, name string) (*uint, error) 
 
 // newRecipe — рецепт из загрузки: на всех; «готовим сейчас» — как в тексте (по умолчанию да).
 func newRecipe(orgID uint, who Actor, it recipeimport.Item, typeID *uint, importID uint) models.Recipe {
-	r := models.Recipe{OrganizationID: orgID, Name: it.Name, Description: it.Description,
+	r := models.Recipe{OrganizationID: orgID, Name: it.Name, ShortName: it.ShortName, Description: it.Description,
 		Ingredients: it.Ingredients, Instructions: it.Instructions, PrepTime: it.PrepTime, CookTime: it.CookTime,
 		Servings: it.Servings, Kcal: it.Kcal, FamilyMember: "all", Tags: it.Tags, VideoURL: it.VideoURL, SourceURL: it.SourceURL,
 		IsActive: it.CookingNow, DishTypeID: typeID, ImportID: &importID, UpdatedByID: &who.UserID, UpdatedByName: who.Name}
@@ -357,6 +357,9 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 				if it.Kcal > 0 {
 					r.Kcal = it.Kcal // в загрузке калорий нет — прежние не стираем
 				}
+				if it.ShortName != "" {
+					r.ShortName = it.ShortName // так же: нет строки — прежнее короткое название остаётся
+				}
 				if it.CookingSet {
 					r.IsActive = it.CookingNow
 				}
@@ -479,9 +482,20 @@ func Delete(tx *gorm.DB, recipe models.Recipe) error {
 // MaxKcal — предел ккал на порцию (как в загрузке списком).
 const MaxKcal = recipeimport.MaxKcal
 
+// ShortName — проверить короткое название (подпись под фото): лишние пробелы убираем, пусто — убрать,
+// длиннее recipeimport.MaxShortName — 400 bad_short_name.
+func ShortName(s string) (string, *Error) {
+	short, ok := recipeimport.ShortName(s)
+	if !ok {
+		return "", fail(http.StatusBadRequest, "bad_short_name", fmt.Sprintf("short_name must be up to %d characters", recipeimport.MaxShortName))
+	}
+	return short, nil
+}
+
 // Patch — правка рецепта: меняются только переданные поля (nil — не трогаем).
 type Patch struct {
 	Name              *string   `json:"name,omitempty"`
+	ShortName         *string   `json:"short_name,omitempty"` // подпись под фото в сетке; "" — убрать
 	Description       *string   `json:"description,omitempty"`
 	Ingredients       *[]string `json:"ingredients,omitempty"` // по продукту на строку: «Творог — 200 г»
 	Instructions      *string   `json:"instructions,omitempty"`
@@ -615,6 +629,13 @@ func apply(db *gorm.DB, orgID uint, r *models.Recipe, p Patch) *Error {
 			return fail(http.StatusBadRequest, "bad_name", "name must be 1–120 characters")
 		}
 		r.Name = n
+	}
+	if p.ShortName != nil {
+		short, e := ShortName(*p.ShortName)
+		if e != nil {
+			return e
+		}
+		r.ShortName = short
 	}
 	if p.Description != nil {
 		if len([]rune(*p.Description)) > maxDescription {
