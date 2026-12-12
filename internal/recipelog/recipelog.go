@@ -55,11 +55,15 @@ const (
 	ReasonRecipeGone = "recipe_deleted"
 	ReasonRecipeAdd  = "recipe_added"  // рецепт завели (руками или загрузкой)
 	ReasonRecipeEdit = "recipe_edited" // поправили текст, тип блюда, «готовим сейчас»
-	ReasonImportUndo = "import_undone" // отменили загрузку списком
-	ReasonCookTwice  = "cook_twice"
-	ReasonCookCancel = "cook_twice_cancelled"
-	ReasonTaskGone   = "task_deleted"
-	ReasonRegenerate = "regenerate"
+	// Рецепт убрали из дома (руками или оценкой 1–2): с завтрашнего дня в меню похожее блюдо (recipe-cleanup).
+	// По этим строкам новая оценка 3–5 возвращает блюда, которые с тех пор никто не трогал.
+	ReasonRecipeRemoved  = "recipe_removed"
+	ReasonRecipeRestored = "recipe_restored" // рецепт вернули: заменённые из-за него блюда снова им
+	ReasonImportUndo     = "import_undone"   // отменили загрузку списком
+	ReasonCookTwice      = "cook_twice"
+	ReasonCookCancel     = "cook_twice_cancelled"
+	ReasonTaskGone       = "task_deleted"
+	ReasonRegenerate     = "regenerate"
 	// ReasonSilent — не писать: служебный перенос того же блюда (старое поле recipe_id → meal_recipes), удаление дома.
 	ReasonSilent = "silent"
 )

@@ -26,12 +26,20 @@ type Recipe struct {
 	Category string `json:"category,omitempty"` // DEPRECATED: use MealTimes relation instead
 	// DEPRECATED (expand/contract): вместо него Audience. Пока его шлёт старое приложение, сервер держит оба в согласии
 	// (recipestore.SyncAudience); колонку удалить следующим релизом после выхода приложения с Audience.
-	FamilyMember string  `json:"family_member"`                 // all, adult, baby, specific person
-	Tags         string  `json:"tags"`                          // comma-separated tags
-	ImageURL     string  `json:"image_url"`                     // URL to recipe image
-	VideoURL     string  `json:"video_url"`                     // URL to recipe video
-	Rating       float64 `gorm:"default:0" json:"rating"`       // 0-5 stars
-	IsActive     bool    `gorm:"default:true" json:"is_active"` // whether recipe is active and can be scheduled
+	FamilyMember string  `json:"family_member"`           // all, adult, baby, specific person
+	Tags         string  `json:"tags"`                    // comma-separated tags
+	ImageURL     string  `json:"image_url"`               // URL to recipe image
+	VideoURL     string  `json:"video_url"`               // URL to recipe video
+	Rating       float64 `gorm:"default:0" json:"rating"` // 0-5 stars
+	// В доме (true) или убран (false): убранного нет в списке, в подборе и в меню с завтрашнего дня (recipe-cleanup).
+	IsActive bool `gorm:"default:true" json:"is_active"`
+	// Когда и почему убран: manual — руками, rating — сам по оценке 1–2 (recipestore.Remove). У рецепта в доме — пусто.
+	RemovedAt     *time.Time `json:"removed_at"`
+	RemovedReason string     `gorm:"type:varchar(10);not null;default:''" json:"removed_reason"`
+	// Когда поставили оценку (пусто — без оценки); «Поправить» — оценка 3–4, поставленная позже FixDoneAt.
+	RatedAt *time.Time `json:"rated_at"`
+	// Когда рецепт поправили (правка текста тем, кто ведёт дом) или оставили как есть — он уходит из «Поправить».
+	FixDoneAt *time.Time `json:"fix_done_at"`
 	// Кто последним правил рецепт (имя на момент правки) — видно в карточке: «Изменила Мария, 20 нояб.».
 	UpdatedByID   *uint  `json:"updated_by_id,omitempty"`
 	UpdatedByName string `json:"updated_by_name,omitempty"`
