@@ -230,14 +230,14 @@ func TestMCPWeekPlan(t *testing.T) {
 	if _, ok := day["cooking_minutes"]; !ok {
 		t.Errorf("get_day без минут готовки: %v", day)
 	}
-	// 6.6: убрать ужин на день в неделе утверждённого плана — предупреждение плана; после — «нужно пересобрать».
+	// 6.6: убрать ужин на день в неделе утверждённого плана — предупреждение плана; после слот уходит из плана сам.
 	first, _ = s.confirmWith(s.all, "skip_routine_day", map[string]any{"routine_id": s.routine, "date": "2026-11-20"})
 	if !strings.Contains(str(first["warnings"]), "week_plan_slot") {
 		t.Errorf("skip_routine_day без предупреждения плана: %v", first)
 	}
 	ap = s.call(s.tok, "get_week_plan", map[string]any{"week": "2026-11-16"})["approved"].(map[string]any)
-	if ap["needs_rebuild"] != true {
-		t.Errorf("план не просит пересборку после «убрать»: %v", ap["rebuild"])
+	if ap["needs_rebuild"] != false || slotOf(ap, "2026-11-20") != nil {
+		t.Errorf("после «убрать»: %v, слот %v", ap["rebuild"], slotOf(ap, "2026-11-20"))
 	}
 
 	// Пересборка утверждённой недели — сначала подтверждение.

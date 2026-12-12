@@ -240,7 +240,7 @@ func EditPlan(db *gorm.DB, org, id uint, expect int, e Edit) (*Plan, InDay, erro
 		if err != nil {
 			return err
 		}
-		core, err := p.replan(tx, g.in, gone, e.Slot)
+		core, err := p.replan(tx, g, gone, e.Slot)
 		if err != nil {
 			return err
 		}
@@ -363,7 +363,7 @@ func Approve(db *gorm.DB, org, id uint, expect int, actor *uint, auto bool) (*Pl
 		if err := weekplan.Validate(g.in, p.Core); err != nil || len(gone) > 0 {
 			// Время шло (еды прошли) или дни поправили после сборки: досбираем новое и то, что в днях поменяли руками
 			// (WP-65: правка дня — это решение владелицы, а не повод пересобирать), остальное как в черновике.
-			core, rerr := p.replan(tx, g.in, gone)
+			core, rerr := p.replan(tx, g, gone)
 			if errors.Is(rerr, ErrInvalid) {
 				// Не сошлось и так — собираем неделю заново: закреплённое и уже стоящее в днях остаётся (H8, RT-68).
 				core = weekplan.Build(g.in)

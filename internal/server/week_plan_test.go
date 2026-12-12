@@ -268,8 +268,8 @@ func TestWeekPlanEdit(t *testing.T) {
 	}
 }
 
-// WP-29: события после утверждения — замена в дне закрепляет слот, порции идут в план, смена времени — «нужно
-// пересобрать» без тихих отмен, пересборка и утверждение снимают пометку.
+// WP-29: события после утверждения — замена в дне закрепляет слот, порции идут в план, смена времени — план следует
+// сам (еда в новое время, без «нужно пересобрать» и без тихих отмен в днях), пересборка и утверждение работают.
 func TestWeekPlanSync(t *testing.T) {
 	s := newWP(t, "wp-sync", false)
 	p := s.approve(s.build("2026-11-16", 0))
@@ -293,7 +293,7 @@ func TestWeekPlanSync(t *testing.T) {
 	if pl := s.plan(p["id"]); pl["needs_rebuild"] != false {
 		t.Fatalf("пометка без причины: %v", pl["rebuild"])
 	}
-	// Время ужина 19:00 → 20:00: блюда в днях остаются, план — «нужно пересобрать».
+	// Время ужина 19:00 → 20:00: блюда в днях остаются, план следует сам.
 	shown := map[string]string{}
 	for _, d := range []string{"2026-11-18", "2026-11-19", "2026-11-21"} {
 		_, shown[d] = s.dinnerOn(d)
@@ -313,18 +313,23 @@ func TestWeekPlanSync(t *testing.T) {
 			t.Errorf("смена времени %s: %q, было %q (тихая отмена)", d, got, name)
 		}
 	}
+	// План следует сам (прод 12.12.2026): еда в новое время — свой слот с тем же блюдом, пересобирать руками нечего.
 	pl := s.plan(p["id"])
-	codes := map[string]bool{}
-	for _, r := range objs(pl["rebuild"]) {
-		codes[fmt.Sprint(r["code"])] = true
+	if pl["needs_rebuild"] != false {
+		t.Fatalf("смена времени — «нужно пересобрать»: %v", pl["rebuild"])
 	}
-	if pl["needs_rebuild"] != true || !codes["slot_moved"] {
-		t.Fatalf("смена времени: %v %v", pl["needs_rebuild"], pl["rebuild"])
+	if sl := slotOf(pl, "2026-11-18"); sl["at"] != "20:00" || sl["recipe_name"] != shown["2026-11-18"] {
+		t.Errorf("смена времени: слот 18-го %v, в дне %q", sl, shown["2026-11-18"])
+	}
+	for _, sl := range objs(pl["slots"]) {
+		if k := sl["key"].(map[string]any); k["date"] != "2026-11-19" && k["date"] != "2026-11-16" && sl["at"] == "19:00" {
+			t.Errorf("слот в старое время остался: %v", k)
+		}
 	}
 	var notes int64
 	s.db.Model(&models.Notification{}).Where("organization_id = ? AND kind = ?", s.o.Org, "plan_rebuild").Count(&notes)
-	if notes == 0 {
-		t.Error("владелице не пришло «нужно пересобрать»")
+	if notes != 0 {
+		t.Error("владелице пришло «нужно пересобрать»")
 	}
 	// Пересобрали и утвердили: новые ключи, показанное — то же, пометки нет.
 	n := s.approve(s.build("2026-11-16", pl["version"]))
@@ -574,8 +579,8 @@ func TestWeekPlanKid(t *testing.T) {
 }
 
 // WP-29: рецепт удалили — в незаведённых днях утверждённого плана похожее блюдо, без «нужно пересобрать»
-// (recipe-cleanup); рутину поставили на паузу — сразу «нужно пересобрать» (без тихих отмен); помощнице правка плана
-// недоступна, но план она видит.
+// (recipe-cleanup); рутину поставили на паузу — её слоты уходят из плана сами, без «нужно пересобрать» (12.12.2026);
+// помощнице правка плана недоступна, но план она видит.
 func TestWeekPlanAhead(t *testing.T) {
 	s := newWP(t, "wp-ahead", false)
 	p := s.approve(s.build("2026-11-23", 0))
@@ -601,8 +606,9 @@ func TestWeekPlanAhead(t *testing.T) {
 	if got := slotOf(pl, "2026-11-24")["recipe_name"]; got == nil || got == name {
 		t.Errorf("план не заменил удалённый рецепт: %v", got)
 	}
+	// Пауза: слоты ужина уходят из плана сами, без «нужно пересобрать».
 	s.must("PATCH", fmt.Sprintf("/routines/%.0f/active", s.routine), map[string]any{"active": false})
-	if c := codes(week()); !strings.Contains(c, "slot_gone") {
-		t.Errorf("пауза: %s", c)
+	if pl := week(); pl["needs_rebuild"] != false || len(objs(pl["slots"])) != 0 || len(objs(pl["cooks"])) != 0 {
+		t.Errorf("пауза: %s, слоты %v, готовки %d", codes(pl), slots(pl), len(objs(pl["cooks"])))
 	}
 }

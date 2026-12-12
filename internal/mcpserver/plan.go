@@ -496,7 +496,7 @@ func (s *srv) planDayWarning(w *who, d time.Time, prep bool) map[string]any {
 			"message": "This prep day is in the approved week plan: its cooking is not cancelled. The owner is asked to move it or rebuild the plan (edit_week_plan prep_move / prep_rebuild); without an answer in 2 hours it is moved, or the plan is rebuilt, by itself."}
 	}
 	return map[string]any{"code": "week_plan_slot", "date": d.Format(dateFmt),
-		"message": "This meal is in the approved week plan: without it the plan will ask for a rebuild (build_week_plan)."}
+		"message": "This meal is in the approved week plan: the plan drops it by itself and adjusts the cooking that fed it; the other meals stay as they are."}
 }
 
 // mealPlanWarning — предупреждение плана, если эту еду убирают на день; не еда — nil.

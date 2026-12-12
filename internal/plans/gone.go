@@ -79,18 +79,30 @@ func (p *Plan) goneCook(active map[uint]bool, from time.Time) bool {
 }
 
 // drift — слоты, где план разошёлся с домом и weekplan.Validate его так не пропустит: блюдо в дне поправили после
-// сборки (dayEdited), сверка закрепила за слотом блюдо дня без готовки (Plan.pin), или готовка кормит слот, который
-// уже берёт еду из другого места. Их пересобирают вместе с любой правкой плана, иначе правка падала бы (прод
+// сборки (dayEdited), сверка закрепила за слотом блюдо дня без готовки (Plan.pin), готовка кормит слот, который
+// уже берёт еду из другого места, или готовка базы (уже в днях) кормит слот, а план держит прежнюю. Их пересобирают вместе с любой правкой плана, иначе правка падала бы (прод
 // 12.12.2026: после переноса убранных рецептов любая правка недели — 500).
 func (p *Plan) drift(in weekplan.Input) []weekplan.SlotKey {
 	out := dayEdited(p.Core, in)[1:]
+	inCooks := map[string]bool{}
+	for _, c := range in.Cooks {
+		inCooks[c.ID] = true
+	}
 	feeds := map[weekplan.SlotKey]string{}
 	for _, sp := range p.Core.Slots {
 		feeds[sp.Key] = sp.Source.CookID
-		if sp.Fixed || (sp.Source.Kind != weekplan.SourceCook && sp.Source.Kind != weekplan.SourcePart) {
+		if sp.Source.Kind != weekplan.SourceCook && sp.Source.Kind != weekplan.SourcePart {
 			continue
 		}
 		c := p.cook(sp.Source.CookID)
+		if sp.Fixed {
+			// Готовку базы (уже в днях) отменили или переделали (еду удалили, часть убрали): слот ещё впереди — ищет
+			// источник заново, блюдо дня закреплено во входе.
+			if sp.Source.CookID != "" && (c == nil || (c.Fixed && !inCooks[c.ID])) && !passed(in, sp.Key) {
+				out = append(out, sp.Key)
+			}
+			continue
+		}
 		if c == nil || c.RecipeID != sp.RecipeID || !feedsSlot(*c, sp.Key) {
 			out = append(out, sp.Key)
 		}
@@ -99,6 +111,15 @@ func (p *Plan) drift(in weekplan.Input) []weekplan.SlotKey {
 		if c.Fixed {
 			continue
 		}
+		for _, pt := range c.Parts {
+			if id, ok := feeds[pt.Slot]; ok && id != c.ID {
+				out = append(out, pt.Slot)
+			}
+		}
+	}
+	// Готовка уже в днях (сверка поставила части, batches): во входе она — готовка базы, и её части берут еду из неё,
+	// а не из прежней готовки плана (иначе слот кормили бы две готовки).
+	for _, c := range in.Cooks {
 		for _, pt := range c.Parts {
 			if id, ok := feeds[pt.Slot]; ok && id != c.ID {
 				out = append(out, pt.Slot)
@@ -120,9 +141,12 @@ func feedsSlot(c weekplan.Cook, k weekplan.SlotKey) bool {
 // replan — weekplan.Replan по changed, gone и слотам, которые разошлись с домом (drift), и проверка. gone — слоты с
 // рецептом не из дома (закрепление с них вызывающий уже снял): где рецепт сменился — пометка ReasonRecipeRemoved.
 // Не сошлось — ErrInvalid.
-func (p *Plan) replan(tx *gorm.DB, in weekplan.Input, gone []weekplan.SlotKey, changed ...weekplan.SlotKey) (weekplan.Plan, error) {
-	seeds := append(append(slices.Clone(changed), gone...), p.drift(in)...)
-	core := weekplan.Replan(p.Core, in, seeds...)
+func (p *Plan) replan(tx *gorm.DB, g *gathered, gone []weekplan.SlotKey, changed ...weekplan.SlotKey) (weekplan.Plan, error) {
+	in := g.in
+	prev, orphans := pruned(p.Core, in)
+	cut := &Plan{Core: prev, Pinned: p.Pinned}
+	seeds := append(append(append(slices.Clone(changed), gone...), orphans...), cut.drift(in)...)
+	core := p.keepDone(weekplan.Replan(prev, in, seeds...), g)
 	if err := weekplan.Validate(in, core); err != nil {
 		return core, fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
@@ -130,6 +154,130 @@ func (p *Plan) replan(tx *gorm.DB, in weekplan.Input, gone []weekplan.SlotKey, c
 		return core, err
 	}
 	return core, nil
+}
+
+// keepDone — слоты плана, которых нет в core (во входе их нет: регулярную удалили или поставили на паузу), но еда
+// уже прошла или её отметили сделанной (H8), возвращаются как были, с готовкой, если она кормила только такие слоты.
+// Ядро их не проверяет (их нет во входе): это история недели.
+func (p *Plan) keepDone(core weekplan.Plan, g *gathered) weekplan.Plan {
+	have := map[weekplan.SlotKey]bool{}
+	for _, sp := range core.Slots {
+		have[sp.Key] = true
+	}
+	back := map[weekplan.SlotKey]bool{}
+	for _, sp := range p.Core.Slots {
+		if have[sp.Key] {
+			continue
+		}
+		past := passed(g.in, sp.Key)
+		m := g.days.meals[mealKey{sp.Key.RoutineID, sp.Key.Date, p.at(sp.Key)}]
+		if past || (m != nil && m.task.Completed) {
+			sp.Fixed = true
+			core.Slots = append(core.Slots, sp)
+			back[sp.Key] = true
+		}
+	}
+	if len(back) == 0 {
+		return core
+	}
+	cooks := map[string]bool{}
+	for _, c := range core.Cooks {
+		cooks[c.ID] = true
+	}
+	for _, c := range p.Core.Cooks {
+		if cooks[c.ID] || c.Slot == nil || len(c.Parts) == 0 {
+			continue // готовка дня заготовки без своего дня во входе ядро не пропустит (H9)
+		}
+		only := true
+		for _, pt := range c.Parts {
+			only = only && back[pt.Slot]
+		}
+		if only {
+			c.Fixed = true
+			core.Cooks = append(core.Cooks, c)
+		}
+	}
+	return core
+}
+
+// passed — еда слота k уже прошла по часам дома (in.Now): её не трогаем (H8).
+func passed(in weekplan.Input, k weekplan.SlotKey) bool {
+	loc := in.Location
+	if loc == nil {
+		loc = time.UTC
+	}
+	now := in.Now.In(loc)
+	today := weekplan.DateOf(now.Year(), now.Month(), now.Day())
+	return k.Date < today || (k.Date == today && k.Time <= weekplan.At(now.Hour(), now.Minute()))
+}
+
+// pruned — план без слотов, которых больше нет во входе (еду удалили, пауза, «Не делать», блюдо убрали), и без их
+// частей: готовка, что кормила и ушедший, и оставшийся слот, становится меньше (блюдо то же); готовка только для
+// ушедших слотов уходит; пакет такого слота свободен. Готовка, чья собственная еда ушла, уходит целиком, а её
+// оставшиеся части (orphans) ищут источник заново. Приготовленное (Fixed, готовки базы во входе) не трогаем.
+// Без этого Replan пересобрал бы всю компоненту ушедшего слота, и блюда соседних еды могли бы смениться.
+func pruned(prev weekplan.Plan, in weekplan.Input) (weekplan.Plan, []weekplan.SlotKey) {
+	inKeys := map[weekplan.SlotKey]bool{}
+	for _, s := range in.Slots {
+		inKeys[s.Key] = true
+	}
+	gone := map[weekplan.SlotKey]bool{}
+	for _, sp := range prev.Slots {
+		if !inKeys[sp.Key] {
+			gone[sp.Key] = true
+		}
+	}
+	if len(gone) == 0 {
+		return prev, nil
+	}
+	fixed := map[string]bool{}
+	for _, c := range in.Cooks {
+		fixed[c.ID] = true
+	}
+	out := prev
+	out.Slots = make([]weekplan.SlotPlan, 0, len(prev.Slots))
+	for _, sp := range prev.Slots {
+		if !gone[sp.Key] {
+			out.Slots = append(out.Slots, sp)
+		}
+	}
+	var orphans []weekplan.SlotKey
+	out.Cooks = make([]weekplan.Cook, 0, len(prev.Cooks))
+	for _, c := range prev.Cooks {
+		if c.Fixed || fixed[c.ID] {
+			out.Cooks = append(out.Cooks, c)
+			continue
+		}
+		if c.Slot != nil && gone[*c.Slot] {
+			for _, pt := range c.Parts {
+				if !gone[pt.Slot] {
+					orphans = append(orphans, pt.Slot)
+				}
+			}
+			continue
+		}
+		parts := make([]weekplan.Part, 0, len(c.Parts))
+		var total weekplan.Halves
+		for _, pt := range c.Parts {
+			if !gone[pt.Slot] {
+				parts = append(parts, pt)
+				total += pt.Halves
+			}
+		}
+		if len(parts) == len(c.Parts) {
+			out.Cooks = append(out.Cooks, c)
+			continue
+		}
+		if len(parts) == 0 && len(c.Packs) == 0 {
+			continue
+		}
+		for _, pk := range c.Packs {
+			total += pk.Halves
+		}
+		c.Parts, c.Total = parts, total
+		out.Cooks = append(out.Cooks, c)
+	}
+	return out, orphans
 }
 
 // markRemoved — слотам keys в core, где рецепт сменился против плана p, пометка ReasonRecipeRemoved: какой рецепт ушёл
@@ -192,7 +340,7 @@ func (p *Plan) replanGone(tx *gorm.DB, org uint, keys []weekplan.SlotKey, restor
 	if restore != nil {
 		gone = nil
 	}
-	core, err := p.replan(tx, g.in, gone, keys...)
+	core, err := p.replan(tx, g, gone, keys...)
 	if errors.Is(err, ErrInvalid) {
 		log.Printf("plans: replace gone recipes in plan %d of org %d: %v", p.Row.ID, org, err)
 		return nil, false, nil
