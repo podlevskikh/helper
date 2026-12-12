@@ -30,6 +30,7 @@ Best for: families with a nanny, housekeeper, cook or a grandparent who helps; a
 - [Meal plan for your housekeeper or cook: a weekly template](https://www.helperday.app/guides/meal-plan-for-housekeeper/): How to make a meal plan for a housekeeper or cook: the structure of each meal, a base of recipes, a weekly template, and one shopping trip a week.
 - [How to manage a housekeeper without daily reminders](https://www.helperday.app/guides/how-to-manage-a-housekeeper/): How to manage a housekeeper without reminding them every day: get the plan out of your head, mark what matters, explain once and check results.
 - [Know your day in advance: Helper's Day for nannies and housekeepers](https://www.helperday.app/guides/app-for-nannies-and-housekeepers/): Helper's Day shows a nanny, housekeeper or cook the whole day ahead: tasks with times, recipes, shopping list and days off, in your language.
+- [Meal prep for the week: how to pack, label and store it](https://www.helperday.app/guides/meal-prep-storage/): How to store meal prep for the week: what goes in the fridge and what in the freezer, how long cooked food lasts, how to label containers and thaw safely.
 
 ## Guides (Spanish)
 
@@ -40,6 +41,7 @@ Best for: families with a nanny, housekeeper, cook or a grandparent who helps; a
 - [Menú semanal familiar para su cocinera o asistenta: plantilla](https://www.helperday.app/es/guides/menu-semanal-familiar/): Cómo hacer un menú semanal familiar para su cocinera o asistenta: qué lleva cada comida, una base de recetas, una plantilla y una sola compra a la semana.
 - [Cómo organizar las tareas de la casa con su asistenta sin recordárselo cada día](https://www.helperday.app/es/guides/como-organizar-las-tareas-de-la-casa/): Cómo organizar las tareas de la casa con su asistenta sin recordárselo cada día: saque el plan de su cabeza, marque lo importante y explíquelo una vez.
 - [Conozca su día de antemano: Helper's Day, app para niñeras y asistentas](https://www.helperday.app/es/guides/app-para-nineras/): Helper's Day, la app para niñeras, asistentas y cocineras: su día completo de antemano, con horas, recetas, compras y días libres, en su idioma.
+- [Cocinar para toda la semana: cómo repartir, etiquetar y conservar la comida](https://www.helperday.app/es/guides/cocinar-para-toda-la-semana/): Cómo conservar la comida al cocinar para toda la semana: qué va a la nevera y qué al congelador, cuánto dura, cómo etiquetarla y cómo descongelarla bien.
 
 ## Guides (Arabic)
 
@@ -50,6 +52,7 @@ Best for: families with a nanny, housekeeper, cook or a grandparent who helps; a
 - [جدول الطبخ الأسبوعي للطاهية أو المساعدة المنزلية: قالب جاهز](https://www.helperday.app/ar/guides/jadwal-al-tabkh-al-usbui/): كيف تعدّون جدول الطبخ الأسبوعي للطاهية أو المساعدة المنزلية: ما تتضمنه كل وجبة، وقاعدة وصفات، وقالب للأسبوع، ومشتريات مرة واحدة في الأسبوع.
 - [كيف تنظمون عمل المساعدة المنزلية من دون تذكير يومي](https://www.helperday.app/ar/guides/tanzim-amal-al-musaeda-al-manziliya/): كيف تنظمون عمل المساعدة المنزلية من دون تذكيرها كل يوم: أخرجوا الخطة من رؤوسكم، وحددوا الأهم، واشرحوا مرة واحدة، وتابعوا النتيجة.
 - [اعرفوا يومكم مسبقًا: Helper's Day للمربيات ومدبرات المنزل](https://www.helperday.app/ar/guides/tatbiq-lil-murabbiya-wa-mudabbirat-al-manzil/): تطبيق للمربية ومدبرة المنزل والطاهية: يعرض Helper's Day اليوم كله مسبقًا، المهام بأوقاتها والوصفات والمشتريات وأيام الراحة، بلغتكم.
+- [حفظ الطعام المطبوخ لأسبوع: التقسيم والملصقات والتخزين](https://www.helperday.app/ar/guides/hifz-al-taam-al-matbukh/): حفظ الطعام المطبوخ لأسبوع: ما يوضع في الثلاجة وما في المجمّد، وكم يصمد الطعام المطبوخ، وكيف يُكتب الملصق على الأكياس، وكيف تتم الإذابة بأمان.
 
 ## Guides (Indonesian)
 
@@ -60,6 +63,7 @@ Best for: families with a nanny, housekeeper, cook or a grandparent who helps; a
 - [Menu masakan seminggu untuk asisten rumah tangga atau juru masak: template](https://www.helperday.app/id/guides/menu-masakan-seminggu/): Cara menyusun menu masakan seminggu untuk asisten rumah tangga atau juru masak: isi setiap waktu makan, kumpulan resep, template, dan belanja seminggu sekali.
 - [Cara mengatur pekerjaan asisten rumah tangga tanpa mengingatkan setiap hari](https://www.helperday.app/id/guides/cara-mengatur-pekerjaan-asisten-rumah-tangga/): Cara mengatur pekerjaan asisten rumah tangga tanpa mengingatkan setiap hari: keluarkan rencana dari kepala, tandai yang penting, jelaskan sekali, cek hasilnya.
 - [Tahu rencana hari Anda lebih awal: aplikasi untuk asisten rumah tangga](https://www.helperday.app/id/guides/aplikasi-untuk-asisten-rumah-tangga/): Helper's Day menunjukkan rencana hari kepada asisten rumah tangga, pengasuh anak, dan juru masak: tugas dan jamnya, resep, daftar belanja, hari libur.
+- [Cara menyimpan makanan matang untuk seminggu: kulkas, freezer, dan label](https://www.helperday.app/id/guides/cara-menyimpan-makanan-matang/): Cara menyimpan makanan matang untuk seminggu: mana yang masuk kulkas dan freezer, berapa lama tahan, cara memberi label dan mencairkan makanan beku.
 
 ## Guides (Russian)
 
@@ -70,6 +74,7 @@ Best for: families with a nanny, housekeeper, cook or a grandparent who helps; a
 - [Меню на неделю для повара или домработницы](https://www.helperday.app/ru/guides/menyu-na-nedelyu-dlya-semi/): Как составить меню на неделю для семьи, по которому готовит повар или домработница: состав приёмов пищи, база рецептов, шаблон и покупки раз в неделю.
 - [Как организовать работу домработницы, чтобы не напоминать каждый день](https://www.helperday.app/ru/guides/kak-organizovat-rabotu-domrabotnitsy/): Как организовать работу домработницы без ежедневных напоминаний: вынести план из головы, отметить важное, объяснить один раз и проверять результат.
 - [Знать свой день заранее: Helper's Day для няни и домработницы](https://www.helperday.app/ru/guides/prilozhenie-dlya-nyani-i-domrabotnitsy/): Helper's Day показывает няне, домработнице или повару весь день заранее: задачи со временем, рецепты, покупки и выходные, на вашем языке.
+- [Заготовки еды на неделю: как разложить, подписать и хранить](https://www.helperday.app/ru/guides/zagotovki-edy-na-nedelyu/): Как готовить на неделю вперёд и хранить заготовки: что в холодильник, что в морозилку, сколько хранится готовая еда, как подписать пакет и разморозить.
 
 ## Guides (Filipino)
 
@@ -80,6 +85,7 @@ Best for: families with a nanny, housekeeper, cook or a grandparent who helps; a
 - [Meal plan para sa cook o helper: template para sa isang linggo](https://www.helperday.app/fil/guides/meal-plan-para-sa-cook/): Paano gumawa ng meal plan para sa cook o helper: ano ang kasama sa bawat kain, listahan ng mga recipe, weekly template, at isang pamimili lang sa isang linggo.
 - [Paano i-manage ang helper nang hindi nagpapaalala araw-araw](https://www.helperday.app/fil/guides/paano-i-manage-ang-helper/): Paano i-manage ang helper o housekeeper nang hindi nagpapaalala araw-araw: ilabas ang plano mula sa isip, markahan ang mahalaga, minsan lang magpaliwanag.
 - [Alamin nang maaga ang buong araw: Helper's Day, app para sa mga helper](https://www.helperday.app/fil/guides/app-para-sa-mga-helper/): App para sa mga helper: nanny, housekeeper o cook. Makikita nang maaga ang gawain at oras, recipe, bibilhin at day off, sa wika ninyo.
+- [Meal prep para sa isang linggo: paano hatiin, lagyan ng label at iimbak ang ulam](https://www.helperday.app/fil/guides/meal-prep-para-sa-isang-linggo/): Meal prep para sa isang linggo: ano ang sa ref at ano ang sa freezer, ilang araw tatagal ang ulam, paano lagyan ng label at paano i-thaw nang ligtas.
 
 ## Guides (Ukrainian)
 
@@ -90,6 +96,7 @@ Best for: families with a nanny, housekeeper, cook or a grandparent who helps; a
 - [Меню на тиждень для сімʼї, за яким готує кухар чи хатня помічниця](https://www.helperday.app/uk/guides/meniu-na-tyzhden-dlia-simi/): Як скласти меню на тиждень для сімʼї, за яким готує кухар чи хатня помічниця: склад прийомів їжі, база рецептів, шаблон і покупки раз на тиждень.
 - [Як організувати роботу домробітниці, щоб не нагадувати щодня](https://www.helperday.app/uk/guides/yak-orhanizuvaty-robotu-domrobitnytsi/): Як організувати роботу домробітниці чи хатньої помічниці без щоденних нагадувань: винести план з голови, позначити важливе й перевіряти результат.
 - [Знати свій день заздалегідь: Helper's Day для няні та хатньої помічниці](https://www.helperday.app/uk/guides/zastosunok-dlia-niani-i-domrobitnytsi/): Helper's Day показує няні, хатній помічниці чи кухарю весь день заздалегідь: завдання з часом, рецепти, покупки й вихідні, вашою мовою.
+- [Заготовки їжі на тиждень: як розкласти, підписати й зберігати](https://www.helperday.app/uk/guides/zahotovky-yizhi-na-tyzhden/): Як готувати на тиждень наперед і зберігати заготовки: що в холодильник, що в морозилку, скільки зберігається готова їжа, як підписати пакет і розморозити.
 
 ## Guides (Nepali)
 
@@ -100,6 +107,7 @@ Best for: families with a nanny, housekeeper, cook or a grandparent who helps; a
 - [हप्ताभरिको खानाको मेनु: सहयोगी वा कुकका लागि ढाँचा](https://www.helperday.app/ne/guides/haptako-khana-menu/): सहयोगी वा कुकका लागि हप्ताभरिको खानाको मेनु कसरी बनाउने: हरेक खानामा के पर्छ, रेसिपीको सूची, हप्ताको ढाँचा, र हप्तामा एक पटक किनमेल।
 - [हरेक दिन सम्झाउनु नपर्ने गरी घरेलु सहयोगीसँग काम कसरी मिलाउने](https://www.helperday.app/ne/guides/sahayogi-sanga-kaam-kasari-milaune/): हरेक दिन सम्झाउनु नपर्ने गरी घरेलु सहयोगीसँग काम कसरी मिलाउने: योजना दिमागबाट निकाल्ने, जरुरी काम छुट्याउने, एक पटक बुझाउने र नतिजा हेर्ने।
 - [आफ्नो दिन पहिल्यै थाहा पाउनुहोस्: न्यानी र घरेलु सहयोगीका लागि Helper's Day](https://www.helperday.app/ne/guides/gharelu-sahayogi-ko-lagi-app/): Helper's Day ले न्यानी, घरको काम गर्ने सहयोगी वा कुकलाई पूरै दिन पहिल्यै देखाउँछ: समयसहित काम, रेसिपी, किनमेल सूची र बिदा, आफ्नै भाषामा।
+- [पकाएको खाना कसरी राख्ने: हप्ताभरिको खाना फ्रिज र फ्रिजरमा](https://www.helperday.app/ne/guides/pakaeko-khana-kasari-rakhne/): पकाएको खाना कसरी राख्ने: के फ्रिजमा र के फ्रिजरमा, फ्रिजमा कति दिन टिक्छ, पोकोमा लेबल कसरी लेख्ने र जमेको खाना कसरी पगाल्ने।
 
 ## Guides (Sinhala)
 
@@ -110,6 +118,7 @@ Best for: families with a nanny, housekeeper, cook or a grandparent who helps; a
 - [උයන කෙනාට සතියේ කෑම මෙනුව: සැකිල්ලක් සහ උදාහරණ](https://www.helperday.app/si/guides/sathiye-kema-menu/): උයන කෙනාට හෝ ගෙදර සහායකයාට සතියේ කෑම මෙනුව හදන්නේ කොහොමද: හැම කෑම වේලකම තියෙන දේ, වට්ටෝරු එකතුවක්, සැකිල්ලක් සහ සතියට එක බඩු ලැයිස්තුවක්.
 - [ගෙදර සහායකයාට වැඩ පවරන්නේ කොහොමද: හැම දාම මතක් නොකර](https://www.helperday.app/si/guides/sahayakayata-wada-pawaranna/): හැම දාම මතක් නොකර ගෙදර සහායකයාට වැඩ පවරන්නේ කොහොමද: සැලැස්ම ඔළුවෙන් එළියට ගන්න, වැදගත් දේ සලකුණු කරන්න, එක පාරක් පැහැදිලි කරන්න.
 - [ඔබේ දවස කලින්ම දැනගන්න: දරුවන් බලාගන්න සහ ගෙදර වැඩට උදව් කරන අයට Helper's Day](https://www.helperday.app/si/guides/gedara-sahayakayinta-app/): ගෙදර සහායකයින්ට ඇප් එකක්: Helper's Day ඔබට මුළු දවසම කලින්ම පෙන්නනවා. වෙලාව එක්ක වැඩ, වට්ටෝරු, බඩු ලැයිස්තුව සහ නිවාඩු දවස්, ඔබේ භාෂාවෙන්.
+- [උයපු කෑම තියාගන්නේ කොහොමද: සතියටම කෑම ෆ්‍රිජ් එකේ සහ ෆ්‍රීසර් එකේ](https://www.helperday.app/si/guides/uyapu-kema-thiyaganne-kohomada/): උයපු කෑම තියාගන්නේ කොහොමද: ෆ්‍රිජ් එකට මොනවද, ෆ්‍රීසර් එකට මොනවද, කොච්චර කල් තියෙනවද, ලේබල් ලියන විදිහ සහ අයිස් දිය කරන විදිහ.
 
 ## Guides (Greek)
 
@@ -120,3 +129,4 @@ Best for: families with a nanny, housekeeper, cook or a grandparent who helps; a
 - [Εβδομαδιαίο μενού για τη μαγείρισσα ή την οικιακή βοηθό: πρότυπο](https://www.helperday.app/el/guides/evdomadiaio-menou/): Πώς να φτιάξετε εβδομαδιαίο μενού για μαγείρισσα ή οικιακή βοηθό: τι περιλαμβάνει κάθε γεύμα, βάση συνταγών, πρότυπο εβδομάδας και ψώνια μία φορά την εβδομάδα.
 - [Πώς να οργανώσετε τη δουλειά της οικιακής βοηθού χωρίς καθημερινές υπενθυμίσεις](https://www.helperday.app/el/guides/organosi-oikiakis-voithou/): Πώς να οργανώσετε τη δουλειά της οικιακής βοηθού χωρίς να της θυμίζετε κάθε μέρα: γράψτε το πρόγραμμα, εξηγήστε μία φορά και ελέγξτε το αποτέλεσμα.
 - [Να ξέρετε τη μέρα σας από πριν: το Helper's Day για νταντάδες και οικιακές βοηθούς](https://www.helperday.app/el/guides/efarmogi-gia-oikiakes-voithous/): Εφαρμογή για οικιακές βοηθούς: το Helper's Day δείχνει από πριν όλη τη μέρα σε νταντά ή μαγείρισσα, με ώρες, συνταγές, λίστα αγορών και ρεπό, στη γλώσσα σας.
+- [Φαγητό για όλη την εβδομάδα: πώς να το μοιράσετε, να το σημειώσετε και να το φυλάξετε](https://www.helperday.app/el/guides/fagito-gia-oli-tin-evdomada/): Πώς να φυλάξετε φαγητό για όλη την εβδομάδα: τι μπαίνει στο ψυγείο και τι στην κατάψυξη, πόσο κρατάει, τι γράφει η ετικέτα και πώς ξεπαγώνει σωστά.
