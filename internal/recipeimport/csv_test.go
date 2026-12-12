@@ -143,3 +143,10 @@ func TestParseCSVKcal(t *testing.T) {
 		t.Fatalf("ккал из таблицы: %v %+v", err, rows)
 	}
 }
+
+func TestParseCSVShortName(t *testing.T) {
+	rows, err := ParseCSV([]byte("Название,Короткое название,Тип блюда,Ингредиенты\nБирьяни с креветками по-хайдарабадски,Бирьяни,Обед,Рис — 80 г\n"))
+	if err != nil || len(rows) != 1 || !rows[0].OK || rows[0].Item.ShortName != "Бирьяни" {
+		t.Fatalf("короткое название из таблицы: %v %+v", err, rows)
+	}
+}

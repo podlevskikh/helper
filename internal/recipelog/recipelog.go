@@ -163,6 +163,7 @@ BEGIN
 	END IF;
 	IF TG_OP = 'UPDATE' THEN
 		IF NEW.name IS DISTINCT FROM OLD.name THEN v_fields := v_fields || 'name'::text; END IF;
+		IF NEW.short_name IS DISTINCT FROM OLD.short_name THEN v_fields := v_fields || 'short_name'::text; END IF;
 		IF NEW.description IS DISTINCT FROM OLD.description THEN v_fields := v_fields || 'description'::text; END IF;
 		IF NEW.ingredients IS DISTINCT FROM OLD.ingredients THEN v_fields := v_fields || 'ingredients'::text; END IF;
 		IF NEW.instructions IS DISTINCT FROM OLD.instructions THEN v_fields := v_fields || 'instructions'::text; END IF;

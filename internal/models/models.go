@@ -12,12 +12,15 @@ type Recipe struct {
 	ID             uint   `gorm:"primaryKey" json:"id"`
 	OrganizationID uint   `gorm:"index;not null;default:1" json:"organization_id"`
 	Name           string `gorm:"not null" json:"name"`
-	Description    string `json:"description"`
-	Ingredients    string `gorm:"type:text" json:"ingredients"` // JSON or text list
-	Instructions   string `gorm:"type:text" json:"instructions"`
-	PrepTime       int    `json:"prep_time"` // in minutes
-	CookTime       int    `json:"cook_time"` // in minutes
-	Servings       int    `json:"servings"`
+	// Короткое название для подписи под фото в сетке (2 строки, до 40 знаков): «Бирьяни с креветками».
+	// Пусто — клиенты показывают Name. Полное название остаётся в карточке, днях и списках.
+	ShortName    string `gorm:"not null;default:''" json:"short_name"`
+	Description  string `json:"description"`
+	Ingredients  string `gorm:"type:text" json:"ingredients"` // JSON or text list
+	Instructions string `gorm:"type:text" json:"instructions"`
+	PrepTime     int    `json:"prep_time"` // in minutes
+	CookTime     int    `json:"cook_time"` // in minutes
+	Servings     int    `json:"servings"`
 	// Калорийность одной порции, ккал; 0 — не указана (в карточке ничего не показываем).
 	Kcal     int    `gorm:"not null;default:0" json:"kcal"`
 	Category string `json:"category,omitempty"` // DEPRECATED: use MealTimes relation instead

@@ -133,6 +133,12 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "kcal must be 0–5000", "code": "bad_kcal"})
 		return
 	}
+	short, e := recipestore.ShortName(recipe.ShortName)
+	if e != nil {
+		c.JSON(e.Status, gin.H{"error": e.Msg, "code": e.Code})
+		return
+	}
+	recipe.ShortName = short
 	if !validRating(c, recipe.Rating) {
 		return
 	}
@@ -211,6 +217,8 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 		SourceURL *string `json:"source_url"`
 		// Ккал на порцию — так же: нет поля — не трогаем, 0 — убрать.
 		Kcal *int `json:"kcal"`
+		// Короткое название (подпись под фото) — так же: нет поля — не трогаем, "" — убрать.
+		ShortName *string `json:"short_name"`
 		// Поля автоплана — так же (старое приложение их не знает): нет поля — не трогаем, 0 у чисел — «неизвестно».
 		ActiveMin     *int    `json:"active_min"`
 		MakeAhead     *bool   `json:"make_ahead"`
@@ -243,6 +251,14 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 			return
 		}
 		recipe.Kcal = *input.Kcal
+	}
+	if input.ShortName != nil {
+		short, e := recipestore.ShortName(*input.ShortName)
+		if e != nil {
+			c.JSON(e.Status, gin.H{"error": e.Msg, "code": e.Code})
+			return
+		}
+		recipe.ShortName = short
 	}
 	// Видео открывают все участники: только http(s). Старое значение, которое не меняли, правке не мешает.
 	if input.VideoURL != recipe.VideoURL {

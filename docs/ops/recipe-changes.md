@@ -9,7 +9,7 @@
 - `meal_recipes` — блюдо встало в задачу дня (`added`), ушло (`removed`) или сменилось на другое в одной транзакции (`replaced`).
   Есть день и название задачи, повторяющаяся задача и тип блюда.
 - `recipes` — рецепт в библиотеке заведён (`recipe_created`), изменён (`recipe_edited`, в `fields` — что поменяли: name,
-  description, ingredients, instructions, servings, kcal, dish_type, cooking_now) или удалён (`recipe_deleted`). У таких
+  short_name, description, ingredients, instructions, servings, kcal, dish_type, cooking_now) или удалён (`recipe_deleted`). У таких
   строк `task_id = 0`.
 
 Кто — `actor_kind`: `user` (человек в приложении, `actor_user_id`), `mcp` (ИИ-приложение от имени человека), `system`.

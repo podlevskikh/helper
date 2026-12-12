@@ -29,13 +29,21 @@ const (
 	MaxName    = 120
 	// MaxKcal — больше ккал на одну порцию не бывает: это опечатка (или калорийность всего блюда).
 	MaxKcal = 5000
+	// MaxShortName — короткое название для подписи под фото в сетке: две строки в три колонки.
+	MaxShortName = 40
 )
+
+// ShortName — короткое название как его сохраняем: без лишних пробелов и переносов. false — длиннее MaxShortName.
+func ShortName(s string) (string, bool) {
+	s = strings.Join(strings.Fields(s), " ")
+	return s, len([]rune(s)) <= MaxShortName
+}
 
 // Issue — ошибка или предупреждение по рецепту. Текст собирает клиент по коду (переводы — во фронте).
 type Issue struct {
 	Code  string   `json:"code"`
 	Value string   `json:"value,omitempty"` // что написано: «час», «4», название ссылки
-	Field string   `json:"field,omitempty"` // prep | cook | servings | kcal | link
+	Field string   `json:"field,omitempty"` // prep | cook | servings | kcal | link | short_name
 	Names []string `json:"names,omitempty"` // ингредиенты без количества
 	First int      `json:"first,omitempty"` // номер первого такого же рецепта в загрузке
 	// Fixes — подсказки модели к check_product: «chiken» → «Chicken» (только если ИИ-чистка включена).
@@ -46,6 +54,7 @@ type Issue struct {
 const (
 	ErrNoName        = "no_name"
 	ErrNameTooLong   = "name_too_long"
+	ErrShortTooLong  = "short_name_too_long" // «Короткое название» длиннее MaxShortName
 	ErrNoIngredients = "no_ingredients"
 	ErrBadNumber     = "bad_number"
 	ErrRepeated      = "repeated"  // такое же название выше в этой загрузке
@@ -77,6 +86,7 @@ type Item struct {
 	Index        int     `json:"index"` // 1, 2, … — номер в загрузке
 	Line         int     `json:"line"`  // строка, где начинается рецепт
 	Name         string  `json:"name"`
+	ShortName    string  `json:"short_name"`               // подпись под фото в сетке; пусто — не указано
 	DishType     string  `json:"dish_type_name,omitempty"` // как написано в тексте
 	Description  string  `json:"description"`
 	PrepTime     int     `json:"prep_time"`
@@ -105,6 +115,7 @@ type key int
 const (
 	kNone key = iota
 	kName
+	kShortName
 	kType
 	kDescription
 	kServings
@@ -129,6 +140,7 @@ const (
 
 var keys = map[string]key{
 	"название": kName, "name": kName, "title": kName, "recipe": kName, "рецепт": kName,
+	"short name": kShortName, "short title": kShortName, "короткое название": kShortName, "краткое название": kShortName,
 	"тип": kType, "тип блюда": kType, "type": kType, "dish type": kType, "category": kType, "категория": kType,
 	"описание": kDescription, "description": kDescription, "about": kDescription,
 	"порций": kServings, "порции": kServings, "порция": kServings, "servings": kServings, "serves": kServings,
@@ -348,6 +360,14 @@ func (b *block) item(idx int) Item {
 		it.Errors = append(it.Errors, Issue{Code: ErrNoName})
 	} else if len([]rune(it.Name)) > MaxName {
 		it.Errors = append(it.Errors, Issue{Code: ErrNameTooLong})
+	}
+
+	if v, ok := b.meta[kShortName]; ok {
+		if short, ok := ShortName(v); ok {
+			it.ShortName = short
+		} else {
+			it.Errors = append(it.Errors, Issue{Code: ErrShortTooLong, Field: "short_name", Value: v})
+		}
 	}
 
 	it.DishType = strings.TrimSpace(b.meta[kType])
