@@ -20,25 +20,25 @@
 <link rel="alternate" hreflang="el" href="https://www.helperday.app/app/support/el">
 <link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/support">
 <style>
-  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  :root { --cherry: #65132A; --cherry-deep: #3A0E1C; --gold: #D5B272; --on-cherry: #FAECD2; --on-cherry-line: rgba(250,236,210,0.5); --page: #F8F6F2; --card: #FFFFFF; --ink: #1A1316; --muted: #736761; --border: #E7E3DE; --divider: #EEEBE7; --night: #2E2428; --gold-wash: rgba(213,178,114,0.2); --gold-tint: rgba(213,178,114,0.3); --sage-wash: rgba(172,187,158,0.3); --sage-text: #3E4F33; --ok: #1D4A2A; --ok-soft: #CFE7D2; --shadow-card: 0px 1px 2px rgba(40,30,30,0.05), 0px 6px 18px rgba(40,30,30,0.06); --shadow-menu: 0px 18px 44px rgba(26,19,22,0.28); --shadow-gold: 0px 10px 24px rgba(213,178,114,0.45); }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+  body { margin: 0; background: var(--page); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
   [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
   html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
   .wrap { max-width: 760px; margin: 0 auto; }
   main { max-width: 792px; margin: 0 auto; }
-  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
-  header a { color: var(--cream); text-decoration: none; }
+  header { background: var(--cherry); color: var(--on-cherry); padding: 12px 16px 0; }
+  header a { color: var(--on-cherry); text-decoration: none; }
   .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
   .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
   .lang { max-width: 100%; }
   .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
-                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+                  border: 1px solid var(--on-cherry-line); font-weight: 700; cursor: pointer; list-style: none; }
   .lang summary::-webkit-details-marker { display: none; }
   .lang[open] .chev { transform: rotate(180deg); }
-  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: var(--shadow-menu);
              display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
   .lang li { margin: 0; }
   .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
@@ -55,8 +55,8 @@
   li { margin: .4rem 0; }
   a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
   .faq h2 { margin-top: 1.5rem; }
-  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
-  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); box-shadow: var(--shadow-card); border-radius: 18px; }
+  .card > * + * { border-top: 1px solid var(--divider); }
   .card li { margin: 0; }
   .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
   .most .card a { font-weight: 600; }
@@ -73,9 +73,9 @@
   main h3 a { color: inherit; text-decoration: none; }
   h3:target { color: var(--cherry); }
   .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
-  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
-  .contact h2, .contact h3, main .contact a { color: var(--cream); }
-  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--on-cherry); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--on-cherry); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: var(--cherry-deep); font-weight: 800; text-decoration: none; }
   .wide .wrap { max-width: 1060px; }
   .wide main { max-width: 1092px; }
   @media (min-width: 900px) {
@@ -85,14 +85,14 @@
     .toc h2 { margin-top: 1rem; }
   }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media print {
-    body { background: #fff; color: #000; font-size: 11pt; }
-    header { background: none; color: #000; padding: 0; }
+  @media print { /* печать — чёрным по белому */
+    body { background: white; color: black; font-size: 11pt; }
+    header { background: none; color: black; padding: 0; }
     .lang, .docs, .toc, .most, .up, .mail { display: none; }
     .faq { display: block; }
     .contact { background: none; padding: 0; }
-    .contact h2, .contact h3, main .contact a { color: #000; }
-    header a, main a, h2 { color: #000; }
+    .contact h2, .contact h3, main .contact a { color: black; }
+    header a, main a, h2 { color: black; }
     h2 { break-after: avoid; }
     li, p { orphans: 3; widows: 3; }
   }
@@ -151,8 +151,8 @@
 <ul><li><a href="#menu-how">Bagaimana menu disusun?</a></li><li><a href="#menu-empty">Kenapa tidak ada masakan di menu?</a></li><li><a href="#replace-dish">Hari ini saya tidak mau masakan ini. Bagaimana cara menggantinya?</a></li><li><a href="#servings">Ada tamu, atau yang makan lebih sedikit. Bagaimana cara mengubah porsi?</a></li><li><a href="#twice">Bagaimana cara masak sekali untuk beberapa kali makan?</a></li><li><a href="#recipe-add">Bagaimana cara menambah banyak resep sekaligus?</a></li><li><a href="#recipe-amounts">Kenapa jumlah bahan di resep berbeda?</a></li><li><a href="#recipe-edit-helper">Apakah asisten bisa mengubah resep?</a></li></ul></details>
 <details><summary><span>Belanja <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
 <ul><li><a href="#shop-how">Bagaimana cara kerja daftar belanja?</a></li><li><a href="#shop-menu-empty">Tidak ada yang ditambahkan dari menu</a></li><li><a href="#shop-changed">Daftarnya berubah saat saya di toko</a></li><li><a href="#shop-two">Kami berdua di toko. Apakah barang yang sama bisa terbeli dua kali?</a></li><li><a href="#shop-offline">Tidak ada sinyal di toko</a></li></ul></details>
-<details><summary><span>Hari libur <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
-<ul><li><a href="#dayoff-set">Bagaimana cara mengatur libur, cuti, atau izin untuk asisten?</a></li><li><a href="#dayoff-tasks">Asisten saya libur. Bagaimana dengan tugasnya?</a></li><li><a href="#work-dayoff">Asisten saya akan bekerja di hari liburnya atau saat libur nasional</a></li><li><a href="#holidays">Bagaimana cara memilih negara untuk hari libur nasional?</a></li><li><a href="#history">Di mana riwayat hari kerja dan bagaimana cara mengunduhnya?</a></li><li><a href="#history-wrong">Ada hari yang salah di riwayat</a></li></ul></details>
+<details><summary><span>Hari libur <small>4</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#dayoff-set">Bagaimana cara mengatur libur, cuti, atau izin untuk asisten?</a></li><li><a href="#dayoff-tasks">Asisten saya libur. Bagaimana dengan tugasnya?</a></li><li><a href="#work-dayoff">Asisten saya akan bekerja di hari liburnya atau saat libur nasional</a></li><li><a href="#holidays">Bagaimana cara memilih negara untuk hari libur nasional?</a></li></ul></details>
 <details><summary><span>Notifikasi <small>4</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
 <ul><li><a href="#no-push">Notifikasi tidak masuk</a></li><li><a href="#push-browser">Apakah notifikasi masuk di browser dan di Android?</a></li><li><a href="#push-settings">Ada notifikasi apa saja, dan bagaimana cara mematikan sebagian?</a></li><li><a href="#push-why-late">Kenapa notifikasi terlambat atau masuk sekaligus?</a></li></ul></details>
 <details><summary><span>Masuk <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
@@ -309,7 +309,7 @@
 <li>Buka <strong>Pengaturan</strong> → <strong>Tim rumah</strong> dan ketuk orangnya.</li>
 <li>Ketuk <strong>Keluarkan dari tim</strong>.</li>
 </ol>
-<p>Ia langsung tidak bisa melihat rumah Anda lagi, tetapi akunnya tetap ada. Tugas yang sudah selesai dan riwayat hari tetap ada pada Anda.</p>
+<p>Ia langsung tidak bisa melihat rumah Anda lagi, tetapi akunnya tetap ada. Tugas yang sudah selesai tetap ada pada Anda.</p>
 <p>Tugas rutin pindah ke orang yang menambahkannya. Jika orang itu sudah keluar dari tim, tugasnya pindah ke admin utama. Tugas sekali menjadi tanpa nama dan akan terlihat oleh asisten lain. Jika tidak ada asisten lagi, hapus tugas-tugas ini: tidak ada yang bisa menandainya.</p>
 <h3 id="leave"><a href="#leave">Bagaimana cara keluar dari tim?</a></h3>
 <p>Buka <strong>Pengaturan</strong> → <strong>Keluar dari tim</strong>. Asisten: ketuk nama Anda → <strong>Keluar dari tim</strong>.</p>
@@ -376,7 +376,7 @@
 <p>Di browser, ini berfungsi di Chrome pada komputer. Di browser lain, Google Terjemahan terbuka dengan teksnya. Jika tidak ada tombol, aplikasi tidak mengenali bahasanya, ini terjadi pada teks pendek. Salin teksnya ke penerjemah mana saja.</p>
 <h3 id="past-days"><a href="#past-days">Di mana hari-hari yang sudah lewat? Kenapa harinya berhenti?</a></h3>
 <p>Anda bisa melihat 3 bulan ke belakang dan 3 bulan ke depan. Tugas yang lebih lama tidak bisa dibuka di aplikasi.</p>
-<p>Hari kerja asisten disimpan lebih lama, di <a href="#history">riwayat hari</a>. Tugas baru tidak bisa ditambahkan ke hari yang sudah lewat.</p>
+<p>Tugas baru tidak bisa ditambahkan ke hari yang sudah lewat.</p>
 <p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Kembali ke semua pertanyaan</a></p></section>
 <section><h2 id="routines">Rutinitas</h2>
 <h3 id="routine-add"><a href="#routine-add">Bagaimana cara membuat tugas berulang?</a></h3>
@@ -418,7 +418,7 @@
 <h3 id="menu-how"><a href="#menu-how">Bagaimana menu disusun?</a></h3>
 <p>Dari resep Anda. Untuk setiap hari kami pilih resep yang sudah lama tidak dimasak.</p>
 <ol>
-<li>Di resep, pilih <strong>Jenis masakan</strong>, misalnya sup, dan aktifkan <strong>Masukkan ke menu</strong>.</li>
+<li>Di resep, pilih <strong>Jenis masakan</strong>, misalnya sup.</li>
 <li>Di <strong>Rutinitas</strong>, tambahkan waktu makan, misalnya makan siang, dan pilih jenis yang sama untuknya.</li>
 </ol>
 <p>Sekarang setiap makan siang mendapat salah satu sup Anda. Jenis masakan Anda buat sendiri. Jika resep dari satu jenis hanya ada satu, resep itu muncul setiap kali.</p>
@@ -427,7 +427,7 @@
 <ol>
 <li>Apakah ada waktu makan untuk hari itu di <strong>Rutinitas</strong>?</li>
 <li>Apakah resepnya punya <strong>Jenis masakan</strong>, dan apakah jenisnya sama dengan di rutinitas?</li>
-<li>Apakah <strong>Masukkan ke menu</strong> aktif di resep?</li>
+<li>Apakah resepnya dikeluarkan? Resep yang dikeluarkan tidak masuk menu. Resep itu ada di akhir <strong>Resep</strong>, di <strong>Dikeluarkan</strong>.</li>
 <li>Apakah resepnya baru? Resep baru tidak masuk sendiri ke 7 hari berikutnya. Admin: buka waktu makannya di <strong>Rutinitas</strong> dan ketuk <strong>Selesai</strong>. Masakan untuk waktu makan ini di hari-hari itu dipilih ulang dan bisa berganti.</li>
 </ol>
 <p>Masih belum bisa? <a href="#contact">Tulis kepada kami</a> hari dan masakannya.</p>
@@ -508,16 +508,6 @@
 <h3 id="holidays"><a href="#holidays">Bagaimana cara memilih negara untuk hari libur nasional?</a></h3>
 <p>Buka <strong>Pengaturan</strong> → <strong>Tim rumah</strong>, ketuk asisten → <strong>Hari libur, libur nasional, cuti</strong> → <strong>Hari libur nasional</strong>. Pilih negaranya. Jika asisten bekerja saat libur nasional atau negaranya tidak ada di daftar, pilih <strong>Tanpa hari libur nasional</strong>. Jika ia bekerja di satu hari libur saja, <a href="#work-dayoff">jadikan hari itu hari kerja</a>.</p>
 <p>Cek negara untuk asisten baru: awalnya sering tertulis Siprus. Jika hari libur belum terlihat, tunggu sebentar: daftarnya dimuat belakangan.</p>
-<h3 id="history"><a href="#history">Di mana riwayat hari kerja dan bagaimana cara mengunduhnya?</a></h3>
-<ul>
-<li>Admin: <strong>Pengaturan</strong> → <strong>Tim rumah</strong>, ketuk asisten → <strong>Riwayat hari</strong> → <strong>Unduh riwayat</strong>. Orang yang sudah tidak ada di tim ada di bagian bawah, di <strong>Sudah keluar</strong>.</li>
-<li>Asisten: ketuk nama Anda di layar <strong>Hari ini</strong> → <strong>Riwayat hari saya</strong> → <strong>Unduh riwayat</strong>.</li>
-</ul>
-<p>Ini file CSV yang bisa dibuka di Excel dan Google Sheets. Riwayat menampilkan hari yang disepakati menurut jadwal. Aplikasi tidak tahu kapan seseorang datang dan pulang.</p>
-<p>Admin melihat riwayat semua orang. Asisten melihat riwayatnya sendiri, tanpa catatan admin. Selengkapnya di <a href="../privacy/id">Kebijakan Privasi</a>.</p>
-<h3 id="history-wrong"><a href="#history-wrong">Ada hari yang salah di riwayat</a></h3>
-<p>Admin mengetuk hari itu dan memperbaikinya. Di <strong>Siapa mengubah apa</strong> tersimpan siapa yang mengubah dan kapan. Asisten: minta bantuan admin.</p>
-<p>Keterangan <strong>menurut jadwal</strong> berarti tidak ada catatan, jadi hari itu diisi sesuai jadwal. Periksa bersama.</p>
 <p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Kembali ke semua pertanyaan</a></p></section>
 <section><h2 id="notifications">Notifikasi</h2>
 <h3 id="no-push"><a href="#no-push">Notifikasi tidak masuk</a></h3>
@@ -608,7 +598,6 @@
 <ol>
 <li>Buka <strong>Pengaturan</strong> → <strong>Hapus akun</strong>. Asisten: ketuk nama Anda di layar <strong>Hari ini</strong> → <strong>Hapus akun</strong>. Di browser, Anda bisa membuka <bdi><a href="https://www.helperday.app/app/delete-account">www.helperday.app/app/delete-account</a></bdi> dan masuk.</li>
 <li>Jika Anda admin utama, tentukan apa yang terjadi dengan rumah. Anda bisa menyerahkannya kepada admin lain atau menghapusnya. Tidak ada admin lain? Jadikan seseorang admin dulu. Jika tidak ada orang lain di rumah, rumah terhapus bersama akun Anda.</li>
-<li>Unduh riwayat hari jika Anda memerlukannya.</li>
 <li>Konfirmasikan bahwa ini memang Anda: kata sandi, Apple, Google, atau kode dari email.</li>
 </ol>
 <p>Akun Anda langsung terhapus dan tidak bisa dikembalikan. Jika rumah juga dihapus, semua tugas, resep, dan daftarnya hilang untuk semua orang. Akun orang lain tetap ada.</p>

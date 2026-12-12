@@ -26,6 +26,8 @@ self.addEventListener("push", (e) => {
         icon: at("icons/icon-192.png"),
         badge: at("icons/badge-96.png"),
         data,
+        // «Да, готово» / «Уже готово» (docs/отметка-задач, Д): где браузер умеет кнопки; иначе нажатие откроет задачу.
+        actions: Array.isArray(msg.actions) ? msg.actions.slice(0, 2) : [],
       }),
       // Открытое приложение перечитывает то, что изменилось.
       windows().then((list) => list.forEach((c) => c.postMessage({ type: "push", data }))),
@@ -58,11 +60,33 @@ function ask(client, message) {
   });
 }
 
+/**
+ * Кнопка «Да, готово»: отметить задачу на сервере одноразовой подписью из пуша, окна не открывая. Вход не нужен.
+ * true — отмечено (или уже было); false — не вышло (истёк срок, нет связи): тогда откроем задачу, пусть отметят сами.
+ */
+async function markDone(data) {
+  if (typeof data.done_token !== "string") return false;
+  try {
+    const res = await fetch(new URL("/notify/done", self.location.origin).href, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: data.done_token }),
+    });
+    if (!res.ok) return false;
+    // Открытое приложение перечитывает день.
+    (await windows()).forEach((c) => c.postMessage({ type: "push", data: { invalidate: ["schedule"] } }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   const data = e.notification.data || {};
   e.waitUntil(
     (async () => {
+      if (e.action === "done" && (await markDone(data))) return;
       const open = (await windows()).filter((c) => c.url.startsWith(SCOPE));
       const client = open.find((c) => c.focused) || open.find((c) => c.visibilityState === "visible") || open[0];
       if (client) {

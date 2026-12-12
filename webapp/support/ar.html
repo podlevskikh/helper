@@ -20,25 +20,25 @@
 <link rel="alternate" hreflang="el" href="https://www.helperday.app/app/support/el">
 <link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/support">
 <style>
-  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  :root { --cherry: #65132A; --cherry-deep: #3A0E1C; --gold: #D5B272; --on-cherry: #FAECD2; --on-cherry-line: rgba(250,236,210,0.5); --page: #F8F6F2; --card: #FFFFFF; --ink: #1A1316; --muted: #736761; --border: #E7E3DE; --divider: #EEEBE7; --night: #2E2428; --gold-wash: rgba(213,178,114,0.2); --gold-tint: rgba(213,178,114,0.3); --sage-wash: rgba(172,187,158,0.3); --sage-text: #3E4F33; --ok: #1D4A2A; --ok-soft: #CFE7D2; --shadow-card: 0px 1px 2px rgba(40,30,30,0.05), 0px 6px 18px rgba(40,30,30,0.06); --shadow-menu: 0px 18px 44px rgba(26,19,22,0.28); --shadow-gold: 0px 10px 24px rgba(213,178,114,0.45); }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+  body { margin: 0; background: var(--page); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
   [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
   html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
   .wrap { max-width: 760px; margin: 0 auto; }
   main { max-width: 792px; margin: 0 auto; }
-  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
-  header a { color: var(--cream); text-decoration: none; }
+  header { background: var(--cherry); color: var(--on-cherry); padding: 12px 16px 0; }
+  header a { color: var(--on-cherry); text-decoration: none; }
   .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
   .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
   .lang { max-width: 100%; }
   .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
-                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+                  border: 1px solid var(--on-cherry-line); font-weight: 700; cursor: pointer; list-style: none; }
   .lang summary::-webkit-details-marker { display: none; }
   .lang[open] .chev { transform: rotate(180deg); }
-  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: var(--shadow-menu);
              display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
   .lang li { margin: 0; }
   .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
@@ -55,8 +55,8 @@
   li { margin: .4rem 0; }
   a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
   .faq h2 { margin-top: 1.5rem; }
-  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
-  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); box-shadow: var(--shadow-card); border-radius: 18px; }
+  .card > * + * { border-top: 1px solid var(--divider); }
   .card li { margin: 0; }
   .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
   .most .card a { font-weight: 600; }
@@ -73,9 +73,9 @@
   main h3 a { color: inherit; text-decoration: none; }
   h3:target { color: var(--cherry); }
   .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
-  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
-  .contact h2, .contact h3, main .contact a { color: var(--cream); }
-  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--on-cherry); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--on-cherry); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: var(--cherry-deep); font-weight: 800; text-decoration: none; }
   .wide .wrap { max-width: 1060px; }
   .wide main { max-width: 1092px; }
   @media (min-width: 900px) {
@@ -85,14 +85,14 @@
     .toc h2 { margin-top: 1rem; }
   }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media print {
-    body { background: #fff; color: #000; font-size: 11pt; }
-    header { background: none; color: #000; padding: 0; }
+  @media print { /* печать — чёрным по белому */
+    body { background: white; color: black; font-size: 11pt; }
+    header { background: none; color: black; padding: 0; }
     .lang, .docs, .toc, .most, .up, .mail { display: none; }
     .faq { display: block; }
     .contact { background: none; padding: 0; }
-    .contact h2, .contact h3, main .contact a { color: #000; }
-    header a, main a, h2 { color: #000; }
+    .contact h2, .contact h3, main .contact a { color: black; }
+    header a, main a, h2 { color: black; }
     h2 { break-after: avoid; }
     li, p { orphans: 3; widows: 3; }
   }
@@ -151,8 +151,8 @@
 <ul><li><a href="#menu-how">كيف توضع قائمة الطعام؟</a></li><li><a href="#menu-empty">لماذا لا يوجد طبق في قائمة الطعام؟</a></li><li><a href="#replace-dish">لا أريد هذا الطبق اليوم. كيف أغيّره؟</a></li><li><a href="#servings">لدينا ضيوف أو عددنا أقل. كيف أغيّر الحصص؟</a></li><li><a href="#twice">كيف يمكن الطبخ مرة واحدة لعدة وجبات؟</a></li><li><a href="#recipe-add">كيف أضيف وصفات كثيرة دفعة واحدة؟</a></li><li><a href="#recipe-amounts">لماذا الكميات في الوصفة مختلفة؟</a></li><li><a href="#recipe-edit-helper">هل يمكن للمساعد تعديل وصفة؟</a></li></ul></details>
 <details><summary><span>المشتريات <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
 <ul><li><a href="#shop-how">كيف تعمل قائمة المشتريات؟</a></li><li><a href="#shop-menu-empty">لا يُضاف شيء من قائمة الطعام إلى المشتريات</a></li><li><a href="#shop-changed">تغيّرت القائمة وأنا في المتجر</a></li><li><a href="#shop-two">نحن اثنان في المتجر. هل نشتري الشيء نفسه مرتين؟</a></li><li><a href="#shop-offline">لا يوجد اتصال في المتجر</a></li></ul></details>
-<details><summary><span>أيام الراحة <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
-<ul><li><a href="#dayoff-set">كيف أحدد يوم راحة أو إجازة أو راحة إضافية للمساعد؟</a></li><li><a href="#dayoff-tasks">لدى المساعد يوم راحة. ماذا يحدث لمهامه؟</a></li><li><a href="#work-dayoff">المساعد سيعمل في يوم راحة أو عطلة</a></li><li><a href="#holidays">كيف أختار بلد العطل؟</a></li><li><a href="#history">أين سجل أيام العمل وكيف أنزّله؟</a></li><li><a href="#history-wrong">يوم في السجل غير صحيح</a></li></ul></details>
+<details><summary><span>أيام الراحة <small>4</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#dayoff-set">كيف أحدد يوم راحة أو إجازة أو راحة إضافية للمساعد؟</a></li><li><a href="#dayoff-tasks">لدى المساعد يوم راحة. ماذا يحدث لمهامه؟</a></li><li><a href="#work-dayoff">المساعد سيعمل في يوم راحة أو عطلة</a></li><li><a href="#holidays">كيف أختار بلد العطل؟</a></li></ul></details>
 <details><summary><span>الإشعارات <small>4</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
 <ul><li><a href="#no-push">لا تصلني الإشعارات</a></li><li><a href="#push-browser">هل تصل الإشعارات في المتصفح وعلى Android؟</a></li><li><a href="#push-settings">ما أنواع الإشعارات وكيف أوقف بعضها؟</a></li><li><a href="#push-why-late">لماذا وصلت الإشعارات متأخرة أو دفعة واحدة؟</a></li></ul></details>
 <details><summary><span>تسجيل الدخول <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
@@ -309,7 +309,7 @@
 <li>فتح <strong>الإعدادات</strong> ← <strong>فريق المنزل</strong> والضغط على الشخص.</li>
 <li>الضغط على <strong>إزالة من الفريق</strong>.</li>
 </ol>
-<p>يختفي منزلك لدى المساعد فورًا، ويبقى حسابه له. المهام المنجزة وسجل الأيام يبقيان لديك.</p>
+<p>يختفي منزلك لدى المساعد فورًا، ويبقى حسابه له. المهام المنجزة تبقى لديك.</p>
 <p>تصبح المهام المتكررة على من أضافها. وإن كان قد غادر الفريق، فعلى المشرف الرئيسي. وتبقى المهام التي لمرة واحدة بلا اسم، ويراها المساعدون الآخرون. وإن لم يبق أي مساعد، يُرجى حذف هذه المهام: لا يوجد من يضع عليها علامة الإنجاز.</p>
 <h3 id="leave"><a href="#leave">كيف أغادر الفريق؟</a></h3>
 <p>من <strong>الإعدادات</strong> ← <strong>مغادرة الفريق</strong>. للمساعد: الضغط على الاسم ← <strong>مغادرة الفريق</strong>.</p>
@@ -376,7 +376,7 @@
 <p>في المتصفح تعمل الترجمة في Chrome على الكمبيوتر. في المتصفحات الأخرى يُفتح مترجم Google مع النص. إذا لم يظهر الزر، فالتطبيق لم يتعرّف على اللغة، ويحدث هذا مع النصوص القصيرة. انسخ النص إلى أي مترجم.</p>
 <h3 id="past-days"><a href="#past-days">أين الأيام الماضية؟ ولماذا تتوقف الأيام؟</a></h3>
 <p>يمكن الرجوع 3 أشهر إلى الوراء والتقدم 3 أشهر إلى الأمام. ولا تُفتح في التطبيق المهام الأقدم من ذلك.</p>
-<p>أيام عمل المساعدين تُحفظ مدة أطول، في <a href="#history">سجل الأيام</a>. ولا يمكن إضافة مهام جديدة إلى يوم مضى.</p>
+<p>لا يمكن إضافة مهام جديدة إلى يوم مضى.</p>
 <p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>العودة إلى جميع الأسئلة</a></p></section>
 <section><h2 id="routines">روتين المنزل</h2>
 <h3 id="routine-add"><a href="#routine-add">كيف أجعل المهمة تتكرر؟</a></h3>
@@ -418,7 +418,7 @@
 <h3 id="menu-how"><a href="#menu-how">كيف توضع قائمة الطعام؟</a></h3>
 <p>من وصفاتك. لكل يوم نختار وصفة لم تُطبخ منذ مدة.</p>
 <ol>
-<li>في الوصفة: اختيار <strong>نوع الطبق</strong>، مثل الشوربة، وتفعيل <strong>ضمن قائمة الطعام</strong>.</li>
+<li>في الوصفة: اختيار <strong>نوع الطبق</strong>، مثل الشوربة.</li>
 <li>في <strong>روتين المنزل</strong>: إضافة وجبة، مثل الغداء، واختيار النوع نفسه لها.</li>
 </ol>
 <p>الآن لكل غداء شوربة من وصفاتك. الأنواع من اختيارك. وإن كانت هناك وصفة واحدة فقط من النوع، فستتكرر كل مرة.</p>
@@ -427,7 +427,7 @@
 <ol>
 <li>هل توجد وجبة لهذا اليوم في <strong>روتين المنزل</strong>؟</li>
 <li>هل اختير <strong>نوع الطبق</strong> في الوصفة، وهل هو نفسه في روتين المنزل؟</li>
-<li>هل خيار <strong>ضمن قائمة الطعام</strong> مفعّل في الوصفة؟</li>
+<li>هل أُزيلت الوصفة؟ الوصفات المُزالة لا تدخل قائمة الطعام، وتجدونها في آخر <strong>الوصفات</strong> ضمن <strong>المُزالة</strong>.</li>
 <li>هل الوصفة جديدة؟ لن تدخل من تلقاء نفسها في قائمة الطعام خلال 7 أيام قادمة. للمشرف: فتح الوجبة في <strong>روتين المنزل</strong> والضغط على <strong>تم</strong>. تُختار أطباق هذه الوجبة لتلك الأيام من جديد، وقد تتغيّر.</li>
 </ol>
 <p>لم تُحل المشكلة؟ يمكنك <a href="#contact">مراسلتنا</a> مع ذكر اليوم والطبق.</p>
@@ -508,16 +508,6 @@
 <h3 id="holidays"><a href="#holidays">كيف أختار بلد العطل؟</a></h3>
 <p>من <strong>الإعدادات</strong> ← <strong>فريق المنزل</strong> ثم الضغط على المساعد ← <strong>أيام الراحة والعطل والإجازة</strong> ← <strong>العطل الرسمية</strong>. ثم اختيار البلد. إن كان المساعد يعمل في العطل أو لم يكن بلده في القائمة، فالخيار المناسب <strong>بلا عطل رسمية</strong>. وإن كان سيعمل في عطلة واحدة، يمكن <a href="#work-dayoff">تحويلها إلى يوم عمل</a>.</p>
 <p>يُرجى التحقق من البلد لدى المساعد الجديد: يكون غالبًا قبرص في البداية. وإن لم تظهر العطل، فيُرجى الانتظار قليلًا: تُحمَّل القائمة لاحقًا.</p>
-<h3 id="history"><a href="#history">أين سجل أيام العمل وكيف أنزّله؟</a></h3>
-<ul>
-<li>للمشرف: <strong>الإعدادات</strong> ← <strong>فريق المنزل</strong> والضغط على المساعد ← <strong>سجل الأيام</strong> ← <strong>تنزيل السجل</strong>. من لم يعودوا في الفريق يظهرون في الأسفل، تحت <strong>غادروا</strong>.</li>
-<li>للمساعد: الضغط على الاسم في شاشة <strong>اليوم</strong> ← <strong>سجل أيامي</strong> ← <strong>تنزيل السجل</strong>.</li>
-</ul>
-<p>هو ملف CSV يُفتح في Excel و«جداول بيانات Google». يعرض السجل الأيام المتفق عليها حسب الجدول. ولا يعرف التطبيق متى جاء الشخص ومتى غادر.</p>
-<p>يرى المشرف سجل الجميع. ويرى المساعد سجله، من دون ملاحظات المشرف. التفاصيل في <a href="../privacy/ar">سياسة الخصوصية</a>.</p>
-<h3 id="history-wrong"><a href="#history-wrong">يوم في السجل غير صحيح</a></h3>
-<p>المشرف يضغط على اليوم ويصححه. ويبقى في <strong>من غيّر ماذا</strong> من فعل ذلك ومتى. للمساعد: يمكنك طلب ذلك من المشرف.</p>
-<p>عبارة <strong>حسب الجدول</strong> تعني أنه لم يكن هناك سجل لذلك اليوم، فمُلئ حسب الجدول. يُرجى مراجعته معًا.</p>
 <p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>العودة إلى جميع الأسئلة</a></p></section>
 <section><h2 id="notifications">الإشعارات</h2>
 <h3 id="no-push"><a href="#no-push">لا تصلني الإشعارات</a></h3>
@@ -608,7 +598,6 @@
 <ol>
 <li>فتح <strong>الإعدادات</strong> ← <strong>حذف الحساب</strong>. للمساعد: الضغط على الاسم في شاشة <strong>اليوم</strong> ← <strong>حذف الحساب</strong>. وفي المتصفح يمكن فتح <bdi><a href="https://www.helperday.app/app/delete-account">www.helperday.app/app/delete-account</a></bdi> وتسجيل الدخول.</li>
 <li>للمشرف الرئيسي: اختيار ما سيحدث للمنزل. يمكن نقله إلى مشرف آخر أو حذفه. لا يوجد مشرف آخر؟ يلزم أولًا إعطاء أحد أفراد الفريق دور مشرف. وإن لم يكن في المنزل أحد غيرك، فيُحذف مع حسابك.</li>
-<li>تنزيل سجل الأيام عند الحاجة.</li>
 <li>تأكيد هويتك: كلمة المرور أو Apple أو Google أو رمز من رسالة البريد.</li>
 </ol>
 <p>يُحذف حسابك فورًا ولا يمكن استعادته. إن حذفت المنزل أيضًا، تختفي مهامه ووصفاته وقوائمه لدى الجميع. وتبقى حسابات الآخرين لهم.</p>

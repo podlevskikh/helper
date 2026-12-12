@@ -20,25 +20,25 @@
 <link rel="alternate" hreflang="el" href="https://www.helperday.app/app/support/el">
 <link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/support">
 <style>
-  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  :root { --cherry: #65132A; --cherry-deep: #3A0E1C; --gold: #D5B272; --on-cherry: #FAECD2; --on-cherry-line: rgba(250,236,210,0.5); --page: #F8F6F2; --card: #FFFFFF; --ink: #1A1316; --muted: #736761; --border: #E7E3DE; --divider: #EEEBE7; --night: #2E2428; --gold-wash: rgba(213,178,114,0.2); --gold-tint: rgba(213,178,114,0.3); --sage-wash: rgba(172,187,158,0.3); --sage-text: #3E4F33; --ok: #1D4A2A; --ok-soft: #CFE7D2; --shadow-card: 0px 1px 2px rgba(40,30,30,0.05), 0px 6px 18px rgba(40,30,30,0.06); --shadow-menu: 0px 18px 44px rgba(26,19,22,0.28); --shadow-gold: 0px 10px 24px rgba(213,178,114,0.45); }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+  body { margin: 0; background: var(--page); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
   [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
   html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
   .wrap { max-width: 760px; margin: 0 auto; }
   main { max-width: 792px; margin: 0 auto; }
-  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
-  header a { color: var(--cream); text-decoration: none; }
+  header { background: var(--cherry); color: var(--on-cherry); padding: 12px 16px 0; }
+  header a { color: var(--on-cherry); text-decoration: none; }
   .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
   .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
   .lang { max-width: 100%; }
   .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
-                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+                  border: 1px solid var(--on-cherry-line); font-weight: 700; cursor: pointer; list-style: none; }
   .lang summary::-webkit-details-marker { display: none; }
   .lang[open] .chev { transform: rotate(180deg); }
-  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: var(--shadow-menu);
              display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
   .lang li { margin: 0; }
   .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
@@ -55,8 +55,8 @@
   li { margin: .4rem 0; }
   a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
   .faq h2 { margin-top: 1.5rem; }
-  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
-  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); box-shadow: var(--shadow-card); border-radius: 18px; }
+  .card > * + * { border-top: 1px solid var(--divider); }
   .card li { margin: 0; }
   .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
   .most .card a { font-weight: 600; }
@@ -73,9 +73,9 @@
   main h3 a { color: inherit; text-decoration: none; }
   h3:target { color: var(--cherry); }
   .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
-  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
-  .contact h2, .contact h3, main .contact a { color: var(--cream); }
-  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--on-cherry); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--on-cherry); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: var(--cherry-deep); font-weight: 800; text-decoration: none; }
   .wide .wrap { max-width: 1060px; }
   .wide main { max-width: 1092px; }
   @media (min-width: 900px) {
@@ -85,14 +85,14 @@
     .toc h2 { margin-top: 1rem; }
   }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media print {
-    body { background: #fff; color: #000; font-size: 11pt; }
-    header { background: none; color: #000; padding: 0; }
+  @media print { /* печать — чёрным по белому */
+    body { background: white; color: black; font-size: 11pt; }
+    header { background: none; color: black; padding: 0; }
     .lang, .docs, .toc, .most, .up, .mail { display: none; }
     .faq { display: block; }
     .contact { background: none; padding: 0; }
-    .contact h2, .contact h3, main .contact a { color: #000; }
-    header a, main a, h2 { color: #000; }
+    .contact h2, .contact h3, main .contact a { color: black; }
+    header a, main a, h2 { color: black; }
     h2 { break-after: avoid; }
     li, p { orphans: 3; widows: 3; }
   }
@@ -151,8 +151,8 @@
 <ul><li><a href="#menu-how">Как составляется меню на день?</a></li><li><a href="#menu-empty">Почему в меню нет блюда?</a></li><li><a href="#replace-dish">Не хочу это блюдо сегодня. Как заменить?</a></li><li><a href="#servings">Будут гости или нас меньше. Как изменить порции?</a></li><li><a href="#twice">Как приготовить сразу на несколько раз?</a></li><li><a href="#recipe-add">Как добавить много рецептов сразу?</a></li><li><a href="#recipe-amounts">Почему в рецепте не те количества?</a></li><li><a href="#recipe-edit-helper">Может ли помощник править рецепт?</a></li></ul></details>
 <details><summary><span>Покупки <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
 <ul><li><a href="#shop-how">Как работает список покупок?</a></li><li><a href="#shop-menu-empty">Из меню ничего не добавляется в покупки</a></li><li><a href="#shop-changed">Список поменялся, пока я в магазине</a></li><li><a href="#shop-two">Мы вдвоём в магазине. Не купим ли одно дважды?</a></li><li><a href="#shop-offline">В магазине нет связи</a></li></ul></details>
-<details><summary><span>Выходные <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
-<ul><li><a href="#dayoff-set">Как отметить выходной, отпуск или отгул помощника?</a></li><li><a href="#dayoff-tasks">У помощника выходной. Что будет с его задачами?</a></li><li><a href="#work-dayoff">Помощник выйдет в выходной или праздник</a></li><li><a href="#holidays">Как выбрать страну праздников?</a></li><li><a href="#history">Где история рабочих дней и как её скачать?</a></li><li><a href="#history-wrong">В истории неверный день</a></li></ul></details>
+<details><summary><span>Выходные <small>4</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#dayoff-set">Как отметить выходной, отпуск или отгул помощника?</a></li><li><a href="#dayoff-tasks">У помощника выходной. Что будет с его задачами?</a></li><li><a href="#work-dayoff">Помощник выйдет в выходной или праздник</a></li><li><a href="#holidays">Как выбрать страну праздников?</a></li></ul></details>
 <details><summary><span>Уведомления <small>4</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
 <ul><li><a href="#no-push">Не приходят уведомления</a></li><li><a href="#push-browser">Будут ли уведомления в браузере и на Android?</a></li><li><a href="#push-settings">Какие бывают уведомления и как выключить лишние?</a></li><li><a href="#push-why-late">Почему уведомления пришли позже или все вместе?</a></li></ul></details>
 <details><summary><span>Вход <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
@@ -309,7 +309,7 @@
 <li>Откройте <strong>Настройки</strong> → <strong>Команда дома</strong> и нажмите на человека.</li>
 <li>Нажмите <strong>Убрать из команды</strong>.</li>
 </ol>
-<p>Он сразу перестанет видеть ваш дом. Аккаунт у него останется. Сделанные задачи и история дней останутся у вас.</p>
+<p>Он сразу перестанет видеть ваш дом. Аккаунт у него останется. Сделанные задачи останутся у вас.</p>
 <p>Повторяющиеся задачи будут на том, кто их поставил. Если его уже нет в команде, на основном админе. Задачи на один раз останутся без имени, их увидят остальные помощники. Если помощников больше нет, удалите эти задачи: отметить их некому.</p>
 <h3 id="leave"><a href="#leave">Как покинуть команду?</a></h3>
 <p>Откройте <strong>Настройки</strong> → <strong>Покинуть команду</strong>. Помощнику: нажмите на своё имя → <strong>Покинуть команду</strong>.</p>
@@ -376,7 +376,7 @@
 <p>В браузере это работает в Chrome на компьютере. В других браузерах откроется Google Переводчик с текстом. Если кнопки нет, приложение не узнало язык, так бывает с короткими текстами. Скопируйте текст в любой переводчик.</p>
 <h3 id="past-days"><a href="#past-days">Где прошлые дни? Почему лента кончается?</a></h3>
 <p>Дни листаются на 3 месяца назад и на 3 месяца вперёд. Задачи старше трёх месяцев в приложении не открыть.</p>
-<p>Рабочие дни помощников хранятся дольше, они в <a href="#history">истории дней</a>. Новые задачи на прошедший день не ставятся.</p>
+<p>Новые задачи на прошедший день не ставятся.</p>
 <p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Ко всем вопросам</a></p></section>
 <section><h2 id="routines">Распорядок</h2>
 <h3 id="routine-add"><a href="#routine-add">Как сделать, чтобы задача повторялась?</a></h3>
@@ -418,7 +418,7 @@
 <h3 id="menu-how"><a href="#menu-how">Как составляется меню на день?</a></h3>
 <p>Из ваших рецептов. На каждый день берём тот, которого давно не было.</p>
 <ol>
-<li>В рецепте выберите <strong>Тип блюда</strong>, например суп, и включите <strong>Предлагать в меню</strong>.</li>
+<li>В рецепте выберите <strong>Тип блюда</strong>, например суп.</li>
 <li>В <strong>Распорядок</strong> добавьте еду, например обед, и выберите для неё тот же тип.</li>
 </ol>
 <p>Теперь на каждый обед будет один из ваших супов. Типы вы придумываете сами. Если рецепт одного типа только один, он будет каждый раз.</p>
@@ -427,7 +427,7 @@
 <ol>
 <li>Есть ли на этот день еда в <strong>Распорядок</strong>.</li>
 <li>Выбран ли у рецепта <strong>Тип блюда</strong> и тот ли он, что в распорядке.</li>
-<li>Включено ли у рецепта <strong>Предлагать в меню</strong>.</li>
+<li>Не убран ли рецепт? Убранные рецепты в меню не попадают, они в конце списка <strong>Рецепты</strong>, в строке <strong>Убранные</strong>.</li>
 <li>Не добавлен ли рецепт недавно. В план на ближайшие 7 дней он сам не попадёт. Админу: откройте задачу еды в <strong>Распорядок</strong> и нажмите <strong>Готово</strong>. Блюда в этой задаче на эти дни подберутся снова и могут поменяться.</li>
 </ol>
 <p>Не помогло? <a href="#contact">Напишите нам</a>, какой это день и какое блюдо.</p>
@@ -508,16 +508,6 @@
 <h3 id="holidays"><a href="#holidays">Как выбрать страну праздников?</a></h3>
 <p>Откройте <strong>Настройки</strong> → <strong>Команда дома</strong>, нажмите на помощника → <strong>Выходные, праздники, отпуск</strong> → <strong>Праздники</strong>. Выберите страну. Если помощник в праздники работает или его страны в списке нет, выберите <strong>Без праздников</strong>. Если он выйдет в один праздник, <a href="#work-dayoff">сделайте этот день рабочим</a>.</p>
 <p>Проверьте страну у нового помощника: сначала часто стоит Кипр. Если праздников не видно, подождите: список загрузится позже.</p>
-<h3 id="history"><a href="#history">Где история рабочих дней и как её скачать?</a></h3>
-<ul>
-<li>Админу: <strong>Настройки</strong> → <strong>Команда дома</strong>, нажмите на помощника → <strong>История дней</strong> → <strong>Скачать историю</strong>. Тот, кто уже не в команде, внизу, в группе <strong>Ушедшие</strong>.</li>
-<li>Помощнику: на экране <strong>Сегодня</strong> нажмите на своё имя → <strong>Моя история дней</strong> → <strong>Скачать историю</strong>.</li>
-</ul>
-<p>Это файл CSV, его открывают Excel и Google Таблицы. В истории дни по договорённости и графику. Когда человек пришёл и ушёл, приложение не знает.</p>
-<p>Админ видит историю всех, помощник свою, без заметок админа. Подробнее в <a href="../privacy/ru">политике</a>.</p>
-<h3 id="history-wrong"><a href="#history-wrong">В истории неверный день</a></h3>
-<p>Админ нажимает на этот день и исправляет его. В <strong>Кто и что менял</strong> останется, кто и когда это сделал. Помощнику: попросите админа.</p>
-<p>Подпись <strong>по графику</strong> значит, что записи не было и день заполнен по графику. Проверьте его вместе.</p>
 <p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Ко всем вопросам</a></p></section>
 <section><h2 id="notifications">Уведомления</h2>
 <h3 id="no-push"><a href="#no-push">Не приходят уведомления</a></h3>
@@ -608,7 +598,6 @@
 <ol>
 <li>Откройте <strong>Настройки</strong> → <strong>Удалить аккаунт</strong>. Помощнику: на экране <strong>Сегодня</strong> нажмите на своё имя → <strong>Удалить аккаунт</strong>. В браузере можно открыть <bdi><a href="https://www.helperday.app/app/delete-account">www.helperday.app/app/delete-account</a></bdi> и войти.</li>
 <li>Основному админу: выберите, что будет с домом. Его можно передать другому админу или удалить целиком. Других админов нет? Сначала сделайте кого-нибудь админом. Если в доме больше никого нет, он удалится вместе с аккаунтом.</li>
-<li>Если нужно, скачайте историю дней.</li>
 <li>Подтвердите, что это вы: пароль, Apple, Google или код из письма.</li>
 </ol>
 <p>Аккаунт удалится сразу, вернуть его нельзя. Если удалить и дом, его задачи, рецепты и списки пропадут у всех. Аккаунты остальных останутся.</p>

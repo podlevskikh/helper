@@ -20,25 +20,25 @@
 <link rel="alternate" hreflang="el" href="https://www.helperday.app/app/support/el">
 <link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/support">
 <style>
-  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  :root { --cherry: #65132A; --cherry-deep: #3A0E1C; --gold: #D5B272; --on-cherry: #FAECD2; --on-cherry-line: rgba(250,236,210,0.5); --page: #F8F6F2; --card: #FFFFFF; --ink: #1A1316; --muted: #736761; --border: #E7E3DE; --divider: #EEEBE7; --night: #2E2428; --gold-wash: rgba(213,178,114,0.2); --gold-tint: rgba(213,178,114,0.3); --sage-wash: rgba(172,187,158,0.3); --sage-text: #3E4F33; --ok: #1D4A2A; --ok-soft: #CFE7D2; --shadow-card: 0px 1px 2px rgba(40,30,30,0.05), 0px 6px 18px rgba(40,30,30,0.06); --shadow-menu: 0px 18px 44px rgba(26,19,22,0.28); --shadow-gold: 0px 10px 24px rgba(213,178,114,0.45); }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+  body { margin: 0; background: var(--page); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
   [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
   html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
   .wrap { max-width: 760px; margin: 0 auto; }
   main { max-width: 792px; margin: 0 auto; }
-  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
-  header a { color: var(--cream); text-decoration: none; }
+  header { background: var(--cherry); color: var(--on-cherry); padding: 12px 16px 0; }
+  header a { color: var(--on-cherry); text-decoration: none; }
   .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
   .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
   .lang { max-width: 100%; }
   .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
-                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+                  border: 1px solid var(--on-cherry-line); font-weight: 700; cursor: pointer; list-style: none; }
   .lang summary::-webkit-details-marker { display: none; }
   .lang[open] .chev { transform: rotate(180deg); }
-  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: var(--shadow-menu);
              display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
   .lang li { margin: 0; }
   .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
@@ -55,8 +55,8 @@
   li { margin: .4rem 0; }
   a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
   .faq h2 { margin-top: 1.5rem; }
-  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
-  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); box-shadow: var(--shadow-card); border-radius: 18px; }
+  .card > * + * { border-top: 1px solid var(--divider); }
   .card li { margin: 0; }
   .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
   .most .card a { font-weight: 600; }
@@ -73,9 +73,9 @@
   main h3 a { color: inherit; text-decoration: none; }
   h3:target { color: var(--cherry); }
   .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
-  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
-  .contact h2, .contact h3, main .contact a { color: var(--cream); }
-  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--on-cherry); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--on-cherry); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: var(--cherry-deep); font-weight: 800; text-decoration: none; }
   .wide .wrap { max-width: 1060px; }
   .wide main { max-width: 1092px; }
   @media (min-width: 900px) {
@@ -85,14 +85,14 @@
     .toc h2 { margin-top: 1rem; }
   }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media print {
-    body { background: #fff; color: #000; font-size: 11pt; }
-    header { background: none; color: #000; padding: 0; }
+  @media print { /* печать — чёрным по белому */
+    body { background: white; color: black; font-size: 11pt; }
+    header { background: none; color: black; padding: 0; }
     .lang, .docs, .toc, .most, .up, .mail { display: none; }
     .faq { display: block; }
     .contact { background: none; padding: 0; }
-    .contact h2, .contact h3, main .contact a { color: #000; }
-    header a, main a, h2 { color: #000; }
+    .contact h2, .contact h3, main .contact a { color: black; }
+    header a, main a, h2 { color: black; }
     h2 { break-after: avoid; }
     li, p { orphans: 3; widows: 3; }
   }
@@ -151,8 +151,8 @@
 <ul><li><a href="#menu-how">Πώς φτιάχνεται το μενού;</a></li><li><a href="#menu-empty">Γιατί δεν υπάρχει πιάτο στο μενού;</a></li><li><a href="#replace-dish">Δεν θέλω αυτό το πιάτο σήμερα. Πώς το αλλάζω;</a></li><li><a href="#servings">Έρχονται καλεσμένοι ή είμαστε λιγότεροι. Πώς αλλάζω τις μερίδες;</a></li><li><a href="#twice">Πώς μαγειρεύουμε μία φορά για πολλά γεύματα;</a></li><li><a href="#recipe-add">Πώς προσθέτω πολλές συνταγές μαζί;</a></li><li><a href="#recipe-amounts">Γιατί οι ποσότητες στη συνταγή είναι διαφορετικές;</a></li><li><a href="#recipe-edit-helper">Μπορεί ο βοηθός να διορθώσει μια συνταγή;</a></li></ul></details>
 <details><summary><span>Αγορές <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
 <ul><li><a href="#shop-how">Πώς λειτουργεί η λίστα αγορών;</a></li><li><a href="#shop-menu-empty">Δεν προστίθεται τίποτα από το μενού</a></li><li><a href="#shop-changed">Η λίστα άλλαξε όσο ήμουν στο μαγαζί</a></li><li><a href="#shop-two">Είμαστε δύο στο μαγαζί. Θα αγοράσουμε το ίδιο πράγμα δύο φορές;</a></li><li><a href="#shop-offline">Δεν υπάρχει σήμα στο μαγαζί</a></li></ul></details>
-<details><summary><span>Ρεπό <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
-<ul><li><a href="#dayoff-set">Πώς ορίζω ρεπό, άδεια ή έκτακτο ρεπό για τον βοηθό μου;</a></li><li><a href="#dayoff-tasks">Ο βοηθός μου έχει ρεπό. Τι γίνεται με τις εργασίες του;</a></li><li><a href="#work-dayoff">Ο βοηθός μου θα δουλέψει σε ρεπό ή αργία</a></li><li><a href="#holidays">Πώς επιλέγω τη χώρα για τις αργίες;</a></li><li><a href="#history">Πού είναι το ιστορικό των εργάσιμων και πώς το κατεβάζω;</a></li><li><a href="#history-wrong">Μια μέρα στο ιστορικό είναι λάθος</a></li></ul></details>
+<details><summary><span>Ρεπό <small>4</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#dayoff-set">Πώς ορίζω ρεπό, άδεια ή έκτακτο ρεπό για τον βοηθό μου;</a></li><li><a href="#dayoff-tasks">Ο βοηθός μου έχει ρεπό. Τι γίνεται με τις εργασίες του;</a></li><li><a href="#work-dayoff">Ο βοηθός μου θα δουλέψει σε ρεπό ή αργία</a></li><li><a href="#holidays">Πώς επιλέγω τη χώρα για τις αργίες;</a></li></ul></details>
 <details><summary><span>Ειδοποιήσεις <small>4</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
 <ul><li><a href="#no-push">Δεν μου έρχονται ειδοποιήσεις</a></li><li><a href="#push-browser">Θα έρχονται ειδοποιήσεις στο πρόγραμμα περιήγησης και σε Android;</a></li><li><a href="#push-settings">Ποιες ειδοποιήσεις υπάρχουν και πώς απενεργοποιώ κάποιες;</a></li><li><a href="#push-why-late">Γιατί οι ειδοποιήσεις ήρθαν αργά ή όλες μαζί;</a></li></ul></details>
 <details><summary><span>Σύνδεση <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
@@ -309,7 +309,7 @@
 <li>Ανοίξτε <strong>Ρυθμίσεις</strong> → <strong>Ομάδα του σπιτιού</strong> και πατήστε το άτομο.</li>
 <li>Πατήστε <strong>Αφαίρεση από την ομάδα</strong>.</li>
 </ol>
-<p>Παύει αμέσως να βλέπει το σπίτι σας και κρατά τον λογαριασμό του. Οι εργασίες που έγιναν και το ιστορικό ημερών μένουν σε εσάς.</p>
+<p>Παύει αμέσως να βλέπει το σπίτι σας και κρατά τον λογαριασμό του. Οι εργασίες που έγιναν μένουν σε εσάς.</p>
 <p>Οι τακτικές εργασίες περνούν στο άτομο που τις πρόσθεσε. Αν έχει φύγει από την ομάδα, περνούν στον βασικό διαχειριστή. Οι έκτακτες εργασίες μένουν χωρίς όνομα και θα τις βλέπουν οι άλλοι βοηθοί. Αν δεν υπάρχουν άλλοι βοηθοί, διαγράψτε αυτές τις εργασίες: κανείς δεν μπορεί να σημειώσει ότι έγιναν.</p>
 <h3 id="leave"><a href="#leave">Πώς φεύγω από την ομάδα;</a></h3>
 <p>Ανοίξτε <strong>Ρυθμίσεις</strong> → <strong>Αποχώρηση από την ομάδα</strong>. Βοηθοί: πατήστε το όνομά σας → <strong>Αποχώρηση από την ομάδα</strong>.</p>
@@ -376,7 +376,7 @@
 <p>Στο πρόγραμμα περιήγησης λειτουργεί στο Chrome σε υπολογιστή. Σε άλλα προγράμματα ανοίγει η Μετάφραση Google με το κείμενο. Αν δεν υπάρχει κουμπί, η εφαρμογή δεν αναγνώρισε τη γλώσσα, αυτό συμβαίνει με σύντομα κείμενα. Αντιγράψτε το κείμενο σε οποιονδήποτε μεταφραστή.</p>
 <h3 id="past-days"><a href="#past-days">Πού είναι οι περασμένες μέρες; Γιατί σταματούν οι μέρες;</a></h3>
 <p>Μπορείτε να πάτε 3 μήνες πίσω και 3 μήνες μπροστά. Οι παλιότερες εργασίες δεν ανοίγουν στην εφαρμογή.</p>
-<p>Οι εργάσιμες των βοηθών διατηρούνται περισσότερο, στο <a href="#history">ιστορικό ημερών</a>. Σε μέρα που πέρασε δεν μπορείτε να προσθέσετε νέες εργασίες.</p>
+<p>Σε μέρα που πέρασε δεν μπορείτε να προσθέσετε νέες εργασίες.</p>
 <p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Πίσω σε όλες τις ερωτήσεις</a></p></section>
 <section><h2 id="routines">Ρουτίνες</h2>
 <h3 id="routine-add"><a href="#routine-add">Πώς κάνω μια εργασία να επαναλαμβάνεται;</a></h3>
@@ -418,7 +418,7 @@
 <h3 id="menu-how"><a href="#menu-how">Πώς φτιάχνεται το μενού;</a></h3>
 <p>Από τις συνταγές σας. Για κάθε μέρα διαλέγουμε μία που έχετε καιρό να φάτε.</p>
 <ol>
-<li>Στη συνταγή επιλέξτε <strong>Είδος πιάτου</strong>, για παράδειγμα σούπα, και ενεργοποιήστε το <strong>Μπαίνει στο μενού</strong>.</li>
+<li>Στη συνταγή επιλέξτε <strong>Είδος πιάτου</strong>, για παράδειγμα σούπα.</li>
 <li>Στις <strong>Ρουτίνες</strong> προσθέστε ένα γεύμα, για παράδειγμα μεσημεριανό, και επιλέξτε για αυτό το ίδιο είδος.</li>
 </ol>
 <p>Τώρα κάθε μεσημεριανό θα έχει μία από τις σούπες σας. Τα είδη τα ορίζετε εσείς. Αν υπάρχει μόνο μία συνταγή ενός είδους, θα μπαίνει κάθε φορά.</p>
@@ -427,7 +427,7 @@
 <ol>
 <li>Υπάρχει γεύμα για αυτή τη μέρα στις <strong>Ρουτίνες</strong>;</li>
 <li>Έχει η συνταγή <strong>Είδος πιάτου</strong> και είναι το ίδιο με της ρουτίνας;</li>
-<li>Είναι ενεργό το <strong>Μπαίνει στο μενού</strong> στη συνταγή;</li>
+<li>Μήπως η συνταγή αφαιρέθηκε; Οι αφαιρεμένες συνταγές δεν μπαίνουν στο μενού. Είναι στο τέλος των <strong>Συνταγές</strong>, στις <strong>Αφαιρεμένες</strong>.</li>
 <li>Μήπως η συνταγή είναι νέα; Δεν μπαίνει μόνη της στις επόμενες 7 ημέρες. Διαχειριστές: ανοίξτε το γεύμα στις <strong>Ρουτίνες</strong> και πατήστε <strong>Έτοιμο</strong>. Τα πιάτα αυτού του γεύματος για εκείνες τις μέρες επιλέγονται ξανά και μπορεί να αλλάξουν.</li>
 </ol>
 <p>Δεν βοήθησε; <a href="#contact">Γράψτε μας</a> τη μέρα και το πιάτο.</p>
@@ -508,16 +508,6 @@
 <h3 id="holidays"><a href="#holidays">Πώς επιλέγω τη χώρα για τις αργίες;</a></h3>
 <p>Ανοίξτε <strong>Ρυθμίσεις</strong> → <strong>Ομάδα του σπιτιού</strong>, πατήστε τον βοηθό → <strong>Ρεπό, αργίες, άδεια</strong> → <strong>Αργίες</strong>. Επιλέξτε χώρα. Αν ο βοηθός δουλεύει τις αργίες ή η χώρα του δεν είναι στη λίστα, επιλέξτε <strong>Χωρίς αργίες</strong>. Αν δουλεύει σε μία μόνο αργία, <a href="#work-dayoff">κάντε την εργάσιμη</a>.</p>
 <p>Ελέγξτε τη χώρα για νέο βοηθό: στην αρχή συχνά είναι η Κύπρος. Αν δεν βλέπετε αργίες, περιμένετε λίγο: η λίστα φορτώνει αργότερα.</p>
-<h3 id="history"><a href="#history">Πού είναι το ιστορικό των εργάσιμων και πώς το κατεβάζω;</a></h3>
-<ul>
-<li>Διαχειριστές: <strong>Ρυθμίσεις</strong> → <strong>Ομάδα του σπιτιού</strong>, πατήστε τον βοηθό → <strong>Ιστορικό ημερών</strong> → <strong>Λήψη του ιστορικού</strong>. Όσοι δεν είναι πια στην ομάδα βρίσκονται κάτω, στο <strong>Έχουν φύγει</strong>.</li>
-<li>Βοηθοί: πατήστε το όνομά σας στην οθόνη <strong>Σήμερα</strong> → <strong>Το ιστορικό ημερών μου</strong> → <strong>Λήψη του ιστορικού</strong>.</li>
-</ul>
-<p>Είναι αρχείο CSV που ανοίγει στο Excel και στα Φύλλα Google. Το ιστορικό δείχνει τις συμφωνημένες μέρες με βάση το πρόγραμμα. Η εφαρμογή δεν ξέρει πότε ήρθε και πότε έφυγε κάποιος.</p>
-<p>Οι διαχειριστές βλέπουν το ιστορικό όλων. Ο βοηθός βλέπει το δικό του, χωρίς τις σημειώσεις των διαχειριστών. Περισσότερα στην <a href="../privacy/el">Πολιτική απορρήτου</a>.</p>
-<h3 id="history-wrong"><a href="#history-wrong">Μια μέρα στο ιστορικό είναι λάθος</a></h3>
-<p>Ένας διαχειριστής πατά τη μέρα και τη διορθώνει. Στο <strong>Ποιος άλλαξε τι</strong> μένει ποιος το έκανε και πότε. Βοηθοί: ζητήστε το από έναν διαχειριστή.</p>
-<p>Η ένδειξη <strong>με βάση το πρόγραμμα</strong> σημαίνει ότι δεν υπήρχε καταγραφή και η μέρα συμπληρώθηκε από το πρόγραμμα. Ελέγξτε τη μαζί.</p>
 <p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Πίσω σε όλες τις ερωτήσεις</a></p></section>
 <section><h2 id="notifications">Ειδοποιήσεις</h2>
 <h3 id="no-push"><a href="#no-push">Δεν μου έρχονται ειδοποιήσεις</a></h3>
@@ -608,7 +598,6 @@
 <ol>
 <li>Ανοίξτε <strong>Ρυθμίσεις</strong> → <strong>Διαγραφή λογαριασμού</strong>. Βοηθοί: πατήστε το όνομά σας στην οθόνη <strong>Σήμερα</strong> → <strong>Διαγραφή λογαριασμού</strong>. Στο πρόγραμμα περιήγησης, μπορείτε να ανοίξετε το <bdi><a href="https://www.helperday.app/app/delete-account">www.helperday.app/app/delete-account</a></bdi> και να συνδεθείτε.</li>
 <li>Αν έχετε τον ρόλο του βασικού διαχειριστή, επιλέξτε τι θα γίνει με το σπίτι. Μπορείτε να το παραδώσετε σε άλλον διαχειριστή ή να το διαγράψετε. Δεν υπάρχει άλλος διαχειριστής; Δώστε πρώτα σε κάποιον αυτόν τον ρόλο. Αν δεν υπάρχει κανείς άλλος στο σπίτι, διαγράφεται μαζί με τον λογαριασμό σας.</li>
-<li>Κατεβάστε το ιστορικό ημερών, αν το χρειάζεστε.</li>
 <li>Επιβεβαιώστε ότι είστε εσείς: κωδικός πρόσβασης, Apple, Google ή κωδικός από email.</li>
 </ol>
 <p>Ο λογαριασμός σας διαγράφεται αμέσως και δεν μπορείτε να τον επαναφέρετε. Αν διαγράψετε και το σπίτι, οι εργασίες, οι συνταγές και οι λίστες του χάνονται για όλους. Οι άλλοι κρατούν τους λογαριασμούς τους.</p>

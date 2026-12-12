@@ -20,25 +20,25 @@
 <link rel="alternate" hreflang="el" href="https://www.helperday.app/app/support/el">
 <link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/support">
 <style>
-  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  :root { --cherry: #65132A; --cherry-deep: #3A0E1C; --gold: #D5B272; --on-cherry: #FAECD2; --on-cherry-line: rgba(250,236,210,0.5); --page: #F8F6F2; --card: #FFFFFF; --ink: #1A1316; --muted: #736761; --border: #E7E3DE; --divider: #EEEBE7; --night: #2E2428; --gold-wash: rgba(213,178,114,0.2); --gold-tint: rgba(213,178,114,0.3); --sage-wash: rgba(172,187,158,0.3); --sage-text: #3E4F33; --ok: #1D4A2A; --ok-soft: #CFE7D2; --shadow-card: 0px 1px 2px rgba(40,30,30,0.05), 0px 6px 18px rgba(40,30,30,0.06); --shadow-menu: 0px 18px 44px rgba(26,19,22,0.28); --shadow-gold: 0px 10px 24px rgba(213,178,114,0.45); }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+  body { margin: 0; background: var(--page); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
   [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
   html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
   .wrap { max-width: 760px; margin: 0 auto; }
   main { max-width: 792px; margin: 0 auto; }
-  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
-  header a { color: var(--cream); text-decoration: none; }
+  header { background: var(--cherry); color: var(--on-cherry); padding: 12px 16px 0; }
+  header a { color: var(--on-cherry); text-decoration: none; }
   .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
   .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
   .lang { max-width: 100%; }
   .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
-                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+                  border: 1px solid var(--on-cherry-line); font-weight: 700; cursor: pointer; list-style: none; }
   .lang summary::-webkit-details-marker { display: none; }
   .lang[open] .chev { transform: rotate(180deg); }
-  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: var(--shadow-menu);
              display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
   .lang li { margin: 0; }
   .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
@@ -55,8 +55,8 @@
   li { margin: .4rem 0; }
   a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
   .faq h2 { margin-top: 1.5rem; }
-  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
-  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); box-shadow: var(--shadow-card); border-radius: 18px; }
+  .card > * + * { border-top: 1px solid var(--divider); }
   .card li { margin: 0; }
   .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
   .most .card a { font-weight: 600; }
@@ -73,9 +73,9 @@
   main h3 a { color: inherit; text-decoration: none; }
   h3:target { color: var(--cherry); }
   .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
-  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
-  .contact h2, .contact h3, main .contact a { color: var(--cream); }
-  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--on-cherry); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--on-cherry); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: var(--cherry-deep); font-weight: 800; text-decoration: none; }
   .wide .wrap { max-width: 1060px; }
   .wide main { max-width: 1092px; }
   @media (min-width: 900px) {
@@ -85,14 +85,14 @@
     .toc h2 { margin-top: 1rem; }
   }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media print {
-    body { background: #fff; color: #000; font-size: 11pt; }
-    header { background: none; color: #000; padding: 0; }
+  @media print { /* печать — чёрным по белому */
+    body { background: white; color: black; font-size: 11pt; }
+    header { background: none; color: black; padding: 0; }
     .lang, .docs, .toc, .most, .up, .mail { display: none; }
     .faq { display: block; }
     .contact { background: none; padding: 0; }
-    .contact h2, .contact h3, main .contact a { color: #000; }
-    header a, main a, h2 { color: #000; }
+    .contact h2, .contact h3, main .contact a { color: black; }
+    header a, main a, h2 { color: black; }
     h2 { break-after: avoid; }
     li, p { orphans: 3; widows: 3; }
   }
@@ -151,8 +151,8 @@
 <ul><li><a href="#menu-how">How is the meal plan made?</a></li><li><a href="#menu-empty">Why is there no dish in the meal plan?</a></li><li><a href="#replace-dish">I don't want this dish today. How do I change it?</a></li><li><a href="#servings">Guests are coming, or there are fewer of us. How do I change servings?</a></li><li><a href="#twice">How do I cook once for several meals?</a></li><li><a href="#recipe-add">How do I add many recipes at once?</a></li><li><a href="#recipe-amounts">Why are the amounts in the recipe different?</a></li><li><a href="#recipe-edit-helper">Can a helper edit a recipe?</a></li></ul></details>
 <details><summary><span>Shopping <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
 <ul><li><a href="#shop-how">How does the shopping list work?</a></li><li><a href="#shop-menu-empty">Nothing is added from the meal plan</a></li><li><a href="#shop-changed">The list changed while I was at the store</a></li><li><a href="#shop-two">There are two of us at the store. Will we buy the same thing twice?</a></li><li><a href="#shop-offline">There's no signal at the store</a></li></ul></details>
-<details><summary><span>Days off <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
-<ul><li><a href="#dayoff-set">How do I set a day off, vacation or time off for my helper?</a></li><li><a href="#dayoff-tasks">My helper has a day off. What happens to their tasks?</a></li><li><a href="#work-dayoff">My helper will work on a day off or a holiday</a></li><li><a href="#holidays">How do I choose the country for holidays?</a></li><li><a href="#history">Where is the work day history and how do I download it?</a></li><li><a href="#history-wrong">A day in the history is wrong</a></li></ul></details>
+<details><summary><span>Days off <small>4</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#dayoff-set">How do I set a day off, vacation or time off for my helper?</a></li><li><a href="#dayoff-tasks">My helper has a day off. What happens to their tasks?</a></li><li><a href="#work-dayoff">My helper will work on a day off or a holiday</a></li><li><a href="#holidays">How do I choose the country for holidays?</a></li></ul></details>
 <details><summary><span>Notifications <small>4</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
 <ul><li><a href="#no-push">I don't get notifications</a></li><li><a href="#push-browser">Will there be notifications in the browser and on Android?</a></li><li><a href="#push-settings">What notifications are there, and how do I turn some off?</a></li><li><a href="#push-why-late">Why did notifications come late or all at once?</a></li></ul></details>
 <details><summary><span>Signing in <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
@@ -309,7 +309,7 @@
 <li>Open <strong>Settings</strong> → <strong>Home team</strong> and tap the person.</li>
 <li>Tap <strong>Remove from the team</strong>.</li>
 </ol>
-<p>They stop seeing your home right away and keep their account. Completed tasks and the day history stay with you.</p>
+<p>They stop seeing your home right away and keep their account. Completed tasks stay with you.</p>
 <p>Repeating tasks go to the person who added them. If that person has left the team, they go to the main admin. One-time tasks are left without a name, and the other helpers will see them. If there are no helpers left, delete these tasks: nobody can check them off.</p>
 <h3 id="leave"><a href="#leave">How do I leave the team?</a></h3>
 <p>Open <strong>Settings</strong> → <strong>Leave the team</strong>. Helpers: tap your name → <strong>Leave the team</strong>.</p>
@@ -376,7 +376,7 @@
 <p>In a browser, this works in Chrome on a computer. In other browsers, Google Translate opens with the text. If there's no button, the app didn't recognize the language, which happens with short texts. Copy the text into any translator.</p>
 <h3 id="past-days"><a href="#past-days">Where are past days? Why do the days stop?</a></h3>
 <p>You can go 3 months back and 3 months ahead. You can't open older tasks in the app.</p>
-<p>Helpers' working days are kept longer, in the <a href="#history">day history</a>. You can't add new tasks to a day that has passed.</p>
+<p>You can't add new tasks to a day that has passed.</p>
 <p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Back to all questions</a></p></section>
 <section><h2 id="routines">Routines</h2>
 <h3 id="routine-add"><a href="#routine-add">How do I make a task repeat?</a></h3>
@@ -418,7 +418,7 @@
 <h3 id="menu-how"><a href="#menu-how">How is the meal plan made?</a></h3>
 <p>From your recipes. For each day we choose one you haven't had for a while.</p>
 <ol>
-<li>In a recipe, choose a <strong>Dish type</strong>, like soup, and turn on <strong>Include in meal plan</strong>.</li>
+<li>In a recipe, choose a <strong>Dish type</strong>, like soup.</li>
 <li>In <strong>Routines</strong>, add a meal, like lunch, and choose the same type for it.</li>
 </ol>
 <p>Now each lunch has one of your soups. You make up the types. If there's only one recipe of a type, you'll get it every time.</p>
@@ -427,7 +427,7 @@
 <ol>
 <li>Is there a meal for this day in <strong>Routines</strong>?</li>
 <li>Does the recipe have a <strong>Dish type</strong>, and is it the same as in the routine?</li>
-<li>Is <strong>Include in meal plan</strong> on in the recipe?</li>
+<li>Is the recipe removed? Removed recipes don't get into the meal plan. They're at the end of <strong>Recipes</strong>, under <strong>Removed</strong>.</li>
 <li>Is the recipe new? It won't get into the next 7 days by itself. Admins: open the meal in <strong>Routines</strong> and tap <strong>Done</strong>. The dishes of this meal on those days are chosen again and may change.</li>
 </ol>
 <p>Didn't help? <a href="#contact">Write to us</a> with the day and the dish.</p>
@@ -508,16 +508,6 @@
 <h3 id="holidays"><a href="#holidays">How do I choose the country for holidays?</a></h3>
 <p>Open <strong>Settings</strong> → <strong>Home team</strong>, tap the helper → <strong>Days off, holidays, vacation</strong> → <strong>Public holidays</strong>. Choose a country. If the helper works on holidays or their country isn't on the list, choose <strong>No public holidays</strong>. If they work on one holiday, <a href="#work-dayoff">make it a working day</a>.</p>
 <p>Check the country for a new helper: it's often Cyprus at first. If you don't see holidays, wait a bit: the list loads later.</p>
-<h3 id="history"><a href="#history">Where is the work day history and how do I download it?</a></h3>
-<ul>
-<li>Admins: <strong>Settings</strong> → <strong>Home team</strong>, tap the helper → <strong>Day history</strong> → <strong>Download the history</strong>. People who aren't on the team anymore are at the bottom, under <strong>Left</strong>.</li>
-<li>Helpers: tap your name on the <strong>Today</strong> screen → <strong>My day history</strong> → <strong>Download the history</strong>.</li>
-</ul>
-<p>It's a CSV file that opens in Excel and Google Sheets. The history shows agreed days from the schedule. The app doesn't know when a person came and left.</p>
-<p>Admins see everyone's history. A helper sees their own, without an admin's notes. More in the <a href="../privacy/en">Privacy Policy</a>.</p>
-<h3 id="history-wrong"><a href="#history-wrong">A day in the history is wrong</a></h3>
-<p>An admin taps the day and corrects it. <strong>Who changed what</strong> keeps who did it and when. Helpers: ask an admin.</p>
-<p>The note <strong>by schedule</strong> means there was no record, so the day was filled in from the schedule. Check it together.</p>
 <p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>Back to all questions</a></p></section>
 <section><h2 id="notifications">Notifications</h2>
 <h3 id="no-push"><a href="#no-push">I don't get notifications</a></h3>
@@ -608,7 +598,6 @@
 <ol>
 <li>Open <strong>Settings</strong> → <strong>Delete account</strong>. Helpers: tap your name on the <strong>Today</strong> screen → <strong>Delete account</strong>. In a browser, you can open <bdi><a href="https://www.helperday.app/app/delete-account">www.helperday.app/app/delete-account</a></bdi> and sign in.</li>
 <li>If you're the main admin, choose what happens to the home. You can hand it over to another admin or delete it. Are there no other admins? Make someone an admin first. If nobody else is in the home, it's deleted with your account.</li>
-<li>Download the day history if you need it.</li>
 <li>Confirm it's you: password, Apple, Google or a code from an email.</li>
 </ol>
 <p>Your account is deleted right away, and you can't get it back. If you delete the home too, its tasks, recipes and lists disappear for everyone. Other people keep their accounts.</p>

@@ -20,25 +20,25 @@
 <link rel="alternate" hreflang="el" href="https://www.helperday.app/app/support/el">
 <link rel="alternate" hreflang="x-default" href="https://www.helperday.app/app/support">
 <style>
-  :root { --cherry: #65132A; --cream: #F7F1E5; --ink: #2A1A1F; --muted: #6B5A5F; --card: #FFFDF8; --gold: #D5B272; }
+  :root { --cherry: #65132A; --cherry-deep: #3A0E1C; --gold: #D5B272; --on-cherry: #FAECD2; --on-cherry-line: rgba(250,236,210,0.5); --page: #F8F6F2; --card: #FFFFFF; --ink: #1A1316; --muted: #736761; --border: #E7E3DE; --divider: #EEEBE7; --night: #2E2428; --gold-wash: rgba(213,178,114,0.2); --gold-tint: rgba(213,178,114,0.3); --sage-wash: rgba(172,187,158,0.3); --sage-text: #3E4F33; --ok: #1D4A2A; --ok-soft: #CFE7D2; --shadow-card: 0px 1px 2px rgba(40,30,30,0.05), 0px 6px 18px rgba(40,30,30,0.06); --shadow-menu: 0px 18px 44px rgba(26,19,22,0.28); --shadow-gold: 0px 10px 24px rgba(213,178,114,0.45); }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  body { margin: 0; background: var(--cream); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
+  body { margin: 0; background: var(--page); color: var(--ink); line-height: 1.6; overflow-wrap: break-word;
          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Noto Sans", "Noto Sans Devanagari", "Kohinoor Devanagari", "Noto Sans Sinhala", "Sinhala Sangam MN", "Iskoola Pota", "Nirmala UI", sans-serif; }
   [lang="ar"] { font-family: -apple-system, BlinkMacSystemFont, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif; }
   html[lang="ar"] body, html[lang="ne"] body, html[lang="si"] body { line-height: 1.75; }
   .wrap { max-width: 760px; margin: 0 auto; }
   main { max-width: 792px; margin: 0 auto; }
-  header { background: var(--cherry); color: var(--cream); padding: 12px 16px 0; }
-  header a { color: var(--cream); text-decoration: none; }
+  header { background: var(--cherry); color: var(--on-cherry); padding: 12px 16px 0; }
+  header a { color: var(--on-cherry); text-decoration: none; }
   .top { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
   .home { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
   .lang { max-width: 100%; }
   .lang summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px;
-                  border: 1px solid rgba(247,241,229,.45); font-weight: 700; cursor: pointer; list-style: none; }
+                  border: 1px solid var(--on-cherry-line); font-weight: 700; cursor: pointer; list-style: none; }
   .lang summary::-webkit-details-marker { display: none; }
   .lang[open] .chev { transform: rotate(180deg); }
-  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: 0 10px 30px rgba(42,26,31,.35);
+  .lang ul { position: absolute; z-index: 1; inset-inline: 0; top: 100%; list-style: none; margin: 6px 0 0; padding: 6px 12px; background: var(--card); border-radius: 14px; box-shadow: var(--shadow-menu);
              display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0 12px; }
   .lang li { margin: 0; }
   .lang li a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; color: var(--ink); font-weight: 600; }
@@ -55,8 +55,8 @@
   li { margin: .4rem 0; }
   a:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
   .faq h2 { margin-top: 1.5rem; }
-  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); border: 1px solid #E3D8C6; border-radius: 18px; }
-  .card > * + * { border-top: 1px solid #EFE6D6; }
+  .card { list-style: none; margin: .5rem 0 0; padding: 2px 16px; background: var(--card); box-shadow: var(--shadow-card); border-radius: 18px; }
+  .card > * + * { border-top: 1px solid var(--divider); }
   .card li { margin: 0; }
   .most .card a, .toc summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: var(--ink); text-decoration: none; }
   .most .card a { font-weight: 600; }
@@ -73,9 +73,9 @@
   main h3 a { color: inherit; text-decoration: none; }
   h3:target { color: var(--cherry); }
   .up { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; text-decoration: none; }
-  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--cream); border-radius: 18px; }
-  .contact h2, .contact h3, main .contact a { color: var(--cream); }
-  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: #3A0E1C; font-weight: 800; text-decoration: none; }
+  .contact { margin-top: 2rem; padding: 2px 20px 8px; background: var(--cherry); color: var(--on-cherry); border-radius: 18px; }
+  .contact h2, .contact h3, main .contact a { color: var(--on-cherry); }
+  main .contact .mail { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 999px; background: var(--gold); color: var(--cherry-deep); font-weight: 800; text-decoration: none; }
   .wide .wrap { max-width: 1060px; }
   .wide main { max-width: 1092px; }
   @media (min-width: 900px) {
@@ -85,14 +85,14 @@
     .toc h2 { margin-top: 1rem; }
   }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media print {
-    body { background: #fff; color: #000; font-size: 11pt; }
-    header { background: none; color: #000; padding: 0; }
+  @media print { /* печать — чёрным по белому */
+    body { background: white; color: black; font-size: 11pt; }
+    header { background: none; color: black; padding: 0; }
     .lang, .docs, .toc, .most, .up, .mail { display: none; }
     .faq { display: block; }
     .contact { background: none; padding: 0; }
-    .contact h2, .contact h3, main .contact a { color: #000; }
-    header a, main a, h2 { color: #000; }
+    .contact h2, .contact h3, main .contact a { color: black; }
+    header a, main a, h2 { color: black; }
     h2 { break-after: avoid; }
     li, p { orphans: 3; widows: 3; }
   }
@@ -151,8 +151,8 @@
 <ul><li><a href="#menu-how">मेनु कसरी बन्छ?</a></li><li><a href="#menu-empty">मेनुमा परिकार किन छैन?</a></li><li><a href="#replace-dish">आज यो परिकार खान मन छैन। कसरी बदल्ने?</a></li><li><a href="#servings">पाहुना आउँदैछन्, वा आज हामी कम छौं। कति जनाका लागि पकाउने, कसरी बदल्ने?</a></li><li><a href="#twice">एकै पटक धेरै छाकका लागि कसरी पकाउने?</a></li><li><a href="#recipe-add">एकैपटक धेरै रेसिपी कसरी थप्ने?</a></li><li><a href="#recipe-amounts">रेसिपीमा मात्रा किन फरक छ?</a></li><li><a href="#recipe-edit-helper">सहयोगीले रेसिपी बदल्न मिल्छ?</a></li></ul></details>
 <details><summary><span>किनमेल <small>5</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
 <ul><li><a href="#shop-how">किनमेल सूचीले कसरी काम गर्छ?</a></li><li><a href="#shop-menu-empty">मेनुबाट केही थपिँदैन</a></li><li><a href="#shop-changed">म पसलमा हुँदा सूची बदलियो</a></li><li><a href="#shop-two">हामी दुई जना पसलमा छौं। एउटै सामान दुई पटक त किन्दैनौं?</a></li><li><a href="#shop-offline">पसलमा इन्टरनेट छैन</a></li></ul></details>
-<details><summary><span>बिदा <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
-<ul><li><a href="#dayoff-set">सहयोगीको बिदा, छुट्टी वा थप बिदा कसरी राख्ने?</a></li><li><a href="#dayoff-tasks">सहयोगीको बिदा छ। उहाँका काम के हुन्छन्?</a></li><li><a href="#work-dayoff">सहयोगीले बिदाको दिन वा सार्वजनिक बिदामा काम गर्नुहुन्छ</a></li><li><a href="#holidays">सार्वजनिक बिदाको देश कसरी छान्ने?</a></li><li><a href="#history">कामका दिनको इतिहास कहाँ छ र कसरी डाउनलोड गर्ने?</a></li><li><a href="#history-wrong">इतिहासमा कुनै दिन गलत छ</a></li></ul></details>
+<details><summary><span>बिदा <small>4</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
+<ul><li><a href="#dayoff-set">सहयोगीको बिदा, छुट्टी वा थप बिदा कसरी राख्ने?</a></li><li><a href="#dayoff-tasks">सहयोगीको बिदा छ। उहाँका काम के हुन्छन्?</a></li><li><a href="#work-dayoff">सहयोगीले बिदाको दिन वा सार्वजनिक बिदामा काम गर्नुहुन्छ</a></li><li><a href="#holidays">सार्वजनिक बिदाको देश कसरी छान्ने?</a></li></ul></details>
 <details><summary><span>सूचना <small>4</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
 <ul><li><a href="#no-push">सूचना आउँदैन</a></li><li><a href="#push-browser">ब्राउजरमा र Android मा सूचना आउँछ?</a></li><li><a href="#push-settings">कुन-कुन सूचना आउँछ, र नचाहिने कसरी बन्द गर्ने?</a></li><li><a href="#push-why-late">सूचना किन ढिलो वा सबै एकैपटक आयो?</a></li></ul></details>
 <details><summary><span>लग इन <small>6</small></span><svg class="chev" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg></summary>
@@ -309,7 +309,7 @@
 <li><strong>सेटिङ</strong> → <strong>घरको टोली</strong> खोल्नुहोस् र त्यो व्यक्तिलाई थिच्नुहोस्।</li>
 <li><strong>टोलीबाट हटाउनुहोस्</strong> थिच्नुहोस्।</li>
 </ol>
-<p>उहाँले तुरुन्तै तपाईंको घर देख्न छोड्नुहुन्छ, तर उहाँको खाता रहन्छ। सकिएका काम र दिनको इतिहास तपाईंसँगै रहन्छ।</p>
+<p>उहाँले तुरुन्तै तपाईंको घर देख्न छोड्नुहुन्छ, तर उहाँको खाता रहन्छ। सकिएका काम तपाईंसँगै रहन्छन्।</p>
 <p>दोहोरिने काम जसले थप्नुभयो, उहाँकै जिम्मामा जान्छन्। उहाँ टोलीमा हुनुहुन्न भने मुख्य एडमिनको जिम्मामा जान्छन्। एक पटकका काममा नाम रहँदैन र ती काम अरू सहयोगीले देख्नुहुन्छ। अरू सहयोगी छैनन् भने ती काम मेटाउनुहोस्: चिन्ह लगाउने कोही हुँदैन।</p>
 <h3 id="leave"><a href="#leave">टोली कसरी छोड्ने?</a></h3>
 <p><strong>सेटिङ</strong> → <strong>टोली छोड्नुहोस्</strong> खोल्नुहोस्। सहयोगी हुनुहुन्छ भने आफ्नो नाम थिच्नुहोस् → <strong>टोली छोड्नुहोस्</strong>।</p>
@@ -376,7 +376,7 @@
 <p>ब्राउजरमा यो कम्प्युटरको Chrome मा चल्छ। अरू ब्राउजरमा पाठसहित Google Translate खुल्छ। बटन छैन भने एपले भाषा चिनेन, छोटो पाठमा यस्तो हुन्छ। पाठ कुनै पनि अनुवादकमा कपी गर्नुहोस्।</p>
 <h3 id="past-days"><a href="#past-days">बितेका दिन कहाँ छन्? दिनहरू किन एक ठाउँमा सकिन्छन्?</a></h3>
 <p>3 महिना पछाडि र 3 महिना अगाडिसम्म हेर्न सकिन्छ। त्योभन्दा पुराना काम एपमा खुल्दैनन्।</p>
-<p>सहयोगीका कामका दिन धेरै समय रहन्छन्, <a href="#history">दिनको इतिहास</a> मा हेर्नुहोस्। बितेको दिनमा नयाँ काम थप्न मिल्दैन।</p>
+<p>बितेको दिनमा नयाँ काम थप्न मिल्दैन।</p>
 <p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>सबै प्रश्नमा फर्कनुहोस्</a></p></section>
 <section><h2 id="routines">दिनचर्या</h2>
 <h3 id="routine-add"><a href="#routine-add">काम दोहोरिने कसरी बनाउने?</a></h3>
@@ -418,7 +418,7 @@
 <h3 id="menu-how"><a href="#menu-how">मेनु कसरी बन्छ?</a></h3>
 <p>तपाईंकै रेसिपीबाट। हरेक दिनका लागि धेरै समयदेखि नबनेको परिकार छान्छौं।</p>
 <ol>
-<li>रेसिपीमा <strong>परिकारको प्रकार</strong> छान्नुहोस्, जस्तै सुप, र <strong>मेनुमा राख्ने</strong> अन गर्नुहोस्।</li>
+<li>रेसिपीमा <strong>परिकारको प्रकार</strong> छान्नुहोस्, जस्तै सुप।</li>
 <li><strong>दिनचर्या</strong> मा खाना थप्नुहोस्, जस्तै दिउँसोको खाना, र त्यसमा त्यही प्रकार छान्नुहोस्।</li>
 </ol>
 <p>अब हरेक दिउँसोको खानामा तपाईंको कुनै एउटा सुप हुन्छ। प्रकार तपाईं आफैं बनाउनुहुन्छ। एउटा प्रकारको एउटै रेसिपी छ भने सधैं त्यही आउँछ।</p>
@@ -427,7 +427,7 @@
 <ol>
 <li><strong>दिनचर्या</strong> मा यो दिनको खाना छ?</li>
 <li>रेसिपीमा <strong>परिकारको प्रकार</strong> छानिएको छ, र दिनचर्यामा पनि त्यही छ?</li>
-<li>रेसिपीमा <strong>मेनुमा राख्ने</strong> अन छ?</li>
+<li>रेसिपी हटाइएको त छैन? हटाइएका रेसिपी मेनुमा पर्दैनन्। तिनीहरू <strong>रेसिपी</strong> को अन्त्यमा, <strong>हटाइएका</strong> मा छन्।</li>
 <li>रेसिपी भर्खरै थपिएको हो? आउने 7 दिनको मेनुमा यो आफैं आउँदैन। एडमिन हुनुहुन्छ भने <strong>दिनचर्या</strong> मा त्यो खाना खोलेर <strong>भयो</strong> थिच्नुहोस्। ती दिनका त्यस खानाका परिकार फेरि छानिन्छन् र बदलिन सक्छन्।</li>
 </ol>
 <p>भएन? दिन र परिकारको नामसहित <a href="#contact">हामीलाई लेख्नुहोस्</a>।</p>
@@ -508,16 +508,6 @@
 <h3 id="holidays"><a href="#holidays">सार्वजनिक बिदाको देश कसरी छान्ने?</a></h3>
 <p><strong>सेटिङ</strong> → <strong>घरको टोली</strong> खोल्नुहोस्, सहयोगीलाई थिच्नुहोस् → <strong>बिदा, सार्वजनिक बिदा, छुट्टी</strong> → <strong>सार्वजनिक बिदा</strong>। देश छान्नुहोस्। सहयोगीले सार्वजनिक बिदामा काम गर्नुहुन्छ वा उहाँको देश सूचीमा छैन भने <strong>सार्वजनिक बिदा छैन</strong> छान्नुहोस्। एउटा सार्वजनिक बिदामा मात्र काम गर्नुहुन्छ भने <a href="#work-dayoff">त्यसलाई कामको दिन बनाउनुहोस्</a>।</p>
 <p>नयाँ सहयोगीको देश जाँच्नुहोस्: सुरुमा प्रायः साइप्रस हुन्छ। सार्वजनिक बिदा देखिएनन् भने केही बेर पर्खनुहोस्: सूची पछि लोड हुन्छ।</p>
-<h3 id="history"><a href="#history">कामका दिनको इतिहास कहाँ छ र कसरी डाउनलोड गर्ने?</a></h3>
-<ul>
-<li>एडमिन: <strong>सेटिङ</strong> → <strong>घरको टोली</strong> खोल्नुहोस्, सहयोगीलाई थिच्नुहोस् → <strong>दिनको इतिहास</strong> → <strong>इतिहास डाउनलोड गर्नुहोस्</strong>। टोलीमा नभएका व्यक्ति सबैभन्दा तल <strong>छोडेर गएका</strong> मा छन्।</li>
-<li>सहयोगी: <strong>आज</strong> स्क्रिनमा आफ्नो नाम थिच्नुहोस् → <strong>मेरो दिनको इतिहास</strong> → <strong>इतिहास डाउनलोड गर्नुहोस्</strong>।</li>
-</ul>
-<p>यो CSV फाइल हो, Excel र Google Sheets मा खुल्छ। इतिहासमा तालिकाअनुसार सहमति भएका दिन देखिन्छन्। को कति बेला आउनुभयो वा जानुभयो, एपलाई थाहा हुँदैन।</p>
-<p>एडमिनले सबैको इतिहास देख्नुहुन्छ। सहयोगीले आफ्नो मात्र देख्नुहुन्छ, एडमिनका नोट देख्नुहुन्न। थप कुरा <a href="../privacy/ne">गोपनीयता नीति</a> मा छ।</p>
-<h3 id="history-wrong"><a href="#history-wrong">इतिहासमा कुनै दिन गलत छ</a></h3>
-<p>एडमिनले त्यो दिन थिचेर सच्याउनुहुन्छ। कसले र कहिले सच्यायो, <strong>कसले के बदल्यो</strong> मा रहन्छ। सहयोगी हुनुहुन्छ भने एडमिनलाई भन्नुहोस्।</p>
-<p><strong>तालिकाअनुसार</strong> लेखिएको छ भने त्यो दिनको रेकर्ड थिएन, त्यसैले तालिका हेरेर भरिएको हो। सँगै बसेर जाँच्नुहोस्।</p>
 <p><a class="up" href="#all"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 15l6-6 6 6"/></svg>सबै प्रश्नमा फर्कनुहोस्</a></p></section>
 <section><h2 id="notifications">सूचना</h2>
 <h3 id="no-push"><a href="#no-push">सूचना आउँदैन</a></h3>
@@ -608,7 +598,6 @@
 <ol>
 <li><strong>सेटिङ</strong> → <strong>खाता मेटाउनुहोस्</strong> खोल्नुहोस्। सहयोगी हुनुहुन्छ भने <strong>आज</strong> स्क्रिनमा आफ्नो नाम थिच्नुहोस् → <strong>खाता मेटाउनुहोस्</strong>। ब्राउजरमा <bdi><a href="https://www.helperday.app/app/delete-account">www.helperday.app/app/delete-account</a></bdi> खोलेर लग इन गरे पनि हुन्छ।</li>
 <li>मुख्य एडमिन हुनुहुन्छ भने घरलाई के गर्ने, छान्नुहोस्। अर्को एडमिनलाई दिन वा मेटाउन सकिन्छ। अर्को एडमिन छैन? पहिले कसैलाई एडमिन बनाउनुहोस्। घरमा अरू कोही छैन भने घर पनि खातासँगै मेटिन्छ।</li>
-<li>चाहिन्छ भने दिनको इतिहास डाउनलोड गर्नुहोस्।</li>
 <li>यो तपाईं नै हो भनेर पुष्टि गर्नुहोस्: पासवर्ड, Apple, Google वा इमेलमा आएको कोड।</li>
 </ol>
 <p>खाता तुरुन्तै मेटिन्छ र फिर्ता ल्याउन मिल्दैन। घर पनि मेटाउनुभयो भने त्यसका काम, रेसिपी र सूची सबैका लागि हराउँछन्। अरूका खाता रहन्छन्।</p>
