@@ -364,9 +364,10 @@ func TestRecipeLegacyToggleAndFix(t *testing.T) {
 	// Новый рецепт: removed_* и is_active из тела не берём; оценка 2 в форме — сразу убран оценкой.
 	w := s.do(req{method: "POST", path: "/admin/api/recipes", token: s.o.Token, org: s.o.Org, body: map[string]any{
 		"name": "Новый", "servings": 1, "is_active": false, "removed_at": "2020-01-01T00:00:00Z", "removed_reason": "rating",
-		"fix_done_at": "2020-01-01T00:00:00Z", "dish_type_id": s.dinner}})
+		"fix_done_at": "2020-01-01T00:00:00Z", "dish_type_id": s.dinner, "updated_by_id": 999999, "updated_by_name": "Чужой"}})
 	s.expect("новый", w, 201)
-	if m := s.json(w); m["is_active"] != true || m["removed_at"] != nil || m["fix_done_at"] != nil {
+	if m := s.json(w); m["is_active"] != true || m["removed_at"] != nil || m["fix_done_at"] != nil ||
+		m["updated_by_id"] != nil || m["updated_by_name"] != nil {
 		t.Fatalf("новый рецепт: %v", m)
 	}
 	w = s.do(req{method: "POST", path: "/admin/api/recipes", token: s.o.Token, org: s.o.Org, body: map[string]any{

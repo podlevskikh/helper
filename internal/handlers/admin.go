@@ -122,6 +122,8 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	recipe.ID, recipe.MealTimes = 0, nil
 	recipe.OrganizationID = h.orgID(c)
 	recipe.ImportID = nil
+	// «Изменил …» ставит сервер при правке, не тело запроса.
+	recipe.UpdatedByID, recipe.UpdatedByName = nil, ""
 	// Новый рецепт — в доме; когда убран, оценён и поправлен, решает сервер, а не тело (recipe-cleanup).
 	recipe.IsActive, recipe.RemovedAt, recipe.RemovedReason, recipe.RatedAt, recipe.FixDoneAt = true, nil, "", nil, nil
 	src, ok := cleanSource(recipe.SourceURL)
