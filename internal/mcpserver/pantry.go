@@ -50,7 +50,7 @@ func pantryErr(err error) *mcp.CallToolResult {
 
 func (s *srv) addPantryTools(reg *registry) {
 	tool(reg, pantryRights, &mcp.Tool{Name: "get_pantry", Annotations: readOnly("At home"),
-		Description: "What the home has at home: products bought from the shopping list (perishables only) and noted by hand — how much is left (approximate), bought on, use by, use_soon (\"use this week\"), expired. Also which recipes (cooking now) use them before the date: recipes — recipe_id and products."},
+		Description: "What the home has at home: products bought from the shopping list (perishables only) and noted by hand — how much is left (approximate), bought on, use by, use_soon (\"use this week\"), expired. Also which recipes of the home (not removed) use them before the date: recipes — recipe_id and products."},
 		func(w *who, _ noInput) *mcp.CallToolResult {
 			today := s.today(w)
 			items, err := pantry.List(s.db, w.orgID, today)

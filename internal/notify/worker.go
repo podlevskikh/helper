@@ -203,6 +203,10 @@ func (w *Worker) SendDue() {
 
 		for _, unit := range units {
 			msg := w.message(unit, user.Locale, k.org)
+			if msg.Title == "" { // вид, которого больше нет (например, account_deleted до 12.12.2026): пустой пуш не шлём
+				mark(w.DB, idsOf(unit), models.NotificationSkipped, "retired kind")
+				continue
+			}
 			if home != "" {
 				msg.Title = home + " · " + msg.Title
 			}
@@ -322,7 +326,12 @@ func (w *Worker) message(unit []models.Notification, locale string, orgID uint) 
 		kind = KindQuietSummary
 		var titles []string
 		for _, x := range unit {
-			titles = append(titles, SummaryLine(Kind(x.Kind), locale, paramsOf(x)))
+			if line := SummaryLine(Kind(x.Kind), locale, paramsOf(x)); line != "" {
+				titles = append(titles, line)
+			}
+		}
+		if len(titles) == 0 {
+			return Message{}
 		}
 		title, body = Render(KindQuietSummary, locale, Params{Titles: titles})
 		url = ""

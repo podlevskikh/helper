@@ -6,12 +6,12 @@ import "slices"
 // Всё вне компоненты переходит из prev как есть: те же готовки, источники и причины.
 // Слоты, которых не было в prev или которых больше нет во входе, тоже пересобираются вместе со своими компонентами.
 // Обычно вход уже содержит правку: у changed стоит Pin (Заменить, Оставить).
-func Replan(prev Plan, in Input, changed SlotKey) Plan {
+func Replan(prev Plan, in Input, changed ...SlotKey) Plan {
 	inKeys := map[SlotKey]bool{}
 	for _, s := range in.Slots {
 		inKeys[s.Key] = true
 	}
-	seeds := []SlotKey{changed}
+	seeds := slices.Clone(changed)
 	for _, sp := range prev.Slots {
 		if !inKeys[sp.Key] {
 			seeds = append(seeds, sp.Key)

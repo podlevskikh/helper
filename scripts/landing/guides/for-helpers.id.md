@@ -10,7 +10,7 @@ keyword: aplikasi untuk asisten rumah tangga
 queries: aplikasi untuk ART, aplikasi untuk baby sitter, aplikasi daftar tugas harian ART, jadwal kerja harian ART, cara mengatur waktu kerja sebagai ART, aplikasi untuk PMI di Hong Kong, aplikasi untuk ART di Singapura, aplikasi untuk TKW di Taiwan, aplikasi untuk ART di Dubai, cara mencatat hari libur ART, cara minta tugas yang jelas dari keluarga, cara menyarankan aplikasi ke keluarga
 card: Untuk asisten rumah tangga: lihat rencana seharian lengkap dengan jam, resep, dan hari libur, dalam bahasa Anda. Cara mulai dan cara menyarankannya ke keluarga.
 published: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-12
 related: house-rules, no-reminders, nanny-routine
 cta_title: Lihat rencana hari Anda sebelum mulai bekerja
 cta_text: Keluarga tempat Anda bekerja akan mengirimkan tautannya. Buka tautan itu di browser ponsel, pilih bahasa Anda, dan tugas hari ini langsung terlihat.
@@ -55,9 +55,7 @@ Dan rasanya juga menyenangkan. Anda mencentang tugas satu per satu, dan di akhir
 
 ## Waktu kerja dan hari libur Anda
 
-Helper's Day juga menyimpan catatan hari kerja Anda. Di **Riwayat hari saya** Anda melihat kapan Anda bekerja dan kapan libur: hari kerja, libur, cuti, dan hari libur nasional, per bulan. Ini adalah hari-hari yang sudah Anda sepakati dengan keluarga. Catatannya berasal dari jadwal, dan Anda tidak perlu absen.
-
-Anda bisa mengunduh riwayat ini sebagai file tabel (CSV) kapan saja. Ini berguna kalau Anda ingin mengecek berapa hari libur yang sudah Anda ambil tahun ini, atau ingin menyimpan catatan untuk diri sendiri.
+Hari kerja dan hari libur Anda adalah hari-hari yang sudah Anda sepakati dengan keluarga. Semuanya berasal dari jadwal yang diatur keluarga, dan Anda tidak perlu absen.
 
 Helper's Day tidak tahu di mana Anda berada. Aplikasi ini tidak melacak lokasi dan tidak memakai kamera Anda.
 
@@ -102,8 +100,8 @@ Tidak. Helper's Day tidak melacak lokasi dan tidak memakai kamera. Keluarga meli
 Bisa. Anda memakai satu akun dan berpindah antar-rumah di Rumah saya. Setiap rumah punya tugasnya sendiri.
 ### Bagaimana kalau tugas ditulis dalam bahasa yang kurang saya pahami?
 Pilih bahasa Anda di aplikasi. Kalau tugas atau resep tertulis dalam bahasa lain, ketuk Terjemahkan di bawahnya untuk membacanya dalam bahasa Anda.
-### Apa yang terjadi dengan riwayat hari saya kalau saya berhenti bekerja di satu keluarga?
-Unduh riwayat hari Anda sebelum keluar dari tim rumah. Setelah keluar, Anda tidak lagi melihat tugas rumah itu.
+### Apa yang terjadi kalau saya berhenti bekerja di satu keluarga?
+Setelah keluar dari tim rumah, Anda tidak lagi melihat tugas rumah itu. Rumah-rumah Anda yang lain tetap seperti semula.
 ### Saya tidak sengaja mencentang tugas. Bisa dibatalkan?
 Bisa. Langsung ketuk Batalkan, atau buka tugasnya dan pilih Tandai belum selesai.
 :::

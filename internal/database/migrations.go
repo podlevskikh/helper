@@ -113,6 +113,10 @@ func dataMigrations(st migrationsState) []dataMigration {
 		}},
 		// Детские пакеты из запаса — во всех домах (ответ специалиста 10.12.2026, задача 14); флаг остаётся выключателем.
 		{id: "2026-12-kid-stock-on", run: kidStockOn},
+		// Убранные рецепты вместо «Сейчас готовим» (recipe-cleanup, релиз 20): выключенные — убраны руками, в доме с
+		// оценкой 1–2 — убраны оценкой; у оценённых — время оценки (для «Поправить»). Замена в меню с завтрашнего дня —
+		// не здесь, а после старта ведущим сервером (recipestore.SweepRemoved): ей нужны замки дня, плана и покупок.
+		{id: "2026-12-removed-recipes", run: removedRecipes},
 	}
 }
 
@@ -407,4 +411,17 @@ func petCategory(tx *gorm.DB) error {
 // recipesAudience — рецепты «для малыша» (family_member = baby) → audience = child. Повторный запуск ничего не меняет.
 func recipesAudience(tx *gorm.DB) error {
 	return tx.Exec("UPDATE recipes SET audience = 'child' WHERE family_member = 'baby' AND audience <> 'child'").Error
+}
+
+// removedRecipes — состояние «убран» из прежнего выключателя и правила оценок. Повторный запуск ничего не меняет:
+// у убранного removed_at уже стоит, у оценённого — rated_at.
+func removedRecipes(tx *gorm.DB) error {
+	// Подпись журнала рецептов (триггер recipes_log): система убрала, а не «unknown».
+	return tx.Exec(`SELECT set_config('helper.rc_actor', 'system', true), set_config('helper.rc_cause', 'recipe_edit', true),
+			set_config('helper.rc_reason', 'recipe_removed', true);
+		UPDATE recipes SET removed_at = now(), removed_reason = 'manual'
+			WHERE is_active = false AND removed_at IS NULL;
+		UPDATE recipes SET is_active = false, removed_at = now(), removed_reason = 'rating'
+			WHERE is_active = true AND rating >= 1 AND rating <= 2;
+		UPDATE recipes SET rated_at = updated_at WHERE rating > 0 AND rated_at IS NULL`).Error
 }

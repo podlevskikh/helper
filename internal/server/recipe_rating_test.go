@@ -87,7 +87,8 @@ func TestRecipeRating(t *testing.T) {
 	if txt, _ := e.tool(access, "get_recipe", map[string]any{"id": uint(id)}); !strings.Contains(txt, `"rating": 1`) {
 		t.Fatalf("в рецепте для Claude нет оценки: %s", txt)
 	}
-	if txt, _ := e.tool(access, "find_recipes", map[string]any{"max_rating": 2}); !strings.Contains(txt, "Плов") || strings.Contains(txt, "Омлет") {
+	// Оценка 1 убрала рецепт (recipe-cleanup): убранные — по cooking_now: false.
+	if txt, _ := e.tool(access, "find_recipes", map[string]any{"max_rating": 2, "cooking_now": false}); !strings.Contains(txt, "Плов") || strings.Contains(txt, "Омлет") {
 		t.Fatalf("низкие оценки: %s", txt)
 	}
 	if txt, _ := e.tool(access, "find_recipes", map[string]any{"unrated": true}); strings.Contains(txt, "Плов") || !strings.Contains(txt, "Омлет") {

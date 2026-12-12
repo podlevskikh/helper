@@ -17,7 +17,7 @@ import (
 var planRights = menuRights // «Рецепты и меню» (kitchen)
 
 const instructionsPlan = `Week plan (when autoplan is on in get_kitchen_rules): the app builds the menu of a week itself — who eats what, what is cooked on prep days, what comes from the stock. Days of a week without an approved plan wait for it (waiting_plan). get_week_plan shows the draft and the approved plan: slots (a meal's dish and its source: cook — cooked for this meal, part — part of another cooking, pack — from the stock, nocook, none), cookings with their parts and packs, minutes per day and warnings. Reasons and warnings are codes with parameters: explain them in the user's words.
-build_week_plan builds or rebuilds a draft; edit_week_plan replaces or pins a dish of a slot (a meal already in the day is changed there with swap_dish or set_menu); approve_week_plan puts the plan into the days after the user agrees. Approving never adds products to the shopping list: offer get_menu_products and add_menu_to_shopping.
+build_week_plan builds or rebuilds a draft; edit_week_plan replaces or pins a dish of a slot (replacing a dish of a meal already in the day changes that day too); approve_week_plan puts the plan into the days after the user agrees. Approving never adds products to the shopping list: offer get_menu_products and add_menu_to_shopping.
 Rules (get_kitchen_rules, set_kitchen_rules): daily cooking budget, fresh dinners per week, repeats, kid packs buffer, when the plan is built and approved.`
 
 // planShopping — что сказать про список покупок после утверждения (SHOP-48: сам он не растёт).
@@ -129,7 +129,7 @@ func (s *srv) planResult(w *who, plan map[string]any, more map[string]any) *mcp.
 func planErr(e *toolError) *mcp.CallToolResult {
 	switch e.Code {
 	case "in_day":
-		e.Message = "This meal is already in the day: change it there with swap_dish or set_menu (task_id); the plan keeps that choice."
+		e.Message = "This dish is part of another cooking in the day: change it there with swap_dish or set_menu (task_id); the plan keeps that choice."
 	case "version_conflict":
 		e.Message = "The plan has changed since you read it. Read it again with get_week_plan."
 	case "plan_stale":
@@ -145,7 +145,7 @@ func planErr(e *toolError) *mcp.CallToolResult {
 	case "salty":
 		e.Message = "This is a kid meal: only recipes marked kid_ok (the toddler's portion before salt)."
 	case "bad_recipe":
-		e.Message = "The recipe doesn't fit the slot: another dish type, turned off or not in this home."
+		e.Message = "The recipe doesn't fit the slot: another dish type, removed or not in this home."
 	case "not_pinnable":
 		e.Message = "Only a dish cooked for this meal can be pinned."
 	case "bad_slot":
@@ -233,7 +233,7 @@ func (s *srv) addPlanTools(reg *registry) {
 		})
 
 	tool(reg, planRights, &mcp.Tool{Name: "edit_week_plan", Annotations: writes("Change the week plan", true),
-		Description: "Change one slot of a plan: replace its recipe (the slot gets pinned; only the cooking it belongs to is rebuilt), pin or unpin it; or answer a pending prep_missed question (prep_move / prep_rebuild). A meal already in the day is changed there (swap_dish). Changing the approved plan returns needs_confirmation first."},
+		Description: "Change one slot of a plan: replace its recipe (the slot gets pinned; only the cooking it belongs to is rebuilt), pin or unpin it; or answer a pending prep_missed question (prep_move / prep_rebuild). Replacing the dish of a meal already in the day changes the day at once. Changing the approved plan returns needs_confirmation first."},
 		func(w *who, in editPlanInput) *mcp.CallToolResult {
 			p, r := s.planRow(w, in.PlanID)
 			if r != nil {

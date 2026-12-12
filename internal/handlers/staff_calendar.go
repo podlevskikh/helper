@@ -255,8 +255,7 @@ func (h *StaffCalendarHandler) saveSettings(old *models.Membership, upd map[stri
 	})
 }
 
-// GET /orgs/:orgId/members/:userId/day-overrides — отпуска и особые дни с начала года и за последние 3 месяца;
-// всё остальное — в истории дней.
+// GET /orgs/:orgId/members/:userId/day-overrides — отпуска и особые дни с начала года и за последние 3 месяца.
 func (h *StaffCalendarHandler) ListOverrides(c *gin.Context) {
 	m, ok := h.targetMember(c)
 	if !ok {
@@ -478,7 +477,7 @@ func (h *StaffCalendarHandler) GetCalendar(c *gin.Context) {
 		serverError(c, err)
 		return
 	}
-	// Ушедших и отметку об оплате видят только админы (как в истории дней); свои дни человек видит целиком.
+	// Ушедших и отметку об оплате видят только админы; свои дни человек видит целиком.
 	team := middleware.Can(me, middleware.CapManageTeam)
 	if uid != me.UserID && !team {
 		var n int64

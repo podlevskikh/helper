@@ -260,8 +260,7 @@ func diff(db *gorm.DB, org uint, p *Plan, ds *days, date time.Time) []action {
 		switch {
 		case got == sp.RecipeID:
 		case free && sp.RecipeID != 0 && !recipes[sp.RecipeID]:
-			out = append(out, action{kind: "rebuild", slot: sp.Key, meal: m, why: weekplan.Reason{Code: RebuildRecipeGone,
-				Params: map[string]any{"slot": sp.Key.String(), "recipe_id": sp.RecipeID}}})
+			out = append(out, gone(db, org, sp, date, m))
 		case free && sp.RecipeID != 0:
 			out = append(out, action{kind: "fill", slot: sp.Key, meal: m})
 		case free:
@@ -303,10 +302,10 @@ func diff(db *gorm.DB, org uint, p *Plan, ds *days, date time.Time) []action {
 			}
 		}
 	}
-	// Повтор пометки, которая уже стоит, — не действие.
+	// Повтор пометки, которая уже стоит, — не действие (и замена, которая уже не сошлась: пометка стоит).
 	keep := out[:0]
 	for _, a := range out {
-		if a.kind == "rebuild" && p.hasReason(a.why.Code, a.slot) {
+		if (a.kind == "rebuild" || a.kind == "replan") && p.hasReason(a.why.Code, a.slot) {
 			continue
 		}
 		keep = append(keep, a)
@@ -344,9 +343,8 @@ func ahead(db *gorm.DB, org uint, p *Plan, date time.Time) []action {
 		if recipes == nil {
 			recipes = activeRecipes(db, org)
 		}
-		if !recipes[sp.RecipeID] {
-			out = append(out, action{kind: "rebuild", slot: sp.Key, why: weekplan.Reason{Code: RebuildRecipeGone,
-				Params: map[string]any{"slot": sp.Key.String(), "recipe_id": sp.RecipeID}}})
+		if !recipes[sp.RecipeID] && sp.Source.Kind != weekplan.SourcePack {
+			out = append(out, gone(db, org, sp, date, nil))
 		}
 	}
 	keep := out[:0]
@@ -358,7 +356,17 @@ func ahead(db *gorm.DB, org uint, p *Plan, date time.Time) []action {
 	return keep
 }
 
-// activeRecipes — рецепты дома, которые можно ставить («Сейчас готовим»).
+// gone — рецепта слота нет в доме (убран или удалён): с завтрашнего дня слот получает похожее блюдо (replan, без
+// «нужно пересобрать», recipe-cleanup); сегодня — пометка, как раньше (сегодня блюда не меняем сами).
+func gone(db *gorm.DB, org uint, sp weekplan.SlotPlan, date time.Time, m *dayMeal) action {
+	why := weekplan.Reason{Code: RebuildRecipeGone, Params: map[string]any{"slot": sp.Key.String(), "recipe_id": sp.RecipeID}}
+	if !date.Before(tomorrow(db, org)) {
+		return action{kind: "replan", slot: sp.Key, meal: m, why: why}
+	}
+	return action{kind: "rebuild", slot: sp.Key, meal: m, why: why}
+}
+
+// activeRecipes — рецепты дома, которые можно ставить (в доме, не убранные).
 func activeRecipes(db *gorm.DB, org uint) map[uint]bool {
 	var ids []uint
 	db.Model(&models.Recipe{}).Where("organization_id = ? AND is_active = ?", org, true).Pluck("id", &ids)
@@ -416,7 +424,32 @@ func apply(tx *gorm.DB, org uint, p *Plan, date time.Time) (changed bool, grew [
 	if err != nil {
 		return false, nil, err
 	}
-	for _, a := range diff(tx, org, p, ds, date) {
+	acts := diff(tx, org, p, ds, date)
+	// Рецепта слота нет в доме: сначала замена (пересборка этих слотов), потом сверка дня с новым планом.
+	var gone []action
+	for _, a := range acts {
+		if a.kind == "replan" {
+			gone = append(gone, a)
+		}
+	}
+	if len(gone) > 0 {
+		keys := make([]weekplan.SlotKey, len(gone))
+		for i, a := range gone {
+			keys[i] = a.slot
+		}
+		_, ok, err := p.replanGone(tx, org, keys, nil)
+		if err != nil {
+			return false, nil, err
+		}
+		changed = true
+		if !ok { // не сошлось — как раньше, «нужно пересобрать»
+			for _, a := range gone {
+				p.Rebuild = append(p.Rebuild, a.why)
+			}
+		}
+		acts = diff(tx, org, p, ds, date)
+	}
+	for _, a := range acts {
 		switch a.kind {
 		case "servings":
 			if sp := p.slotPlan(a.slot); sp != nil {
@@ -445,9 +478,11 @@ func apply(tx *gorm.DB, org uint, p *Plan, date time.Time) (changed bool, grew [
 			// а этот слот виден в «нужно пересобрать».
 			if err := tx.Transaction(func(sp *gorm.DB) error { return fill(sp, org, p, a.meal, a.slot, date) }); err != nil {
 				log.Printf("plans: project %s for org %d: %v", a.slot, org, err)
-				p.Rebuild = append(p.Rebuild, weekplan.Reason{Code: RebuildProjectFail,
-					Params: map[string]any{"slot": a.slot.String(), "error": errCode(err)}})
-				changed = true
+				if !p.hasReason(RebuildProjectFail, a.slot) { // сверка идёт часто: одна пометка на слот, а не по разу на заход
+					p.Rebuild = append(p.Rebuild, weekplan.Reason{Code: RebuildProjectFail,
+						Params: map[string]any{"slot": a.slot.String(), "error": errCode(err)}})
+					changed = true
+				}
 			}
 		}
 	}

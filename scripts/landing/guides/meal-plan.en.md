@@ -75,7 +75,7 @@ Ask your cook to make a double batch of dishes that keep well, such as soups, st
 A meal plan pays off at the shop. Instead of a daily run for whatever's missing, you buy everything for the week in one trip, perhaps at a cheaper store. Make the list from the plan: add up the ingredients across all the recipes and check what's already at home. Spices, salt and flour are usually in the cupboard, so they only need a quick check.
 
 :::app /app/?lang=en
-**In Helper's Day,** you mark which recipes to include in the meal plan and give each a dish type. A Food routine says what each meal includes, up to five dishes such as a soup and a main, and the app picks dishes from your recipes so they don't repeat while there are others to choose from. You can replace a dish for one day. Your cook opens the recipe with its video right from the task. When it's time to shop, add the groceries for one to seven days from the meal plan: amounts are added up across recipes, and spices go into a separate "check at home" list.
+**In Helper's Day,** you give each recipe a dish type, and remove a recipe you no longer cook: it leaves the meal plan, and you can bring it back from Removed. A Food routine says what each meal includes, up to five dishes such as a soup and a main, and the app picks dishes from your recipes so they don't repeat while there are others to choose from. You can replace a dish for one day. Your cook opens the recipe with its video right from the task. When it's time to shop, add the groceries for one to seven days from the meal plan: amounts are added up across recipes, and spices go into a separate "check at home" list.
 :::
 
 ## How to keep the meal plan fresh

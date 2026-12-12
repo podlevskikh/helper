@@ -23,6 +23,7 @@ import (
 	"podlevskikh/awesomeProject/internal/observability"
 	"podlevskikh/awesomeProject/internal/photostore"
 	"podlevskikh/awesomeProject/internal/plans"
+	"podlevskikh/awesomeProject/internal/recipestore"
 	"podlevskikh/awesomeProject/internal/scheduler"
 	"podlevskikh/awesomeProject/internal/server"
 	"podlevskikh/awesomeProject/internal/social"
@@ -151,6 +152,8 @@ func main() {
 			}
 			log.Println("Generating initial schedules...")
 			guard("initial", func() {
+				// Один раз после переноса «выключенных» в «убранные»: их места в меню с завтра — похожие блюда.
+				recipestore.SweepRemoved(db)
 				if err := sched.GenerateScheduleForNextDays(7); err != nil {
 					log.Printf("Warning: Failed to generate initial schedules: %v", err)
 				}

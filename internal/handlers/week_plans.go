@@ -10,6 +10,7 @@ import (
 
 	"podlevskikh/awesomeProject/internal/analytics"
 	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/plans"
 	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/scheduler"
@@ -210,10 +211,18 @@ func (h *AdminHandler) EditWeekPlan(c *gin.Context) {
 		bad(c, "bad_version", "version is required")
 		return
 	}
-	out, task, err := plans.EditPlan(h.rdb(c, recipeCausePlan), h.orgID(c), p.Row.ID, in.Version,
-		plans.Edit{Action: in.Action, Slot: in.Slot, RecipeID: in.RecipeID})
+	edit := plans.Edit{Action: in.Action, Slot: in.Slot, RecipeID: in.RecipeID}
+	out, day, err := plans.EditPlan(h.rdb(c, recipeCausePlan), h.orgID(c), p.Row.ID, in.Version, edit)
+	if errors.Is(err, plans.ErrInDay) && in.Action == "replace" && day.RecipeID != 0 {
+		// Еда уже в дне (WP-63): «Заменить» в плане меняет блюдо дня сразу, как «Заменить» в дне, и закрепляет слот.
+		if done, ok := h.swapInDay(c, p.Row.ID, day, edit); !ok {
+			return
+		} else if done {
+			out, day, err = plans.EditPlan(h.rdb(c, recipeCausePlan), h.orgID(c), p.Row.ID, in.Version, edit)
+		}
+	}
 	if errors.Is(err, plans.ErrInDay) {
-		c.JSON(http.StatusConflict, gin.H{"error": "the meal is already in the day, change it there", "code": "in_day", "task_id": task})
+		c.JSON(http.StatusConflict, gin.H{"error": "the meal is already in the day, change it there", "code": "in_day", "task_id": day.TaskID})
 		return
 	}
 	if err != nil && out == nil {
@@ -225,6 +234,34 @@ func (h *AdminHandler) EditWeekPlan(c *gin.Context) {
 		_ = c.Error(err)
 	}
 	h.sendPlan(c, out)
+}
+
+// swapInDay — блюдо day.RecipeID в еде day.TaskID → edit.RecipeID (проверка рецепта по слоту плана — до замены).
+// done — заменили; ok false — ответ уже отправлен. Блюдо не из рецептов еды (часть чужой готовки) — не меняем:
+// останется 409 in_day, правят в дне.
+func (h *AdminHandler) swapInDay(c *gin.Context, planID uint, day plans.InDay, edit plans.Edit) (done, ok bool) {
+	if err := plans.CheckReplace(h.db, h.orgID(c), planID, edit.Slot, edit.RecipeID); err != nil {
+		fresh, _ := plans.Load(h.db, h.orgID(c), planID)
+		planError(c, err, fresh)
+		return false, false
+	}
+	var task models.ScheduleTask
+	if err := h.orgDB(c).Preload("Recipes").Preload("Recipe").First(&task, day.TaskID).Error; err != nil ||
+		task.TaskType != "meal" || !hasDish(&task, day.RecipeID) || hasDish(&task, edit.RecipeID) {
+		return false, true
+	}
+	var to models.Recipe
+	if err := h.orgDB(c).First(&to, edit.RecipeID).Error; err != nil {
+		return false, true
+	}
+	if err := h.swapDish(c, &task, day.RecipeID, to); err != nil {
+		if errors.Is(err, errDishGone) {
+			return false, true
+		}
+		serverError(c, err)
+		return false, false
+	}
+	return true, true
 }
 
 // ResolvePrepMissed — POST /admin/api/week-plans/:id/prep-missed {routine_id, date, action: move|rebuild}: ответ на

@@ -185,7 +185,8 @@ func (s *srv) serverFor(rights []string) *mcp.Server {
 const instructionsRecipes = `Helper's Day keeps the home's recipes: one serving each, one dish type per recipe, ingredients one per line ("Product — 170 g").
 To add recipes: call list_dish_types and find_recipes first, format recipes with get_recipe_template, check them with preview_recipe_import, show the user a short summary (new, duplicates, errors) and call import_recipes only after the user agrees. Duplicates (same name) are skipped unless the user asks to replace them.
 Keep the recipe language as the user writes it. Recalculate quantities for 1 serving. A description holds only what helps to cook or shop (side dish, batch size, storage, salt, substitutions), never praise or a story about the dish; leave it empty otherwise.
-To add a large base: up to 50 recipes per import; recipes the home doesn't cook now (e.g. desserts, fatty dishes) get the line "Cooking now: no". To change many recipes (turn off a dish type, set calories), find them with find_recipes filters and change them with update_recipes, up to 100 per call.
+A recipe is either in the home (in the recipe list and the menu) or removed (is_active false): removed recipes are not in the list, not picked for the menu, and from tomorrow their places in the menu get a similar dish of the same type; today and past days stay as they were. The user can bring a removed recipe back in the app (Recipes → Removed) or with is_active true. Rating 1–2 stars removes a recipe by itself; 3–4 stars puts it in the app's "To fix" list.
+To add a large base: up to 50 recipes per import; recipes the home won't cook (e.g. desserts, fatty dishes) get the line "Cooking now: no" and are saved removed. To change many recipes (remove a dish type, set calories), find them with find_recipes filters and change them with update_recipes, up to 100 per call.
 Week-plan fields help to plan cooking ahead: active_min (hands-on minutes), make_ahead, fridge_days, freezer_ok, freezer_months, kid_ok (the toddler's portion can be set aside before salt), audience (family or child). Fill them from the recipe source or the user's words; leave unknown ones empty rather than guessing.
 Short name: "short_name" is a short dish name (up to 40 characters) for the two-line caption under the dish photo in the app's menu grid, e.g. "Shrimp biryani" for "Hyderabadi shrimp biryani with saffron rice"; empty — the app shows the full name. Write it in the recipe's language.
 Calories: "kcal" is the energy of ONE serving (0 — unknown). When you add or edit a recipe, estimate it from the ingredients for 1 serving and say it is an estimate; never put the whole dish's calories there.`
@@ -335,7 +336,7 @@ type noInput struct{}
 type findInput struct {
 	Query      string `json:"query,omitempty" jsonschema:"part of the recipe name or an ingredient; empty — all recipes"`
 	DishTypeID uint   `json:"dish_type_id,omitempty" jsonschema:"only recipes of this dish type (id from list_dish_types)"`
-	CookingNow *bool  `json:"cooking_now,omitempty" jsonschema:"true — only recipes in the menu rotation (cooking now), false — only those turned off; omit — both"`
+	CookingNow *bool  `json:"cooking_now,omitempty" jsonschema:"true or omit — recipes in the home; false — only removed recipes (not in the list and the menu, can be brought back)"`
 	NoKcal     bool   `json:"no_kcal,omitempty" jsonschema:"only recipes without calories (kcal 0)"`
 	MaxRating  int    `json:"max_rating,omitempty" jsonschema:"only recipes the family rated this many stars or fewer (1–5); unrated recipes (rating 0) are not included"`
 	Unrated    bool   `json:"unrated,omitempty" jsonschema:"only recipes the family hasn't rated yet (rating 0)"`
@@ -397,7 +398,7 @@ type updateInput struct {
 	VideoURL     *string   `json:"video_url,omitempty" jsonschema:"http(s) link to a video; empty string removes it"`
 	SourceURL    *string   `json:"source_url,omitempty" jsonschema:"http(s) link to the recipe page; empty string removes it"`
 	DishTypeID   *uint     `json:"dish_type_id,omitempty" jsonschema:"dish type id; 0 — no type"`
-	IsActive     *bool     `json:"is_active,omitempty" jsonschema:"whether the recipe is in the menu rotation (cooking now)"`
+	IsActive     *bool     `json:"is_active,omitempty" jsonschema:"false — remove the recipe from the home (from tomorrow the menu gets a similar dish instead; today and past days stay); true — bring a removed recipe back (its rating is cleared)"`
 	// Поля автоплана недели (PRD 8.4).
 	ActiveMin     *int    `json:"active_min,omitempty" jsonschema:"hands-on minutes (0–600) — when the cook's hands are busy, not the whole time; 0 — unknown"`
 	MakeAhead     *bool   `json:"make_ahead,omitempty" jsonschema:"can be cooked ahead on a prep day"`
@@ -503,7 +504,7 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 		})
 
 	tool(reg, recipeRights, &mcp.Tool{Name: "find_recipes", Annotations: readOnly("Find recipes"),
-		Description: "Find the home's recipes by name or ingredient, dish type, cooking now, missing calories, the family's rating, week-plan fields (make ahead, freezer, kid ok, hands-on minutes, audience) and products they use (uses — e.g. what is at home, see get_pantry) (up to 200 per call, more with offset). Use it before adding recipes to avoid duplicates. short_name — the caption under the photo in the menu grid, empty if not set. kcal — per serving, 0 if unknown. rating — how much the family liked the dish, 1–5 stars, 0 — not rated yet; it is set in the app only. photos — how many photos of the finished dish the recipe has (added in the app only)."},
+		Description: "Find the home's recipes by name or ingredient, dish type, missing calories, the family's rating, week-plan fields (make ahead, freezer, kid ok, hands-on minutes, audience) and products they use (uses — e.g. what is at home, see get_pantry) (up to 200 per call, more with offset). Use it before adding recipes to avoid duplicates. short_name — the caption under the photo in the menu grid, empty if not set. kcal — per serving, 0 if unknown. rating — how much the family liked the dish, 1–5 stars, 0 — not rated yet; it is set in the app only. photos — how many photos of the finished dish the recipe has (added in the app only). Removed recipes are left out unless cooking_now is false; cooking_now in the answer — true if the recipe is in the home, false if removed."},
 		func(w *who, in findInput) *mcp.CallToolResult {
 			if in.Offset < 0 {
 				return errResult(toolError{Code: "bad_input", Message: "offset can't be negative"})
@@ -512,9 +513,8 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 			if in.DishTypeID != 0 {
 				q = q.Where("dish_type_id = ?", in.DishTypeID)
 			}
-			if in.CookingNow != nil {
-				q = q.Where("is_active = ?", *in.CookingNow)
-			}
+			// Убранные — только по cooking_now: false (recipe-cleanup); по умолчанию — рецепты дома.
+			q = q.Where("is_active = ?", in.CookingNow == nil || *in.CookingNow)
 			if in.NoKcal {
 				q = q.Where("kcal = 0")
 			}
@@ -596,7 +596,7 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 		})
 
 	tool(reg, recipeRights, &mcp.Tool{Name: "get_recipe", Annotations: readOnly("Get a recipe"),
-		Description: "Get one recipe of the home: short_name (the caption under the photo in the menu grid, empty if not set), ingredients for 1 serving (one per line), how to cook, times, tags, links, week-plan fields (active_min — hands-on minutes, null if unknown; make_ahead; fridge_days; freezer_ok; freezer_months; kid_ok — the toddler's portion can be set aside before salt; audience — family or child), and how many photos of the finished dish it has (photos are added in the app)."},
+		Description: "Get one recipe of the home: short_name (the caption under the photo in the menu grid, empty if not set), ingredients for 1 serving (one per line), how to cook, times, tags, links, week-plan fields (active_min — hands-on minutes, null if unknown; make_ahead; fridge_days; freezer_ok; freezer_months; kid_ok — the toddler's portion can be set aside before salt; audience — family or child), how many photos of the finished dish it has (photos are added in the app), cooking_now (true — in the home, false — removed; removed_at and removed_reason: manual or rating) and rated_at (when the rating was set)."},
 		func(w *who, in idInput) *mcp.CallToolResult {
 			var r models.Recipe
 			if err := s.db.Where("organization_id = ?", w.orgID).First(&r, in.ID).Error; errors.Is(err, gorm.ErrRecordNotFound) {
@@ -626,7 +626,7 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 		})
 
 	tool(reg, recipeRights, &mcp.Tool{Name: "import_recipes", Annotations: writes("Save recipes to the home", true),
-		Description: "Save recipes (template format) to the home. Call only after preview_recipe_import and the user's agreement. New recipes go straight to the menu rotation, unless the recipe has \"Cooking now: no\". Returns import_id: the import can be undone within 24 hours (undo_recipe_import or in the app)."},
+		Description: "Save recipes (template format) to the home. Call only after preview_recipe_import and the user's agreement. New recipes go straight to the home and the menu, unless the recipe has \"Cooking now: no\" (then it is saved removed). Returns import_id: the import can be undone within 24 hours (undo_recipe_import or in the app)."},
 		func(w *who, in importInput) *mcp.CallToolResult {
 			ii := recipestore.ImportInput{Text: in.Text, DefaultDishTypeID: optID(in.DefaultDishTypeID)}
 			for _, d := range in.Decisions {
@@ -672,7 +672,7 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 		})
 
 	tool(reg, recipeRights, &mcp.Tool{Name: "update_recipe", Annotations: writes("Edit a recipe", true),
-		Description: "Edit one recipe of the home. Only the fields you pass change; ingredients and instructions replace the whole list/text. Read it with get_recipe first and tell the user what you will change."},
+		Description: "Edit one recipe of the home. Only the fields you pass change; ingredients and instructions replace the whole list/text. is_active false removes the recipe from the home (from tomorrow the menu gets a similar dish), true brings a removed one back. Read it with get_recipe first and tell the user what you will change."},
 		func(w *who, in updateInput) *mcp.CallToolResult {
 			r, e := recipestore.Update(s.rdb(w, recipelog.CauseRecipeEdit), w.orgID, in.ID, recipestore.Actor{UserID: w.userID, Name: w.name}, in.patch())
 			if e != nil {
@@ -682,7 +682,7 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 		})
 
 	tool(reg, recipeRights, &mcp.Tool{Name: "update_recipes", Annotations: writes("Edit several recipes", true),
-		Description: "Edit up to 100 recipes of the home in one call, e.g. turn off all desserts (is_active: false), set calories or short names (short_name) or fill week-plan fields (active_min, make_ahead, fridge_days, freezer_ok, freezer_months, kid_ok, audience). Each item has an id and only the fields to change, as in update_recipe. All or nothing: if one item is wrong, nothing changes. Find the ids with find_recipes and tell the user what you will change first."},
+		Description: "Edit up to 100 recipes of the home in one call, e.g. remove all desserts from the home (is_active: false; from tomorrow the menu gets similar dishes instead), set calories or short names (short_name) or fill week-plan fields (active_min, make_ahead, fridge_days, freezer_ok, freezer_months, kid_ok, audience). Each item has an id and only the fields to change, as in update_recipe. All or nothing: if one item is wrong, nothing changes. Find the ids with find_recipes and tell the user what you will change first."},
 		func(w *who, in bulkInput) *mcp.CallToolResult {
 			patches := make([]recipestore.BulkPatch, 0, len(in.Recipes))
 			for _, x := range in.Recipes {
@@ -767,7 +767,8 @@ func recipeView(r models.Recipe, types map[uint]string) map[string]any {
 	return map[string]any{"id": r.ID, "name": r.Name, "short_name": r.ShortName, "description": r.Description, "dish_type": typeName(types, r.DishTypeID),
 		"dish_type_id": r.DishTypeID, "servings": r.Servings, "kcal": r.Kcal, "ingredients": ings, "instructions": r.Instructions,
 		"prep_time": r.PrepTime, "cook_time": r.CookTime, "tags": tags, "video_url": r.VideoURL, "source_url": r.SourceURL,
-		"cooking_now": r.IsActive, "rating": int(r.Rating), "version": recipeVersion(r), "updated_at": r.UpdatedAt.Format(time.RFC3339),
+		"cooking_now": r.IsActive, "removed_at": r.RemovedAt, "removed_reason": r.RemovedReason, "rated_at": r.RatedAt,
+		"rating": int(r.Rating), "version": recipeVersion(r), "updated_at": r.UpdatedAt.Format(time.RFC3339),
 		"active_min": r.ActiveMin, "make_ahead": r.MakeAhead, "fridge_days": r.FridgeDays, "freezer_ok": r.FreezerOK,
 		"freezer_months": r.FreezerMonths, "kid_ok": r.KidOK, "audience": r.Audience}
 }
@@ -804,7 +805,7 @@ Rules:
 - Link to a video (YouTube etc.) is saved as the video, any other link — as the recipe's source.
 - Times in minutes ("1 h 30 min" works too).
 - Kcal (Ккал) — calories of ONE serving, a whole number; estimate it from the ingredients for 1 serving. Leave the line out if unsure.
-- Cooking now (Сейчас готовим) — yes/no (да/нет): "no" saves the recipe turned off, out of the menu rotation (e.g. desserts the home doesn't cook now). Without the line — yes. When a duplicate is replaced, the line changes it too; without the line it stays as it was.
+- Cooking now (Сейчас готовим) — yes/no (да/нет): "no" saves the recipe removed: not in the recipe list and the menu, it can be brought back in the app (e.g. desserts the home won't cook). Without the line — yes. When a duplicate is replaced, the line changes it too ("no" removes it, "yes" brings a removed one back); without the line it stays as it was.
 - Week-plan lines, all optional (when a duplicate is replaced, only the lines present change):
   Active (Активно) — hands-on minutes, when the cook's hands are busy (not the whole cooking time);
   Make ahead (Можно впрок) — yes/no, can be cooked on a prep day;

@@ -268,9 +268,6 @@ func NewRouter(d Deps) *gin.Engine {
 	// Присоединиться аккаунтом, в который уже вошли (без пароля). Перебор токенов — как у ссылок из писем.
 	router.POST("/invites/:token/join", authMw, linkLimit, inviteHandler.JoinInvite)
 
-	// Своя история дней во всех домах — выгрузка перед удалением аккаунта.
-	router.GET("/me/day-history", authMw, staffCalHandler.MyHistory)
-
 	// События онбординга для метрик, без личных данных (internal/handlers/events.go).
 	// Метка рекламы (utm_*) в только что созданный аккаунт (internal/handlers/attribution.go).
 	router.POST("/auth/attribution", authMw, middleware.RateLimit(middleware.RateLimitOptions{Max: 10, Per: 15 * time.Minute, ByUser: true}),
@@ -325,11 +322,6 @@ func NewRouter(d Deps) *gin.Engine {
 		orgsGroup.GET("/:orgId/members/:userId/day-overrides", manageTeam, staffCalHandler.ListOverrides)
 		orgsGroup.POST("/:orgId/members/:userId/day-overrides", manageTeam, staffCalHandler.CreateOverride)
 		orgsGroup.DELETE("/:orgId/members/:userId/day-overrides/:id", manageTeam, staffCalHandler.DeleteOverride)
-		orgsGroup.PATCH("/:orgId/members/:userId/day-overrides/:id", manageTeam, staffCalHandler.UpdateOverride)
-		// История дней: своя — всем, чужая — админам (проверяет сам обработчик).
-		orgsGroup.GET("/:orgId/members/:userId/day-history", staffCalHandler.GetHistory)
-		orgsGroup.GET("/:orgId/former-members", manageTeam, staffCalHandler.FormerMembers)
-		orgsGroup.GET("/:orgId/former-staff/:id/day-history", manageTeam, staffCalHandler.FormerHistory)
 
 		// M2: task categories
 		orgsGroup.GET("/:orgId/task-categories", orgHandler.GetTaskCategories)
@@ -380,6 +372,11 @@ func NewRouter(d Deps) *gin.Engine {
 			api.POST("/recipes", middleware.Require(middleware.CapManageRecipes), recipeCreateLimit, adminHandler.CreateRecipe)
 			api.PUT("/recipes/:id", middleware.Require(middleware.CapEditRecipes), adminHandler.UpdateRecipe)
 			api.PUT("/recipes/:id/rating", middleware.Require(middleware.CapManageRecipes), adminHandler.SetRecipeRating)
+			// Убранные рецепты и «Поправить» (docs/work/recipe-cleanup во фронте): только тот, кто ведёт дом.
+			api.GET("/recipes/:id/menu-use", middleware.Require(middleware.CapManageRecipes), adminHandler.GetRecipeMenuUse)
+			api.POST("/recipes/:id/remove", middleware.Require(middleware.CapManageRecipes), adminHandler.RemoveRecipe)
+			api.POST("/recipes/:id/restore", middleware.Require(middleware.CapManageRecipes), adminHandler.RestoreRecipe)
+			api.POST("/recipes/:id/fix-done", middleware.Require(middleware.CapManageRecipes), adminHandler.RecipeFixDone)
 			api.DELETE("/recipes/:id", middleware.Require(middleware.CapManageRecipes), adminHandler.DeleteRecipe)
 			// Загрузка рецептов: файл CSV; текст — предпросмотр (dry_run) и сохранение (старые версии приложения); отмена — сутки.
 			api.GET("/recipe-imports", middleware.Require(middleware.CapManageRecipes), adminHandler.RecentRecipeImports)

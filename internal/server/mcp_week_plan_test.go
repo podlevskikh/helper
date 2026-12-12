@@ -166,14 +166,22 @@ func TestMCPWeekPlan(t *testing.T) {
 	s.fails(s.tok, "bad_week", "get_week_plan", map[string]any{"week": "2027-05-03"})
 	s.fails(s.tok, "bad_input", "get_week_plan", map[string]any{"week": "16.11.2026"})
 
-	// Правка: слот в заведённом дне — правят в дне (task_id и swap_dish).
+	// Правка: слот в заведённом дне — блюдо дня меняется сразу, слот закреплён (WP-63).
+	sl18 := slotOf(p, "2026-11-18")
+	var other18 uint
+	var otherName string
+	s.db.Model(&models.Recipe{}).Where("organization_id = ? AND name <> ?", s.o.Org, sl18["recipe_name"]).Order("id").Limit(1).Pluck("id", &other18)
+	s.db.Model(&models.Recipe{}).Where("id = ?", other18).Pluck("name", &otherName)
+	e0 := s.call(s.tok, "edit_week_plan", map[string]any{"plan_id": p["id"], "version": p["version"], "action": "replace",
+		"slot": sl18["key"], "recipe_id": other18})
+	ep0, _ := e0["plan"].(map[string]any)
+	if ep0 == nil || slotOf(ep0, "2026-11-18")["recipe_name"] != otherName || slotOf(ep0, "2026-11-18")["pinned"] != true {
+		t.Fatalf("замена в заведённом дне: %v", e0)
+	}
+	p = ep0
 	sl := slotOf(p, "2026-11-19")
 	var other uint
 	s.db.Model(&models.Recipe{}).Where("organization_id = ? AND name <> ?", s.o.Org, sl["recipe_name"]).Order("id").Limit(1).Pluck("id", &other)
-	if r := s.fails(s.tok, "in_day", "edit_week_plan", map[string]any{"plan_id": p["id"], "version": p["version"], "action": "replace",
-		"slot": sl["key"], "recipe_id": other}); r["details"].(map[string]any)["task_id"] == nil {
-		t.Errorf("in_day без task_id: %v", r)
-	}
 	s.fails(s.tok, "bad_input", "edit_week_plan", map[string]any{"plan_id": p["id"], "version": p["version"], "action": "burn", "slot": sl["key"]})
 
 	// Утверждение: сначала подтверждение (что будет, что покупки не тронуты), потом — утверждён, список не изменился.

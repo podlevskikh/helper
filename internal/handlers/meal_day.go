@@ -176,16 +176,31 @@ func (h *AdminHandler) SwapTaskRecipe(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Recipe not found"})
 		return
 	}
+	err := h.swapDish(c, task, input.From, to)
+	if errors.Is(err, errDishGone) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "not_in_meal"})
+		return
+	}
+	if err != nil {
+		serverError(c, err)
+		return
+	}
+	h.respondMealTask(c, task.ID)
+}
+
+// swapDish — заменить блюдо from в еде на to на этот день (одна транзакция): готовка «на несколько раз» отменяется,
+// партии и список покупок подстраиваются, исходное блюдо дня запоминается для «Вернуть». Повторная замена — от
+// нового блюда, исходное остаётся прежним; замена обратно на исходное снимает замену (WP-64).
+func (h *AdminHandler) swapDish(c *gin.Context, task *models.ScheduleTask, fromID uint, to models.Recipe) error {
 	uid := currentUserID(c)
-	err := h.tagged(c, recipelog.CauseMenu, recipelog.ReasonSwap, func(tx *gorm.DB) error {
+	return h.tagged(c, recipelog.CauseMenu, recipelog.ReasonSwap, func(tx *gorm.DB) error {
 		if err := batches.Lock(tx, task.OrganizationID); err != nil {
 			return err
 		}
-		from, err := beforeReplace(tx, task, input.From)
-		if err != nil {
-			return err
-		}
+		from, err := beforeReplace(tx, task, fromID)
 		switch {
+		case err != nil:
+			return err
 		case from == to.ID: // вернулось то, чем и заменяли
 			return syncShopping(c, tx, task.OrganizationID)
 		case from == 0: // готовое было лишним блюдом — просто ставим новое
@@ -203,10 +218,13 @@ func (h *AdminHandler) SwapTaskRecipe(c *gin.Context) {
 		if err := syncShopping(c, tx, task.OrganizationID); err != nil {
 			return err
 		}
-		// Повторная замена: исходное блюдо дня остаётся прежним.
+		// Повторная замена: исходное блюдо дня остаётся прежним; вернули исходное — замены больше нет.
 		var sw models.MealSwap
 		err = tx.Where("task_id = ? AND current_recipe_id = ?", task.ID, from).First(&sw).Error
 		if err == nil {
+			if sw.OriginalRecipeID == to.ID {
+				return tx.Delete(&sw).Error
+			}
 			return tx.Model(&sw).Update("current_recipe_id", to.ID).Error
 		}
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
@@ -219,15 +237,6 @@ func (h *AdminHandler) SwapTaskRecipe(c *gin.Context) {
 		}
 		return tx.Create(&sw).Error
 	})
-	if errors.Is(err, errDishGone) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "not_in_meal"})
-		return
-	}
-	if err != nil {
-		serverError(c, err)
-		return
-	}
-	h.respondMealTask(c, task.ID)
 }
 
 // UndoTaskSwap — POST /admin/api/tasks/:id/swap/undo {recipe_id}: вернуть исходное блюдо дня.
