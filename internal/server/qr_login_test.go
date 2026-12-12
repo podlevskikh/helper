@@ -241,11 +241,26 @@ func TestQRLoginDeclineAndForeign(t *testing.T) {
 	e := newQREnv(t)
 	a, b := e.owner("qra"), e.owner("qrb")
 
+	// Код со второго аккаунта гаснет: его видели двое, и сайт мог бы войти не в тот аккаунт.
+	for _, action := range []string{"scan", "approve", "decline"} {
+		q := e.create()
+		e.expect("скан", e.app(a, "scan", q.Code), 200)
+		e.code(action+" другим человеком", e.app(b, action, q.Code), 409, "qr_used")
+		if p := e.poll(q); p["status"] != "expired" {
+			t.Errorf("%s другим человеком — код жив: %v", action, p)
+		}
+		e.code("«Войти» после чужого "+action, e.app(a, "approve", q.Code), 409, "qr_used")
+	}
 	q := e.create()
 	e.expect("скан", e.app(a, "scan", q.Code), 200)
-	e.code("скан другим человеком", e.app(b, "scan", q.Code), 409, "qr_used")
-	e.code("«Войти» другим человеком", e.app(b, "approve", q.Code), 409, "qr_used")
-	e.code("отмена другим человеком", e.app(b, "decline", q.Code), 409, "qr_used")
+	e.expect("Войти", e.app(a, "approve", q.Code), 200)
+	e.code("скан подтверждённого другим человеком", e.app(b, "scan", q.Code), 409, "qr_used")
+	if p := e.poll(q); p["status"] != "expired" || p["access"] != nil {
+		t.Errorf("подтверждённый код после чужого скана: %v", p)
+	}
+
+	q = e.create()
+	e.expect("скан", e.app(a, "scan", q.Code), 200)
 	e.expect("отмена", e.app(a, "decline", q.Code), 200)
 	e.expect("повтор отмены", e.app(a, "decline", q.Code), 200)
 	var stages []string

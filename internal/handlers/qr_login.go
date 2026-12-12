@@ -150,6 +150,8 @@ func (h *AuthHandler) firstName(userID uint) string {
 // collectQR — сайт забирает подтверждённый вход. Под замком человека: запрос гасится условным UPDATE (вход —
 // ровно один раз), аккаунт с подтверждения не меняли (смена пароля и почты меняют версию) и вход телефона, который
 // подтвердил, жив. Иначе запрос сгорает без входа.
+// Вместо sameUser — версия входа на момент «Войти»: пароль здесь не проверяли, сравнивать password_hash не с чем,
+// а смена и сброс пароля и смена почты меняют token_version.
 func (h *AuthHandler) collectQR(c *gin.Context, row *models.QRLogin, now time.Time) {
 	userID := *row.UserID
 	var access, refresh string
@@ -287,11 +289,25 @@ func (h *AuthHandler) ScanQR(c *gin.Context) {
 		case row.Status == models.QRPending, row.Status == models.QRScanned && ownedBy(row, userID):
 			qrExpired(c)
 		default:
+			h.dropContested(row, userID, now)
 			qrUsed(c)
 		}
 		return
 	}
 	qrUsed(c)
+}
+
+// dropContested — открытый или подтверждённый код пришёл со второго аккаунта: код видели двое (например, QR
+// сфотографировали с чужого экрана), и сайт мог бы войти в чужой аккаунт. Такой код гасим: сайт покажет новый.
+func (h *AuthHandler) dropContested(row *models.QRLogin, userID uint, now time.Time) {
+	if row.UserID == nil || *row.UserID == userID || !now.Before(row.ExpiresAt) ||
+		(row.Status != models.QRScanned && row.Status != models.QRApproved) {
+		return
+	}
+	if err := h.db.Model(&models.QRLogin{}).Where("id = ? AND status = ?", row.ID, row.Status).
+		Update("status", models.QRExpired).Error; err != nil {
+		log.Printf("qr: не погасили спорный код: %v", err)
+	}
 }
 
 func scanned(c *gin.Context, row *models.QRLogin, now time.Time) {
@@ -311,7 +327,7 @@ func (h *AuthHandler) ApproveQR(c *gin.Context) {
 	userID, session := currentUserID(c), currentSessionID(c)
 	var row models.QRLogin
 	refuse := func(*gin.Context) {}
-	again := false
+	again, contested := false, false
 	err := h.db.Transaction(func(tx *gorm.DB) error {
 		if err := lockUser(tx, userID); err != nil {
 			return err
@@ -338,6 +354,9 @@ func (h *AuthHandler) ApproveQR(c *gin.Context) {
 			refuse = qrInvalid
 			return errQRRefused
 		default:
+			if !mine {
+				contested = true
+			}
 			refuse = qrUsed
 			return errQRRefused
 		}
@@ -374,6 +393,9 @@ func (h *AuthHandler) ApproveQR(c *gin.Context) {
 	})
 	switch {
 	case errors.Is(err, errQRRefused):
+		if contested {
+			h.dropContested(&row, userID, clock.Now())
+		}
 		refuse(c)
 		return
 	case err != nil:
@@ -426,6 +448,7 @@ func (h *AuthHandler) DeclineQR(c *gin.Context) {
 		case open:
 			qrExpired(c)
 		default:
+			h.dropContested(row, userID, now)
 			qrUsed(c)
 		}
 		return
