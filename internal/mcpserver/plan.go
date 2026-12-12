@@ -145,7 +145,7 @@ func planErr(e *toolError) *mcp.CallToolResult {
 	case "salty":
 		e.Message = "This is a kid meal: only recipes marked kid_ok (the toddler's portion before salt)."
 	case "bad_recipe":
-		e.Message = "The recipe doesn't fit the slot: another dish type, turned off or not in this home."
+		e.Message = "The recipe doesn't fit the slot: another dish type, removed or not in this home."
 	case "not_pinnable":
 		e.Message = "Only a dish cooked for this meal can be pinned."
 	case "bad_slot":

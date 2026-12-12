@@ -54,7 +54,13 @@ var eventFields = map[string]map[string]string{
 		"recipe_photo_viewed": "n", "dept_changed": "n", "shopping_by_dept": "n",
 		"parts_same_day": "n", "parts_kid": "n",
 		// Автоплан (задача 11): открыли экран «Неделя», отметили «Не ела» у детской еды.
-		"week_opened": "n", "kid_refused": "n"},
+		"week_opened": "n", "kid_refused": "n",
+		// Убранные рецепты и оценки (recipe-cleanup, релиз 20): оценили в вечерней карточке; убрали и вернули руками;
+		// рецепт убрался сам оценкой 1–2; открыли и сохранили «Поправить». rated_in_day — старые версии приложения.
+		"rated_in_evening": "n", "recipe_removed": "n", "recipe_restored": "n", "recipe_auto_removed": "n",
+		"fix_opened": "n", "fix_saved": "n"},
+	// Вечерняя карточка «Как вам сегодняшняя еда?»: крестик — «позже» (карточка уходит вниз «Моего дня»).
+	"evening_card_later": {},
 	// Автоплан (задача 11): действие владелицы на экранах «Неделя» и «Кухня» (редкое — поштучно). Сборку и
 	// утверждение считает сервер (week_plan_built / week_plan_approved, задача 10).
 	"week_plan_action": {"action": "k"},
