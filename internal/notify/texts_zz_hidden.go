@@ -1,6 +1,9 @@
 package notify
 
-import "strings"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 // Текст людей в пуше на чужом языке — вариант C автоперевода (решение владелицы 14.12.2026). Задачи, блюда, покупки
 // пишут люди на своём языке (models/lang.go); на сервере переводчика нет. Если текст написан на другом языке, чем язык
@@ -46,13 +49,13 @@ func (p Params) shown(l string) (Params, int) {
 	v.Items, v.ItemTypes = nil, nil
 	extra := 0
 	for i, it := range p.Items {
-		if i < len(p.ItemLangs) && foreign(p.ItemLangs[i], l) {
-			extra++
-			continue
-		}
 		tt := ""
 		if i < len(p.ItemTypes) {
 			tt = p.ItemTypes[i]
+		}
+		if i < len(p.ItemLangs) && foreign(p.ItemLangs[i], l) && peopleTitle(tt) {
+			extra++
+			continue
 		}
 		v.Items, v.ItemTypes = append(v.Items, it), append(v.ItemTypes, tt)
 	}
@@ -79,8 +82,19 @@ func joinDot(a, b string) string {
 	return a + " · " + b
 }
 
-// withOpen — текст пуша и строка «Откройте, чтобы прочитать по-…» на языке получателя.
-func withOpen(l, body string) string { return joinDot(body, tr(l, "hidden.open")) }
+// peopleTitle — в пуше название задачи этого типа от людей; у «Уход за ребёнком» — слово из каталога (TaskTitle),
+// его скрывать незачем.
+func peopleTitle(taskType string) bool { return taskType != "childcare" }
+
+// withOpen — текст пуша и строка «Откройте, чтобы прочитать по-…» на языке получателя; обрезается текст, а не строка
+// (длинная сводка «Пока было тихо» иначе теряла бы её).
+func withOpen(l, body string, max int) string {
+	open := tr(l, "hidden.open")
+	if body = strings.TrimSpace(body); body != "" {
+		body = clip(body, max-utf8.RuneCountInString(open)-len([]rune(" · ")))
+	}
+	return joinDot(body, open)
+}
 
 // Тексты на всех языках (файл texts_zz_*: init после texts_<язык>.go). «Откройте…» называет язык самого получателя. hidden.task — вместо названия задачи
 // («Через 15 мин · Задача»), hidden.tasks — когда скрыт весь список.

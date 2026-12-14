@@ -51,6 +51,8 @@ func TestPushForeignTextHidden(t *testing.T) {
 			"Maria: 1 of 4 done", "Not done: “Ironing” and 2 more · Open to read it in English"},
 		{"digest свой", KindDigest, "ru", Params{Name: "Мария", Done: 1, Total: 3, Items: []string{"Глажка", "Окна"}, ItemLangs: []string{"ru", "ru"}},
 			"Мария: сделано 1 из 3", "Не сделано: «Глажка», «Окна»"},
+		{"уход за ребёнком — слово каталога", KindReminder, "en", ru(Params{Title: "Уход за ребёнком", TaskType: "childcare", Time: "15:00", Lead: 15}),
+			"In 15 min · Childcare", "15:00"},
 		{"имя не скрываем", KindMemberJoined, "en", Params{Name: "Мария", Lang: "ru"},
 			"Мария accepted your invite", "You can start adding tasks for them"},
 	}
@@ -110,5 +112,14 @@ func TestQuietSummaryHidden(t *testing.T) {
 	_, body := Render(KindQuietSummary, "en", Params{Titles: []string{line, line2}, Hidden: true})
 	if body != "New task; “Water” at 10:00 · Open to read it in English" {
 		t.Errorf("сводка: %q", body)
+	}
+}
+
+// Длинный текст обрезается до строки «Откройте…», а не вместе с ней.
+func TestPushOpenLineKept(t *testing.T) {
+	long := []string{strings.Repeat("а", 80), strings.Repeat("б", 80), strings.Repeat("в", 80)}
+	_, body := Render(KindQuietSummary, "en", Params{Titles: long, Hidden: true})
+	if !strings.HasSuffix(body, " · Open to read it in English") || len([]rune(body)) > 180 {
+		t.Errorf("%d: %q", len([]rune(body)), body)
 	}
 }

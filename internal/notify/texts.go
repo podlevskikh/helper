@@ -152,14 +152,14 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 	l := Lang(locale)
 	title, body, hidden := render(kind, l, locale, p)
 	if hidden {
-		body = withOpen(l, body)
+		return clip(title, 90), withOpen(l, body, 180)
 	}
 	return clip(title, 90), clip(body, 180)
 }
 
 // render — заголовок и текст без обрезки; hidden — что-то из текста людей скрыто.
 func render(kind Kind, l, locale string, p Params) (title, body string, hidden bool) {
-	hide := foreign(p.Lang, l)
+	hide := foreign(p.Lang, l) && peopleTitle(p.TaskType)
 	task := clip(TaskTitle(p.TaskType, p.Title, locale), maxTitle)
 	if hide && task != "" {
 		task, hidden = tr(l, "hidden.task"), true
@@ -361,7 +361,7 @@ func SummaryLine(kind Kind, locale string, p Params) string {
 func summaryLine(kind Kind, locale string, p Params) (string, bool) {
 	l := Lang(locale)
 	task := quote(l, clip(TaskTitle(p.TaskType, p.Title, locale), 40))
-	hide := foreign(p.Lang, l) && p.Title != ""
+	hide := foreign(p.Lang, l) && p.Title != "" && peopleTitle(p.TaskType)
 	if hide {
 		task = lowerFirst(tr(l, "hidden.task"))
 	}
