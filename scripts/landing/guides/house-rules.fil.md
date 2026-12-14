@@ -10,7 +10,7 @@ keyword: house rules para sa helper
 queries: house rules para sa yaya, house rules para sa housekeeper, template ng house rules para sa helper, house rules for domestic helper, ano ang dapat sabihin sa bagong helper, mga bilin sa bagong yaya, house rules para sa stay-in na helper, orientation ng bagong helper, handbook para sa yaya, listahan ng bilin para sa helper, app para sa house rules at gawain ng helper
 card: Handang template ng house rules para sa yaya o housekeeper, may mga halimbawa, at kung paano ito pag-usapan para talagang masunod.
 published: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-14
 related: weekly-schedule, nanny-routine, no-reminders
 no_price: yes
 ---
@@ -95,7 +95,7 @@ Kung mas komportable ang helper sa ibang wika, bigyan siya ng kopyang naisalin. 
 Nakakalimutan ang dokumentong nasa drawer. Pinakamabisa ang bilin kapag lumalabas ito sa mismong oras na kailangan: ang bilin tungkol sa puting tuwalya kapag oras na ng labada, ang bilin tungkol sa allergy kapag oras na ng pagluluto.
 
 :::app /app/?lang=fil
-**Sa Helper's Day,** may komento ang bawat regular na gawain sa "Mga routine", at nakikita ito ng helper sa mismong gawain. Doon ilagay ang bilin: "Puting tuwalya sa 40 degrees" sa gawaing labada, "Basahin ang label, allergic sa mani si Bea" sa tanghalian. Puwede ring ilista sa gawaing paglilinis kung ano ang kasama, hanggang 15 item. Nilalagyan ng check ng helper ang bawat isa, at nakikita ninyo kung ano ang tapos na. Kung sa ibang wika nagbabasa ang helper, ipinapakita ng "Isalin" ang gawain sa wika niya.
+**Sa Helper's Day,** may komento ang bawat regular na gawain sa "Mga routine", at nakikita ito ng helper sa mismong gawain. Doon ilagay ang bilin: "Puting tuwalya sa 40 degrees" sa gawaing labada, "Basahin ang label, allergic sa mani si Bea" sa tanghalian. Puwede ring ilista sa gawaing paglilinis kung ano ang kasama, hanggang 15 item. Nilalagyan ng check ng helper ang bawat isa, at nakikita ninyo kung ano ang tapos na. Kung sa ibang wika nagbabasa ang helper, kusang isinasalin ng app ang gawain sa wika niya.
 :::
 
 ## Hakbang 6. Balikan pagkatapos ng unang buwan

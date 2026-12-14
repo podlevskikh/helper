@@ -10,7 +10,7 @@ keyword: app para sa mga helper
 queries: app para sa domestic helper, app para sa nanny at housekeeper, schedule ng helper araw-araw, listahan ng gawain ng helper, paano iplano ang araw ko bilang nanny, app para makita ang gawain ko ngayong araw, app para sa helper sa Hong Kong, app para sa helper sa Singapore, app para sa helper sa Dubai, paano humingi ng malinaw na bilin sa pamilya, paano imungkahi ang app sa pamilyang pinagtatrabahuhan ko
 card: Para sa mga helper: makikita nang maaga ang buong araw, may oras, recipe at mga day off ninyo, sa sarili ninyong wika. Paano magsimula at paano ito imungkahi sa pamilya.
 published: 2026-12-04
-updated: 2026-12-12
+updated: 2026-12-14
 related: house-rules, no-reminders, nanny-routine
 cta_title: Tingnan ang araw ninyo bago pa ito magsimula
 cta_text: Ipapadala sa inyo ng pamilyang pinagtatrabahuhan ninyo ang link. Buksan ito sa browser ng phone, piliin ang wika ninyo, at nandoon na ang mga gawain ninyo ngayon.
@@ -39,7 +39,7 @@ Ang Helper's Day ay kalendaryo ng mga gawain ninyo sa bahay na pinagtatrabahuhan
 - **Ang listahan ng bibilhin.** Idagdag ang naubos, halimbawa bigas o dishwashing liquid, para nasa listahan na ito sa susunod na pamimili. Sa tindahan, lagyan ng check ang nasa cart na.
 - **Mga notification.** Puwede ninyong i-on ang plano ng araw, paalala bago ang gawaing may oras at bago magsimulang magluto, at mensahe kapag may gawaing idinagdag, inilipat o kinansela.
 - **Ang mga day off ninyo.** Nakamarka sa mga petsa ang day off, bakasyon at holiday, at sa araw bago nito makikita ninyo ang "Bukas: day off". Sa day off ninyo, walang darating na plano o paalala.
-- **Ang wika ninyo.** Pumili sa 10 wika, kasama ang Filipino, Indonesian, Nepali, Sinhala at Spanish. Kung nasa ibang wika ang gawaing isinulat ng pamilya, i-tap ang "Isalin" sa ilalim nito.
+- **Ang wika ninyo.** Pumili sa 10 wika, kasama ang Filipino, Indonesian, Nepali, Sinhala at Spanish. Kung nasa ibang wika ang gawaing isinulat ng pamilya, kusa itong isinasalin ng app sa wika ninyo.
 
 :::app /app/?lang=fil
 **Naimbitahan na kayo?** Buksan ang link ng imbitasyon sa phone, piliin ang wika ninyo at mag-sign in. Lalabas agad ang mga gawain ngayon, at puwede na ninyong lagyan ng check ang una.
@@ -93,7 +93,7 @@ Hindi. Walang location tracking ang Helper's Day at hindi nito ginagamit ang cam
 ### Puwede ko bang gamitin ang Helper's Day para sa dalawang pamilya?
 Oo. Iisang account ang gamit ninyo, at lumilipat kayo mula sa isang bahay papunta sa iba sa "Mga bahay ko". May sariling mga gawain ang bawat bahay.
 ### Paano kung nakasulat ang gawain sa wikang hindi ko masyadong nababasa?
-Piliin ang wika ninyo sa app. Kung nasa ibang wika ang gawain o recipe, i-tap ang "Isalin" sa ilalim nito para mabasa ito sa wika ninyo.
+Piliin ang wika ninyo sa app. Kusang isinasalin sa wika ninyo ang gawain o recipe na nasa ibang wika, mismo sa phone ninyo. Kung hindi kayang magsalin ng phone, i-tap ang "Isalin" sa ilalim ng text. Sa notification, lumalabas lang ang text kung nasa wika ninyo ito. Kung hindi, buksan ang app para mabasa ito.
 ### Ano ang mangyayari kung titigil na ako sa isang pamilya?
 Pagkaalis ninyo sa team ng bahay, hindi na ninyo makikita ang mga gawain sa bahay na iyon. Mananatili gaya ng dati ang iba ninyong bahay.
 ### Nalagyan ko ng check ang gawain nang hindi sinasadya. Puwede ko pa bang bawiin?

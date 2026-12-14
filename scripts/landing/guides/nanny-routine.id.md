@@ -10,7 +10,7 @@ keyword: jadwal harian baby sitter
 queries: jadwal harian pengasuh anak, contoh jadwal baby sitter, jadwal harian anak 2 tahun, rutinitas harian balita, tugas baby sitter, tugas pengasuh anak, apa yang perlu disampaikan ke baby sitter baru, laporan harian baby sitter, catatan harian pengasuh anak, aplikasi jadwal baby sitter
 card: Contoh hari untuk balita, checklist hal yang perlu disepakati dengan pengasuh, dan cara serah terima setiap hari.
 published: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-14
 related: house-rules, meal-plan, no-reminders
 no_price: yes
 ---
@@ -117,5 +117,5 @@ Berapa banyak anak makan dan tidur, suasana hatinya, hal yang tidak biasa, dan b
 ### Apakah baby sitter juga mengerjakan pekerjaan rumah?
 Pekerjaan yang berhubungan dengan anak, seperti memasak makanan anak, mencuci baju anak, dan merapikan mainan, biasanya termasuk tugas pengasuh. Membersihkan seluruh rumah adalah kesepakatan terpisah.
 ### Bagaimana cara berbagi rutinitas dengan pengasuh yang bahasanya berbeda?
-Tulis dengan sederhana dan berikan salinan yang sudah diterjemahkan. Di Helper's Day setiap orang memilih bahasa aplikasinya sendiri, dari 10 bahasa termasuk bahasa Indonesia, Filipino, dan Spanyol, dan tombol Terjemahkan menampilkan tugas dalam bahasa pengasuh.
+Tulis dengan sederhana dan berikan salinan yang sudah diterjemahkan. Di Helper's Day setiap orang memilih bahasa aplikasinya sendiri, dari 10 bahasa termasuk bahasa Indonesia, Filipino, dan Spanyol, dan tugas diterjemahkan ke bahasa pengasuh secara otomatis.
 :::

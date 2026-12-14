@@ -10,7 +10,7 @@ keyword: maple app alternative
 queries: is maple shutting down, apps like maple, what to use instead of maple, maple family organizer alternative, maple app replacement, best family organizer app, family organizer app with meal planning, app for nanny and housekeeper tasks, how to export maple data
 card: Maple closes on December 31, 2026. Which app to move to if a nanny or housekeeper helps at home, and what to save before then.
 published: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-14
 related: meal-plan, house-rules, no-reminders
 ---
 
@@ -50,7 +50,7 @@ What it adds that Maple didn't have:
 
 - **A plan your helper works from.** Your helper opens an invite link in the browser, with nothing to install, and sees today's tasks with their times, important ones first.
 - **Days off and public holidays.** Set your helper's days off, vacations and the public holidays for their country. For each task that day you decide: do it yourself, give it to someone else, move it or skip it.
-- **10 languages.** Each person picks their own, including Filipino, Indonesian, Spanish, Nepali and Sinhala, and a Translate link shows a task or recipe in theirs.
+- **10 languages.** Each person picks their own, including Filipino, Indonesian, Spanish, Nepali and Sinhala, and tasks and recipes are translated into it automatically.
 
 What it doesn't do: there's no family calendar and no Google Calendar sync. Many families keep a calendar app for school and sports, and use Helper's Day for the house.
 

@@ -10,7 +10,7 @@ keyword: menú semanal familiar
 queries: menú semanal para la cocinera, menú semanal para la empleada del hogar, cómo hacer un menú semanal, plantilla de menú semanal, planificar las comidas de la semana, menú de la semana para toda la familia, cómo escribir recetas para la cocinera, qué cocinar esta semana, lista de la compra a partir del menú, app para planificar el menú familiar
 card: Decida qué lleva cada comida, reúna una base de 15 a 20 recetas, y su cocinera sabrá qué preparar sin preguntarle cada mañana.
 published: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-14
 related: weekly-schedule, house-rules, no-reminders
 no_price: yes
 ---
@@ -105,7 +105,7 @@ Ponga los ingredientes con cantidades, mejor por porción, escriba los pasos con
 ### ¿Debe hacer la lista de la compra la cocinera?
 Puede hacerla cualquiera de las dos personas. Lo más fácil es que la lista salga directamente del menú, con las cantidades de la semana ya sumadas, para que nadie tenga que contar a mano.
 ### ¿Y si mi cocinera habla otro idioma?
-Escriba las recetas de forma sencilla y añada un video, que se entiende en cualquier idioma. En Helper's Day, el enlace «Traducir» muestra la receta en el idioma de su cocinera.
+Escriba las recetas de forma sencilla y añada un video, que se entiende en cualquier idioma. En Helper's Day, la receta se traduce automáticamente al idioma de su cocinera.
 ### ¿Puedo añadir todas mis recetas a Helper's Day de una vez?
 Sí. Puede subir hasta 50 recetas a la vez desde la plantilla de hoja de cálculo de la app, o conectar un asistente de IA como Claude o ChatGPT y pedirle que las añada por usted.
 ### ¿Puedo cambiar un plato un día concreto?

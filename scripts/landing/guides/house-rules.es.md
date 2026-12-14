@@ -10,7 +10,7 @@ keyword: normas de la casa para la niñera
 queries: normas para la empleada del hogar, reglas para la niñera, normas para la asistenta, normas de convivencia con la empleada doméstica, qué normas poner a la empleada del hogar, obligaciones de la empleada del hogar, normas para una empleada interna, manual para la niñera, qué decirle a una niñera nueva, acuerdos con la niñera, app para normas de la casa y tareas
 card: Una plantilla de normas de la casa para la niñera o asistenta, con ejemplos, y cómo acordarlas para que de verdad funcionen.
 published: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-14
 related: weekly-schedule, nanny-routine, no-reminders
 no_price: yes
 ---
@@ -95,7 +95,7 @@ Si su ayudante lee mejor en otro idioma, dele una copia traducida. Una norma que
 Un documento en un cajón se olvida. Las normas funcionan mejor cuando aparecen en el momento en que importan: lo de las toallas blancas cuando toca la ropa, la alergia cuando toca cocinar.
 
 :::app /app/?lang=es
-**En Helper's Day,** cada tarea que se repite en sus «Rutinas» tiene un comentario que su ayudante ve dentro de la tarea. Escriba ahí la norma: «Toallas blancas a 40 grados» en la tarea de la ropa, «Revisar etiquetas, Lucía es alérgica al cacahuete» en el almuerzo. Una tarea de limpieza también puede llevar una lista de lo que incluye, hasta 15 puntos. Su ayudante marca cada uno, y usted ve qué está hecho. Si su ayudante lee en otro idioma, el enlace «Traducir» le muestra la tarea en su idioma.
+**En Helper's Day,** cada tarea que se repite en sus «Rutinas» tiene un comentario que su ayudante ve dentro de la tarea. Escriba ahí la norma: «Toallas blancas a 40 grados» en la tarea de la ropa, «Revisar etiquetas, Lucía es alérgica al cacahuete» en el almuerzo. Una tarea de limpieza también puede llevar una lista de lo que incluye, hasta 15 puntos. Su ayudante marca cada uno, y usted ve qué está hecho. Si su ayudante lee en otro idioma, la app le traduce la tarea a su idioma automáticamente.
 :::
 
 ## Paso 6. Revíselas después del primer mes

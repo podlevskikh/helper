@@ -10,7 +10,7 @@ keyword: house rules for domestic helper
 queries: house rules for helper, house rules for nanny, house rules for housekeeper, house rules template for helper, nanny rules and expectations, what rules to give a new helper, domestic helper orientation, rules for a live-in helper, nanny handbook, household manual for nanny, app for house rules and tasks
 card: A ready template of house rules for a nanny or housekeeper, with examples, and how to agree on them so they actually work.
 published: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-14
 related: weekly-schedule, nanny-routine, no-reminders
 ---
 
@@ -94,7 +94,7 @@ If your helper is more comfortable in another language, give them a translated c
 A document in a drawer gets forgotten. Rules work best when they show up at the moment they matter: the note about white towels when it's time for laundry, the allergy note when it's time to cook.
 
 :::app /app/?lang=en
-**In Helper's Day,** each repeating task in your Routines has a comment your helper sees right in the task. Put the rule there: "White towels on 40 degrees" on the laundry task, "Check labels, Anna is allergic to peanuts" on lunch. A cleaning task can also list what's included, up to 15 items. Your helper ticks each one off, and you see what's done. If your helper reads in another language, a Translate link shows the task in their language.
+**In Helper's Day,** each repeating task in your Routines has a comment your helper sees right in the task. Put the rule there: "White towels on 40 degrees" on the laundry task, "Check labels, Anna is allergic to peanuts" on lunch. A cleaning task can also list what's included, up to 15 items. Your helper ticks each one off, and you see what's done. If your helper reads in another language, the app translates the task into theirs automatically.
 :::
 
 ## Step 6. Review after the first month

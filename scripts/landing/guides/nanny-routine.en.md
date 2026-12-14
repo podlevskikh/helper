@@ -10,7 +10,7 @@ keyword: nanny daily routine checklist
 queries: nanny daily schedule, nanny schedule template, sample nanny schedule for a toddler, daily routine for a 2 year old, nanny duties list, nanny expectations, what to tell a new nanny, nanny daily log, nanny daily report, app for nanny schedule
 card: A sample day for a toddler, a checklist of what to agree on with your nanny, and how to hand over the day.
 published: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-14
 related: house-rules, meal-plan, no-reminders
 ---
 
@@ -115,5 +115,5 @@ How much the child ate and slept, their mood, anything unusual, and anything you
 ### Should a nanny do housework?
 Tasks around the child, such as their meals, their laundry and tidying up after play, are usually part of a nanny's job. Cleaning the whole house is a separate agreement.
 ### How do I share the routine with a nanny who speaks another language?
-Write it simply and give your nanny a translated copy. In Helper's Day each person chooses the app language, from 10 including Spanish, Filipino and Indonesian, and a Translate link shows a task in the nanny's language.
+Write it simply and give your nanny a translated copy. In Helper's Day each person chooses the app language, from 10 including Spanish, Filipino and Indonesian, and tasks are translated into the nanny's language automatically.
 :::

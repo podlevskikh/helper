@@ -10,7 +10,7 @@ keyword: alternativa a Maple
 queries: Maple cierra, Maple app deja de funcionar, apps como Maple, qué usar en lugar de Maple, sustituto de Maple family organizer, mejor app para organizar la familia, app para organizar la casa y el menú semanal, app para tareas de la niñera y la empleada del hogar, app para organizar a la empleada doméstica, cómo exportar mis datos de Maple
 card: Maple cierra el 31 de diciembre de 2026. A qué app pasarse si en casa le ayuda una niñera o asistenta, y qué guardar antes de esa fecha.
 published: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-14
 related: meal-plan, house-rules, no-reminders
 no_price: yes
 ---
@@ -51,7 +51,7 @@ Qué añade que Maple no tenía:
 
 - **Un plan con el que trabaja su ayudante.** Su ayudante abre un enlace de invitación en el navegador, sin instalar nada, y ve las tareas de hoy con sus horas y las importantes primero.
 - **Días libres y festivos.** Indique los días libres y las vacaciones de su ayudante y los festivos de su país. Para cada tarea de ese día, usted decide: hacerla usted, pasarla a otra persona, cambiarla de día o no hacerla.
-- **10 idiomas.** Cada persona elige el suyo, entre ellos español, filipino, indonesio, nepalí y cingalés, y el enlace «Traducir» muestra una tarea o una receta en su idioma.
+- **10 idiomas.** Cada persona elige el suyo, entre ellos español, filipino, indonesio, nepalí y cingalés, y la app traduce tareas y recetas a ese idioma automáticamente.
 
 Qué no hace: no tiene calendario familiar ni sincronización con Google Calendar. Muchas familias mantienen una app de calendario para el colegio y las actividades, y usan Helper's Day para la casa.
 

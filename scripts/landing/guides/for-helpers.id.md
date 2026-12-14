@@ -10,7 +10,7 @@ keyword: aplikasi untuk asisten rumah tangga
 queries: aplikasi untuk ART, aplikasi untuk baby sitter, aplikasi daftar tugas harian ART, jadwal kerja harian ART, cara mengatur waktu kerja sebagai ART, aplikasi untuk PMI di Hong Kong, aplikasi untuk ART di Singapura, aplikasi untuk TKW di Taiwan, aplikasi untuk ART di Dubai, cara mencatat hari libur ART, cara minta tugas yang jelas dari keluarga, cara menyarankan aplikasi ke keluarga
 card: Untuk asisten rumah tangga: lihat rencana seharian lengkap dengan jam, resep, dan hari libur, dalam bahasa Anda. Cara mulai dan cara menyarankannya ke keluarga.
 published: 2026-12-04
-updated: 2026-12-12
+updated: 2026-12-14
 related: house-rules, no-reminders, nanny-routine
 cta_title: Lihat rencana hari Anda sebelum mulai bekerja
 cta_text: Keluarga tempat Anda bekerja akan mengirimkan tautannya. Buka tautan itu di browser ponsel, pilih bahasa Anda, dan tugas hari ini langsung terlihat.
@@ -39,7 +39,7 @@ Helper's Day adalah kalender tugas Anda di rumah tempat Anda bekerja. Ini yang A
 - **Daftar belanja.** Tambahkan barang yang habis, misalnya beras atau sabun cuci piring, supaya masuk daftar untuk belanja berikutnya. Di toko, centang barang yang sudah masuk keranjang.
 - **Notifikasi.** Anda bisa menyalakan rencana harian, pengingat sebelum tugas yang ada jamnya dan sebelum waktunya mulai memasak, serta pesan saat tugas ditambahkan, dipindah, atau dibatalkan.
 - **Hari libur Anda.** Libur, cuti, dan hari libur nasional ditandai di tanggalnya, dan sehari sebelumnya Anda melihat "Besok: libur". Pada hari libur Anda tidak menerima rencana atau pengingat.
-- **Bahasa Anda.** Pilih salah satu dari 10 bahasa, termasuk bahasa Indonesia, Filipino, Nepal, Sinhala, dan Spanyol. Kalau keluarga menulis tugas dalam bahasa lain, ketuk Terjemahkan di bawahnya.
+- **Bahasa Anda.** Pilih salah satu dari 10 bahasa, termasuk bahasa Indonesia, Filipino, Nepal, Sinhala, dan Spanyol. Kalau keluarga menulis tugas dalam bahasa lain, aplikasi menerjemahkannya ke bahasa Anda secara otomatis.
 
 :::app /app/?lang=id
 **Sudah diundang?** Buka tautan undangan di ponsel, pilih bahasa, lalu masuk. Tugas hari ini langsung muncul, dan Anda bisa mencentang yang pertama.
@@ -99,7 +99,7 @@ Tidak. Helper's Day tidak melacak lokasi dan tidak memakai kamera. Keluarga meli
 ### Bisakah saya memakai Helper's Day untuk dua keluarga?
 Bisa. Anda memakai satu akun dan berpindah antar-rumah di Rumah saya. Setiap rumah punya tugasnya sendiri.
 ### Bagaimana kalau tugas ditulis dalam bahasa yang kurang saya pahami?
-Pilih bahasa Anda di aplikasi. Kalau tugas atau resep tertulis dalam bahasa lain, ketuk Terjemahkan di bawahnya untuk membacanya dalam bahasa Anda.
+Pilih bahasa Anda di aplikasi. Tugas dan resep dalam bahasa lain diterjemahkan ke bahasa Anda secara otomatis, langsung di ponsel Anda. Kalau ponsel tidak bisa menerjemahkan, ketuk Terjemahkan di bawah teksnya. Notifikasi hanya menampilkan teks yang sudah dalam bahasa Anda. Kalau tidak, buka aplikasi untuk membacanya.
 ### Apa yang terjadi kalau saya berhenti bekerja di satu keluarga?
 Setelah keluar dari tim rumah, Anda tidak lagi melihat tugas rumah itu. Rumah-rumah Anda yang lain tetap seperti semula.
 ### Saya tidak sengaja mencentang tugas. Bisa dibatalkan?

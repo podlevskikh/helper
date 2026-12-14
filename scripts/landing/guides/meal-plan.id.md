@@ -10,7 +10,7 @@ keyword: menu masakan seminggu
 queries: menu masakan seminggu untuk keluarga, daftar menu masakan sehari-hari, menu makan keluarga seminggu, cara menyusun menu seminggu, contoh menu seminggu, menu masakan untuk ART, cara menulis resep untuk ART, berapa resep untuk menu seminggu, daftar belanja dari menu mingguan, aplikasi menu masakan keluarga dengan ART
 card: Tentukan isi setiap waktu makan, kumpulkan 15 sampai 20 resep, dan juru masak tahu apa yang perlu dimasak tanpa bertanya setiap pagi.
 published: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-14
 related: weekly-schedule, house-rules, no-reminders
 no_price: yes
 ---
@@ -105,7 +105,7 @@ Tulis bahan dengan takarannya, sebaiknya per porsi, tulis langkah memasak yang s
 ### Siapa yang sebaiknya membuat daftar belanja?
 Siapa saja dari Anda berdua. Paling mudah kalau daftarnya langsung diambil dari menu, dengan jumlah bahan untuk seminggu yang sudah dijumlahkan, jadi tidak ada yang perlu menghitung manual.
 ### Bagaimana kalau juru masak memakai bahasa lain?
-Tulis resep dengan sederhana dan tambahkan video, yang bisa dipahami dalam bahasa apa pun. Di Helper's Day tombol Terjemahkan menampilkan resep dalam bahasa juru masak.
+Tulis resep dengan sederhana dan tambahkan video, yang bisa dipahami dalam bahasa apa pun. Di Helper's Day resep diterjemahkan ke bahasa juru masak secara otomatis.
 ### Bisakah semua resep dimasukkan ke Helper's Day sekaligus?
 Bisa. Anda bisa mengunggah sampai 50 resep sekaligus dari template tabel di aplikasi, atau menghubungkan asisten AI seperti Claude atau ChatGPT dan memintanya menambahkan resep untuk Anda.
 ### Bisakah masakan di hari tertentu diganti?

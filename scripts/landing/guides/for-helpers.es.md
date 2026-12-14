@@ -10,7 +10,7 @@ keyword: app para niñeras
 queries: app para empleadas del hogar, app para trabajadoras del hogar, app para asistentas, app de tareas para niñeras, lista de tareas de la empleada del hogar, horario diario de una niñera, cómo organizar mi día como niñera, app para ver mis tareas del día, app para niñeras en España, app para niñeras en Estados Unidos, cómo pedir a la familia instrucciones claras, cómo proponer una app a la familia para la que trabajo
 card: Para quienes ayudan en casa: todo el día de antemano, con horas, recetas y sus días libres, en su idioma. Cómo empezar y cómo proponérselo a la familia.
 published: 2026-12-05
-updated: 2026-12-12
+updated: 2026-12-14
 related: house-rules, no-reminders, nanny-routine
 cta_title: Vea su día antes de que empiece
 cta_text: La familia con la que trabaja le envía un enlace. Ábralo en el navegador del teléfono, elija su idioma, y ahí están sus tareas de hoy.
@@ -40,7 +40,7 @@ Helper's Day es un calendario de sus tareas en la casa donde trabaja. Esto es lo
 - **La lista de la compra.** Apunte en «Compras» lo que se acabó, por ejemplo arroz o jabón para platos, para que esté en la lista de la próxima compra. En la tienda, marque lo que ya está en el carrito.
 - **Notificaciones.** Puede activar el plan del día, un recordatorio antes de las tareas con hora y antes de empezar a cocinar, y un aviso cuando se añade, se mueve o se cancela una tarea.
 - **Sus días libres.** Los días libres, las vacaciones y los festivos están marcados en las fechas, y la víspera ve «Mañana: día libre». En sus días libres no le llegan ni el plan ni los recordatorios.
-- **Su idioma.** Elija uno de los 10 idiomas, entre ellos español, filipino, indonesio, nepalí y cingalés. Si la familia escribe una tarea en otro idioma, toque «Traducir» debajo de ella.
+- **Su idioma.** Elija uno de los 10 idiomas, entre ellos español, filipino, indonesio, nepalí y cingalés. Si la familia escribe una tarea en otro idioma, la app la traduce al suyo automáticamente.
 
 :::app /app/?lang=es
 **¿Ya le han invitado?** Abra el enlace de invitación en el teléfono, elija su idioma y entre. Las tareas de hoy aparecen enseguida, y ya puede marcar la primera.
@@ -94,7 +94,7 @@ No. Helper's Day no tiene seguimiento de ubicación y no usa la cámara. La fami
 ### ¿Puedo usar Helper's Day con dos familias?
 Sí. Usa una sola cuenta y cambia de casa en «Mis casas». Cada casa tiene sus propias tareas.
 ### ¿Y si una tarea está escrita en un idioma que no leo bien?
-Elija su idioma en la app. Si una tarea o una receta está en otro idioma, toque «Traducir» debajo para leerla en el suyo.
+Elija su idioma en la app. Las tareas y recetas en otro idioma se traducen al suyo automáticamente, en su propio teléfono. Si su teléfono no puede traducir, toque «Traducir» debajo del texto. Una notificación muestra el texto solo si está en su idioma; si no, abra la app para leerlo.
 ### ¿Qué pasa si dejo de trabajar con una familia?
 Cuando sale del equipo de la casa, ya no ve las tareas de esa casa. Sus otras casas siguen igual.
 ### Marqué una tarea por error. ¿Puedo deshacerlo?

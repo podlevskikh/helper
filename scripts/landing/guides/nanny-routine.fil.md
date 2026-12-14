@@ -10,7 +10,7 @@ keyword: daily routine ng yaya
 queries: schedule ng yaya araw-araw, daily schedule ng nanny, sample na schedule ng yaya para sa toddler, daily routine ng 2 taong gulang, listahan ng gawain ng yaya, ano ang inaasahan sa yaya, ano ang sasabihin sa bagong yaya, daily report ng yaya, nanny daily log, app para sa schedule ng yaya
 card: Sample na araw ng toddler, checklist ng mga dapat pag-usapan ninyo ng yaya, at kung paano ang handover araw-araw.
 published: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-14
 related: house-rules, meal-plan, no-reminders
 no_price: yes
 ---
@@ -116,5 +116,5 @@ Gaano karami ang kinain at itinulog ng bata, ang mood niya, anumang kakaiba, at 
 ### Dapat bang maglinis ng bahay ang yaya?
 Karaniwang bahagi ng trabaho ng yaya ang mga gawaing may kinalaman sa bata, tulad ng pagkain niya, labada niya at pagliligpit pagkatapos maglaro. Hiwalay na usapan ang paglilinis ng buong bahay.
 ### Paano ibabahagi ang routine sa yayang ibang wika ang salita?
-Isulat ito nang simple at bigyan ang yaya ng kopyang naisalin. Sa Helper's Day, bawat tao ay pumipili ng wika ng app sa 10 wika, kasama ang Spanish, Filipino at Indonesian, at ipinapakita ng "Isalin" ang gawain sa wika ng yaya.
+Isulat ito nang simple at bigyan ang yaya ng kopyang naisalin. Sa Helper's Day, bawat tao ay pumipili ng wika ng app sa 10 wika, kasama ang Spanish, Filipino at Indonesian, at kusang isinasalin ang gawain sa wika ng yaya.
 :::

@@ -10,7 +10,7 @@ keyword: aturan rumah untuk asisten rumah tangga
 queries: aturan untuk ART, aturan rumah untuk baby sitter, tata tertib asisten rumah tangga, contoh aturan untuk ART baru, kesepakatan kerja dengan ART, tugas dan kewajiban asisten rumah tangga, apa saja yang perlu disampaikan ke ART baru, aturan untuk ART yang menginap, aturan untuk pengasuh anak, buku panduan untuk baby sitter, aplikasi untuk aturan rumah dan tugas ART
 card: Template aturan rumah untuk asisten rumah tangga dan pengasuh anak, lengkap dengan contoh, dan cara menyepakatinya supaya benar-benar dijalankan.
 published: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-14
 related: weekly-schedule, nanny-routine, no-reminders
 no_price: yes
 ---
@@ -95,7 +95,7 @@ Kalau asisten Anda lebih nyaman dengan bahasa lain, berikan salinan yang sudah d
 Dokumen di laci akan terlupa. Aturan paling berguna kalau muncul tepat saat dibutuhkan: catatan soal handuk putih saat waktunya mencuci, catatan soal alergi saat waktunya memasak.
 
 :::app /app/?lang=id
-**Di Helper's Day,** setiap tugas rutin di Rutinitas punya komentar yang dilihat asisten langsung di tugasnya. Tulis aturannya di sana: "Handuk putih dicuci terpisah" di tugas mencuci, "Cek label, Alya alergi kacang tanah" di tugas makan siang. Tugas bersih-bersih juga bisa berisi daftar poin, sampai 15 poin. Asisten mencentang setiap poin, dan Anda melihat apa yang sudah selesai. Kalau asisten membaca dalam bahasa lain, tombol Terjemahkan menampilkan tugas dalam bahasanya.
+**Di Helper's Day,** setiap tugas rutin di Rutinitas punya komentar yang dilihat asisten langsung di tugasnya. Tulis aturannya di sana: "Handuk putih dicuci terpisah" di tugas mencuci, "Cek label, Alya alergi kacang tanah" di tugas makan siang. Tugas bersih-bersih juga bisa berisi daftar poin, sampai 15 poin. Asisten mencentang setiap poin, dan Anda melihat apa yang sudah selesai. Kalau asisten membaca dalam bahasa lain, aplikasi menerjemahkan tugas ke bahasanya secara otomatis.
 :::
 
 ## Langkah 6. Tinjau lagi setelah bulan pertama

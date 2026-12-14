@@ -10,7 +10,7 @@ keyword: rutina diaria de la niñera
 queries: horario de la niñera, horario de una niñera para un niño de 2 años, rutina diaria de un niño de 2 años, funciones de la niñera, tareas de una niñera, qué esperar de una niñera, qué decirle a una niñera nueva, instrucciones para la niñera, informe diario de la niñera, cuaderno de la niñera, app para el horario de la niñera
 card: Un día de ejemplo para un niño pequeño, una lista de lo que conviene acordar con su niñera y cómo hacer el relevo de cada día.
 published: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-14
 related: house-rules, meal-plan, no-reminders
 no_price: yes
 ---
@@ -116,5 +116,5 @@ Cuánto comió y durmió el niño, su humor, cualquier cosa fuera de lo normal y
 ### ¿La niñera debe hacer tareas de la casa?
 Las tareas relacionadas con el niño, como sus comidas, su ropa y recoger después de jugar, suelen formar parte del trabajo de una niñera. Limpiar toda la casa es un acuerdo aparte.
 ### ¿Cómo comparto la rutina con una niñera que habla otro idioma?
-Escríbala de forma sencilla y dele una copia traducida. En Helper's Day cada persona elige el idioma de la app, entre 10, incluidos español, filipino e indonesio, y el enlace «Traducir» muestra una tarea en el idioma de la niñera.
+Escríbala de forma sencilla y dele una copia traducida. En Helper's Day cada persona elige el idioma de la app, entre 10, incluidos español, filipino e indonesio, y las tareas se traducen automáticamente al idioma de la niñera.
 :::

@@ -10,7 +10,7 @@ keyword: kapalit ng Maple app
 queries: magsasara na ba ang Maple, ano ang kapalit ng Maple app, apps na tulad ng Maple, ano ang gagamitin sa halip na Maple, Maple family organizer alternative, Maple app alternative, pinakamagandang family organizer app, family organizer app na may meal planning, app para sa gawain ng yaya at helper, paano i-export ang data sa Maple
 card: Magsasara ang Maple sa Disyembre 31, 2026. Aling app ang lilipatan kung may yaya, helper o cook sa bahay, at ano ang dapat i-save bago noon.
 published: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-14
 related: meal-plan, house-rules, no-reminders
 no_price: yes
 ---
@@ -51,7 +51,7 @@ Ang idinadagdag nito na wala sa Maple:
 
 - **Planong sinusunod ng helper.** Bubuksan ng helper ang link ng imbitasyon sa browser, nang walang ini-install, at makikita ang mga gawain ngayon na may oras. Nauuna ang mahahalaga.
 - **Day off at holiday.** Itakda ang mga day off at bakasyon ng helper, pati ang mga holiday sa bansa nila. Para sa bawat gawain sa araw na iyon, kayo ang magpapasya: kayo ang gagawa, ipapasa sa iba, ililipat, o hindi muna gagawin.
-- **10 wika.** Bawat tao ay pumipili ng sarili niyang wika, kasama ang Filipino, Indonesian, Spanish, Nepali at Sinhala. Ipinapakita ng "Isalin" ang gawain o recipe sa wika nila.
+- **10 wika.** Bawat tao ay pumipili ng sarili niyang wika, kasama ang Filipino, Indonesian, Spanish, Nepali at Sinhala. Kusang isinasalin ng app ang gawain o recipe sa wika nila.
 
 Ang hindi nito ginagawa: walang family calendar at walang sync sa Google Calendar. Maraming pamilya ang gumagamit ng calendar app para sa school at sports, at ng Helper's Day para sa bahay.
 

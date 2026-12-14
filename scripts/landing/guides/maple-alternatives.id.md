@@ -10,7 +10,7 @@ keyword: alternatif aplikasi Maple
 queries: apakah Maple tutup, aplikasi seperti Maple, pengganti aplikasi Maple, alternatif Maple family organizer, aplikasi pengatur keluarga terbaik, aplikasi keluarga dengan menu masakan, aplikasi untuk tugas asisten rumah tangga dan baby sitter, cara ekspor data Maple, cara memindahkan resep dari Maple, aplikasi untuk mengatur pekerjaan rumah
 card: Maple tutup pada 31 Desember 2026. Aplikasi apa yang cocok kalau di rumah ada asisten rumah tangga atau pengasuh anak, dan apa yang perlu disimpan sebelum tanggal itu.
 published: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-14
 related: meal-plan, house-rules, no-reminders
 no_price: yes
 ---
@@ -51,7 +51,7 @@ Yang ada di Helper's Day tetapi tidak ada di Maple:
 
 - **Rencana yang dipakai asisten untuk bekerja.** Asisten membuka tautan undangan di browser, tanpa memasang apa pun, dan melihat tugas hari ini lengkap dengan jamnya. Tugas penting ada di urutan pertama.
 - **Hari libur dan hari libur nasional.** Atur hari libur asisten, cutinya, dan hari libur nasional di negaranya, misalnya saat asisten mudik Lebaran. Untuk setiap tugas di hari itu Anda yang memutuskan: dikerjakan sendiri, diberikan ke orang lain, dipindah, atau dilewati.
-- **10 bahasa.** Setiap orang memilih bahasanya sendiri, termasuk bahasa Indonesia, Filipino, Spanyol, Nepal, dan Sinhala. Tombol Terjemahkan menampilkan tugas atau resep dalam bahasa orang itu.
+- **10 bahasa.** Setiap orang memilih bahasanya sendiri, termasuk bahasa Indonesia, Filipino, Spanyol, Nepal, dan Sinhala. Aplikasi menerjemahkan tugas atau resep ke bahasa orang itu secara otomatis.
 
 Yang tidak ada: kalender keluarga dan sinkronisasi dengan Google Calendar. Banyak keluarga tetap memakai aplikasi kalender untuk jadwal sekolah dan les anak, dan memakai Helper's Day untuk urusan rumah.
 

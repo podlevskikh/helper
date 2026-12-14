@@ -10,7 +10,7 @@ keyword: meal plan para sa cook
 queries: weekly meal plan para sa pamilya, menu para sa isang linggo, ulam para sa isang linggo, paano gumawa ng weekly menu, template ng weekly menu, weekly menu ng helper, paano isulat ang recipe para sa cook, ulam ideas para sa buong linggo, grocery list mula sa meal plan, meal planning app para sa pamilyang may cook
 card: Itakda kung ano ang kasama sa bawat kain, mag-ipon ng 15 hanggang 20 recipe, at alam na ng cook ninyo kung ano ang lulutuin nang hindi nagtatanong tuwing umaga.
 published: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-14
 related: weekly-schedule, house-rules, no-reminders
 no_price: yes
 ---
@@ -105,7 +105,7 @@ Ilista ang mga sangkap at dami, mas mabuti kung para sa isang serving, isulat an
 ### Dapat bang ang cook ang gumawa ng listahan ng bibilhin?
 Puwedeng kahit sino sa inyo. Pinakamadali kapag galing mismo sa meal plan ang listahan, pinagsama na ang dami para sa linggo, kaya walang kailangang magbilang nang mano-mano.
 ### Paano kung ibang wika ang salita ng cook?
-Isulat nang simple ang mga recipe at magdagdag ng video, na naiintindihan sa kahit anong wika. Sa Helper's Day, ipinapakita ng "Isalin" ang recipe sa wika ng cook.
+Isulat nang simple ang mga recipe at magdagdag ng video, na naiintindihan sa kahit anong wika. Sa Helper's Day, kusang isinasalin ang recipe sa wika ng cook.
 ### Puwede ko bang idagdag nang sabay-sabay ang mga recipe ko sa Helper's Day?
 Oo. Puwede kayong mag-upload ng hanggang 50 recipe nang sabay mula sa spreadsheet template sa app, o ikonekta ang isang AI assistant tulad ng Claude o ChatGPT at ipadagdag dito ang mga recipe.
 ### Puwede ko bang palitan ang ulam sa isang partikular na araw?

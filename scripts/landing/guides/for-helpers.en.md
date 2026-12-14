@@ -10,7 +10,7 @@ keyword: app for nannies and housekeepers
 queries: app for domestic helpers, nanny app for daily tasks, housekeeper task list app, daily schedule for domestic helper, how to plan my day as a nanny, app to see my tasks for the day, app for helpers in Hong Kong, app for helpers in Singapore, app for helpers in Dubai, how to ask the family for clear instructions, how to suggest an app to the family I work for
 card: For helpers: see the whole day ahead, with times, recipes and your days off, in your language. How to start and how to suggest it to the family.
 published: 2026-12-04
-updated: 2026-12-12
+updated: 2026-12-14
 related: house-rules, no-reminders, nanny-routine
 cta_title: See your day before it starts
 cta_text: The family you work with sends you a link. Open it in your phone's browser, pick your language, and your tasks for today are there.
@@ -40,7 +40,7 @@ Helper's Day is a calendar of your tasks in the home where you work. Here is wha
 - **The shopping list.** Add what ran out, for example rice or dish soap, so it's on the list for the next shop. In the store, tick what's in the cart.
 - **Notifications.** You can turn on a daily plan, a reminder before a task with a time and before it's time to start cooking, and a message when a task is added, moved or cancelled.
 - **Your days off.** Days off, vacation and public holidays are marked on the dates, and you see "Tomorrow: day off" the day before. On your days off you don't get the plan or reminders.
-- **Your language.** Pick one of 10 languages, including Filipino, Indonesian, Nepali, Sinhala and Spanish. If the family writes a task in another language, tap Translate under it.
+- **Your language.** Pick one of 10 languages, including Filipino, Indonesian, Nepali, Sinhala and Spanish. If the family writes a task in another language, the app translates it into yours automatically.
 
 :::app /app/?lang=en
 **Already invited?** Open the invite link on your phone, choose your language and sign in. Today's tasks appear right away, and you can tick the first one off.
@@ -94,7 +94,7 @@ No. Helper's Day has no location tracking and doesn't use the camera. The family
 ### Can I use Helper's Day for two families?
 Yes. You use one account and switch between homes under My homes. Each home has its own tasks.
 ### What if a task is written in a language I don't read well?
-Choose your language in the app. If a task or recipe is in another language, tap Translate under it to read it in yours.
+Choose your language in the app. Tasks and recipes in another language are translated into yours automatically, right on your phone. If your phone can't translate, tap Translate under the text. A notification shows the text only when it's in your language; otherwise open the app to read it.
 ### What happens if I stop working for a family?
 After you leave the home team, you no longer see that home's tasks. Your other homes stay as they are.
 ### I ticked a task by mistake. Can I undo it?

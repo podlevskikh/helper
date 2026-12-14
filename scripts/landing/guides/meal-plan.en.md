@@ -10,7 +10,7 @@ keyword: meal plan for housekeeper
 queries: meal plan for cook, weekly menu for housekeeper, weekly meal plan for family, family menu for the week, how to plan meals for a week, weekly menu template, how to write recipes for a cook, dinner rotation, grocery list from meal plan, meal planning app for family with a cook
 card: Set the structure of each meal, build a base of 15 to 20 recipes, and your cook knows what to make without asking every morning.
 published: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-14
 related: weekly-schedule, house-rules, no-reminders
 ---
 
@@ -104,7 +104,7 @@ List the ingredients with amounts, ideally per serving, write short cooking step
 ### Should the cook make the shopping list?
 Either of you can. It's easiest when the list comes straight from the meal plan, with amounts added up for the week, so nobody has to count by hand.
 ### What if my cook speaks another language?
-Write recipes simply and add a video, which works in any language. In Helper's Day a Translate link shows the recipe in your cook's language.
+Write recipes simply and add a video, which works in any language. In Helper's Day the recipe is translated into your cook's language automatically.
 ### Can I add my recipes to Helper's Day all at once?
 Yes. You can upload up to 50 recipes at a time from the spreadsheet template in the app, or connect an AI assistant such as Claude or ChatGPT and ask it to add them for you.
 ### Can I change a dish on a particular day?
