@@ -388,19 +388,20 @@ func keptTask(d *models.TaskDayDecision) (*models.ScheduleTask, error) {
 		return nil, err
 	}
 	var raw []struct {
-		ID               uint   `json:"id"`
-		OrganizationID   uint   `json:"organization_id"`
-		ScheduleID       uint   `json:"schedule_id"`
-		Title            string `json:"title"`
-		Description      string `json:"description"`
-		Time             string `json:"time"`
-		EndTime          string `json:"end_time"`
-		Priority         string `json:"priority"`
-		TaskCategoryID   *uint  `json:"task_category_id"`
-		AssignedToUserID *uint  `json:"assigned_to_user_id"`
-		CreatedBy        *uint  `json:"created_by"`
-		RestKept         *bool  `json:"rest_kept"`
-		ThawBatchID      *uint  `json:"thaw_batch_id"`
+		ID               uint    `json:"id"`
+		OrganizationID   uint    `json:"organization_id"`
+		ScheduleID       uint    `json:"schedule_id"`
+		Title            string  `json:"title"`
+		Description      string  `json:"description"`
+		Time             string  `json:"time"`
+		EndTime          string  `json:"end_time"`
+		Priority         string  `json:"priority"`
+		TaskCategoryID   *uint   `json:"task_category_id"`
+		AssignedToUserID *uint   `json:"assigned_to_user_id"`
+		CreatedBy        *uint   `json:"created_by"`
+		RestKept         *bool   `json:"rest_kept"`
+		ThawBatchID      *uint   `json:"thaw_batch_id"`
+		Lang             *string `json:"lang"`
 	}
 	if err := json.Unmarshal(kept["schedule_tasks"], &raw); err != nil {
 		return nil, err
@@ -411,7 +412,8 @@ func keptTask(d *models.TaskDayDecision) (*models.ScheduleTask, error) {
 	r := raw[0]
 	return &models.ScheduleTask{ID: r.ID, OrganizationID: r.OrganizationID, ScheduleID: r.ScheduleID, TaskType: "custom", Title: r.Title,
 		Description: r.Description, Time: r.Time, EndTime: r.EndTime, Priority: r.Priority, TaskCategoryID: r.TaskCategoryID,
-		AssignedToUserID: r.AssignedToUserID, CreatedBy: r.CreatedBy, RestKept: r.RestKept != nil && *r.RestKept, ThawBatchID: r.ThawBatchID}, nil
+		AssignedToUserID: r.AssignedToUserID, CreatedBy: r.CreatedBy, RestKept: r.RestKept != nil && *r.RestKept, ThawBatchID: r.ThawBatchID,
+		Lang: r.Lang}, nil
 }
 
 // PlanTask — разовая в плане выходного.

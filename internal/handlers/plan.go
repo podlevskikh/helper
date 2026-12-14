@@ -318,6 +318,14 @@ func (h *AdminHandler) SavePlan(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
 		return
 	}
+	// Задачи анкеты написаны на языке интерфейса того, кто её прошёл.
+	lang := models.LangOf(user.Locale)
+	for i := range built {
+		built[i].Lang = lang
+	}
+	for i := range oneOffs {
+		oneOffs[i].Lang = lang
+	}
 
 	res := planResult{DraftID: req.DraftID, Created: true, Routines: []planRoutineView{}, DishTypes: []planDishTypeView{}, People: people,
 		OneOffs: []planOneOffView{}}
@@ -338,7 +346,7 @@ func (h *AdminHandler) SavePlan(c *gin.Context) {
 			r := &built[i]
 			var dishes []models.RoutineDish
 			if r.Kind == models.RoutineFood {
-				id, err := h.ensureDishType(tx, orgID, mealTypeName(user.Locale, req.Tasks[i].Key, r.Title), types, &res)
+				id, err := h.ensureDishType(tx, orgID, mealTypeName(user.Locale, req.Tasks[i].Key, r.Title), lang, types, &res)
 				if err != nil {
 					return err
 				}
@@ -391,7 +399,7 @@ func (h *AdminHandler) savedPlan(orgID uint, draftID string) (string, bool) {
 }
 
 // ensureDishType — тип блюда с этим названием (без учёта регистра): есть — берём, нет — заводим последним.
-func (h *AdminHandler) ensureDishType(tx *gorm.DB, orgID uint, name string, seen map[string]uint, res *planResult) (uint, error) {
+func (h *AdminHandler) ensureDishType(tx *gorm.DB, orgID uint, name string, lang *string, seen map[string]uint, res *planResult) (uint, error) {
 	low := strings.ToLower(name)
 	if id, ok := seen[low]; ok {
 		return id, nil
@@ -403,7 +411,7 @@ func (h *AdminHandler) ensureDishType(tx *gorm.DB, orgID uint, name string, seen
 		if err := tx.Model(&models.DishType{}).Where("organization_id = ?", orgID).Select("COALESCE(MAX(position), 0)").Scan(&last).Error; err != nil {
 			return 0, err
 		}
-		dt = models.DishType{OrganizationID: orgID, Name: name, Position: last + 1}
+		dt = models.DishType{OrganizationID: orgID, Name: name, Position: last + 1, Lang: lang}
 		err = tx.Create(&dt).Error
 	}
 	if err != nil {

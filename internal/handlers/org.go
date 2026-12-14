@@ -36,6 +36,9 @@ type MemberView struct {
 	Email          string                  `json:"email"`
 	AvatarURL      string                  `json:"avatar_url,omitempty"`
 	CreatedAt      string                  `json:"created_at"`
+	// Язык интерфейса человека (один из языков приложения; пусто — не из списка): приложение заранее готовит перевод
+	// с языков тех, кто пишет в доме (автоперевод).
+	Locale string `json:"locale,omitempty"`
 	// Выходные и праздники — для подписи в списке команды
 	DaysOff             []int  `json:"days_off"`
 	HolidayCountry      string `json:"holiday_country"`
@@ -111,7 +114,7 @@ func (h *OrgHandler) GetMembers(c *gin.Context) {
 		if !full { // модератор: только кто есть кто — без почты, приглашений и настроек выходных
 			v = MemberView{ID: v.ID, UserID: v.UserID, OrganizationID: v.OrganizationID, Role: v.Role, Status: v.Status,
 				Name: v.Name, DisplayName: v.DisplayName, AccountName: v.AccountName, AvatarURL: v.AvatarURL, CreatedAt: v.CreatedAt,
-				DaysOff: []int{}}
+				Locale: v.Locale, DaysOff: []int{}}
 		}
 		result = append(result, v)
 	}
@@ -138,6 +141,7 @@ func memberView(mb models.Membership, u models.User) MemberView {
 		Email:               u.Email,
 		AvatarURL:           u.AvatarURL,
 		CreatedAt:           mb.CreatedAt.Format("2006-01-02T15:04:05Z"),
+		Locale:              models.LangStr(models.LangOf(u.Locale)),
 		DaysOff:             daysOffList(mb.DaysOff),
 		HolidayCountry:      calendar.PersonFrom(mb).Country,
 		VacationDaysPerYear: mb.VacationDaysPerYear,
@@ -185,6 +189,7 @@ func (h *OrgHandler) CreateTaskCategory(c *gin.Context) {
 		IsDefault:      false,
 		SortOrder:      input.SortOrder,
 		Priority:       normalizePriority(input.Priority),
+		Lang:           models.AuthorLang(h.db, m.UserID),
 	}
 	if err := h.db.Create(&cat).Error; err != nil {
 		serverError(c, err)
@@ -216,8 +221,9 @@ func (h *OrgHandler) UpdateTaskCategory(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if input.Name != "" {
+	if input.Name != "" && input.Name != cat.Name {
 		cat.Name = input.Name
+		cat.Lang = models.AuthorLang(h.db, m.UserID) // название написано заново — на языке правящего
 	}
 	cat.Icon = input.Icon
 	cat.Color = input.Color
@@ -306,7 +312,25 @@ func (h *OrgHandler) GetOrgSettings(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"name": org.Name, "high_priority_limit": limit, "timezone": tz,
 		"week_start": week, "week_start_auto": org.WeekStart == 0,
-		"kid_stock_enabled": models.KidStockOn(h.db, org.ID)})
+		"kid_stock_enabled": models.KidStockOn(h.db, org.ID), "member_langs": memberLangs(h.db, org.ID)})
+}
+
+// memberLangs — языки интерфейса тех, кто сейчас в доме (без повторов, по алфавиту): приложение готовит перевод с них
+// заранее, когда человек выбрал язык или вступил в дом (автоперевод). Видно всем в доме — только языки, без того, чей
+// какой (кто есть кто — в /members для тех, кто ведёт дом).
+func memberLangs(db *gorm.DB, orgID uint) []string {
+	var locales []string
+	db.Model(&models.User{}).Distinct("users.locale").
+		Joins("JOIN memberships m ON m.user_id = users.id").
+		Where("m.organization_id = ? AND m.status = ?", orgID, models.MembershipActive).
+		Order("users.locale").Pluck("users.locale", &locales)
+	out := []string{}
+	for _, l := range locales {
+		if models.IsUILang(l) {
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 // UpdateOrgSettings — изменить настройки организации.

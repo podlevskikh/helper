@@ -58,7 +58,9 @@ type Recipe struct {
 	FreezerMonths *int `json:"freezer_months"`                                             // месяцев в морозилке
 	KidOK         bool `gorm:"column:kid_ok;not null;default:false" json:"kid_ok"`         // детскую часть можно отложить до соли
 	// Для кого: family — едят все, child — только малыш (детский рецепт идёт в детские еды).
-	Audience  string    `gorm:"type:varchar(10);not null;default:'family'" json:"audience"`
+	Audience string `gorm:"type:varchar(10);not null;default:'family'" json:"audience"`
+	// Lang — язык, на котором написаны название, описание, состав и способ (models/lang.go); nil — неизвестен.
+	Lang      *string   `gorm:"type:varchar(8)" json:"lang,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 
@@ -142,7 +144,9 @@ type TaskCategory struct {
 	SystemKey string `gorm:"index" json:"system_key,omitempty"`
 	SortOrder int    `gorm:"default:0" json:"sort_order"`
 	// Важность по умолчанию для задач категории: high | mid | normal
-	Priority  string    `gorm:"default:'normal'" json:"priority"`
+	Priority string `gorm:"default:'normal'" json:"priority"`
+	// Lang — язык, на котором написано название своей категории (models/lang.go); nil — неизвестен.
+	Lang      *string   `gorm:"type:varchar(8)" json:"lang,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -188,7 +192,9 @@ type ScheduleTask struct {
 	ThawBatchID *uint `gorm:"index" json:"thaw_batch_id,omitempty"`
 	// «Готово к» (ЧЧ:ММ): часть готовки нужна в тот же день раньше этой еды (задача 04, H1). Пусто — ко времени еды.
 	// От него считается «начать готовить» (notify.StartAt).
-	ReadyBy   string    `gorm:"type:varchar(5);not null;default:''" json:"ready_by,omitempty"`
+	ReadyBy string `gorm:"type:varchar(5);not null;default:''" json:"ready_by,omitempty"`
+	// Lang — язык, на котором написаны название, комментарий и «Что входит» (models/lang.go); nil — неизвестен.
+	Lang      *string   `gorm:"type:varchar(8)" json:"lang,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 
@@ -257,6 +263,8 @@ type ShoppingListItem struct {
 	// SortAt — место в списке (новое сверху, один сбор вместе); Collect — op_id сбора из меню.
 	SortAt  *time.Time `json:"-"`
 	Collect string     `gorm:"type:varchar(64)" json:"-"`
+	// Lang — язык, на котором написано название (из меню — язык рецепта) (models/lang.go); nil — неизвестен.
+	Lang *string `gorm:"type:varchar(8)" json:"lang,omitempty"`
 }
 
 // MealSwap — блюдо приёма пищи заменили на этот день. Одна строка на заменённое блюдо задачи:
@@ -399,9 +407,11 @@ type StaffDayOverride struct {
 	EndDate        time.Time `gorm:"type:date;not null;index" json:"end_date"`
 	Note           string    `json:"note,omitempty"`
 	Paid           *bool     `json:"paid,omitempty"` // для отгула: оплачивается или нет; nil — не указано
-	CreatedBy      uint      `json:"created_by"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	// Lang — язык, на котором написана заметка (models/lang.go); nil — неизвестен.
+	Lang      *string   `gorm:"type:varchar(8)" json:"lang,omitempty"`
+	CreatedBy uint      `json:"created_by"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // RecipeComment represents a comment on a recipe

@@ -141,13 +141,10 @@ func (w *Worker) markEvening(orgID uint, local time.Time, tasks []models.Schedul
 		sort.SliceStable(left, func(i, j int) bool {
 			return prioRank(EffectivePriority(w.DB, &left[i])) < prioRank(EffectivePriority(w.DB, &left[j]))
 		})
-		var items, types []string
-		for _, t := range left {
-			items, types = append(items, t.Title), append(types, t.TaskType)
-		}
+		items, types, langs := taskItems(left)
 		Enqueue(w.DB, Item{OrgID: orgID, UserID: uid, Kind: KindMarkLeft,
 			DedupKey: fmt.Sprintf("mark-left:%d:%d:%s", orgID, uid, day),
-			Params:   Params{Name: realName(w.DB, orgID, uid), Count: len(left), Items: items, ItemTypes: types},
+			Params:   Params{Name: realName(w.DB, orgID, uid), Count: len(left), Items: items, ItemTypes: types, ItemLangs: langs},
 			URL:      "/today"})
 	}
 }
@@ -219,17 +216,17 @@ func (w *Worker) taskChecks(orgID uint, local time.Time, tasks []models.Schedule
 		if len(ask) == 1 {
 			t := ask[0]
 			Enqueue(w.DB, Item{OrgID: orgID, UserID: uid, Kind: KindTaskCheck, DedupKey: checkKey(t.ID, uid, day),
-				Params: Params{Name: name, Title: t.Title, TaskType: t.TaskType, Important: EffectivePriority(w.DB, t) == "high",
+				Params: Params{Name: name, Title: t.Title, TaskType: t.TaskType, Lang: models.LangStr(t.Lang), Important: EffectivePriority(w.DB, t) == "high",
 					Actor: bossName(w.DB, t, uid, employerIDs), TaskID: t.ID, Date: day},
 				URL: taskURL(t.ID, day)})
 			continue
 		}
-		var items, types []string
+		var items, types, langs []string
 		for _, t := range ask {
-			items, types = append(items, t.Title), append(types, t.TaskType)
+			items, types, langs = append(items, t.Title), append(types, t.TaskType), append(langs, models.LangStr(t.Lang))
 		}
 		Enqueue(w.DB, Item{OrgID: orgID, UserID: uid, Kind: KindTaskCheck, DedupKey: checkKey(ask[0].ID, uid, day),
-			Params: Params{Name: name, Count: len(ask), Items: items, ItemTypes: types}, URL: "/today"})
+			Params: Params{Name: name, Count: len(ask), Items: items, ItemTypes: types, ItemLangs: langs}, URL: "/today"})
 		for _, t := range ask[1:] { // о них уже спросили вместе с первой: отдельного «готово?» не будет
 			w.DB.Create(&models.Notification{OrganizationID: orgID, UserID: uid, Kind: string(KindTaskCheck),
 				DedupKey: checkKey(t.ID, uid, day), ScheduledFor: Now(), Status: models.NotificationSkipped, Error: "grouped"})
@@ -272,7 +269,10 @@ func (w *Worker) checkedRecently(uid uint) bool {
 // ── Тексты ──────────────────────────────────────────────────────────────────
 
 // nameList — «Завтрак, Обед и ещё 6»: названия без кавычек, одинаковые один раз.
-func nameList(items []string, max int, lang string) string {
+func nameList(items []string, max int, lang string) string { return nameListN(items, 0, max, lang) }
+
+// nameListN — то же, и ещё extra скрытых (на чужом языке) — тоже в «ещё N».
+func nameListN(items []string, extra, max int, lang string) string {
 	var parts []string
 	shown := map[string]bool{}
 	covered := 0
@@ -289,20 +289,25 @@ func nameList(items []string, max int, lang string) string {
 		parts = append(parts, clip(it, 30))
 	}
 	s := strings.Join(parts, listSep(lang))
-	if rest := len(items) - covered; rest > 0 {
+	if rest := len(items) - covered + extra; rest > 0 {
 		s += tr(lang, "and_more", "n", rest)
 	}
 	return s
 }
 
-func renderMarks(kind Kind, l, locale, task string, p Params) (title, body string) {
+// renderMarks — «отметьте, что успели» и «готово?». task — уже «Задача», если название на чужом языке (hide); vis —
+// пункты на языке получателя, extra — сколько скрыто (texts_zz_hidden.go).
+func renderMarks(kind Kind, l, locale, task string, hide bool, vis Params, extra int, p Params) (title, body string) {
 	named := func(key string, kv ...any) string {
 		if p.Name != "" {
 			return tr(l, key+"_name", append([]any{"name", p.Name}, kv...)...)
 		}
 		return tr(l, key, kv...)
 	}
-	list := nameList(itemTitles(p, locale), 2, l)
+	list := nameListN(itemTitles(vis, locale), extra, 2, l)
+	if len(vis.Items) == 0 && extra > 0 {
+		list = trN(l, "hidden.tasks", extra)
+	}
 	if kind == KindMarkLeft {
 		title = named("mark_left.title")
 		if len(p.Items) == 1 {
@@ -312,6 +317,9 @@ func renderMarks(kind Kind, l, locale, task string, p Params) (title, body strin
 	}
 	if len(p.Items) > 1 { // несколько задач сразу: без кнопки, открывает «Сегодня»
 		return named("check.group_title"), tr(l, "check.group_body", "list", list)
+	}
+	if hide { // «Анна, что уже готово?» — название на чужом языке, вопрос без него
+		return named("check.group_title"), ""
 	}
 	title = named("check.title", "task", quote(l, task))
 	if p.Actor != "" {

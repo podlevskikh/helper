@@ -652,7 +652,7 @@ func addPart(tx *gorm.DB, cook *models.ScheduleTask, c *models.Cook, rec models.
 			return err
 		}
 	}
-	b := models.Batch{OrganizationID: org, CookID: c.ID, RecipeID: rec.ID, Label: rec.Name, EatTaskID: eat.ID, EatDate: eatDay,
+	b := models.Batch{OrganizationID: org, CookID: c.ID, RecipeID: rec.ID, Label: rec.Name, Lang: rec.Lang, EatTaskID: eat.ID, EatDate: eatDay,
 		Servings: slotServings(eat, s), Place: models.PlaceFor(c.Date, eatDay), State: models.BatchPlanned, CreatedByUserID: actor,
 		BeforeSalt: kid && rec.Audience != "child"} // детский рецепт и так без соли
 	if s.recipe != 0 {

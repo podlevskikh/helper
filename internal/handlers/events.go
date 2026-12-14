@@ -42,6 +42,9 @@ var eventFields = map[string]map[string]string{
 	"push_permission_result": {"answer": "k", "offer_source": "k"},
 	"push_opened":            {"type": "k"},
 	"translate_used":         {"place": "k", "method": "k", "result": "k"},
+	// Автоперевод (14.12.2026): нажали «Показать оригинал» на переведённом экране. Ручная ссылка «Перевести» (где
+	// переводчика на устройстве нет) — по-прежнему translate_used.
+	"translate_original": {"place": "k"},
 	// Ключевые действия (05.12.2026): редкие — поштучно, частые — сводкой usage_summary раз в день с устройства.
 	"support_opened": {"place": "k"},
 	"usage_summary": {"days": "n", "recipe_opened": "n", "recipe_from_task": "n", "menu_opened": "n",
@@ -60,7 +63,9 @@ var eventFields = map[string]map[string]string{
 		"rated_in_evening": "n", "recipe_removed": "n", "recipe_restored": "n", "recipe_auto_removed": "n",
 		"fix_opened": "n", "fix_saved": "n",
 		// Открыли «Запас» и «Есть дома» (12.12.2026): действия там считает сервер, а сколько смотрят — только так.
-		"stock_opened": "n", "pantry_opened": "n"},
+		"stock_opened": "n", "pantry_opened": "n",
+		// Автоперевод (14.12.2026): экранов переведено само; перевод не удался; переводчика для пары языков нет.
+		"translated_auto": "n", "translate_failed": "n", "translate_unavailable": "n"},
 	// Не получилось (12.12.2026, ANL-33): действие, вид сбоя, короткий код сервера (code — ключ без списка).
 	// Приложение шлёт не больше 10 одинаковых в день с устройства.
 	"action_failed": {"action": "k", "status": "k", "code": "k"},
@@ -130,7 +135,8 @@ var eventValues = map[string]map[string]bool{
 	"push_offer.answer":             set("yes", "no", "never"),
 	"heard_from.answer":             set("friends", "instagram_facebook", "tiktok", "invited", "app_store", "web", "ai", "other", "skipped"), // skipped — закрыли крестиком (до 04.12.2026 это было other)
 	"push_permission_result.answer": set("granted", "denied"),
-	"translate_used.place":          set("task", "recipe", "shopping"),
+	"translate_used.place":          set(translatePlaces...),
+	"translate_original.place":      set(translatePlaces...),
 	"translate_used.method":         set("device", "browser", "google"),
 	"translate_used.result":         set("ok", "fail"),
 	"support_opened.place":          set("settings", "auth", "mcp"),
@@ -146,6 +152,10 @@ var eventValues = map[string]map[string]bool{
 		"shop_trip", "time_off", "invite", "member", "rhythm", "settings", "connection", "push_done", "qr_scan", "qr_approve"),
 	"action_failed.status": set("network", "400", "403", "404", "409", "410", "413", "422", "426", "429", "5xx", "local", "other"),
 }
+
+// translatePlaces — экраны с переводом текста людей (автоперевод, 14.12.2026): задача, рецепт, покупки, карточки дня,
+// меню недели, список рецептов, запас и «Дома», выходной, форма правки.
+var translatePlaces = []string{"task", "recipe", "shopping", "day", "menu", "recipes", "stock", "dayoff", "edit"}
 
 // invite_joined и first_done пишет сам сервер: в списке выше их нет, клиент их не пришлёт.
 

@@ -119,6 +119,7 @@ type Result struct {
 }
 
 type house struct {
+	lang    *string // язык того, кто загружает: им помечаем новые рецепты и типы блюд (models/lang.go)
 	items   []PreviewItem
 	types   map[string]models.DishType // по нормализованному названию
 	typeIDs map[uint]models.DishType
@@ -157,7 +158,7 @@ func (h *house) typeByName(tx *gorm.DB, orgID uint, name string) (*uint, error) 
 	}
 	var pos int
 	tx.Model(&models.DishType{}).Where("organization_id = ?", orgID).Select("coalesce(max(position), 0)").Scan(&pos)
-	t := models.DishType{OrganizationID: orgID, Name: name, Position: pos + 1}
+	t := models.DishType{OrganizationID: orgID, Name: name, Position: pos + 1, Lang: h.lang}
 	if err := tx.Create(&t).Error; err != nil {
 		return nil, err
 	}
@@ -166,8 +167,8 @@ func (h *house) typeByName(tx *gorm.DB, orgID uint, name string) (*uint, error) 
 }
 
 // newRecipe — рецепт из загрузки: на всех; «готовим сейчас» — как в тексте (по умолчанию да).
-func newRecipe(orgID uint, who Actor, it recipeimport.Item, typeID *uint, importID uint) models.Recipe {
-	r := models.Recipe{OrganizationID: orgID, Name: it.Name, ShortName: it.ShortName, Description: it.Description,
+func newRecipe(orgID uint, who Actor, lang *string, it recipeimport.Item, typeID *uint, importID uint) models.Recipe {
+	r := models.Recipe{OrganizationID: orgID, Lang: lang, Name: it.Name, ShortName: it.ShortName, Description: it.Description,
 		Ingredients: it.Ingredients, Instructions: it.Instructions, PrepTime: it.PrepTime, CookTime: it.CookTime,
 		Servings: it.Servings, Kcal: it.Kcal, FamilyMember: "all", Tags: it.Tags, VideoURL: it.VideoURL, SourceURL: it.SourceURL,
 		IsActive: it.CookingNow, DishTypeID: typeID, ImportID: &importID, UpdatedByID: &who.UserID, UpdatedByName: who.Name}
@@ -311,6 +312,7 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 	}
 
 	imp := models.RecipeImport{OrganizationID: orgID, UserID: who.UserID, UserName: who.Name, Source: source}
+	h.lang = models.AuthorLang(db, who.UserID)
 	var saved []IDName
 	errNothing := errors.New("nothing to save")
 	err := db.Transaction(func(tx *gorm.DB) error {
@@ -392,6 +394,7 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 				}
 				setPlan(&r, it.Plan) // поля автоплана — только те, что есть в тексте
 				r.UpdatedByID, r.UpdatedByName = &who.UserID, who.Name
+				r.Lang = h.lang // текст заменён загруженным
 				if err := tx.Omit("MealTimes").Save(&r).Error; err != nil {
 					return err
 				}
@@ -409,7 +412,7 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 				saved = append(saved, IDName{r.ID, r.Name})
 				continue
 			}
-			r := newRecipe(orgID, who, it.Item, typeID, imp.ID)
+			r := newRecipe(orgID, who, h.lang, it.Item, typeID, imp.ID)
 			if err := Create(tx, &r); err != nil {
 				return err
 			}
@@ -589,6 +592,7 @@ func Update(db *gorm.DB, orgID, recipeID uint, who Actor, p Patch) (*models.Reci
 			return e
 		}
 		MarkFixed(before, &r)
+		SetTextLang(tx, before, &r, who.UserID)
 		r.UpdatedByID, r.UpdatedByName = &who.UserID, who.Name
 		if err := tx.Omit("MealTimes").Save(&r).Error; err != nil {
 			return err
@@ -672,6 +676,7 @@ func UpdateMany(db *gorm.DB, orgID uint, who Actor, list []BulkPatch) ([]models.
 				return e
 			}
 			MarkFixed(before, &r)
+			SetTextLang(tx, before, &r, who.UserID)
 			r.UpdatedByID, r.UpdatedByName = &who.UserID, who.Name
 			if err := tx.Omit("MealTimes").Save(&r).Error; err != nil {
 				return err

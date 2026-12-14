@@ -47,6 +47,28 @@ type Session struct {
 
 	items []*models.ShoppingListItem // активные: и некупленные, и в корзинах
 	depts map[string]string          // отделы, выбранные домом (ключ продукта → отдел); nil — ещё не читали
+	langs map[uint]*string           // язык рецепта блюда меню (dish_id → lang), чтобы не читать дважды
+}
+
+// authorLang — язык того, кто пишет название (models/lang.go); сервер сам — неизвестен.
+func (s *Session) authorLang() *string { return models.AuthorLangPtr(s.tx, s.Actor) }
+
+// dishLang — язык названия, собранного из меню: язык рецепта блюда (ShoppingMenuDish), nil — неизвестен.
+func (s *Session) dishLang(dishID uint) *string {
+	if l, ok := s.langs[dishID]; ok {
+		return l
+	}
+	if s.langs == nil {
+		s.langs = map[uint]*string{}
+	}
+	var r models.Recipe
+	err := s.tx.Model(&models.Recipe{}).Select("recipes.id", "recipes.lang").
+		Joins("JOIN shopping_menu_dishes d ON d.recipe_id = recipes.id").Where("d.id = ?", dishID).Take(&r).Error
+	if err != nil {
+		r.Lang = nil
+	}
+	s.langs[dishID] = r.Lang
+	return r.Lang
 }
 
 // Do выполняет fn под блокировкой живого списка; списка ещё нет — создаёт.
@@ -274,7 +296,7 @@ func (s *Session) Add(opID, name, qty string, merge bool) (it models.ShoppingLis
 	} else {
 		at := s.Now
 		p = &models.ShoppingListItem{OrganizationID: s.Org, ListID: &s.Live.ID, Item: name, Quantity: qty, ManualQty: qty, Manual: true,
-			Category: s.category(name), AddedBy: s.roleAdded(), AddedByUserID: s.Actor, SortAt: &at, CreatedAt: s.Now}
+			Category: s.category(name), AddedBy: s.roleAdded(), AddedByUserID: s.Actor, SortAt: &at, CreatedAt: s.Now, Lang: s.authorLang()}
 		if err := s.tx.Create(p).Error; err != nil {
 			return it, false, err
 		}
@@ -305,6 +327,7 @@ func (s *Session) Edit(id uint, name, qty *string) (models.ShoppingListItem, err
 				it.Category = s.category(n)
 			}
 			it.Item, it.Edited = n, it.Edited || it.FromMenu
+			it.Lang = s.authorLang() // название написано заново
 		}
 	}
 	if qty != nil {

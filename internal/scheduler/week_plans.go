@@ -228,13 +228,14 @@ func (s *Scheduler) autoApprove(org uint, week time.Time, draft *plans.Plan, now
 	if err != nil {
 		log.Printf("week plans: approved org %d week %s, days not synced: %v", org, week.Format(time.DateOnly), err)
 	}
-	changed, dishes := s.changes(org, draft, p)
-	notify.PlanAuto(s.db, org, week, changed, dishes)
+	changed, dishes, langs := s.changes(org, draft, p)
+	notify.PlanAuto(s.db, org, week, changed, dishes, langs)
 	s.track(org, "week_plan_approved", map[string]any{"how": "auto", "changes": min(changed, 1000)})
 }
 
 // changes — сколько блюд встало не так, как в черновике, который видела владелица, и их новые названия по порядку слотов.
-func (s *Scheduler) changes(org uint, before, after *plans.Plan) (int, []string) {
+// langs — языки названий (models/lang.go): на чужом языке пуш их не покажет.
+func (s *Scheduler) changes(org uint, before, after *plans.Plan) (int, []string, []string) {
 	was := map[weekplan.SlotKey]uint{}
 	for _, sp := range before.Core.Slots {
 		was[sp.Key] = sp.RecipeID
@@ -260,24 +261,24 @@ func (s *Scheduler) changes(org uint, before, after *plans.Plan) (int, []string)
 		}
 	}
 	if len(ids) == 0 {
-		return n, nil
+		return n, nil, nil
 	}
 	var recs []models.Recipe
-	s.db.Select("id", "name").Where("organization_id = ? AND id IN ?", org, ids).Find(&recs)
-	name := map[uint]string{}
+	s.db.Select("id", "name", "lang").Where("organization_id = ? AND id IN ?", org, ids).Find(&recs)
+	byID := map[uint]models.Recipe{}
 	for _, r := range recs {
-		name[r.ID] = r.Name
+		byID[r.ID] = r
 	}
-	var out []string
+	var out, langs []string
 	for _, id := range ids {
-		if name[id] != "" {
-			out = append(out, name[id])
+		if r := byID[id]; r.Name != "" {
+			out, langs = append(out, r.Name), append(langs, models.LangStr(r.Lang))
 		}
 	}
 	if len(out) < n {
-		return n, nil // не у всех изменений есть название: «Изменилось блюд: n»
+		return n, nil, nil // не у всех изменений есть название: «Изменилось блюд: n»
 	}
-	return n, out
+	return n, out, langs
 }
 
 // Summary — итог черновика: дней заготовки, готовок в днях, минут готовки в обычный день (среднее, до 5), предупреждений.

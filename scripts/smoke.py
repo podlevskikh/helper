@@ -1258,6 +1258,11 @@ try:
         created["gulf"] = (tokG, PW)
     s, js, _ = call("GET", f"/orgs/{orgG}/settings", token=tokG, org=orgG)
     check("LANG-11 дом в Эр-Рияде: пояс и неделя с воскресенья", s == 200 and (js or {}).get("timezone") == "Asia/Riyadh" and (js or {}).get("week_start") == 7, f"({s} {js})")
+    # LANG-51: языки людей дома — в настройках (для автоперевода в приложении); LANG-53: события автоперевода.
+    check("LANG-51 языки людей дома в настройках", (js or {}).get("member_langs") == ["ar"], f"({js})")
+    s, _, _ = call("POST", "/events", {"events": [{"name": "translate_original", "place": "task"},
+        {"name": "usage_summary", "days": 1, "translated_auto": 3, "translate_failed": 0, "translate_unavailable": 0}]}, tokG, orgG)
+    expect("LANG-53 события автоперевода", s, 204)
     s, js, _ = call("GET", "/auth/me", token=tokA)
     ownerId = ((js or {}).get("user") or {}).get("id")
     s, _, _ = call("PATCH", f"/orgs/{orgA}/members/{ownerId}", {"role": "helper"}, tokAdm, orgA)

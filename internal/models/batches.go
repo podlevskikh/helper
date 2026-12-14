@@ -72,11 +72,13 @@ type Batch struct {
 	// Когда достали из морозилки (отметили «Достать»): дальше он в холодильнике и съесть его — за 24 часа.
 	ThawedAt *time.Time `json:"thawed_at,omitempty"`
 	// Задача «Достать из морозилки» накануне и кому мы её дали (поменяли руками — не трогаем).
-	ThawTaskID      *uint     `json:"thaw_task_id,omitempty"`
-	ThawUserID      *uint     `json:"-"`
-	CreatedByUserID *uint     `json:"created_by_user_id,omitempty"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	ThawTaskID      *uint `json:"thaw_task_id,omitempty"`
+	ThawUserID      *uint `json:"-"`
+	CreatedByUserID *uint `json:"created_by_user_id,omitempty"`
+	// Lang — язык, на котором написано название (Label) (models/lang.go); nil — неизвестен.
+	Lang      *string   `gorm:"type:varchar(8)" json:"lang,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // BatchView — часть готовки в ответе задачи. Role: cook — здесь готовим (на два раза или на три), eat — здесь готовое.
@@ -105,6 +107,7 @@ type BatchView struct {
 	Label      string `json:"label,omitempty"` // название пакета (у пакета без рецепта — единственное)
 	BestBefore string `json:"best_before,omitempty"`
 	BeforeSalt bool   `json:"before_salt,omitempty"`
+	LabelLang  string `json:"label_lang,omitempty"` // язык Label (lang.go); нет — неизвестен
 }
 
 // IsPack — пакет запаса, а не часть «на два раза».
@@ -123,6 +126,9 @@ type ThawView struct {
 	Servings Halves `json:"servings"`
 	EatDate  string `json:"eat_date"`
 	EatMeal  string `json:"eat_meal"`
+	// Языки текстов (lang.go): Recipe — рецепта (пакет без рецепта — подписи), EatMeal — задачи еды. Пусто — неизвестен.
+	RecipeLang  string `json:"recipe_lang,omitempty"`
+	EatMealLang string `json:"eat_meal_lang,omitempty"`
 }
 
 // MealTitle: «Обед - all» → «Обед».
@@ -223,6 +229,7 @@ func BatchViews(db *gorm.DB, taskIDs []uint) map[uint][]BatchView {
 			EatServings:  b.Servings}
 		if b.IsPack() {
 			v.Pack, v.Label, v.BestBefore, v.BeforeSalt, v.CookServings = true, b.Label, b.BestBefore.Format("2006-01-02"), b.BeforeSalt, 0
+			v.LabelLang = LangStr(b.Lang)
 		}
 		if cook.Prep { // у дня заготовки своей еды нет
 			v.CookServings = 0
@@ -274,15 +281,16 @@ func FillBatches(db *gorm.DB, tasks []ScheduleTask) {
 	for _, b := range list {
 		var eat ScheduleTask
 		var rec Recipe
-		if db.Select("id", "title").First(&eat, b.EatTaskID).Error != nil {
+		if db.Select("id", "title", "lang").First(&eat, b.EatTaskID).Error != nil {
 			continue
 		}
 		if b.RecipeID == 0 { // пакет без рецепта — по названию
-			rec.Name = b.Label
-		} else if db.Select("id", "name").First(&rec, b.RecipeID).Error != nil {
+			rec.Name, rec.Lang = b.Label, b.Lang
+		} else if db.Select("id", "name", "lang").First(&rec, b.RecipeID).Error != nil {
 			continue
 		}
-		v := &ThawView{BatchID: b.ID, Recipe: rec.Name, Servings: b.Servings, EatDate: b.EatDate.Format("2006-01-02"), EatMeal: MealTitle(eat.Title)}
+		v := &ThawView{BatchID: b.ID, Recipe: rec.Name, Servings: b.Servings, EatDate: b.EatDate.Format("2006-01-02"), EatMeal: MealTitle(eat.Title),
+			RecipeLang: LangStr(rec.Lang), EatMealLang: LangStr(eat.Lang)}
 		for i := range tasks {
 			if tasks[i].ThawBatchID != nil && *tasks[i].ThawBatchID == b.ID {
 				tasks[i].Thaw = v

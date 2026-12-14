@@ -35,6 +35,7 @@ type ItemView struct {
 	PurchasedAt       *time.Time      `json:"purchased_at"`
 	PurchasedByName   string          `json:"purchased_by_name"`
 	PurchasedByUserID *uint           `json:"purchased_by_user_id"`
+	Lang              string          `json:"lang,omitempty"` // язык названия (models/lang.go); нет — неизвестен
 }
 
 type ChangeView struct {
@@ -128,7 +129,8 @@ func parts(q string) []quantity.Part {
 func view(it models.ShoppingListItem, names map[uint]string) ItemView {
 	v := ItemView{ID: it.ID, Item: it.Item, Category: DeptOut(it.Category), Quantity: it.Quantity, Parts: parts(it.Quantity), FromMenu: it.FromMenu, Dishes: []DishView{},
 		ByName: nameIn(names, it.AddedByUserID), ByUserID: it.AddedByUserID, CreatedAt: it.CreatedAt, Purchased: it.Purchased,
-		PurchasedAt: it.PurchasedAt, PurchasedByName: nameIn(names, it.PurchasedByUserID), PurchasedByUserID: it.PurchasedByUserID}
+		PurchasedAt: it.PurchasedAt, PurchasedByName: nameIn(names, it.PurchasedByUserID), PurchasedByUserID: it.PurchasedByUserID,
+		Lang: models.LangStr(it.Lang)}
 	seen := map[DishView]bool{}
 	for _, src := range menu.DecodeSources(it.Sources) {
 		d := DishView{Recipe: src.Recipe, Date: src.Date}

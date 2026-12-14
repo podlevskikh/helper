@@ -196,7 +196,8 @@ func (s *Session) finish(who *uint, at time.Time) (Finished, error) {
 				return f, err
 			}
 		}
-		home = append(home, pantry.Bought{ItemID: it.ID, Name: it.Item, Key: s.productKeys(it)[0], Quantity: it.Quantity, Category: it.Category})
+		home = append(home, pantry.Bought{ItemID: it.ID, Name: it.Item, Key: s.productKeys(it)[0], Quantity: it.Quantity, Category: it.Category,
+			Lang: it.Lang})
 		s.drop(it)
 	}
 	// Купленное скоропортящееся — в «Дома» со сроком по отделу (F-P1). День — день похода дома.
@@ -208,7 +209,8 @@ func (s *Session) finish(who *uint, at time.Time) (Finished, error) {
 	for _, it := range sorted(left) {
 		c := models.ShoppingListItem{OrganizationID: s.Org, ListID: &l.ID, Item: it.Item, Quantity: it.Quantity, Category: it.Category,
 			AddedBy: it.AddedBy, AddedByUserID: it.AddedByUserID, Position: len(mine) + it.Position, FromMenu: it.FromMenu,
-			NeedAmount: it.NeedAmount, BuyAmount: it.BuyAmount, Unit: it.Unit, Sources: it.Sources, SortAt: it.SortAt, CreatedAt: it.CreatedAt}
+			NeedAmount: it.NeedAmount, BuyAmount: it.BuyAmount, Unit: it.Unit, Sources: it.Sources, SortAt: it.SortAt, CreatedAt: it.CreatedAt,
+			Lang: it.Lang}
 		if err := s.tx.Create(&c).Error; err != nil {
 			return f, err
 		}

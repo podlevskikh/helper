@@ -52,10 +52,12 @@ type View struct {
 	Source   string   `json:"source"`
 	UseSoon  bool     `json:"use_soon"`
 	Expired  bool     `json:"expired,omitempty"` // «использовать до» прошло: в подбор не идёт, можно закрыть
+	Lang     string   `json:"lang,omitempty"`    // язык названия (models/lang.go); нет — неизвестен
 }
 
 func view(it models.PantryItem, today time.Time) View {
-	v := View{ID: it.ID, Product: it.Product, Amount: it.Amount, Unit: it.Unit, Source: it.Source, UseSoon: it.UseSoon}
+	v := View{ID: it.ID, Product: it.Product, Amount: it.Amount, Unit: it.Unit, Source: it.Source, UseSoon: it.UseSoon,
+		Lang: models.LangStr(it.Lang)}
 	if it.Amount != nil {
 		v.Quantity = menu.Format(*it.Amount, it.Unit)
 	}
@@ -117,7 +119,8 @@ type Bought struct {
 	Name     string // как в списке: «Шампиньоны»
 	Key      string // ключ продукта в рецептах (пункт могли переименовать)
 	Quantity string
-	Category string // отдел пункта (дом мог поправить)
+	Category string  // отдел пункта (дом мог поправить)
+	Lang     *string // язык названия пункта
 }
 
 // FromTrip — F-P1: купленное в походе становится записями «дома». Только скоропортящееся (срок по отделу и
@@ -133,7 +136,7 @@ func FromTrip(tx *gorm.DB, org uint, items []Bought, day time.Time) (int, error)
 		d, until := day, day.AddDate(0, 0, days)
 		id := b.ItemID
 		it := models.PantryItem{OrganizationID: org, Product: clip(b.Name), Key: clip(b.Key), Amount: amount, Start: amount, Unit: unit,
-			BoughtOn: &d, UseBy: &until, Source: models.PantryShopping, ShoppingItemID: &id}
+			BoughtOn: &d, UseBy: &until, Source: models.PantryShopping, ShoppingItemID: &id, Lang: b.Lang}
 		res := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "shopping_item_id"}}, DoNothing: true}).Create(&it)
 		if res.Error != nil {
 			return n, res.Error
@@ -157,6 +160,7 @@ type Input struct {
 	Quantity string  // «370 г»; пусто — без количества
 	UseBy    *string // ГГГГ-ММ-ДД; nil — по отделу и продукту, "" — без срока
 	UseSoon  bool
+	Lang     *string // язык того, кто пишет (models/lang.go)
 }
 
 func parseDate(s string, today time.Time) (*time.Time, error) {
@@ -181,7 +185,7 @@ func Add(db *gorm.DB, org uint, in Input, today time.Time) (View, error) {
 		return View{}, err
 	}
 	it := models.PantryItem{OrganizationID: org, Product: name, Key: clip(Key(name)), Amount: amount, Start: amount, Unit: unit,
-		Source: models.PantryManual, UseSoon: in.UseSoon}
+		Source: models.PantryManual, UseSoon: in.UseSoon, Lang: in.Lang}
 	if amount != nil {
 		d := today
 		it.BoughtOn = &d

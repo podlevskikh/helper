@@ -171,6 +171,7 @@ type HistoryDay struct {
 	Holiday      string `json:"holiday,omitempty"`
 	Paid         *bool  `json:"paid,omitempty"`
 	Note         string `json:"note,omitempty"`
+	NoteLang     string `json:"note_lang,omitempty"`
 	OverrideID   *uint  `json:"override_id,omitempty"`
 	Restored     bool   `json:"restored,omitempty"`  // по графику, а не записан в тот день
 	Corrected    bool   `json:"corrected,omitempty"` // особый день поменяли, когда он уже прошёл
@@ -214,7 +215,7 @@ func History(db *gorm.DB, m models.Membership, from, to time.Time) ([]HistoryDay
 		d := day(r.Date)
 		s := byDate[d.Format("2006-01-02")]
 		x := HistoryDay{Date: s.Date, UsualWorking: s.Usual, Working: s.Working, Reason: s.Reason, Holiday: s.Holiday,
-			Paid: s.Paid, Note: s.Note, OverrideID: s.OverrideID, Restored: r.Restored}
+			Paid: s.Paid, Note: s.Note, NoteLang: s.NoteLang, OverrideID: s.OverrideID, Restored: r.Restored}
 		for _, e := range events {
 			if !d.Before(day(*e.StartDate)) && !d.After(day(*e.EndDate)) && clock.Day(e.CreatedAt.In(loc)).After(d) {
 				x.Corrected = true

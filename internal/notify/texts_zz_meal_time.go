@@ -14,7 +14,8 @@ import (
 const KindMealTimeKept Kind = "meal_time_kept"
 
 // MealTimeKept — еда meal теперь в at, count задач с готовкой «на два раза» переехали (taskID — первая из них).
-func MealTimeKept(db *gorm.DB, orgID, actor uint, meal, at string, taskID uint, count int) {
+// lang — язык названия еды (models/lang.go, "" — неизвестен).
+func MealTimeKept(db *gorm.DB, orgID, actor uint, meal, lang, at string, taskID uint, count int) {
 	var t models.ScheduleTask
 	if db.Select("id", "schedule_id").First(&t, taskID).Error != nil {
 		return
@@ -26,7 +27,7 @@ func MealTimeKept(db *gorm.DB, orgID, actor uint, meal, at string, taskID uint, 
 		}
 		Enqueue(db, Item{OrgID: orgID, UserID: m.UserID, Kind: KindMealTimeKept,
 			DedupKey: fmt.Sprintf("meal-time-kept:%d:%d:%s:%d", taskID, m.UserID, at, Now().Unix()/60),
-			Params:   Params{Meal: models.MealTitle(meal), Time: at, Count: count}, URL: taskURL(taskID, day)})
+			Params:   Params{Meal: models.MealTitle(meal), Lang: lang, Time: at, Count: count}, URL: taskURL(taskID, day)})
 	}
 }
 

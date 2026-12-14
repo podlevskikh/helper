@@ -408,6 +408,16 @@ func MarkFixed(before models.Recipe, after *models.Recipe) bool {
 	return true
 }
 
+// SetTextLang — текст рецепта (название, короткое название, описание, состав, способ, теги) написали заново: он на
+// языке того, кто правил (models/lang.go). Числа, оценка, фото и поля меню язык не меняют.
+func SetTextLang(db *gorm.DB, before models.Recipe, after *models.Recipe, userID uint) {
+	if before.Name == after.Name && before.ShortName == after.ShortName && before.Description == after.Description &&
+		before.Ingredients == after.Ingredients && before.Instructions == after.Instructions && before.Tags == after.Tags {
+		return
+	}
+	after.Lang = models.AuthorLang(db, userID)
+}
+
 // KeepState — состояние рецепта (в доме или убран, оценка, «Поправить») из свежей строки cur, взятой под замок в
 // транзакции правки: правка прочла рецепт раньше, и Save всех колонок затёр бы то, что поменяли между чтением и
 // записью (вечерняя оценка 1, «Убрать»). fixed — правка сама поставила fix_done_at (MarkFixed): его оставляем.

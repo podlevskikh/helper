@@ -497,9 +497,18 @@ func (h *AdminHandler) refreshRoutine(db *gorm.DB, orgID, routineID, actor uint)
 		batches.SyncNow(db, orgID) // «готово к» — по новому времени
 		var now models.ScheduleTask
 		if db.Select("id", "time", "schedule_id").First(&now, moved[0].ID).Error == nil && now.Time != moved[0].Time {
-			notify.MealTimeKept(db, orgID, actor, r.Title, now.Time, now.ID, len(moved))
+			notify.MealTimeKept(db, orgID, actor, r.Title, models.LangStr(r.Lang), now.Time, now.ID, len(moved))
 		}
 	}
+}
+
+// routineText — текст регулярной задачи, который пишут люди: название, комментарий, «Что входит».
+func routineText(r models.Routine, items []models.RoutineChecklistItem) string {
+	parts := []string{r.Title, r.Description}
+	for _, it := range items {
+		parts = append(parts, it.Text)
+	}
+	return strings.Join(parts, "\x00")
 }
 
 func saveParts(tx *gorm.DB, id uint, dishes []models.RoutineDish, items []models.RoutineChecklistItem) error {
@@ -557,6 +566,7 @@ func (h *AdminHandler) CreateRoutine(c *gin.Context) {
 	}
 	r.OrganizationID = h.orgID(c)
 	r.CreatedBy = middleware.MustMembership(c).UserID
+	r.Lang = models.AuthorLang(h.db, r.CreatedBy)
 	err := h.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Omit("Dishes", "Checklist").Create(&r).Error; err != nil {
 			return err
@@ -586,9 +596,13 @@ func (h *AdminHandler) UpdateRoutine(c *gin.Context) {
 		return
 	}
 	was := r.AssignedToUserID
+	wasText := routineText(*r, r.Checklist)
 	dishes, items, ok := h.buildRoutine(c, in, r)
 	if !ok {
 		return
+	}
+	if routineText(*r, items) != wasText { // текст написан заново — на языке правящего; задачи дней возьмут его при пересборке
+		r.Lang = models.AuthorLang(h.db, currentUserID(c))
 	}
 	err := h.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Omit("Dishes", "Checklist").Save(r).Error; err != nil {
@@ -753,7 +767,7 @@ func (h *AdminHandler) CreateDishType(c *gin.Context) {
 	}
 	var maxPos int
 	h.db.Model(&models.DishType{}).Where("organization_id = ?", orgID).Select("COALESCE(MAX(position), 0)").Scan(&maxPos)
-	t := models.DishType{OrganizationID: orgID, Name: name, Position: maxPos + 1}
+	t := models.DishType{OrganizationID: orgID, Name: name, Position: maxPos + 1, Lang: models.AuthorLang(h.db, currentUserID(c))}
 	if err := h.db.Create(&t).Error; err != nil {
 		serverError(c, err)
 		return
@@ -777,7 +791,11 @@ func (h *AdminHandler) UpdateDishType(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"error": "dish type exists", "code": "dish_type_exists"})
 		return
 	}
-	if err := h.db.Model(&t).Update("name", name).Error; err != nil {
+	if name != t.Name { // название написано заново — на языке правящего
+		t.Lang = models.AuthorLang(h.db, currentUserID(c))
+	}
+	t.Name = name
+	if err := h.db.Model(&t).Updates(map[string]any{"name": name, "lang": t.Lang}).Error; err != nil {
 		serverError(c, err)
 		return
 	}
@@ -824,6 +842,7 @@ type dayOffItem struct {
 	TargetDate string   `json:"target_date,omitempty"`
 	CanMove    bool     `json:"can_move"`
 	MoveDate   string   `json:"move_date,omitempty"` // ближайший рабочий день исполнителя
+	Lang       string   `json:"lang,omitempty"`      // язык Title (models/lang.go); нет — неизвестен
 }
 
 type personRef struct {
@@ -893,7 +912,7 @@ func (h *AdminHandler) GetRoutinesDayOff(c *gin.Context) {
 			continue
 		}
 		owner := routines.Owner(h.db, r)
-		it := dayOffItem{RoutineID: r.ID, Title: r.Title, Kind: r.Kind, TimeMode: r.TimeMode, Times: r.TimesOn(date),
+		it := dayOffItem{RoutineID: r.ID, Title: r.Title, Lang: models.LangStr(r.Lang), Kind: r.Kind, TimeMode: r.TimeMode, Times: r.TimesOn(date),
 			AssigneeID: r.AssignedToUserID, Assignee: notify.MemberName(h.db, orgID, r.AssignedToUserID), Reason: st.Reason,
 			OwnerID: owner, Owner: notify.MemberName(h.db, orgID, owner),
 			Holiday: st.Holiday, Action: models.DecisionMe}

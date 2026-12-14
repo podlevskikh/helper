@@ -350,6 +350,9 @@ func (h *StaffCalendarHandler) CreateOverride(c *gin.Context) {
 	if in.Kind == models.DayOverrideDayOff {
 		o.Paid = in.Paid
 	}
+	if o.Note != "" {
+		o.Lang = models.AuthorLang(h.db, o.CreatedBy)
+	}
 	actor := o.CreatedBy
 	err = h.db.Transaction(func(tx *gorm.DB) error {
 		// По одному на человека: две одинаковые отметки сразу не дадут двух записей на день.
@@ -501,7 +504,7 @@ func (h *StaffCalendarHandler) GetCalendar(c *gin.Context) {
 	// «Заметка для себя» — для тех, кто ведёт дом; помощнику её не отдаём.
 	if !middleware.Can(me, middleware.CapManageSchedule) {
 		for i := range days {
-			days[i].Note = ""
+			days[i].Note, days[i].NoteLang = "", ""
 		}
 	}
 	c.JSON(http.StatusOK, days)

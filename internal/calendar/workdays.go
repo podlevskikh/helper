@@ -28,8 +28,9 @@ type DayStatus struct {
 	Holiday    string `json:"holiday,omitempty"` // название праздника, если он в этот день
 	OverrideID *uint  `json:"override_id,omitempty"`
 	Note       string `json:"note,omitempty"`
-	Paid       *bool  `json:"paid,omitempty"` // отгул: оплачивается или нет
-	Usual      bool   `json:"-"`              // рабочий ли день по обычному графику, без особых дней
+	NoteLang   string `json:"note_lang,omitempty"` // язык заметки (models/lang.go); пусто — неизвестен
+	Paid       *bool  `json:"paid,omitempty"`      // отгул: оплачивается или нет
+	Usual      bool   `json:"-"`                   // рабочий ли день по обычному графику, без особых дней
 }
 
 // Person — то, что нужно, чтобы посчитать рабочие дни сотрудника.
@@ -170,10 +171,10 @@ func Range(db *gorm.DB, p *Person, from, to time.Time) ([]DayStatus, error) {
 		s.Usual = s.Working
 		switch {
 		case work != nil:
-			s.Working, s.Reason, s.OverrideID, s.Note = true, ReasonWorkOverride, &work.ID, work.Note
+			s.Working, s.Reason, s.OverrideID, s.Note, s.NoteLang = true, ReasonWorkOverride, &work.ID, work.Note, models.LangStr(work.Lang)
 		case off != nil && s.Working:
 			// Отпуск/отгул выпадает только на рабочие дни; в праздник и выходной остаётся их причина.
-			s.Working, s.OverrideID, s.Note = false, &off.ID, off.Note
+			s.Working, s.OverrideID, s.Note, s.NoteLang = false, &off.ID, off.Note, models.LangStr(off.Lang)
 			s.Reason = ReasonDayOff
 			if off.Kind == models.DayOverrideVacation {
 				s.Reason = ReasonVacation

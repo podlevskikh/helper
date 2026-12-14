@@ -124,8 +124,9 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	recipe.ID, recipe.MealTimes = 0, nil
 	recipe.OrganizationID = h.orgID(c)
 	recipe.ImportID = nil
-	// «Изменил …» ставит сервер при правке, не тело запроса.
+	// «Изменил …» ставит сервер при правке, не тело запроса; язык текста — тоже (язык интерфейса автора).
 	recipe.UpdatedByID, recipe.UpdatedByName = nil, ""
+	recipe.Lang = models.AuthorLang(h.db, currentUserID(c))
 	// Новый рецепт — в доме, а is_active: false — убран руками сейчас (как в загрузке списком); когда убран, оценён и
 	// поправлен, решает сервер, а не тело (recipe-cleanup).
 	recipe.IsActive = input.IsActive == nil || *input.IsActive
@@ -353,6 +354,7 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 		}
 	}
 
+	recipestore.SetTextLang(h.db, before, &recipe, m.UserID)
 	var editor models.User
 	if err := h.db.Select("id", "name").First(&editor, m.UserID).Error; err == nil {
 		recipe.UpdatedByID = &editor.ID
@@ -968,6 +970,9 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 		}
 		upd := map[string]any{"time": input.Time, "end_time": input.EndTime, "title": input.Title, "description": input.Description,
 			"task_category_id": input.TaskCategoryID}
+		if input.Title != cur.Title || input.Description != cur.Description { // текст написан заново — на языке правящего
+			upd["lang"] = models.AuthorLang(tx, currentUserID(c))
+		}
 		if input.Priority != nil {
 			upd["priority"] = *input.Priority
 		}
@@ -1327,6 +1332,7 @@ func (h *AdminHandler) CreateCustomTask(c *gin.Context) {
 	}
 	author := currentUserID(c)
 	task.CreatedBy = &author
+	task.Lang = models.AuthorLang(h.db, author)
 	// Человека выбрали на его выходной — так и задумано, переходить задаче не нужно.
 	task.RestKept = input.AssignedToUserID != nil && routines.HelperRests(h.db, h.orgID(c), *input.AssignedToUserID, date)
 	if err := h.db.Create(&task).Error; err != nil {

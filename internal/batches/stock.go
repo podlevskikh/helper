@@ -44,14 +44,15 @@ func AddPack(tx *gorm.DB, org uint, in PackIn, actor *uint) (*models.Batch, erro
 		return nil, ErrBadPlace
 	}
 	label := strings.TrimSpace(in.Label)
+	lang := models.AuthorLangPtr(tx, actor) // подпись пакета написал человек
 	var rec models.Recipe
 	switch {
 	case in.RecipeID != 0:
 		if err := tx.Where("organization_id = ?", org).First(&rec, in.RecipeID).Error; err != nil {
 			return nil, err
 		}
-		if label == "" {
-			label = rec.Name
+		if label == "" || label == rec.Name {
+			label, lang = rec.Name, rec.Lang // название рецепта — на языке рецепта
 		}
 	case label == "":
 		return nil, ErrNoName
@@ -81,7 +82,8 @@ func AddPack(tx *gorm.DB, org uint, in PackIn, actor *uint) (*models.Batch, erro
 		return nil, err
 	}
 	b := models.Batch{OrganizationID: org, CookID: c.ID, RecipeID: rec.ID, Label: label, EatDate: today, Servings: in.Servings,
-		Place: in.Place, State: models.BatchInStock, BestBefore: &best, BeforeSalt: in.BeforeSalt, Manual: true, CreatedByUserID: actor}
+		Place: in.Place, State: models.BatchInStock, BestBefore: &best, BeforeSalt: in.BeforeSalt, Manual: true, CreatedByUserID: actor,
+		Lang: lang}
 	if err := tx.Create(&b).Error; err != nil {
 		return nil, err
 	}
@@ -108,6 +110,7 @@ type PackView struct {
 	EatDate   string `json:"eat_date,omitempty"`
 	EatTime   string `json:"eat_time,omitempty"`
 	EatMeal   string `json:"eat_meal,omitempty"`
+	Lang      string `json:"lang,omitempty"` // язык подписи пакета (models/lang.go); нет — неизвестен
 }
 
 // Stock — пакеты, которые сейчас лежат: в запасе и отданные в еду, которую ещё не съели. Порядок — как их брать:
@@ -153,7 +156,7 @@ func Stock(db *gorm.DB, org uint) ([]PackView, error) {
 		v := PackView{ID: b.ID, RecipeID: b.RecipeID, Label: b.Label, Servings: b.Servings, Place: b.Place, State: b.State,
 			BestBefore: b.BestBefore.Format(dateFormat), BeforeSalt: b.BeforeSalt, Manual: b.Manual,
 			Made: cooks[b.CookID].Date.Format(dateFormat), ThawedAt: b.ThawedAt, RecipeGone: b.RecipeID != 0 && !live[b.RecipeID],
-			Expired: models.PackExpired(b, now, loc)}
+			Expired: models.PackExpired(b, now, loc), Lang: models.LangStr(b.Lang)}
 		if t, ok := meals[b.EatTaskID]; ok {
 			v.EatTaskID, v.EatDate, v.EatTime, v.EatMeal = t.ID, b.EatDate.Format(dateFormat), t.Time, models.MealTitle(t.Title)
 		}

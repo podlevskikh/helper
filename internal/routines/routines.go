@@ -556,6 +556,7 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 			TaskCategoryID:   categoryFor(tx, r),
 			AssignedToUserID: &uid,
 			RoutineID:        &id,
+			Lang:             r.Lang, // текст — из регулярной задачи
 		}
 		if who == r.AssignedToUserID {
 			task.AssigneeLabel = r.AssigneeLabel // для кого задача, пока человек не вступил (онбординг)

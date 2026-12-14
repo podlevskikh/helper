@@ -482,6 +482,7 @@ func syncThaw(tx *gorm.DB, b *models.Batch) error {
 	}
 	t := models.ScheduleTask{OrganizationID: b.OrganizationID, ScheduleID: day.ID, TaskType: "custom", Time: w.at,
 		Title: notify.ThawTitle(locale(tx, b)), Description: w.desc, AssignedToUserID: w.who, ThawBatchID: &b.ID}
+	t.Lang = models.LangOf(locale(tx, b)) // название — словами того, кто отложил (ThawTitle)
 	var cat models.TaskCategory
 	if tx.Where("organization_id = ? AND system_key = 'meal'", b.OrganizationID).First(&cat).Error == nil {
 		t.TaskCategoryID = &cat.ID

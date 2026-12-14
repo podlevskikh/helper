@@ -106,7 +106,7 @@ func AddPrepCook(tx *gorm.DB, org, taskID uint, in PrepCookIn, actor *uint) (*mo
 		return nil, err
 	}
 	for i := 0; i < in.Packs; i++ {
-		b := models.Batch{OrganizationID: org, CookID: c.ID, RecipeID: rec.ID, Label: rec.Name, EatDate: day, Servings: in.PackServings,
+		b := models.Batch{OrganizationID: org, CookID: c.ID, RecipeID: rec.ID, Label: rec.Name, Lang: rec.Lang, EatDate: day, Servings: in.PackServings,
 			Place: in.Place, State: models.BatchPlanned, BeforeSalt: in.BeforeSalt || rec.Audience == "child", CreatedByUserID: actor}
 		if err := tx.Create(&b).Error; err != nil {
 			return nil, err

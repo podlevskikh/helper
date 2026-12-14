@@ -325,15 +325,18 @@ func (w *Worker) message(unit []models.Notification, locale string, orgID uint) 
 	if len(unit) > 1 {
 		kind = KindQuietSummary
 		var titles []string
+		hidden := false
 		for _, x := range unit {
-			if line := SummaryLine(Kind(x.Kind), locale, paramsOf(x)); line != "" {
+			line, h := summaryLine(Kind(x.Kind), locale, paramsOf(x))
+			if line != "" {
 				titles = append(titles, line)
+				hidden = hidden || h
 			}
 		}
 		if len(titles) == 0 {
 			return Message{}
 		}
-		title, body = Render(KindQuietSummary, locale, Params{Titles: titles})
+		title, body = Render(KindQuietSummary, locale, Params{Titles: titles, Hidden: hidden})
 		url = ""
 	} else {
 		title, body = Render(kind, locale, paramsOf(n))
@@ -547,7 +550,7 @@ func (w *Worker) timedForOrg(orgID uint) {
 				continue
 			}
 			done := 0
-			var notDone, notDoneTypes []string
+			var notDone, notDoneTypes, notDoneLangs []string
 			sort.SliceStable(mine, func(i, j int) bool {
 				return prioRank(EffectivePriority(w.DB, &mine[i])) < prioRank(EffectivePriority(w.DB, &mine[j]))
 			})
@@ -557,12 +560,14 @@ func (w *Worker) timedForOrg(orgID uint) {
 				} else {
 					notDone = append(notDone, t.Title)
 					notDoneTypes = append(notDoneTypes, t.TaskType)
+					notDoneLangs = append(notDoneLangs, models.LangStr(t.Lang))
 				}
 			}
 			Enqueue(w.DB, Item{OrgID: orgID, UserID: eid, Kind: KindDigest,
 				DedupKey: fmt.Sprintf("digest:%d:%d:%d:%s", orgID, eid, hid, day),
-				Params:   Params{Name: MemberName(w.DB, orgID, hid), Done: done, Total: len(mine), Items: notDone, ItemTypes: notDoneTypes},
-				URL:      "/home"})
+				Params: Params{Name: MemberName(w.DB, orgID, hid), Done: done, Total: len(mine), Items: notDone, ItemTypes: notDoneTypes,
+					ItemLangs: notDoneLangs},
+				URL: "/home"})
 		}
 	}
 }
@@ -580,7 +585,7 @@ func (w *Worker) morning(orgID, uid uint, day string, mine []models.ScheduleTask
 	Enqueue(w.DB, Item{OrgID: orgID, UserID: uid, Kind: KindMorning,
 		DedupKey: fmt.Sprintf("morning:%d:%d:%s", orgID, uid, day),
 		Params: Params{Name: UserName(w.DB, uid), Count: len(mine), HighCount: high,
-			Title: first.Title, TaskType: first.TaskType, FirstTime: first.Time, Own: own},
+			Title: first.Title, TaskType: first.TaskType, FirstTime: first.Time, Own: own, Lang: models.LangStr(first.Lang)},
 		URL: url})
 }
 
@@ -612,9 +617,10 @@ func (w *Worker) reminders(orgID uint, local time.Time, tasks []models.ScheduleT
 				continue
 			}
 			params := Params{Title: t.Title, TaskType: t.TaskType, Time: t.Time, StartAt: start,
-				Lead: p.ReminderLeadMin, Important: EffectivePriority(w.DB, t) == "high", TaskID: t.ID, Date: day}
-			if t.Thaw != nil {
+				Lead: p.ReminderLeadMin, Important: EffectivePriority(w.DB, t) == "high", TaskID: t.ID, Date: day, Lang: models.LangStr(t.Lang)}
+			if t.Thaw != nil { // в тексте — блюдо и еда, а не название задачи
 				params.Dish, params.Meal = t.Thaw.Recipe, t.Thaw.EatMeal
+				params.Lang = MixLang(t.Thaw.RecipeLang, t.Thaw.EatMealLang)
 			}
 			Enqueue(w.DB, Item{OrgID: orgID, UserID: uid, Kind: KindReminder,
 				DedupKey: fmt.Sprintf("remind:%d:%d:%s:%s", t.ID, uid, day, base),
@@ -653,13 +659,10 @@ func (w *Worker) timedSolo(orgID uint, local time.Time, tasks []models.ScheduleT
 			sort.SliceStable(left, func(i, j int) bool {
 				return prioRank(EffectivePriority(w.DB, &left[i])) < prioRank(EffectivePriority(w.DB, &left[j]))
 			})
-			var items, types []string
-			for _, t := range left {
-				items, types = append(items, t.Title), append(types, t.TaskType)
-			}
+			items, types, langs := taskItems(left)
 			Enqueue(w.DB, Item{OrgID: orgID, UserID: uid, Kind: KindLeft,
 				DedupKey: fmt.Sprintf("left:%d:%d:%s", orgID, uid, day),
-				Params:   Params{Count: len(left), Items: items, ItemTypes: types}, URL: "/home"})
+				Params:   Params{Count: len(left), Items: items, ItemTypes: types, ItemLangs: langs}, URL: "/home"})
 		}
 	}
 	w.reminders(orgID, local, tasks, func(t *models.ScheduleTask) []uint {
@@ -677,8 +680,8 @@ func (w *Worker) dayOffTomorrow(orgID, eid uint, local time.Time) {
 	var list []models.Routine
 	w.DB.Where("organization_id = ? AND active = ? AND start_date <= ?", orgID, true, tomorrow).Order("id").Find(&list)
 	type acc struct {
-		reason string
-		items  []string
+		reason       string
+		items, langs []string
 	}
 	by := map[uint]*acc{}
 	var order []uint
@@ -700,7 +703,7 @@ func (w *Worker) dayOffTomorrow(orgID, eid uint, local time.Time) {
 			by[r.AssignedToUserID] = a
 			order = append(order, r.AssignedToUserID)
 		}
-		a.items = append(a.items, r.Title)
+		a.items, a.langs = append(a.items, r.Title), append(a.langs, models.LangStr(r.Lang))
 	}
 	// Разовые, которые перейдут завтра (или уже перешли), — тоже.
 	routines.SyncTasks(w.DB, orgID, tomorrow, tomorrow)
@@ -719,16 +722,24 @@ func (w *Worker) dayOffTomorrow(orgID, eid uint, local time.Time) {
 			by[t.From] = a
 			order = append(order, t.From)
 		}
-		a.items = append(a.items, t.Task.Title)
+		a.items, a.langs = append(a.items, t.Task.Title), append(a.langs, models.LangStr(t.Task.Lang))
 	}
 	day := tomorrow.Format("2006-01-02")
 	for _, hid := range order {
 		a := by[hid]
 		Enqueue(w.DB, Item{OrgID: orgID, UserID: eid, Kind: KindDayOff,
 			DedupKey: fmt.Sprintf("dayoff:%d:%d:%d:%s", orgID, eid, hid, day),
-			Params:   Params{Name: MemberName(w.DB, orgID, hid), Reason: a.reason, Count: len(a.items), Items: a.items},
+			Params:   Params{Name: MemberName(w.DB, orgID, hid), Reason: a.reason, Count: len(a.items), Items: a.items, ItemLangs: a.langs},
 			URL:      "/day-off?date=" + day})
 	}
+}
+
+// taskItems — названия, типы и языки задач для списков в пушах.
+func taskItems(list []models.ScheduleTask) (items, types, langs []string) {
+	for _, t := range list {
+		items, types, langs = append(items, t.Title), append(types, t.TaskType), append(langs, models.LangStr(t.Lang))
+	}
+	return items, types, langs
 }
 
 func prioRank(p string) int {

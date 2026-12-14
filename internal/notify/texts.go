@@ -45,6 +45,12 @@ type Params struct {
 	// одноразовый токен кнопки «Да, готово» / «Уже готово». Сам токен в очереди не лежит.
 	TaskID uint   `json:"task_id,omitempty"`
 	Date   string `json:"date,omitempty"`
+	// Язык текста людей (вариант C автоперевода, 14.12.2026; models/lang.go): Lang — у Title, Dish и Meal, ItemLangs —
+	// у каждого из Items. Текст на другом языке, чем у получателя, в пуш не идёт (hidden.go). Пусто — неизвестен: как раньше.
+	Lang      string   `json:"lang,omitempty"`
+	ItemLangs []string `json:"item_langs,omitempty"`
+	// Hidden — в сводке «Пока было тихо» что-то скрыто (её не кладут в очередь: собирает Worker.message).
+	Hidden bool `json:"hidden,omitempty"`
 }
 
 const maxTitle = 60
@@ -60,7 +66,10 @@ func clip(s string, n int) string {
 
 // quoteList — «А», «Б» и ещё N. Одинаковые названия показываем один раз,
 // «ещё N» считает все оставшиеся задачи.
-func quoteList(items []string, max int, lang string) string {
+func quoteList(items []string, max int, lang string) string { return quoteListN(items, 0, max, lang) }
+
+// quoteListN — то же, и ещё extra скрытых (на чужом языке) — тоже в «ещё N».
+func quoteListN(items []string, extra, max int, lang string) string {
 	var parts []string
 	shown := map[string]bool{}
 	covered := 0
@@ -77,7 +86,7 @@ func quoteList(items []string, max int, lang string) string {
 		parts = append(parts, quote(lang, clip(it, 30)))
 	}
 	s := strings.Join(parts, listSep(lang))
-	if rest := len(items) - covered; rest > 0 {
+	if rest := len(items) - covered + extra; rest > 0 {
 		s += tr(lang, "and_more", "n", rest)
 	}
 	return s
@@ -91,7 +100,10 @@ func listSep(lang string) string {
 	return ", "
 }
 
-func plainList(items []string, max int, lang string) string {
+func plainList(items []string, max int, lang string) string { return plainListN(items, 0, max, lang) }
+
+// plainListN — то же; extra скрытых (на чужом языке) — «и ещё N».
+func plainListN(items []string, extra, max int, lang string) string {
 	var parts []string
 	for i, it := range items {
 		if i == max {
@@ -102,6 +114,9 @@ func plainList(items []string, max int, lang string) string {
 	s := strings.Join(parts, listSep(lang))
 	if len(items) > max {
 		s += "…"
+	}
+	if extra > 0 {
+		s += tr(lang, "and_more", "n", extra)
 	}
 	return s
 }
@@ -132,12 +147,28 @@ func ThawNote(locale, dish string, halves int) string {
 }
 
 // Render собирает заголовок и текст пуша на языке получателя (см. Lang; незнакомый язык — английский).
+// Текст людей на другом языке не показываем (hidden.go): вместо него — «Откройте, чтобы прочитать по-…».
 func Render(kind Kind, locale string, p Params) (title, body string) {
 	l := Lang(locale)
+	title, body, hidden := render(kind, l, locale, p)
+	if hidden {
+		body = withOpen(l, body)
+	}
+	return clip(title, 90), clip(body, 180)
+}
+
+// render — заголовок и текст без обрезки; hidden — что-то из текста людей скрыто.
+func render(kind Kind, l, locale string, p Params) (title, body string, hidden bool) {
+	hide := foreign(p.Lang, l)
 	task := clip(TaskTitle(p.TaskType, p.Title, locale), maxTitle)
+	if hide && task != "" {
+		task, hidden = tr(l, "hidden.task"), true
+	}
+	vis, extra := p.shown(l) // пункты списка на языке получателя (или неизвестном) и сколько скрыто
+	hidden = hidden || extra > 0
 	tomorrow := p.Day == "tomorrow"
-	if t, b, ok := renderSchedule(kind, l, p); ok {
-		return clip(t, 90), clip(b, 180)
+	if t, b, ok := renderSchedule(kind, l, vis, extra); ok {
+		return t, b, hidden
 	}
 	switch kind {
 	case KindMorning:
@@ -150,7 +181,7 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 		if p.HighCount > 0 {
 			body += trN(l, "morning.high", p.HighCount)
 		}
-		if task != "" {
+		if task != "" && !hide { // первая задача на чужом языке — без неё
 			if p.FirstTime != "" {
 				body += tr(l, "morning.first_timed", "task", quote(l, task), "time", p.FirstTime)
 			} else {
@@ -160,7 +191,11 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 	case KindReminder:
 		if p.Dish != "" {
 			title = tr(l, "thaw.push_title")
-			body = tr(l, "thaw.push_body", "dish", quote(l, clip(p.Dish, maxTitle)), "meal", lowerFirst(p.Meal))
+			if hide { // что достать и к какой еде — на чужом языке
+				hidden = true
+			} else {
+				body = tr(l, "thaw.push_body", "dish", quote(l, clip(p.Dish, maxTitle)), "meal", lowerFirst(p.Meal))
+			}
 		} else if p.StartAt != "" {
 			title = tr(l, "reminder.cook_title", "task", task, "time", p.StartAt)
 			body = tr(l, "reminder.cook_body", "time", p.Time)
@@ -183,8 +218,11 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 			title = tr(l, key)
 		}
 		body = task
+		if hide { // «Анна: новая задача на сегодня» · «15:00 · Откройте…»
+			body = ""
+		}
 		if p.Time != "" {
-			body += " · " + p.Time
+			body = joinDot(body, p.Time)
 		}
 	case KindTaskMoved:
 		switch {
@@ -212,23 +250,28 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 	case KindListSent:
 		title = tr(l, "list_sent.title", "actor", p.Actor)
 		body = trN(l, "list_sent.count", p.Count)
-		if len(p.Items) > 0 {
-			body += ": " + plainList(p.Items, 4, l)
+		if len(vis.Items) > 0 {
+			body += ": " + plainListN(vis.Items, extra, 4, l)
 		}
 	case KindListAdded:
 		title = tr(l, "list_added.title", "actor", p.Actor)
-		body = fmt.Sprintf("+%d: %s", len(p.Items), plainList(p.Items, 5, l))
+		body = fmt.Sprintf("+%d", len(p.Items))
+		if len(vis.Items) > 0 {
+			body += ": " + plainListN(vis.Items, extra, 5, l)
+		}
 	case KindDigest:
 		if p.Done >= p.Total {
 			title = tr(l, "digest.all_title", "name", p.Name)
 			body = tr(l, "digest.all_body", "done", p.Done, "total", p.Total)
 		} else {
 			title = tr(l, "digest.title", "name", p.Name, "done", p.Done, "total", p.Total)
-			body = tr(l, "digest.not_done", "list", quoteList(itemTitles(p, locale), 2, l))
+			body = tr(l, "digest.not_done", "list", taskList(vis, extra, l, locale))
 		}
 	case KindLeft:
 		title = trN(l, "left.title", p.Count)
-		body = quoteList(itemTitles(p, locale), 2, l)
+		if len(vis.Items) > 0 {
+			body = quoteListN(itemTitles(vis, locale), extra, 2, l)
+		}
 	case KindImportantDone:
 		title = tr(l, "important_done.title", "task", task)
 		body = tr(l, "important_done.body", "actor", p.Actor, "time", p.At)
@@ -239,7 +282,9 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 			reason = p.Reason
 		}
 		title = tr(l, "day_off.title", "name", p.Name, "reason", tr(l, "reason."+reason))
-		body = trN(l, "day_off.body", p.Count, "list", plainList(p.Items, 3, l))
+		if len(vis.Items) > 0 || extra == 0 {
+			body = trN(l, "day_off.body", p.Count, "list", plainListN(vis.Items, extra, 3, l))
+		}
 	case KindRestTask:
 		reason := "weekly"
 		switch p.Reason {
@@ -269,7 +314,11 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 	case KindPrepMissed:
 		title, body = tr(l, "prep_missed.title"), tr(l, "prep_missed.body")
 	case KindMealTimeKept:
-		title = tr(l, "meal_time.title", "meal", clip(p.Meal, maxTitle), "time", p.Time)
+		meal := clip(p.Meal, maxTitle)
+		if hide {
+			meal, hidden = tr(l, "hidden.task"), true
+		}
+		title = tr(l, "meal_time.title", "meal", meal, "time", p.Time)
 		body = tr(l, "meal_time.body")
 	case KindAppConnected:
 		title = tr(l, "connected.title")
@@ -277,15 +326,16 @@ func Render(kind Kind, locale string, p Params) (title, body string) {
 	case KindQuietSummary:
 		title = tr(l, "quiet.title")
 		body = upperFirst(strings.Join(p.Titles, "; "))
+		hidden = hidden || p.Hidden
 	case KindQRLogin:
 		title, body = tr(l, "qr_login.title"), qrLoginBody(l, p)
 	case KindMarkLeft, KindTaskCheck:
-		title, body = renderMarks(kind, l, locale, task, p)
+		title, body = renderMarks(kind, l, locale, task, hide, vis, extra, p)
 	case KindTest:
 		title = tr(l, "test.title")
 		body = tr(l, "test.body")
 	}
-	return clip(title, 90), clip(body, 180)
+	return title, body, hidden
 }
 
 // itemTitles — названия задач из Items словами получателя.
@@ -303,25 +353,38 @@ func itemTitles(p Params, locale string) []string {
 
 // SummaryLine — строка для сводки «Пока вы отдыхали»: коротко и с названием задачи.
 func SummaryLine(kind Kind, locale string, p Params) string {
+	line, _ := summaryLine(kind, locale, p)
+	return line
+}
+
+// summaryLine — то же; hidden — название на чужом языке скрыто (сводке — строка «Откройте, чтобы прочитать…»).
+func summaryLine(kind Kind, locale string, p Params) (string, bool) {
 	l := Lang(locale)
 	task := quote(l, clip(TaskTitle(p.TaskType, p.Title, locale), 40))
+	hide := foreign(p.Lang, l) && p.Title != ""
+	if hide {
+		task = lowerFirst(tr(l, "hidden.task"))
+	}
 	switch kind {
 	case KindTaskNew:
-		return tr(l, "summary.task_new", "task", task)
+		if hide { // «новая задача» без названия
+			return strings.Trim(tr(l, "summary.task_new", "task", ""), " :"), true
+		}
+		return tr(l, "summary.task_new", "task", task), false
 	case KindTaskCancelled:
-		return tr(l, "summary.cancelled", "task", task)
+		return tr(l, "summary.cancelled", "task", task), hide
 	case KindTaskMoved:
-		return tr(l, "summary.moved", "task", task, "time", p.Time)
+		return tr(l, "summary.moved", "task", task, "time", p.Time), hide
 	case KindListClosed:
-		return tr(l, "summary.list_closed")
+		return tr(l, "summary.list_closed"), false
 	case KindListSent:
-		return tr(l, "summary.list_sent", "actor", p.Actor)
+		return tr(l, "summary.list_sent", "actor", p.Actor), false
 	}
-	t, b := Render(kind, locale, p)
+	t, b, hidden := render(kind, l, locale, p)
 	if kind == KindMemberJoined && !strings.Contains(t, p.Name) {
-		return b // имя только в тексте («Приглашение принято» без имени в сводке ничего не говорит)
+		return clip(b, 180), hidden // имя только в тексте («Приглашение принято» без имени в сводке ничего не говорит)
 	}
-	return t
+	return clip(t, 90), hidden
 }
 
 // TaskTitle — название задачи для пуша: у системных задач (еда, уборка, ребёнок)

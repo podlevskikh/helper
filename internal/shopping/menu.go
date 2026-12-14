@@ -526,7 +526,8 @@ func (s *Session) attachTouched(needs []*models.ShoppingNeed, collect string, to
 					role = s.roleAdded()
 				}
 				it = &models.ShoppingListItem{OrganizationID: s.Org, ListID: &s.Live.ID, Item: menu.Display(spelled[key]), Category: s.category(n.Name),
-					AddedBy: role, AddedByUserID: s.Actor, FromMenu: true, SortAt: &at, Position: pos + 1, Collect: collect, CreatedAt: s.Now}
+					AddedBy: role, AddedByUserID: s.Actor, FromMenu: true, SortAt: &at, Position: pos + 1, Collect: collect, CreatedAt: s.Now,
+					Lang: s.dishLang(n.DishID)}
 				if err := s.tx.Create(it).Error; err != nil {
 					return out, err
 				}

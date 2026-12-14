@@ -40,12 +40,13 @@ func PlanReady(db *gorm.DB, orgID uint, week time.Time, s PlanSummary) {
 	}
 }
 
-// PlanAuto — план недели week встал сам; changed — сколько блюд изменилось с черновика, dishes — их новые названия.
-func PlanAuto(db *gorm.DB, orgID uint, week time.Time, changed int, dishes []string) {
+// PlanAuto — план недели week встал сам; changed — сколько блюд изменилось с черновика, dishes — их новые названия,
+// langs — языки этих названий (models/lang.go, "" — неизвестен).
+func PlanAuto(db *gorm.DB, orgID uint, week time.Time, changed int, dishes, langs []string) {
 	day := week.Format("2006-01-02")
 	for _, m := range activeMembers(db, orgID, models.RoleOwner) {
 		Enqueue(db, Item{OrgID: orgID, UserID: m.UserID, Kind: KindPlanAuto, DedupKey: fmt.Sprintf("plan-auto:%d:%d:%s", orgID, m.UserID, day),
-			Params: Params{Count: changed, Items: dishes}, URL: "/week?week=" + day})
+			Params: Params{Count: changed, Items: dishes, ItemLangs: langs}, URL: "/week?week=" + day})
 	}
 }
 
@@ -65,8 +66,9 @@ func PlanGuests(db *gorm.DB, orgID uint, date string) {
 	}
 }
 
-// renderSchedule — заголовок и текст уведомлений задачи 10 (ok=false — вид не отсюда).
-func renderSchedule(kind Kind, l string, p Params) (title, body string, ok bool) {
+// renderSchedule — заголовок и текст уведомлений задачи 10 (ok=false — вид не отсюда). p — только блюда на языке
+// получателя, extra — сколько скрыто (texts_zz_hidden.go).
+func renderSchedule(kind Kind, l string, p Params, extra int) (title, body string, ok bool) {
 	menu := quote(l, raw(l, "plan.menu"))
 	switch kind {
 	case KindPlanReady:
@@ -81,8 +83,8 @@ func renderSchedule(kind Kind, l string, p Params) (title, body string, ok bool)
 	case KindPlanAuto:
 		switch {
 		case len(p.Items) > 0:
-			body = tr(l, "plan_auto.changed", "list", quoteList(p.Items, 2, l))
-		case p.Count > 0:
+			body = tr(l, "plan_auto.changed", "list", quoteListN(p.Items, extra, 2, l))
+		case p.Count > 0 || extra > 0:
 			body = tr(l, "plan_auto.changed_n", "n", p.Count)
 		default:
 			body = tr(l, "plan_auto.same")

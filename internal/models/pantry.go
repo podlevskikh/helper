@@ -31,8 +31,10 @@ type PantryItem struct {
 	// ShoppingItemID — из какого пункта списка (одна запись на пункт).
 	ShoppingItemID *uint      `gorm:"uniqueIndex" json:"-"`
 	ClosedAt       *time.Time `json:"-"`
-	CreatedAt      time.Time  `json:"-"`
-	UpdatedAt      time.Time  `json:"-"`
+	// Lang — язык, на котором написано название продукта (models/lang.go); nil — неизвестен.
+	Lang      *string   `gorm:"type:varchar(8)" json:"-"`
+	CreatedAt time.Time `json:"-"`
+	UpdatedAt time.Time `json:"-"`
 }
 
 // PantryUse — сколько списала из записи отметка готовки (F-P2): снятая отметка возвращает списанное.

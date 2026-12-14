@@ -351,7 +351,7 @@ func TaskCreated(db *gorm.DB, actorID uint, t *models.ScheduleTask) {
 		Enqueue(db, Item{
 			OrgID: t.OrganizationID, UserID: uid, Kind: KindTaskNew,
 			DedupKey: fmt.Sprintf("task-new:%d:%d", t.ID, uid),
-			Params:   Params{Actor: actor, Title: t.Title, TaskType: t.TaskType, Time: t.Time, Day: rel},
+			Params:   Params{Actor: actor, Title: t.Title, TaskType: t.TaskType, Lang: models.LangStr(t.Lang), Time: t.Time, Day: rel},
 			URL:      taskURL(t.ID, day),
 		})
 	}
@@ -378,7 +378,7 @@ func TaskUpdated(db *gorm.DB, actorID uint, before, after *models.ScheduleTask) 
 		}
 		return false
 	}
-	p := Params{Actor: actor, Title: after.Title, TaskType: after.TaskType, Time: after.Time, Day: rel}
+	p := Params{Actor: actor, Title: after.Title, TaskType: after.TaskType, Lang: models.LangStr(after.Lang), Time: after.Time, Day: rel}
 	for _, uid := range newTo {
 		if !in(oldTo, uid) {
 			Enqueue(db, Item{OrgID: after.OrganizationID, UserID: uid, Kind: KindTaskNew,
@@ -392,7 +392,7 @@ func TaskUpdated(db *gorm.DB, actorID uint, before, after *models.ScheduleTask) 
 		if !in(newTo, uid) {
 			Enqueue(db, Item{OrgID: after.OrganizationID, UserID: uid, Kind: KindTaskCancelled,
 				DedupKey: fmt.Sprintf("task-cancel:%d:%d:%d", after.ID, uid, stamp),
-				Params:   Params{Title: before.Title, TaskType: before.TaskType, Day: rel}, URL: cancelledURL(db, after.OrganizationID, uid)})
+				Params:   Params{Title: before.Title, TaskType: before.TaskType, Lang: models.LangStr(before.Lang), Day: rel}, URL: cancelledURL(db, after.OrganizationID, uid)})
 		}
 	}
 }
@@ -407,11 +407,11 @@ func TaskHanded(db *gorm.DB, actorID uint, t *models.ScheduleTask, was, now, res
 	stamp := Now().Unix()
 	if now != 0 && now != actorID && now != resting {
 		Enqueue(db, Item{OrgID: t.OrganizationID, UserID: now, Kind: KindTaskNew, DedupKey: fmt.Sprintf("task-new:%d:%d:%d", t.ID, now, stamp),
-			Params: Params{Actor: MemberName(db, t.OrganizationID, actorID), Title: t.Title, TaskType: t.TaskType, Time: t.Time, Day: rel}, URL: taskURL(t.ID, day)})
+			Params: Params{Actor: MemberName(db, t.OrganizationID, actorID), Title: t.Title, TaskType: t.TaskType, Lang: models.LangStr(t.Lang), Time: t.Time, Day: rel}, URL: taskURL(t.ID, day)})
 	}
 	if was != 0 && was != actorID && was != resting {
 		Enqueue(db, Item{OrgID: t.OrganizationID, UserID: was, Kind: KindTaskCancelled, DedupKey: fmt.Sprintf("task-cancel:%d:%d:%d", t.ID, was, stamp),
-			Params: Params{Title: t.Title, TaskType: t.TaskType, Day: rel}, URL: cancelledURL(db, t.OrganizationID, was)})
+			Params: Params{Title: t.Title, TaskType: t.TaskType, Lang: models.LangStr(t.Lang), Day: rel}, URL: cancelledURL(db, t.OrganizationID, was)})
 	}
 }
 
@@ -426,7 +426,7 @@ func TaskFromRest(db *gorm.DB, orgID uint, t *models.ScheduleTask, from, to uint
 	st, _ := calendar.StatusOn(db, orgID, from, date)
 	Enqueue(db, Item{OrgID: orgID, UserID: to, Kind: KindRestTask, // Две сверки подряд — одно сообщение; выходной отменили и поставили снова позже — новое.
 		DedupKey: fmt.Sprintf("rest-task:%d:%d:%s:%d", t.ID, to, day, Now().Unix()/600),
-		Params:   Params{Name: MemberName(db, orgID, from), Reason: st.Reason, Title: t.Title, TaskType: t.TaskType, Time: t.Time, Day: rel}, URL: taskURL(t.ID, day)})
+		Params:   Params{Name: MemberName(db, orgID, from), Reason: st.Reason, Title: t.Title, TaskType: t.TaskType, Lang: models.LangStr(t.Lang), Time: t.Time, Day: rel}, URL: taskURL(t.ID, day)})
 }
 
 // TaskDeleted — задачу убрали из дня (П5). Вызывать до удаления строки.
@@ -442,7 +442,7 @@ func TaskDeleted(db *gorm.DB, actorID uint, t *models.ScheduleTask) {
 	for _, uid := range without(taskAssignees(db, t), actorID) {
 		Enqueue(db, Item{OrgID: t.OrganizationID, UserID: uid, Kind: KindTaskCancelled,
 			DedupKey: fmt.Sprintf("task-cancel:%d:%d", t.ID, uid),
-			Params:   Params{Title: t.Title, TaskType: t.TaskType, Day: rel}, URL: cancelledURL(db, t.OrganizationID, uid)})
+			Params:   Params{Title: t.Title, TaskType: t.TaskType, Lang: models.LangStr(t.Lang), Day: rel}, URL: cancelledURL(db, t.OrganizationID, uid)})
 	}
 }
 
@@ -460,7 +460,7 @@ func TaskCompleted(db *gorm.DB, actorID uint, t *models.ScheduleTask) {
 	for _, uid := range without(employers(db, t.OrganizationID), actorID) {
 		Enqueue(db, Item{OrgID: t.OrganizationID, UserID: uid, Kind: KindImportantDone,
 			DedupKey: fmt.Sprintf("important-done:%d:%d:%s", t.ID, uid, CalendarDay(at)),
-			Params:   Params{Actor: actor, Title: t.Title, TaskType: t.TaskType, At: at.Format("15:04")},
+			Params:   Params{Actor: actor, Title: t.Title, TaskType: t.TaskType, Lang: models.LangStr(t.Lang), At: at.Format("15:04")},
 			URL:      taskURL(t.ID, taskDay(db, t))})
 	}
 }

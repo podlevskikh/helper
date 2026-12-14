@@ -66,7 +66,8 @@ func (h *AdminHandler) AddPantryItem(c *gin.Context) {
 		return
 	}
 	org := h.orgID(c)
-	p := pantry.Input{Product: in.Product, UseBy: in.UseBy, UseSoon: in.UseSoon != nil && *in.UseSoon}
+	p := pantry.Input{Product: in.Product, UseBy: in.UseBy, UseSoon: in.UseSoon != nil && *in.UseSoon,
+		Lang: models.AuthorLang(h.db, currentUserID(c))}
 	if in.Quantity != nil {
 		p.Quantity = *in.Quantity
 	}

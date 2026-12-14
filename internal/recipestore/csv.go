@@ -77,6 +77,7 @@ func ImportCSV(db *gorm.DB, orgID uint, who Actor, data []byte) (*CSVResult, *Er
 			return e
 		}
 		imp := models.RecipeImport{OrganizationID: orgID, UserID: who.UserID, UserName: who.Name, Source: SourceCSV}
+		h.lang = models.AuthorLang(tx, who.UserID)
 		for _, row := range rows {
 			it := row.Item
 			k := recipeimport.NormalizeName(it.Name)
@@ -97,7 +98,7 @@ func ImportCSV(db *gorm.DB, orgID uint, who Actor, data []byte) (*CSVResult, *Er
 			if err != nil {
 				return err
 			}
-			r := newRecipe(orgID, who, it, typeID, imp.ID)
+			r := newRecipe(orgID, who, h.lang, it, typeID, imp.ID)
 			if err := Create(tx, &r); err != nil {
 				return err
 			}

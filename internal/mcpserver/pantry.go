@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/oauth"
 	"podlevskikh/awesomeProject/internal/pantry"
 
@@ -67,7 +68,8 @@ func (s *srv) addPantryTools(reg *registry) {
 	tool(reg, pantryRights, &mcp.Tool{Name: "add_pantry_item", Annotations: writes("Note a product at home", false),
 		Description: "Note a product the home has: bought outside the list, a gift, or a product to use this week (use_soon: true, quantity can be empty). It does not touch the shopping list."},
 		func(w *who, in pantryAddInput) *mcp.CallToolResult {
-			v, err := pantry.Add(s.db, w.orgID, pantry.Input{Product: in.Product, Quantity: in.Quantity, UseBy: in.UseBy, UseSoon: in.UseSoon}, s.today(w))
+			v, err := pantry.Add(s.db, w.orgID, pantry.Input{Product: in.Product, Quantity: in.Quantity, UseBy: in.UseBy, UseSoon: in.UseSoon,
+				Lang: models.AuthorLang(s.db, w.userID)}, s.today(w))
 			if err != nil {
 				return pantryErr(err)
 			}

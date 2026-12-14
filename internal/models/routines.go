@@ -15,12 +15,14 @@ import (
 
 // DishType — тип блюда дома («Обед», «Суп»…). Свой у каждого дома, заводит тот, кто ведёт дом.
 type DishType struct {
-	ID             uint      `gorm:"primaryKey" json:"id"`
-	OrganizationID uint      `gorm:"not null;uniqueIndex:idx_dish_type_org_name" json:"organization_id"`
-	Name           string    `gorm:"not null;uniqueIndex:idx_dish_type_org_name" json:"name"`
-	Position       int       `gorm:"default:0" json:"position"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	ID             uint   `gorm:"primaryKey" json:"id"`
+	OrganizationID uint   `gorm:"not null;uniqueIndex:idx_dish_type_org_name" json:"organization_id"`
+	Name           string `gorm:"not null;uniqueIndex:idx_dish_type_org_name" json:"name"`
+	Position       int    `gorm:"default:0" json:"position"`
+	// Lang — язык, на котором написано название (models/lang.go); nil — неизвестен.
+	Lang      *string   `gorm:"type:varchar(8)" json:"lang,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // Виды повторения.
@@ -120,11 +122,13 @@ type Routine struct {
 	// Задача из онбординга для человека, которого ещё нет в доме: стоит на том, кто собирал день, с меткой.
 	// AssigneeKey — ключ человека из плана («nanny»), с ним же приглашение (Invite.Label); вступил — задача его,
 	// метка снимается (joinHome). AssigneeLabel — подпись на языке интерфейса («няня»). Пусто — метки нет.
-	AssigneeKey   string    `gorm:"type:varchar(32);not null;default:''" json:"assignee_key"`
-	AssigneeLabel string    `gorm:"type:varchar(40);not null;default:''" json:"assignee_label"`
-	CreatedBy     uint      `gorm:"not null" json:"created_by"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	AssigneeKey   string `gorm:"type:varchar(32);not null;default:''" json:"assignee_key"`
+	AssigneeLabel string `gorm:"type:varchar(40);not null;default:''" json:"assignee_label"`
+	CreatedBy     uint   `gorm:"not null" json:"created_by"`
+	// Lang — язык, на котором написаны название, комментарий и «Что входит» (models/lang.go); nil — неизвестен.
+	Lang      *string   `gorm:"type:varchar(8)" json:"lang,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 
 	Dishes    []RoutineDish          `gorm:"foreignKey:RoutineID" json:"dishes"`
 	Checklist []RoutineChecklistItem `gorm:"foreignKey:RoutineID" json:"checklist"`
