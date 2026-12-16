@@ -160,7 +160,7 @@ func TestPrepDay(t *testing.T) {
 	s := newTwice(t, "prep-day")
 	soup := s.recipe("Суп с чечевицей", "Чечевица — 100 г")
 	ragout := s.recipe("Рагу", "Говядина — 200 г")
-	salty := s.recipe("Солянка", "Колбаса — 100 г")
+	_ = s.recipe("Солянка", "Колбаса — 100 г") // солёное: с 16.12.2026 малышу можно любое блюдо
 	chicken := s.recipe("Курица", "Курица — 150 г")
 	puree := s.recipe("Пюре", "Картофель — 100 г")
 	s.db.Model(&models.Recipe{}).Where("id IN ?", []uint{soup, ragout}).Updates(map[string]any{"kid_ok": true, "freezer_months": 2, "active_min": 25})
@@ -170,14 +170,13 @@ func TestPrepDay(t *testing.T) {
 	tue := s.mealAt(1, "Ужин", "18:30", chicken, 2)   // взрослый ужин вторника
 	kid := s.kidRoutineMeal("2026-11-16", "Ужин малыша", "17:30", 1, puree)
 
-	// Ошибки: еда раньше конца сессии, солёное малышу, не день заготовки, тот же рецепт дважды.
+	// Ошибки: еда раньше конца сессии, не день заготовки, тот же рецепт дважды. Солёное малышу — не ошибка с 16.12.2026:
+	// малышу подходит любое блюдо, часть откладывают до соли (решение владелицы).
 	for name, c := range map[string]struct {
 		body map[string]any
 		code string
 	}{
 		"обед раньше конца":   {map[string]any{"recipe_id": soup, "eat_task_ids": []uint{lunch.ID}}, "bad_day"},
-		"солёное малышу":      {map[string]any{"recipe_id": salty, "eat_task_ids": []uint{kid}}, "salty"},
-		"солёное до соли":     {map[string]any{"recipe_id": salty, "packs": 2, "pack_servings": 1, "before_salt": true}, "salty"},
 		"ничего не разложили": {map[string]any{"recipe_id": soup}, "bad_parts"},
 		"холодильник надолго": {map[string]any{"recipe_id": soup, "packs": 1, "pack_servings": 2, "place": "shelf"}, "bad_place"},
 		// Ревью безопасности: огромное число пакетов не переполняет сумму с едами.

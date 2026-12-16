@@ -76,8 +76,9 @@ type Recipe struct {
 	MealTimes []MealTime `gorm:"many2many:recipe_meal_times;" json:"meal_times,omitempty"` // multiple meal types for this recipe
 }
 
-// FeedsKid — детскую часть можно дать малышу (H4): рецепт «малышу можно» (часть откладывают до соли) или детский.
-func (r Recipe) FeedsKid() bool { return r.KidOK || r.Audience == "child" }
+// FeedsKid — детскую часть можно дать малышу (H4). С 16.12.2026 любое блюдо: пометок «малышу можно» и «для кого» в
+// рецептах больше нет, малышу дают решением на месте (решение владелицы). Колонка kid_ok остаётся до следующего релиза.
+func (r Recipe) FeedsKid() bool { return true }
 
 // MealTime represents configured meal times
 type MealTime struct {

@@ -188,7 +188,7 @@ To add recipes: call list_dish_types and find_recipes first, format recipes with
 Keep the recipe language as the user writes it. Recalculate quantities for 1 serving. A description holds only what helps to cook or shop (side dish, batch size, storage, salt, substitutions), never praise or a story about the dish; leave it empty otherwise.
 A recipe is either in the home (in the recipe list and the menu) or removed (is_active false): removed recipes are not in the list, not picked for the menu, and from tomorrow their places in the menu get a similar dish of the same type; today and past days stay as they were. The user can bring a removed recipe back in the app (Recipes → Removed) or with is_active true. Rating 1–2 stars removes a recipe by itself; 3–4 stars puts it in the app's "To fix" list.
 To add a large base: up to 50 recipes per import; recipes the home won't cook (e.g. desserts, fatty dishes) get the line "Cooking now: no" and are saved removed. To change many recipes (remove a dish type, set calories), find them with find_recipes filters and change them with update_recipes, up to 100 per call.
-Week-plan fields help to plan cooking ahead: active_min (hands-on minutes), make_ahead, fridge_days, freezer_ok, freezer_months, kid_ok (the toddler's portion can be set aside before salt), audience (family or child). Fill them from the recipe source or the user's words; leave unknown ones empty rather than guessing.
+Week-plan fields help to plan cooking ahead: active_min (hands-on minutes), make_ahead, fridge_days, freezer_ok, freezer_months. Don't fill kid_ok and audience: since 16.12.2026 the planner gives the toddler any dish and the family decides on the spot. Fill them from the recipe source or the user's words; leave unknown ones empty rather than guessing.
 Short name: "short_name" is a short dish name (up to 40 characters) for the two-line caption under the dish photo in the app's menu grid, e.g. "Shrimp biryani" for "Hyderabadi shrimp biryani with saffron rice"; empty — the app shows the full name. Write it in the recipe's language.
 Calories: "kcal" is the energy of ONE serving (0 — unknown). When you add or edit a recipe, estimate it from the ingredients for 1 serving and say it is an estimate; never put the whole dish's calories there.`
 
@@ -406,8 +406,8 @@ type updateInput struct {
 	FridgeDays    *int    `json:"fridge_days,omitempty" jsonschema:"days it keeps in the fridge (0–30); 0 — unknown"`
 	FreezerOK     *bool   `json:"freezer_ok,omitempty" jsonschema:"can be frozen; false also removes freezer_months"`
 	FreezerMonths *int    `json:"freezer_months,omitempty" jsonschema:"months it keeps in the freezer (0–24); a number turns freezer_ok on; 0 — unknown"`
-	KidOK         *bool   `json:"kid_ok,omitempty" jsonschema:"the toddler's portion can be set aside before salt"`
-	Audience      *string `json:"audience,omitempty" jsonschema:"family (everyone eats it) or child (only the toddler)"`
+	KidOK         *bool   `json:"kid_ok,omitempty" jsonschema:"not used since 16.12.2026: leave empty"`
+	Audience      *string `json:"audience,omitempty" jsonschema:"not used since 16.12.2026: leave empty"`
 }
 
 func (in updateInput) patch() recipestore.Patch {

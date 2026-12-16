@@ -247,10 +247,10 @@ func substitute(tx *gorm.DB, org uint, task *models.ScheduleTask, id uint, day t
 		}
 		rt.ID = *task.RoutineID
 	}
-	// Не для этой еды: малышу — рецепты без «малышу можно» и не детские, взрослым — детские.
+	// Не для этой еды: взрослым — детские (малышу подходит любое блюдо, FeedsKid).
 	q := tx.Model(&models.Recipe{}).Where("organization_id = ? AND is_active", org)
 	if rt.ForKid {
-		q = q.Where("NOT (kid_ok OR audience = ?)", "child")
+		q = q.Where("false")
 	} else {
 		q = q.Where("audience = ?", "child")
 	}

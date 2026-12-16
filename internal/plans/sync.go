@@ -518,7 +518,7 @@ func activeRecipeTypes(db *gorm.DB, org uint) map[uint]activeRecipe {
 	db.Model(&models.Recipe{}).Select("id, dish_type_id, kid_ok").Where("organization_id = ? AND is_active = ?", org, true).Scan(&rows)
 	out := make(map[uint]activeRecipe, len(rows))
 	for _, r := range rows {
-		out[r.ID] = activeRecipe{dishType: r.DishTypeID, kidOK: r.KidOK}
+		out[r.ID] = activeRecipe{dishType: r.DishTypeID, kidOK: models.Recipe{KidOK: r.KidOK}.FeedsKid()}
 	}
 	return out
 }

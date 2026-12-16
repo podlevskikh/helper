@@ -483,23 +483,15 @@ func TestRecipeRemoveKidMeal(t *testing.T) {
 	if a == "" {
 		t.Fatal("ужин малыша без блюда")
 	}
-	setKid := func(names ...string) {
-		s.db.Model(&models.Recipe{}).Where("organization_id = ?", s.o.Org).Update("kid_ok", false)
-		s.db.Model(&models.Recipe{}).Where("organization_id = ? AND name IN ?", s.o.Org, names).Update("kid_ok", true)
-	}
-	// «Малышу можно» — только он и ещё один: убрали — у малыша встаёт тот, а не взрослое блюдо.
-	p := s.other(a)
-	pName := s.recipeRow(p).Name
-	setKid(a, pName)
+	// Малышу подходит любое блюдо (16.12.2026): убрали — у малыша встаёт другое блюдо дома, не пусто.
 	s.must("POST", fmt.Sprintf("/recipes/%d/remove", s.recipeID(a)), nil)
-	s.wantDishes("малышу — «малышу можно»", kidTask, pName)
-	// Других «малышу можно» нет — блюдо малыша пустое.
-	setKid(pName)
-	s.must("POST", fmt.Sprintf("/recipes/%d/remove", p), nil)
-	s.wantDishes("малышу нечего", kidTask, "")
+	if _, b := s.kidOn("2026-11-17"); b == "" || b == a {
+		t.Errorf("малышу после удаления: %q", b)
+	}
+	_ = kidTask
 	// Взрослый ужин: детские рецепты (audience = child) ему не ставим.
 	adultTask, d := s.dinnerOn("2026-11-17")
-	if d == "" || d == a || d == pName {
+	if d == "" || d == a {
 		t.Fatalf("взрослый ужин: %q", d)
 	}
 	s.db.Model(&models.Recipe{}).Where("organization_id = ? AND is_active AND name <> ?", s.o.Org, d).Update("audience", "child")
