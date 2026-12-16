@@ -103,3 +103,45 @@ func TestPartsKidSourceSalty(t *testing.T) {
 		t.Errorf("рагу «малышу можно» помечено: %v", opts)
 	}
 }
+
+// A6 (WP-75): черновик недели не видел новые еды (и держал удалённые), пока в нём ничего не поправили: сверка после
+// правок шла только по утверждённым планам. Теперь черновик дособирается сам, блюда остальных слотов — как были.
+func TestWeekPlanDraftFollowsMeals(t *testing.T) {
+	h := newGoneHome(t, "wp-draft-meals")
+	draft := h.build("2026-11-23", 0)
+	before := map[string]any{}
+	for k, sl := range slotsBy(draft) {
+		before[k] = sl["recipe_id"]
+	}
+	snack := h.twice.routine(h.o, map[string]any{"kind": "food", "title": "Полдник", "repeat_kind": "weekdays",
+		"weekdays": []int{1, 2, 3, 4, 5, 6}, "start_date": "2026-11-16", "time_mode": "exact", "times": []string{"16:00"},
+		"assigned_to_user_id": h.h.UserID, "dishes": []map[string]any{{"dish_type_id": h.dinner, "servings": 2}}})
+	h.del(h.lunch)
+
+	got, ok := h.weekPlans(h.o, "2026-11-23")["draft"].(map[string]any)
+	if !ok {
+		t.Fatal("черновик недели 23 пропал")
+	}
+	snacks, lunches, kept, same := 0, 0, 0, 0
+	for k, sl := range slotsBy(got) {
+		switch routineOf(sl) {
+		case snack:
+			snacks++
+		case h.lunch:
+			lunches++
+		default:
+			if r, ok := before[k]; ok {
+				kept++
+				if fmt.Sprint(r) == fmt.Sprint(sl["recipe_id"]) {
+					same++
+				}
+			}
+		}
+	}
+	if snacks != 6 || lunches != 0 {
+		t.Errorf("черновик: полдников %d (ждали 6), обедов %d (ждали 0)", snacks, lunches)
+	}
+	if kept == 0 || same != kept {
+		t.Errorf("блюда остальных слотов поменялись: %d из %d те же", same, kept)
+	}
+}
