@@ -74,6 +74,8 @@ var eventFields = map[string]map[string]string{
 	// Автоплан (задача 11): действие владелицы на экранах «Неделя» и «Кухня» (редкое — поштучно). Сборку и
 	// утверждение считает сервер (week_plan_built / week_plan_approved, задача 10).
 	"week_plan_action": {"action": "k"},
+	// «Как мы подбираем меню» (16.12.2026): откуда открыли шторку — карточка над «Неделей» или «Кухня».
+	"pick_explainer_opened": {"from": "k"},
 }
 
 // serverEvents — события, которые пишет только сервер: клиент их прислать не может (в eventFields их нет).
@@ -144,6 +146,8 @@ var eventValues = map[string]map[string]bool{
 		"rules_saved", "autoplan_on", "autoplan_off", "kid_simple",
 		"quick_swap", "review_open", "approve_all", "to_shopping"), // проверка меню, задача 16
 	"week7.answer": set("much", "little", "not_yet"),
+	// «Как мы подбираем меню» (16.12.2026): карточка над «Неделей» или строка в «Кухне».
+	"pick_explainer_opened.from": set("week_card", "kitchen"),
 	// Не получилось (12.12.2026): список — FailAction в core/features/analytics/failures.ts приложения.
 	"action_failed.action": set("plan_build", "plan_approve", "plan_swap", "plan_replace", "plan_pin", "plan_prep_missed",
 		"kitchen_rules", "task_mark", "task_save", "dish_swap", "servings", "batch", "kid_refused",

@@ -321,6 +321,7 @@ func TestAnalyticsIDsDeviceOptOut(t *testing.T) {
 		{"name": "week_plan_action", "action": "replace"}, // ANL-29
 		{"name": "evening_card_later", "extra": 1},        // recipe-cleanup: без полей
 		{"name": "support_opened", "place": "settings"},
+		{"name": "pick_explainer_opened", "from": "kitchen"}, // ANL-36
 	}}}), 204)
 	var row models.AppEvent
 	e.db.Where("name = 'usage_summary' AND user_id = ?", o.UserID).Order("id DESC").First(&row)
@@ -338,7 +339,7 @@ func TestAnalyticsIDsDeviceOptOut(t *testing.T) {
 		p["fix_opened"] != 2.0 || p["fix_saved"] != 1.0 {
 		t.Errorf("usage_summary: %s", row.Props)
 	}
-	for _, name := range []string{"support_opened", "week_plan_action", "evening_card_later"} {
+	for _, name := range []string{"support_opened", "week_plan_action", "evening_card_later", "pick_explainer_opened"} {
 		if count(e.db, &models.AppEvent{}, "name = ? AND user_id = ?", name, o.UserID) != 1 {
 			t.Errorf("%s не записано", name)
 		}
