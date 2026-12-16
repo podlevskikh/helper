@@ -27,6 +27,10 @@ import (
 // Days — вторую часть можно поставить в ближайшие дни, которые уже собраны (вместе с сегодняшним).
 const Days = routines.Days
 
+// PlanDay — день в неделе утверждённого плана с автопланом (internal/plans): части плана встают и в день дальше Days —
+// его завели заранее, перелистав неделю (QA релиза 20, S1). nil — нет.
+var PlanDay func(db *gorm.DB, org uint, day time.Time) bool
+
 const dateFormat = "2006-01-02"
 
 // Ошибки выбора — машинные коды ответа.
@@ -510,6 +514,13 @@ func Options(db *gorm.DB, org, taskID, recipe uint, sameDay bool) (*models.Sched
 	return cook, out, nil
 }
 
+// SaltySource — готовим в детской еде блюдо не «малышу до соли»: на несколько раз из него не готовим (QA релиза 20:
+// цели малышу были помечены, а сам источник — нет). Уже отложенные части не трогаем.
+func SaltySource(db *gorm.DB, cook *models.ScheduleTask, rec models.Recipe) (bool, error) {
+	kid, err := forKid(db, cook)
+	return kid && !rec.FeedsKid(), err
+}
+
 // slotServings — порции блюда на этом месте: свои или как у всей еды.
 func slotServings(t *models.ScheduleTask, s slot) models.Halves {
 	if s.row != nil && s.row.Servings > 0 {
@@ -565,6 +576,9 @@ func Set(tx *gorm.DB, org, taskID, recipe uint, eats []uint, actor *uint) error 
 		if had[id] {
 			continue
 		}
+		if salty, err := SaltySource(tx, cook, rec); err != nil || salty {
+			return errors.Join(err, boolErr(salty, ErrSalty))
+		}
 		if c == nil {
 			c = &models.Cook{OrganizationID: org, RecipeID: recipe, RecipeName: rec.Name, TaskID: cook.ID, Date: day,
 				Total: servingsOf(tx, cook, recipe), State: models.CookPlanned, CreatedByUserID: actor}
@@ -602,7 +616,7 @@ func addPart(tx *gorm.DB, cook *models.ScheduleTask, c *models.Cook, rec models.
 	if err != nil {
 		return err
 	}
-	if eatDay.Before(c.Date) || !eatDay.Before(clock.OrgToday(tx, org).AddDate(0, 0, Days)) {
+	if eatDay.Before(c.Date) || (!eatDay.Before(clock.OrgToday(tx, org).AddDate(0, 0, Days)) && !(PlanDay != nil && PlanDay(tx, org, eatDay))) {
 		return ErrBadDay
 	}
 	if passed(tx, org, eatDay, eat.Time) {

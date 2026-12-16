@@ -48,6 +48,7 @@ const waitHours = 48
 func init() {
 	routines.PlanWait = wait
 	batches.HeldPrep = heldPrep
+	batches.PlanDay = Active
 	shopping.PlanWaiting = Waiting
 	routines.ProjectDay = func(db *gorm.DB, org uint, date time.Time) {
 		if err := Sync(db, org, date); err != nil {
@@ -129,6 +130,74 @@ func SyncFrom(db *gorm.DB, org uint) {
 // Sync — сверка утверждённого плана с днём date. Сначала без замков: нечего делать — выходим (зовётся часто).
 func Sync(db *gorm.DB, org uint, date time.Time) error {
 	date = clock.Day(date)
+	err := syncDay(db, org, date)
+	if err == nil {
+		openEaters(db, org, date)
+	}
+	return err
+}
+
+// openEaters — день заготовки date заведён, а готовки плана в нём нет: она встаёт вместе с частью, когда заводят день
+// еды, которая её ест. День заготовки, открытый заранее, был пустым («Готовок пока нет»), хотя план пишет «готовится
+// в день заготовки» (QA релиза 20, S1). Заводим дни этих еды (их сверка ставит часть и саму готовку), заведённые —
+// досверяем. Дни еды позже дня заготовки (H1), так что цепочка дней заготовки кончается в неделе плана.
+func openEaters(db *gorm.DB, org uint, date time.Time) {
+	if routines.InTx(db) || date.Before(clock.OrgToday(db, org)) || !LoadRules(db, org).Autoplan {
+		return // внутри чужой транзакции (порядок замков), прошедший день (H8), автоплан выключен — как syncDay
+	}
+	var preps []uint
+	db.Model(&models.ScheduleTask{}).Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
+		Where("ds.organization_id = ? AND ds.date = ? AND schedule_tasks.task_type = ?", org, date, models.TaskPrep).
+		Pluck("schedule_tasks.id", &preps)
+	if len(preps) == 0 {
+		return
+	}
+	row, err := Covering(db, org, date)
+	if err != nil || row == nil {
+		return
+	}
+	p, err := read(db, *row)
+	if err != nil {
+		return
+	}
+	wd := wdate(date)
+	seen := map[weekplan.Date]bool{}
+	var eaters []weekplan.Date
+	for _, c := range p.Core.Cooks {
+		if c.Slot != nil || c.Date != wd {
+			continue
+		}
+		var n int64
+		db.Model(&models.Cook{}).Where("task_id IN ? AND recipe_id = ? AND prep = ? AND state <> ?", preps, c.RecipeID, true,
+			models.CookCancelled).Count(&n)
+		if n > 0 {
+			continue
+		}
+		for _, part := range c.Parts {
+			if d := part.Slot.Date; d > wd && !seen[d] {
+				seen[d] = true
+				eaters = append(eaters, d)
+			}
+		}
+	}
+	slices.Sort(eaters)
+	for _, d := range eaters {
+		day := tdate(d)
+		s, err := models.EnsureDailySchedule(db, org, day, false)
+		if err != nil {
+			log.Printf("plans: eaters of prep %s for org %d: %v", date.Format(dateFormat), org, err)
+			continue
+		}
+		if !routines.MaterializeDay(db, org, &s, day) { // заведён раньше: сверка (новый день сверяет MaterializeDay)
+			if err := Sync(db, org, day); err != nil {
+				log.Printf("plans: sync %s for org %d: %v", d, org, err)
+			}
+		}
+	}
+}
+
+// syncDay — Sync без дней еды дня заготовки.
+func syncDay(db *gorm.DB, org uint, date time.Time) error {
 	row, err := Covering(db, org, date)
 	if err != nil || row == nil {
 		return err

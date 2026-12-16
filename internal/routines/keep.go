@@ -80,8 +80,9 @@ func dishNames(db *gorm.DB, taskID uint) string {
 // Handover — после правки или удаления повторяющейся задачи: блюда сегодняшних приёмов пищи, которые ушли вместе
 // с задачей и ни во что не вернулись, переходят к задаче, что встала вместо убранной, — того же типа блюда, из
 // повторяющейся задачи, заведённой позже убранной задачи дня и не раньше чем за handoverSlack до убирания, в то же
-// время (и такая одна). Её блюдо должно быть выбрано само (не руками, не заменой, не «на два раза»), и передаём одно блюдо
-// на задачу. Действующее лицо — из контекста db.
+// время (и такая одна). Её блюдо должно быть выбрано само (не руками, не заменой, не «на два раза») или пустым: время
+// еды сегодня прошло, план и подбор его не заполняют (обед делят вечером, QA релиза 20). Передаём одно блюдо на задачу.
+// Действующее лицо — из контекста db.
 func Handover(db *gorm.DB, orgID uint) {
 	today := clock.OrgToday(db, orgID) // день задачи — полночь UTC; в журнале — дата
 	var gone []struct {
@@ -105,14 +106,14 @@ func Handover(db *gorm.DB, orgID uint) {
 		var to struct {
 			DishID   uint
 			TaskID   uint
-			RecipeID uint
+			RecipeID *uint // nil — блюдо пустое
 		}
 		err := db.Raw(`SELECT td.id AS dish_id, td.task_id, td.recipe_id FROM task_dishes td
 			JOIN schedule_tasks st ON st.id = td.task_id
 			JOIN daily_schedules ds ON ds.id = st.schedule_id
 			JOIN routines ro ON ro.id = st.routine_id
 			WHERE ds.organization_id = ? AND ds.date = ? AND st.completed = false
-			  AND td.dish_type_id = ? AND td.recipe_id IS NOT NULL AND td.recipe_id <> ? AND td.batch_id IS NULL
+			  AND td.dish_type_id = ? AND td.recipe_id IS DISTINCT FROM ? AND td.batch_id IS NULL
 			  AND st.routine_id IS DISTINCT FROM ? AND ro.created_at > ? AND COALESCE(st.time, '') = ?
 			  AND ro.created_at >= ?::timestamptz - interval '`+handoverSlack+`'
 			  AND NOT EXISTS (SELECT 1 FROM meal_pins mp WHERE mp.task_id = st.id)
@@ -121,6 +122,8 @@ func Handover(db *gorm.DB, orgID uint) {
 			  AND NOT EXISTS (SELECT 1 FROM batches b WHERE b.eat_task_id = st.id)
 			  AND NOT EXISTS (SELECT 1 FROM recipe_changes x WHERE x.task_id = st.id
 			                  AND (x.reason = ? OR (x.new_recipe_id = td.recipe_id AND x.reason NOT IN ?)))
+			  AND (td.recipe_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM recipe_changes y WHERE y.task_id = st.id
+			                                               AND y.action IN ('removed', 'replaced'))) -- опустошили руками — ждёт человека
 			ORDER BY ro.created_at DESC, td.position LIMIT 1`,
 			orgID, today, g.DishTypeID, g.OldRecipeID, g.RoutineID, g.TaskCreatedAt, g.TaskTime, g.CreatedAt,
 			recipelog.ReasonHandover, []string{recipelog.ReasonAutoPick, recipelog.ReasonFillEmpty, recipelog.ReasonCarryOver}).Scan(&to).Error
@@ -148,7 +151,8 @@ func Handover(db *gorm.DB, orgID uint) {
 				return err
 			}
 			before := dishNames(tx, to.TaskID)
-			res := tx.Model(&models.TaskDish{}).Where("id = ? AND recipe_id = ?", to.DishID, to.RecipeID).Update("recipe_id", g.OldRecipeID)
+			res := tx.Model(&models.TaskDish{}).Where("id = ? AND recipe_id IS NOT DISTINCT FROM ? AND batch_id IS NULL", to.DishID, to.RecipeID).
+				Update("recipe_id", g.OldRecipeID)
 			if res.Error != nil || res.RowsAffected == 0 {
 				return res.Error
 			}
@@ -158,7 +162,7 @@ func Handover(db *gorm.DB, orgID uint) {
 			}{
 				{"DELETE FROM meal_recipes WHERE schedule_task_id = ? AND recipe_id = ?", []any{to.TaskID, to.RecipeID}},
 				{"INSERT INTO meal_recipes (schedule_task_id, recipe_id) VALUES (?, ?) ON CONFLICT DO NOTHING", []any{to.TaskID, g.OldRecipeID}},
-				{"UPDATE schedule_tasks SET recipe_id = ? WHERE id = ? AND recipe_id = ?", []any{g.OldRecipeID, to.TaskID, to.RecipeID}},
+				{"UPDATE schedule_tasks SET recipe_id = ? WHERE id = ? AND recipe_id IS NOT DISTINCT FROM ?", []any{g.OldRecipeID, to.TaskID, to.RecipeID}},
 				{"UPDATE schedule_tasks SET description = ? WHERE id = ? AND description = ?", []any{dishNames(tx, to.TaskID), to.TaskID, before}},
 			} {
 				if err := tx.Exec(q.sql, q.args...).Error; err != nil {

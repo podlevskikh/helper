@@ -243,6 +243,9 @@ func MaterializeDay(db *gorm.DB, orgID uint, schedule *models.DailySchedule, dat
 	return created
 }
 
+// InTx — db уже внутри транзакции (дни тогда не заводим и план не сверяем: порядок замков).
+func InTx(db *gorm.DB) bool { return inTx(db) }
+
 func inTx(db *gorm.DB) bool {
 	committer, ok := db.Statement.ConnPool.(gorm.TxCommitter)
 	return ok && committer != nil
