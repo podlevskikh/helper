@@ -203,3 +203,4 @@ func TestChoose(t *testing.T) {
 		t.Fatalf("only a 1★ recipe left, got %d", id)
 	}
 }
+

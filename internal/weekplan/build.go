@@ -229,8 +229,8 @@ func (b *builder) run() {
 	b.stepAnchors()   // шаг 2
 	b.stepFromMeal()  // шаг 3
 	b.stepPrep()      // шаг 5 раньше шага 4: детское место в дне заготовки занимается первым
-	b.stepLeftovers() // обед — остаток вчерашнего ужина
 	b.stepBudget()    // шаги 4 и 6
+	b.stepLeftovers() // обед — остаток вчерашнего ужина: после бюджета, чтобы ужин с остатком бюджет ещё мог поменять
 	b.stepUnmet()
 }
 
@@ -820,8 +820,13 @@ func (b *builder) makeTwice(c *Cook, over int) bool {
 			continue
 		}
 		r := b.recipes[e.RecipeID]
-		if r.Audience == Child || !slices.Contains(s.DishTypes, r.DishTypeID) && !leftoverFits(s.Slot, b.byKey[*e.Slot].Slot) {
+		if r.Audience == Child {
 			continue
+		}
+		if !slices.Contains(s.DishTypes, r.DishTypeID) {
+			if o := b.byKey[*e.Slot]; o == nil || !leftoverFits(s.Slot, o.Slot) {
+				continue
+			}
 		}
 		place := Now
 		switch days := int(s.Key.Date - e.Date); {

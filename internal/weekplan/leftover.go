@@ -11,7 +11,7 @@ func leftoverFits(s, cookSlot Slot) bool {
 }
 
 // stepLeftovers — обед, который готовится отдельно, получает остаток ужина накануне: ужин готовят на больше порций.
-// Не трогает закреплённое, приготовленное, готовку с жёстким продуктом «дома» и обед с детской частью.
+// Не трогает закреплённое, приготовленное, обед, который тратит продукт «дома», и обед с детской частью.
 func (b *builder) stepLeftovers() {
 	var lunches []*slotState
 	for _, s := range b.slots {
@@ -22,8 +22,8 @@ func (b *builder) stepLeftovers() {
 	sort.Slice(lunches, func(i, j int) bool { return lunches[i].Key.less(lunches[j].Key) })
 	for _, s := range lunches {
 		c := b.cooks[s.out.Source.CookID]
-		if c == nil || len(c.Parts) != 1 || b.keep[c.ID] || b.pinned[c.ID] || b.holdsHardOnHand(c) {
-			continue
+		if c == nil || len(c.Parts) != 1 || b.keep[c.ID] || b.pinned[c.ID] || spendsOnHand(s.out.Reasons) {
+			continue // обед тратит продукт «дома» — его не заменяем остатком
 		}
 		e := b.dinnerBefore(s)
 		if e == nil {
@@ -56,4 +56,13 @@ func (b *builder) dinnerBefore(s *slotState) *Cook {
 		}
 	}
 	return best
+}
+
+func spendsOnHand(rs []Reason) bool {
+	for _, r := range rs {
+		if r.Code == ReasonUsesOnHand {
+			return true
+		}
+	}
+	return false
 }

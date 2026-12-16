@@ -3,7 +3,6 @@ package plans
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"gorm.io/gorm"
@@ -404,6 +403,9 @@ func Approve(db *gorm.DB, org, id uint, expect int, actor *uint, auto bool) (*Pl
 	return Load(db, org, id)
 }
 
+var recipeReasons = map[string]bool{weekplan.ReasonPicked: true, weekplan.ReasonLoved: true, weekplan.ReasonNewRecipe: true,
+	weekplan.ReasonQuick: true, weekplan.ReasonUsesOnHand: true, weekplan.ReasonSharesFresh: true}
+
 // carryReasons — блюдо, которое уже стояло в дне (in_day) тем же рецептом, что в прошлом плане, сохраняет причины
 // прошлого плана: «Любимое», «Тратит шампиньоны…» понятнее, чем «уже в дне».
 func carryReasons(prev weekplan.Plan, core *weekplan.Plan) {
@@ -416,8 +418,15 @@ func carryReasons(prev weekplan.Plan, core *weekplan.Plan) {
 		if !ok || old.RecipeID != sp.RecipeID || len(sp.Reasons) != 1 || sp.Reasons[0].Code != weekplan.ReasonInDay {
 			continue
 		}
-		if len(old.Reasons) > 0 && old.Reasons[0].Code != weekplan.ReasonPinned && old.Reasons[0].Code != weekplan.ReasonInDay {
-			core.Slots[i].Reasons = slices.Clone(old.Reasons)
+		// Только причины о самом рецепте: источник (остаток, заготовка, часть до соли) теперь другой — своя готовка.
+		var keep []weekplan.Reason
+		for _, r := range old.Reasons {
+			if recipeReasons[r.Code] {
+				keep = append(keep, r)
+			}
+		}
+		if len(keep) > 0 {
+			core.Slots[i].Reasons = keep
 		}
 	}
 }

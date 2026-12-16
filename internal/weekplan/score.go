@@ -176,7 +176,7 @@ func (b *builder) tagPenalties(s *slotState, r Recipe, skip []*slotState) []Reas
 	}
 	var out []Reason
 	protein, base, heavy := false, false, false
-	bases := 0
+	bases := map[string]bool{} // готовки с той же основой: остаток ужина — та же готовка
 	for _, o := range b.slots {
 		if o == s || o.ForKid || o.out.RecipeID == 0 || slices.Contains(skip, o) || o.Meal != Lunch && o.Meal != Dinner {
 			continue
@@ -195,7 +195,11 @@ func (b *builder) tagPenalties(s *slotState, r Recipe, skip []*slotState) []Reas
 				base = true
 			}
 			if o.Key.Date >= b.in.Week && o.Key.Date < b.in.Week+7 {
-				bases++
+				id := o.out.Source.CookID
+				if id == "" {
+					id = o.Key.String()
+				}
+				bases[id] = true
 			}
 		}
 		if r.Heavy && near && x.Heavy {
@@ -205,7 +209,7 @@ func (b *builder) tagPenalties(s *slotState, r Recipe, skip []*slotState) []Reas
 	if protein {
 		out = append(out, Reason{Code: ReasonProteinClose, Params: map[string]any{"protein": r.Protein}})
 	}
-	if base || bases >= baseMax {
+	if base || len(bases) >= baseMax {
 		out = append(out, Reason{Code: ReasonBaseRepeat, Params: map[string]any{"base": r.Base}})
 	}
 	if heavy {

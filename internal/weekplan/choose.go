@@ -10,6 +10,7 @@ func Choose(in Input, exclude map[uint]bool) (uint, []Reason) {
 		return 0, nil
 	}
 	in.Now, in.Cooks, in.Stock, in.PrepDays = time.Time{}, nil, nil, nil // без «сейчас» еда не «прошла»
+	in.Slots = []Slot{in.Slots[0]}
 	in.Slots[0].Pin = 0
 	b := newBuilder(in, nil)
 	s := b.slots[0]

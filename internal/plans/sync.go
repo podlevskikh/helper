@@ -413,6 +413,12 @@ func ahead(db *gorm.DB, org uint, p *Plan, date time.Time) []action {
 			recipes = activeRecipeTypes(db, org)
 		}
 		types := d.DishTypes()
+		if p.fedByOtherMeal(sp) {
+			// Часть готовки другой еды (обед — остаток ужина): тип блюда — той еды, ядро это проверило (Validate).
+			if r, ok := recipes[sp.RecipeID]; ok {
+				types = append(slices.Clone(types), r.dishType)
+			}
+		}
 		if r, active := recipes[sp.RecipeID]; sp.RecipeID == 0 || (active && slices.Contains(types, r.dishType)) {
 			settled[sp.Key.String()] = true
 		}
@@ -563,6 +569,15 @@ func (p *Plan) slotPlan(k weekplan.SlotKey) *weekplan.SlotPlan {
 		}
 	}
 	return nil
+}
+
+// fedByOtherMeal — слот ест часть готовки, которая готовится к другой еде (остаток ужина на обед, «на два раза»).
+func (p *Plan) fedByOtherMeal(sp weekplan.SlotPlan) bool {
+	if sp.Source.Kind != weekplan.SourcePart {
+		return false
+	}
+	c := p.cook(sp.Source.CookID)
+	return c != nil && c.Slot != nil && *c.Slot != sp.Key
 }
 
 func (p *Plan) cook(id string) *weekplan.Cook {

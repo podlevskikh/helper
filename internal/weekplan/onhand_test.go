@@ -157,7 +157,9 @@ func TestBuild_OnHandExpiredAndUseSoon(t *testing.T) {
 	})
 	t.Run("use this week", func(t *testing.T) {
 		in := withProducts(week(), map[uint][]string{206: {"шампиньоны"}})
-		in.History = append(in.History, wp.Served{RecipeID: 206, Date: mon - 1})
+		// Ели 8 дней назад: без бонуса по кругу встали бы рецепты, которых не было никогда. Слабый бонус (1) не
+		// перебивает повтор вчерашнего — разнообразие важнее (разбор 16.12.2026).
+		in.History = append(in.History, wp.Served{RecipeID: 206, Date: mon - 8})
 		in.OnHand = []wp.OnHand{{Product: "шампиньоны", UseSoon: true}}
 		p := wp.Build(in)
 		mustValid(t, in, p)
