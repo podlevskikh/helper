@@ -20,6 +20,7 @@ import (
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/recipelog"
+	"podlevskikh/awesomeProject/internal/weekplan"
 )
 
 // Days — на сколько дней вперёд собираем задачи (как планировщик).
@@ -678,82 +679,115 @@ func stockPack(tx *gorm.DB, r models.Routine, d models.RoutineDish, date time.Ti
 	return &rec, nil
 }
 
-// PickRecipe — рецепт типа блюда по кругу без повторов. Смотрим весь дом, а не одну регулярную задачу:
-// будничный и выходной обед или обед и ужин с одним типом блюда не должны дать одно и то же два дня подряд
-// или дважды за день. Свежие — рецепты этого типа, которых нет ни в одном приёме пищи дома в пределах
-// max(рецептов, 7) дней до и после даты (дни вперёд уже бывают заведены). Свежих нет — берём тот,
-// что ближе всего стоит дальше всех от даты.
-// Тип блюда — основной и совместимые (dish_types блюда распорядка): детский завтрак берёт и перекус.
+// PickRecipe — рецепт для блюда дня той же оценкой, что у автоплана (weekplan.Choose): разнообразие (то же блюдо
+// вчера, через день, на неделе — штраф), 1–2★ не ставим, любимое не чаще раза в 7 дней, малышу — не то, что «Не ела»,
+// новых на пробу — не больше 2 в неделю, в будни — быстрее. Смотрим весь дом, а не одну регулярную задачу: будничный и
+// выходной обед или обед и ужин с одним типом не должны дать одно и то же два дня подряд. Тип блюда — основной и
+// совместимые (dish_types блюда распорядка): детский завтрак берёт и перекус.
 func PickRecipe(db *gorm.DB, r models.Routine, d models.RoutineDish, date time.Time, exclude map[uint]bool) *models.Recipe {
+	types := dishTypes(db, r, d)
 	var recipes []models.Recipe
-	db.Where("organization_id = ? AND dish_type_id IN ? AND is_active = ?", r.OrganizationID, dishTypes(db, r, d), true).
+	db.Where("organization_id = ? AND dish_type_id IN ? AND is_active = ?", r.OrganizationID, types, true).
 		Order("id").Find(&recipes)
-	pool := recipes[:0:0]
-	for _, rec := range recipes {
-		if !exclude[rec.ID] {
-			pool = append(pool, rec)
-		}
-	}
-	if len(pool) == 0 {
+	if len(recipes) == 0 {
 		return nil
 	}
-	if len(pool) == 1 {
-		return &pool[0]
+	date = day(date)
+	at := func(t time.Time) weekplan.Date { return weekplan.DateOf(t.Year(), t.Month(), t.Day()) }
+	meal := weekplan.Slot{Key: weekplan.SlotKey{RoutineID: r.ID, Date: at(date), Position: d.Position}, ForKid: r.ForKid,
+		DishTypes: types, Feed: weekplan.FeedCook, Meal: mealOf(db, d.DishTypeID, r.Title)}
+	in := weekplan.Input{Week: at(date) - weekplan.Date((int(date.Weekday())+6)%7), Slots: []weekplan.Slot{meal},
+		Seed: rand.Uint64()}
+	in.Rules.RefusalWeeks = refusalWeeks(db, r.OrganizationID)
+	by := map[uint]models.Recipe{}
+	for _, rec := range recipes {
+		by[rec.ID] = rec
+		w := coreRecipe(rec)
+		// Без автоплана еду для малыша задаёт тип блюда, который дом выбрал этой еде, — как и раньше: «малышу можно» и
+		// «для кого» здесь не отбирают (это правила частей до соли в автоплане).
+		w.KidOK, w.Audience = true, weekplan.Family
+		in.Recipes = append(in.Recipes, w)
 	}
-	lookback := len(pool)
-	if lookback < 7 {
-		lookback = 7
-	}
-	ids := make([]uint, len(pool))
-	for i, rec := range pool {
-		ids[i] = rec.ID
-	}
-	// Блюда задач (распорядок) и рецепты приёмов пищи (в том числе поставленных руками) — в окне вокруг даты.
+	// Что стоит в днях дома в 4 недели до и неделю после даты: блюда задач и рецепты приёмов пищи (в том числе руками).
 	var used []struct {
 		RecipeID uint
 		Date     time.Time
+		ForKid   bool
 	}
-	db.Raw(`SELECT td.recipe_id, ds.date FROM task_dishes td
+	db.Raw(`SELECT td.recipe_id, ds.date, COALESCE(rt.for_kid, false) AS for_kid FROM task_dishes td
 		JOIN schedule_tasks st ON st.id = td.task_id
 		JOIN daily_schedules ds ON ds.id = st.schedule_id
-		WHERE st.organization_id = ? AND td.recipe_id IN ? AND ds.date BETWEEN ? AND ?
+		LEFT JOIN routines rt ON rt.id = st.routine_id
+		WHERE st.organization_id = ? AND td.recipe_id IS NOT NULL AND ds.date BETWEEN ? AND ?
 		UNION
-		SELECT mr.recipe_id, ds.date FROM meal_recipes mr
+		SELECT mr.recipe_id, ds.date, COALESCE(rt.for_kid, false) FROM meal_recipes mr
 		JOIN schedule_tasks st ON st.id = mr.schedule_task_id
 		JOIN daily_schedules ds ON ds.id = st.schedule_id
-		WHERE st.organization_id = ? AND mr.recipe_id IN ? AND ds.date BETWEEN ? AND ?`,
-		r.OrganizationID, ids, date.AddDate(0, 0, -lookback), date.AddDate(0, 0, lookback),
-		r.OrganizationID, ids, date.AddDate(0, 0, -lookback), date.AddDate(0, 0, lookback)).
-		Scan(&used)
-	// near: сколько дней от даты до ближайшего приёма пищи с этим рецептом (0 — в тот же день).
-	near := map[uint]int{}
+		LEFT JOIN routines rt ON rt.id = st.routine_id
+		WHERE st.organization_id = ? AND ds.date BETWEEN ? AND ?`,
+		r.OrganizationID, date.AddDate(0, 0, -28), date.AddDate(0, 0, 7),
+		r.OrganizationID, date.AddDate(0, 0, -28), date.AddDate(0, 0, 7)).Scan(&used)
 	for _, u := range used {
-		dist := daysBetween(day(u.Date), day(date))
-		if dist < 0 {
-			dist = -dist
-		}
-		if cur, ok := near[u.RecipeID]; !ok || dist < cur {
-			near[u.RecipeID] = dist
+		in.History = append(in.History, weekplan.Served{RecipeID: u.RecipeID, Date: at(day(u.Date)), ForKid: u.ForKid})
+	}
+	if r.ForKid {
+		var refs []models.KidRefusal
+		db.Where("organization_id = ? AND date >= ?", r.OrganizationID, date.AddDate(0, 0, -7*in.Rules.RefusalWeeks)).
+			Find(&refs)
+		for _, f := range refs {
+			in.Refusals = append(in.Refusals, weekplan.Refusal{RecipeID: f.RecipeID, Date: at(day(f.Date))})
 		}
 	}
-	fresh := pool[:0:0]
-	for _, rec := range pool {
-		if _, ok := near[rec.ID]; !ok {
-			fresh = append(fresh, rec)
+	id, _ := weekplan.Choose(in, exclude)
+	if id == 0 {
+		return nil
+	}
+	rec := by[id]
+	return &rec
+}
+
+// refusalWeeks — правило «Не ела» дома из «Кухни» (plans.Rules хранится JSON в kitchen_rules; пакет plans сюда не
+// подключить — он сам зависит от routines). Нет правила — по умолчанию ядра.
+func refusalWeeks(db *gorm.DB, org uint) int {
+	var row models.KitchenRules
+	var saved struct {
+		RefusalWeeks int `json:"refusal_weeks"`
+	}
+	if db.Where("organization_id = ?", org).Limit(1).Find(&row).Error == nil && row.OrganizationID != 0 &&
+		json.Unmarshal([]byte(row.Rules), &saved) == nil && saved.RefusalWeeks > 0 {
+		return saved.RefusalWeeks
+	}
+	return weekplan.DefaultRules().RefusalWeeks
+}
+
+// coreRecipe — рецепт для оценки подбора (без продуктов: дом без автоплана не ведёт «дома»).
+func coreRecipe(r models.Recipe) weekplan.Recipe {
+	w := weekplan.Recipe{ID: r.ID, Active: r.IsActive, ActiveMin: r.ActiveMin, PrepMin: r.PrepTime, CookMin: r.CookTime,
+		KidOK: r.FeedsKid(), Audience: weekplan.Audience(r.Audience), Rating: r.Rating, Protein: r.Protein, Base: r.Base,
+		Format: r.Format, Cuisine: r.Cuisine, Heavy: r.Heavy}
+	if r.DishTypeID != nil {
+		w.DishTypeID = *r.DishTypeID
+	}
+	return w
+}
+
+// mealOf — приём пищи блюда по стандартному типу или названию распорядка (для правил обеда и ужина).
+func mealOf(db *gorm.DB, typeID uint, title string) weekplan.Meal {
+	var t models.DishType
+	db.Select("name").Where("id = ?", typeID).Limit(1).Find(&t)
+	for _, n := range []string{t.Name, title} {
+		switch models.StandardDishType(n) {
+		case "breakfast":
+			return weekplan.Breakfast
+		case "lunch":
+			return weekplan.Lunch
+		case "dinner":
+			return weekplan.Dinner
+		case "snack":
+			return weekplan.Snack
 		}
 	}
-	if len(fresh) == 0 {
-		// Все были рядом — по кругу: тот, что стоит дальше всех от этой даты.
-		far := pool[0]
-		for _, rec := range pool[1:] {
-			if near[rec.ID] > near[far.ID] {
-				far = rec
-			}
-		}
-		return &far
-	}
-	chosen := fresh[rand.Intn(len(fresh))]
-	return &chosen
+	return ""
 }
 
 // dishTypes — типы, среди которых подбирается рецепт блюда. Блюдо дня знает только основной тип: совместимые —

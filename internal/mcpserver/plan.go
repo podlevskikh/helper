@@ -63,8 +63,8 @@ type rulesInput struct {
 	Autoplan        *bool   `json:"autoplan,omitempty" jsonschema:"true — the app plans the weeks; false — days pick dishes themselves as before"`
 	BudgetMin       *int    `json:"budget_min,omitempty" jsonschema:"hands-on cooking minutes on a usual day, 10–600"`
 	FreshDinners    *int    `json:"fresh_dinners,omitempty" jsonschema:"fresh dinners a week, at least, 0–7"`
-	AdultMaxRepeats *int    `json:"adult_max_repeats,omitempty" jsonschema:"one dish for adults a week, at most, 1–7"`
-	KidMaxRepeats   *int    `json:"kid_max_repeats,omitempty" jsonschema:"one dish for the toddler a week, at most, 1–7"`
+	AdultMaxRepeats *int    `json:"adult_max_repeats,omitempty" jsonschema:"not used since 16.12.2026: variety is automatic (the same dish is not repeated close together); kept for old clients"`
+	KidMaxRepeats   *int    `json:"kid_max_repeats,omitempty" jsonschema:"not used since 16.12.2026: variety is automatic; kept for old clients"`
 	KidBuffer       *int    `json:"kid_buffer,omitempty" jsonschema:"spare kid packs in the freezer, 0–10"`
 	RefusalWeeks    *int    `json:"refusal_weeks,omitempty" jsonschema:"weeks a dish the toddler didn't eat stays out of kid meals, 0–26"`
 	BuildWeekday    *int    `json:"build_weekday,omitempty" jsonschema:"day the next week's plan is built: 0 Sunday … 6 Saturday"`

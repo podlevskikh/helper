@@ -275,7 +275,7 @@ func (b *builder) goodReasons(day Date, s *slotState, r Recipe, d int, past bool
 			if past {
 				p = map[string]any{"last_used_days": d}
 			} else {
-				p = map[string]any{"next_in_days": d}
+				p["next_in_days"] = d // раньше не стояло; never остаётся для старых клиентов («давно не готовили»)
 			}
 		}
 		out = append(out, Reason{Code: ReasonPicked, Params: p})

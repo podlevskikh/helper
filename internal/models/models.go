@@ -59,6 +59,14 @@ type Recipe struct {
 	KidOK         bool `gorm:"column:kid_ok;not null;default:false" json:"kid_ok"`         // детскую часть можно отложить до соли
 	// Для кого: family — едят все, child — только малыш (детский рецепт идёт в детские еды).
 	Audience string `gorm:"type:varchar(10);not null;default:'family'" json:"audience"`
+	// Метки для разнообразия меню (разбор подбора 16.12.2026), пусто — неизвестно. Белок: chicken, turkey, beef, fish,
+	// seafood, eggs, dairy, legumes, tofu, none. Основа: pasta, rice, potato, grain, noodles, bread, none. Формат: soup,
+	// stew, bake, stir_fry, salad, grill, pan, bowl. Кухня — свободно (italian, asian…). Heavy — сытное, жирное, сливочное.
+	Protein string `gorm:"type:varchar(20);not null;default:''" json:"protein"`
+	Base    string `gorm:"type:varchar(20);not null;default:''" json:"base"`
+	Format  string `gorm:"type:varchar(20);not null;default:''" json:"format"`
+	Cuisine string `gorm:"type:varchar(20);not null;default:''" json:"cuisine"`
+	Heavy   bool   `gorm:"not null;default:false" json:"heavy"`
 	// Lang — язык, на котором написаны название, описание, состав и способ (models/lang.go); nil — неизвестен.
 	Lang      *string   `gorm:"type:varchar(8)" json:"lang,omitempty"`
 	CreatedAt time.Time `json:"created_at"`

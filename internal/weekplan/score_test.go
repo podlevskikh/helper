@@ -186,7 +186,20 @@ func TestBuild_PickedReasonPastOnly(t *testing.T) {
 	in.Slots[1].Pin = 1
 	p := wp.Build(in)
 	r := reasonOf(p.Slots[0].Reasons, wp.ReasonPicked)
-	if _, ok := r.Params["last_used_days"]; ok || r.Params["next_in_days"] != 1 {
+	if _, ok := r.Params["last_used_days"]; ok || r.Params["next_in_days"] != 1 || r.Params["never"] != true {
 		t.Fatalf("picked reason: %+v", p.Slots[0].Reasons)
+	}
+}
+
+// Один подборщик: дом без автоплана берёт рецепт для блюда дня той же оценкой.
+func TestChoose(t *testing.T) {
+	in := oneDinner(main(1), main(2, func(r *wp.Recipe) { r.Rating = 1 }), main(3), main(4))
+	in.History = []wp.Served{{RecipeID: 1, Date: mon - 1}, {RecipeID: 3, Date: mon - 10}}
+	// 1 ели вчера, 2 — 1★, 4 исключён: остаётся 3.
+	if id, why := wp.Choose(in, map[uint]bool{4: true}); id != 3 || len(why) == 0 {
+		t.Fatalf("want 3, got %d %+v", id, why)
+	}
+	if id, _ := wp.Choose(in, map[uint]bool{1: true, 3: true, 4: true}); id != 0 {
+		t.Fatalf("only a 1★ recipe left, got %d", id)
 	}
 }
