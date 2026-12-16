@@ -181,6 +181,15 @@ type Recipe struct {
 	Tags          []string `json:"tags,omitempty"`
 	// Products — продукты рецепта, имена как у OnHand.Product (6.8): сборка входа приводит обе стороны к одному ключу.
 	Products []string `json:"products,omitempty"`
+	// Rating — оценка дома, 0 — не оценён.
+	Rating float64 `json:"rating,omitempty"`
+	// Метки рецепта для разнообразия (решение 16.12.2026): основной белок, основа (паста, рис…), формат (вок,
+	// противень…), кухня, «тяжёлое». Пусто — неизвестно.
+	Protein string `json:"protein,omitempty"`
+	Base    string `json:"base,omitempty"`
+	Format  string `json:"format,omitempty"`
+	Cuisine string `json:"cuisine,omitempty"`
+	Heavy   bool   `json:"heavy,omitempty"`
 }
 
 // Minutes — активные минуты готовки рецепта (неизвестно → подготовка + готовка).
