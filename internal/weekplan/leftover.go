@@ -42,7 +42,7 @@ func (b *builder) stepLeftovers() {
 func (b *builder) dinnerBefore(s *slotState) *Cook {
 	var best *Cook
 	for _, e := range b.sortedCooks() {
-		if e.Slot == nil || e.Date != s.Key.Date-1 || b.keep[e.ID] || b.pinned[e.ID] || e.ActiveMin == 0 {
+		if e.Slot == nil || e.Date != s.Key.Date-1 || b.keep[e.ID] || b.pinned[e.ID] {
 			continue
 		}
 		own := b.byKey[*e.Slot]
