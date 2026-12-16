@@ -470,4 +470,22 @@ func TestWeekPlanStaleFlagsCleared(t *testing.T) {
 	if r := objs(h.approved()["rebuild"]); len(r) != 1 {
 		t.Errorf("повторы пометки не свелись к одной: %v", r)
 	}
+
+	// Постмортем 20.2: ~20 одинаковых «не встал в день» на один слот — не больше одной (слот встал — ни одной).
+	var ahead string
+	for k, sl := range by {
+		if dateOf(sl) == "2026-11-21" {
+			ahead = k
+			break
+		}
+	}
+	if ahead == "" {
+		t.Fatalf("нет слота в субботу: %v", by)
+	}
+	fail := fmt.Sprintf(`{"code":"project_fail","params":{"slot":%q,"error":"bad_day"}}`, ahead)
+	set("[" + strings.Repeat(fail+",", 19) + fail + "]")
+	plans.Tick(h.db)
+	if r := objs(h.approved()["rebuild"]); len(r) > 1 {
+		t.Errorf("20 одинаковых project_fail не свелись к одной: %v", r)
+	}
 }
