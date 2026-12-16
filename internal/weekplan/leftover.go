@@ -1,0 +1,59 @@
+package weekplan
+
+import "sort"
+
+// «Готовим раз — едим дважды» (разбор подбора 16.12.2026): обед взрослых на следующий день — остаток вчерашнего ужина,
+// даже если тип блюда ужина не входит в типы обеда.
+
+// leftoverFits — взрослый обед можно накормить готовкой взрослого ужина (тип блюда не важен).
+func leftoverFits(s, cookSlot Slot) bool {
+	return !s.ForKid && s.Meal == Lunch && !cookSlot.ForKid && cookSlot.Meal == Dinner
+}
+
+// stepLeftovers — обед, который готовится отдельно, получает остаток ужина накануне: ужин готовят на больше порций.
+// Не трогает закреплённое, приготовленное, готовку с жёстким продуктом «дома» и обед с детской частью.
+func (b *builder) stepLeftovers() {
+	var lunches []*slotState
+	for _, s := range b.slots {
+		if !s.locked && !s.ForKid && s.Meal == Lunch && s.out.Source.Kind == SourceCook {
+			lunches = append(lunches, s)
+		}
+	}
+	sort.Slice(lunches, func(i, j int) bool { return lunches[i].Key.less(lunches[j].Key) })
+	for _, s := range lunches {
+		c := b.cooks[s.out.Source.CookID]
+		if c == nil || len(c.Parts) != 1 || b.keep[c.ID] || b.pinned[c.ID] || b.holdsHardOnHand(c) {
+			continue
+		}
+		e := b.dinnerBefore(s)
+		if e == nil {
+			continue
+		}
+		delete(b.cooks, c.ID)
+		s.out.Reasons = nil
+		e.Parts = append(e.Parts, Part{Slot: s.Key, Halves: s.Servings, Place: Fridge})
+		b.set(s, Source{Kind: SourcePart, CookID: e.ID, Place: Fridge}, e.RecipeID,
+			Reason{Code: ReasonLeftover, Params: map[string]any{"cook_id": e.ID}})
+	}
+}
+
+// dinnerBefore — готовка взрослого ужина накануне, которая может дать обед: свежая (не закреплённая и не
+// приготовленная), рецепт лежит в холодильнике день, всего не больше 3 еды (H7).
+func (b *builder) dinnerBefore(s *slotState) *Cook {
+	var best *Cook
+	for _, e := range b.sortedCooks() {
+		if e.Slot == nil || e.Date != s.Key.Date-1 || b.keep[e.ID] || b.pinned[e.ID] || e.ActiveMin == 0 {
+			continue
+		}
+		own := b.byKey[*e.Slot]
+		r := b.recipes[e.RecipeID]
+		if own == nil || !leftoverFits(s.Slot, own.Slot) || r.Audience == Child || min(r.FridgeDays, b.r.FridgeDays) < 1 ||
+			mealsFed(e, s.Key) > 3 {
+			continue
+		}
+		if best == nil || e.Slot.less(*best.Slot) {
+			best = e
+		}
+	}
+	return best
+}

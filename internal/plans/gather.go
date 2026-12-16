@@ -295,8 +295,8 @@ func gather(db *gorm.DB, org uint, week time.Time, version int, pins map[weekpla
 					s := g.slot(r, dish, std, mk, made, typeNames, cook)
 					g.slots[s.Key] = r
 					g.at[s.Key] = at
-					if p, ok := pins[s.Key]; ok && s.Pin == 0 {
-						s.Pin = p
+					if p, ok := pins[s.Key]; ok && (s.Pin == 0 || s.Pin == p) {
+						s.Pin, s.Shown = p, false // закреплено человеком
 					}
 					g.in.Slots = append(g.in.Slots, s)
 				}
@@ -365,7 +365,7 @@ func (g *gathered) slot(r models.Routine, dish models.RoutineDish, std models.Ha
 	if made != nil {
 		s.Servings = weekplan.Halves(made.servings(dish.Position))
 		if d := made.dishes[dish.Position]; d != nil && d.RecipeID != nil && made.eats[dish.Position] == nil && d.BatchID == nil {
-			s.Pin = *d.RecipeID
+			s.Pin, s.Shown = *d.RecipeID, true
 			g.shown[k] = *d.RecipeID
 		}
 	}
@@ -388,6 +388,9 @@ func mealOf(names ...string) weekplan.Meal {
 	}
 	return ""
 }
+
+// freshDays — продукт свежий не дольше стольких дней — скоропорт для подбора (грибы, зелень, рыба, мясо, молочное).
+const freshDays = 5
 
 // recipes — рецепты дома с полями 8.4 и ключами продуктов (6.8).
 func (g *gathered) recipes(db *gorm.DB, org uint) error {
@@ -422,6 +425,13 @@ func (g *gathered) recipes(db *gorm.DB, org uint) error {
 			if k := menu.Key(n.Name); k != "" && !seen[k] {
 				seen[k] = true
 				w.Products = append(w.Products, k)
+				// Скоропорт (до 5 дней после покупки): закупка раз в неделю — его в начало недели, пачку — на 2–3 блюда.
+				if d := menu.ShelfDays(n.Name, ""); d > 0 && d <= freshDays && !n.Pantry {
+					if w.Fresh == nil {
+						w.Fresh = map[string]int{}
+					}
+					w.Fresh[k] = d
+				}
 			}
 		}
 		g.in.Recipes = append(g.in.Recipes, w)

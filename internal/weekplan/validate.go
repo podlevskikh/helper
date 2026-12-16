@@ -134,7 +134,7 @@ func (v *validator) sources() {
 			if c.RecipeID != sp.RecipeID {
 				v.fail("plan", "slot %s: recipe %d, cook %d", sp.Key, sp.RecipeID, c.RecipeID)
 			}
-			if !slices.Contains(s.DishTypes, v.recipes[c.RecipeID].DishTypeID) {
+			if !slices.Contains(s.DishTypes, v.recipes[c.RecipeID].DishTypeID) && !(c.Slot != nil && leftoverFits(s, v.slots[*c.Slot])) {
 				v.fail("plan", "slot %s: dish type of recipe %d not allowed", sp.Key, c.RecipeID)
 			}
 			if part.Halves != s.Servings {

@@ -46,7 +46,7 @@ func cookDate(t *testing.T, p wp.Plan, s wp.SlotPlan) wp.Date {
 }
 
 // WP-33: шампиньоны «дома» до вт — рецепт с ними ставится не позже вт, причина uses_on_hand {продукт, сколько, до}.
-// Ставится один такой рецепт: купленного хватает на одну готовку, остальным бонуса нет.
+// Пачки хватает на два блюда (разбор 16.12.2026): второе получает половину бонуса, оба — до срока.
 func TestBuild_OnHandUsedBeforeUseBy(t *testing.T) {
 	in := withProducts(week(), map[uint][]string{206: {"шампиньоны", "лук"}, 210: {"Шампиньоны"}})
 	// По кругу оба рецепта встали бы в конец недели: их только что ели.
@@ -55,16 +55,18 @@ func TestBuild_OnHandUsedBeforeUseBy(t *testing.T) {
 	p := wp.Build(in)
 	mustValid(t, in, p)
 	got := onHandSlots(p)
-	if len(got) != 1 {
-		t.Fatalf("want one slot using the mushrooms, got %d: %+v", len(got), got)
+	if len(got) == 0 || len(got) > 2 {
+		t.Fatalf("want one or two slots using the mushrooms, got %d: %+v", len(got), got)
+	}
+	for _, s := range got {
+		if s.RecipeID != 206 && s.RecipeID != 210 {
+			t.Fatalf("slot %s: recipe %d does not use the mushrooms", s.Key, s.RecipeID)
+		}
+		if d := cookDate(t, p, s); d > mon+1 {
+			t.Fatalf("mushrooms cooked %s, use by %s", d, mon+1)
+		}
 	}
 	s := got[0]
-	if s.RecipeID != 206 && s.RecipeID != 210 {
-		t.Fatalf("slot %s: recipe %d does not use the mushrooms", s.Key, s.RecipeID)
-	}
-	if d := cookDate(t, p, s); d > mon+1 {
-		t.Fatalf("mushrooms cooked %s, use by %s", d, mon+1)
-	}
 	r := reasonOf(s.Reasons, wp.ReasonUsesOnHand)
 	if r.Params["product"] != "шампиньоны" || r.Params["amount"] != 370.0 || r.Params["unit"] != "г" || r.Params["use_by"] != (mon+1).String() {
 		t.Fatalf("reason params: %+v", r.Params)

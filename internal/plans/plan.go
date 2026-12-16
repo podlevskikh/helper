@@ -3,6 +3,7 @@ package plans
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"gorm.io/gorm"
@@ -92,6 +93,9 @@ func build(db *gorm.DB, org uint, week time.Time, expect int, onlyNew bool) (*Pl
 		core := weekplan.Build(g.in)
 		if err := weekplan.Validate(g.in, core); err != nil {
 			return fmt.Errorf("%w: %v", ErrInvalid, err)
+		}
+		if base != nil {
+			carryReasons(base.Core, &core)
 		}
 		p.Core, p.Rebuild, p.Pending = core, nil, nil
 		p.Pinned = map[weekplan.SlotKey]bool{}
@@ -370,6 +374,7 @@ func Approve(db *gorm.DB, org, id uint, expect int, actor *uint, auto bool) (*Pl
 				if berr := weekplan.Validate(g.in, core); berr != nil {
 					return fmt.Errorf("%w: %v", ErrStale, rerr)
 				}
+				carryReasons(p.Core, &core)
 			} else if rerr != nil {
 				return rerr
 			}
@@ -397,6 +402,24 @@ func Approve(db *gorm.DB, org, id uint, expect int, actor *uint, auto bool) (*Pl
 		return out, err
 	}
 	return Load(db, org, id)
+}
+
+// carryReasons — блюдо, которое уже стояло в дне (in_day) тем же рецептом, что в прошлом плане, сохраняет причины
+// прошлого плана: «Любимое», «Тратит шампиньоны…» понятнее, чем «уже в дне».
+func carryReasons(prev weekplan.Plan, core *weekplan.Plan) {
+	was := map[weekplan.SlotKey]weekplan.SlotPlan{}
+	for _, sp := range prev.Slots {
+		was[sp.Key] = sp
+	}
+	for i, sp := range core.Slots {
+		old, ok := was[sp.Key]
+		if !ok || old.RecipeID != sp.RecipeID || len(sp.Reasons) != 1 || sp.Reasons[0].Code != weekplan.ReasonInDay {
+			continue
+		}
+		if len(old.Reasons) > 0 && old.Reasons[0].Code != weekplan.ReasonPinned && old.Reasons[0].Code != weekplan.ReasonInDay {
+			core.Slots[i].Reasons = slices.Clone(old.Reasons)
+		}
+	}
 }
 
 // dayEdited — слоты, у которых блюдо в дне (закреплённое, Pin входа) уже не то, что в плане: их поправили в дне после

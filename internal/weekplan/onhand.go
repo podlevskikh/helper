@@ -8,7 +8,7 @@ import (
 
 // Продукты «дома» (PRD 6.8, F-P3 и F-P7): рецепт, который тратит скоропортящееся «дома», получает бонус — чем ближе
 // «использовать до», тем больше; продукт со сроком ≤ HardShelfDays (рыба, фарш, мясо) ставится строго до этой даты. Купленного хватает
-// на одну готовку: продукт, который уже тратит другая готовка до срока, бонуса не даёт. Всё приблизительно —
+// на 2 готовки: вторая получает половину бонуса, третья — ничего (разбор 16.12.2026: одна пачка на 2–3 блюда). Всё приблизительно —
 // это подсказка, а не складской учёт.
 
 // Веса бонуса против мягких штрафов (cost): обычный штраф весит 1, «Не ела» — 10.
@@ -117,7 +117,11 @@ func (b *builder) onHandBonus(day Date, r Recipe, own string) (int, []Reason) {
 		if it.UseSoon {
 			w += onHandSoon
 		}
-		if b.onHandCovered(it, own) {
+		switch b.onHandCovered(it, own, r.ID) {
+		case 0:
+		case 1:
+			w = max(1, w/2) // пачки хватает на 2–3 блюда: второе получает половину
+		default:
 			continue
 		}
 		total += w
@@ -146,17 +150,22 @@ func onHandReason(it onHandItem) Reason {
 	return Reason{Code: ReasonUsesOnHand, Params: p}
 }
 
-// onHandCovered — продукт уже тратит другая готовка плана до срока (приготовленное уже списано из «дома»).
-func (b *builder) onHandCovered(it onHandItem, own string) bool {
+// onHandCovered — сколько других готовок плана уже тратят продукт до срока (приготовленное уже списано из «дома»).
+// То же блюдо, которое уже тратит продукт, бонуса не получает: повторять его ради продукта незачем.
+func (b *builder) onHandCovered(it onHandItem, own string, recipe uint) int {
+	n := 0
 	for id, c := range b.cooks {
 		if id == own || c.Fixed {
 			continue
 		}
 		if usesProduct(b.recipes[c.RecipeID], it.key) && (it.UseBy == 0 || c.Date <= it.UseBy) {
-			return true
+			if c.RecipeID == recipe {
+				return 2
+			}
+			n++
 		}
 	}
-	return false
+	return n
 }
 
 // holdsHardOnHand — готовка тратит продукт с жёстким сроком: шаг 4 не меняет её рецепт и не отдаёт её еду другой

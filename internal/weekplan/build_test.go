@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"math/rand/v2"
+	"slices"
 	"testing"
 	"time"
 
@@ -492,29 +493,20 @@ func TestBuild_KidPinNotKidOK(t *testing.T) {
 }
 
 // WP-24: лимиты повторов, «Не ела», свежие ужины.
-func TestBuild_RepeatLimits(t *testing.T) {
+// Разнообразие (разбор 16.12.2026): одно блюдо не готовят снова раньше чем через 2 дня, пока есть другие.
+func TestBuild_Variety(t *testing.T) {
 	in := week()
 	p := wp.Build(in)
 	mustValid(t, in, p)
-	adult, kid := map[uint]int{}, map[uint]int{}
-	for _, s := range p.Slots {
-		if s.RecipeID == 0 {
-			continue
-		}
-		if s.ForKid {
-			kid[s.RecipeID]++
-		} else {
-			adult[s.RecipeID]++
-		}
-	}
-	for r, n := range adult {
-		if n > in.Rules.AdultMaxRepeats {
-			t.Errorf("adult recipe %d %d times", r, n)
-		}
-	}
-	for r, n := range kid {
-		if n > in.Rules.KidMaxRepeats {
-			t.Errorf("kid recipe %d %d times", r, n)
+	for i, a := range p.Slots {
+		for _, b := range p.Slots[i+1:] {
+			if a.RecipeID == 0 || a.RecipeID != b.RecipeID || a.ForKid != b.ForKid || a.Source.Kind != wp.SourceCook ||
+				b.Source.Kind != wp.SourceCook {
+				continue
+			}
+			if d := b.Key.Date - a.Key.Date; d >= -2 && d <= 2 {
+				t.Errorf("recipe %d cooked on %s and %s", a.RecipeID, a.Key.Date, b.Key.Date)
+			}
 		}
 	}
 	// Малышу одно блюдо не два дня подряд в одну еду.
@@ -581,7 +573,8 @@ func TestBuild_Budget(t *testing.T) {
 		in.History = nil
 		for d := mon; d <= mon+1; d++ {
 			in.Slots = append(in.Slots,
-				wp.Slot{Key: key(rLunch, d, 13, 0), Servings: 2, DishTypes: []uint{tMain}, Meal: wp.Lunch, Feed: wp.FeedCook, CookID: lucia},
+				// Еда без вида (не «обед»): остаток ужина в неё не идёт, бюджет проверяется сам по себе.
+				wp.Slot{Key: key(rLunch, d, 13, 0), Servings: 2, DishTypes: []uint{tMain}, Feed: wp.FeedCook, CookID: lucia},
 				wp.Slot{Key: key(rDinner, d, 18, 30), Servings: 4, DishTypes: []uint{tMain}, Meal: wp.Dinner, Feed: wp.FeedCook, CookID: lucia})
 		}
 		in.Rules.FreshDinners = 1
@@ -645,8 +638,10 @@ func TestBuild_Budget(t *testing.T) {
 			{ID: 5, DishTypeID: tMain, Active: true, ActiveMin: intp(10)},
 			{ID: 6, DishTypeID: tMain, Active: true, ActiveMin: intp(10)},
 		}
-		in.History = []wp.Served{{RecipeID: 3, Date: mon - 1}, {RecipeID: 4, Date: mon - 1}, {RecipeID: 5, Date: mon - 1}, {RecipeID: 6, Date: mon - 1}}
-		in.Rules.AdultMaxRepeats = 1 // «на два раза» упрётся в лимит повторов
+		// Только ужины: «на два раза» не из чего. Быстрые ели 10 дней назад — сначала встают долгие, «дольше не стояли».
+		in.Slots = slices.DeleteFunc(in.Slots, func(s wp.Slot) bool { return s.Key.RoutineID == rLunch })
+		in.Rules.BudgetMin = 20
+		in.History = []wp.Served{{RecipeID: 3, Date: mon - 10}, {RecipeID: 4, Date: mon - 10}, {RecipeID: 5, Date: mon - 10}, {RecipeID: 6, Date: mon - 10}}
 		p := wp.Build(in)
 		mustValid(t, in, p)
 		replaced := 0

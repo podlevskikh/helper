@@ -136,6 +136,8 @@ type Slot struct {
 	CookID uint `json:"cook_id"`
 	// Pin — закреплённый рецепт (ручная правка, «Оставить»): готовится здесь, автоплан его не меняет (H8).
 	Pin uint `json:"pin,omitempty"`
+	// Shown — Pin пришёл из заведённого дня, а не от человека: место то же, но причина «уже в дне», а не «закреплено вами».
+	Shown bool `json:"shown,omitempty"`
 }
 
 // PrepDay — день заготовки недели.
@@ -190,6 +192,8 @@ type Recipe struct {
 	Format  string `json:"format,omitempty"`
 	Cuisine string `json:"cuisine,omitempty"`
 	Heavy   bool   `json:"heavy,omitempty"`
+	// Fresh — скоропортящиеся продукты рецепта: ключ → сколько дней свежий после покупки (menu.ShelfDays, ≤ 5).
+	Fresh map[string]int `json:"fresh,omitempty"`
 }
 
 // Minutes — активные минуты готовки рецепта (неизвестно → подготовка + готовка).
@@ -455,6 +459,21 @@ const (
 	ReasonSingleKidRecipe = "prep_single_recipe" // в дне заготовки один детский рецепт вместо двух
 	ReasonBuffer          = "kid_buffer"         // {packs}: буфер детских пакетов
 	ReasonUsesOnHand      = "uses_on_hand"       // {product, amount?, unit?, use_by?, hard?, use_soon?}: рецепт тратит продукт «дома»
+
+	// Подбор после разбора 16.12.2026 (docs/меню-без-отходов/разбор-подбора-16-12.md).
+	ReasonInDay        = "in_day"        // блюдо уже стоит в заведённом дне (не правка человека): не меняем
+	ReasonLoved        = "loved"         // {rating, last_used_days?}: любимое, 4–5★
+	ReasonNewRecipe    = "new_recipe"    // новый рецепт на пробу: не ели 4 недели и без оценки
+	ReasonQuick        = "quick"         // {min}: быстрое, будний день
+	ReasonLeftover     = "leftover"      // {cook_id}: остаток вчерашнего ужина на обед
+	ReasonRepeatClose  = "repeat_close"  // {recipe_id, days}: то же блюдо близко (штраф)
+	ReasonNewOverCap   = "new_over_cap"  // новых рецептов в неделе уже 2 (штраф)
+	ReasonSlowWeekday  = "slow_weekday"  // {min}: долгое блюдо в будний день (штраф)
+	ReasonProteinClose = "protein_close" // {protein}: тот же белок в соседний день (штраф)
+	ReasonBaseRepeat   = "base_repeat"   // {base}: та же основа (паста…) в соседний день или третий раз за неделю (штраф)
+	ReasonHeavyClose   = "heavy_close"   // тяжёлое после тяжёлого (штраф)
+	ReasonSharesFresh  = "shares_fresh"  // {product}: скоропорт делит с блюдами соседних дней (одна пачка на 2–3 блюда)
+	ReasonLateFresh    = "late_fresh"    // {product, days}: скоропорт к концу недели после закупки испортится (штраф)
 
 	WarnNoSource   = "no_source"         // {slot, why}
 	WarnOverBudget = "over_budget"       // {date, person_id, min, budget_min}

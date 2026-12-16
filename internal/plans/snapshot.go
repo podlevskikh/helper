@@ -22,7 +22,7 @@ func SnapshotInput(db *gorm.DB, org uint, week time.Time) (weekplan.Input, error
 	in.Location = nil
 	in.Cooks = nil
 	for i := range in.Slots {
-		in.Slots[i].Pin = 0
+		in.Slots[i].Pin, in.Slots[i].Shown = 0, false
 	}
 	var stock []weekplan.Pack
 	for _, p := range in.Stock {

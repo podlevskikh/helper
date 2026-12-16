@@ -208,7 +208,11 @@ func (b *builder) lock(frozen *Plan) {
 				b.set(s, Source{Kind: SourceNone}, 0, noSource(s, WhyPinNotKid))
 				continue
 			}
-			c := b.newMealCook(s, s.Pin, Once, Reason{Code: ReasonPinned})
+			why := Reason{Code: ReasonPinned}
+			if s.Shown {
+				why = Reason{Code: ReasonInDay} // уже стоит в дне, а не закреплено человеком: причина честная
+			}
+			c := b.newMealCook(s, s.Pin, Once, why)
 			b.pinned[c.ID] = true
 			s.locked, s.out.Fixed = true, true
 		}
@@ -221,11 +225,12 @@ func (b *builder) run() {
 			b.set(s, Source{Kind: SourceNoCook}, 0, Reason{Code: ReasonNoCook})
 		}
 	}
-	b.stepStock()    // шаг 1
-	b.stepAnchors()  // шаг 2
-	b.stepFromMeal() // шаг 3
-	b.stepPrep()     // шаг 5 раньше шага 4: детское место в дне заготовки занимается первым
-	b.stepBudget()   // шаги 4 и 6
+	b.stepStock()     // шаг 1
+	b.stepAnchors()   // шаг 2
+	b.stepFromMeal()  // шаг 3
+	b.stepPrep()      // шаг 5 раньше шага 4: детское место в дне заготовки занимается первым
+	b.stepLeftovers() // обед — остаток вчерашнего ужина
+	b.stepBudget()    // шаги 4 и 6
 	b.stepUnmet()
 }
 
@@ -371,11 +376,11 @@ func (b *builder) candidates(s *slotState, ok func(Recipe) bool) []Recipe {
 		if !slices.Contains(s.DishTypes, r.DishTypeID) || !ok(r) {
 			continue
 		}
-		if s.ForKid && !r.KidOK {
-			continue
+		if s.ForKid && (!r.KidOK || b.refused(r.ID, s.Key.Date)) {
+			continue // малышу — только «малышу можно» и не то, что «Не ела» (фильтр, а не вес: бонус его не перебьёт)
 		}
-		if !s.ForKid && r.Audience == Child {
-			continue
+		if !s.ForKid && r.Audience == Child || !rated(r) {
+			continue // 1–2★ не ставим
 		}
 		out = append(out, r)
 	}
@@ -393,30 +398,8 @@ func (b *builder) dependents(s *slotState) []*slotState {
 	return out
 }
 
-// cost — вес мягких штрафов: «Не ела» тяжелее остального (рецепт уходит из детских слотов, 6.7).
-func cost(rs []Reason) int {
-	n := 0
-	for _, r := range rs {
-		if r.Code == ReasonKidRefused {
-			n += 10
-		} else {
-			n++
-		}
-	}
-	return n
-}
-
-// costFor — штрафы рецепта для слота и слотов, которые едят ту же готовку.
-func (b *builder) costFor(s *slotState, recipe uint, also []*slotState) []Reason {
-	pen := b.penalties(s, recipe)
-	for _, o := range also {
-		pen = append(pen, b.penalties(o, recipe)...)
-	}
-	return pen
-}
-
-// pick — по кругу, как PickRecipe: меньше штрафов за вычетом бонуса «дома» (6.8), дальше всех от даты,
-// случайно с seed, id. also — другие слоты той же готовки (детская часть): их штрафы тоже считаются.
+// pick — рецепт с лучшей оценкой (rate: штрафы минус бонусы), при равенстве — дольше всех не стоял, случайно с
+// seed, id. also — другие слоты той же готовки (детская часть): их штрафы тоже считаются.
 func (b *builder) pick(s *slotState, cands []Recipe, also ...*slotState) (*Recipe, []Reason) {
 	return b.pickOn(s.Key.Date, s, cands, also...)
 }
@@ -425,9 +408,8 @@ func (b *builder) pick(s *slotState, cands []Recipe, also ...*slotState) (*Recip
 func (b *builder) pickOn(day Date, s *slotState, cands []Recipe, also ...*slotState) (*Recipe, []Reason) {
 	type ranked struct {
 		r     Recipe
-		pen   []Reason
+		why   []Reason
 		score int
-		home  []Reason
 		near  int
 		rnd   uint64
 	}
@@ -437,9 +419,9 @@ func (b *builder) pickOn(day Date, s *slotState, cands []Recipe, also ...*slotSt
 	}
 	var best *ranked
 	for _, r := range cands {
-		c := ranked{r: r, pen: b.costFor(s, r.ID, also), near: b.near(s, r.ID), rnd: mix(b.in.Seed, s.Key, r.ID)}
-		bonus, home := b.onHandBonus(day, r, own)
-		c.score, c.home = cost(c.pen)-bonus, home
+		near, _ := b.gap(s, r.ID, also)
+		c := ranked{r: r, near: near, rnd: mix(b.in.Seed, s.Key, r.ID)}
+		c.score, c.why = b.rate(day, s, r, also, own)
 		if best == nil || c.score < best.score ||
 			c.score == best.score && (c.near > best.near || c.near == best.near && (c.rnd < best.rnd || c.rnd == best.rnd && c.r.ID < best.r.ID)) {
 			cc := c
@@ -449,11 +431,7 @@ func (b *builder) pickOn(day Date, s *slotState, cands []Recipe, also ...*slotSt
 	if best == nil {
 		return nil, nil
 	}
-	picked := Reason{Code: ReasonPicked, Params: map[string]any{"never": true}}
-	if best.near < never {
-		picked.Params = map[string]any{"last_used_days": best.near}
-	}
-	return &best.r, append(append([]Reason{picked}, best.home...), best.pen...)
+	return &best.r, best.why
 }
 
 const never = 1 << 30
@@ -463,76 +441,14 @@ func repicked(old, why []Reason) []Reason {
 	var out []Reason
 	for _, r := range old {
 		switch r.Code {
-		case ReasonPicked, ReasonRepeatOverLimit, ReasonKidRefused, ReasonKidConsecutive, ReasonUsesOnHand:
+		case ReasonPicked, ReasonRepeatOverLimit, ReasonKidRefused, ReasonKidConsecutive, ReasonUsesOnHand, ReasonLoved,
+			ReasonNewRecipe, ReasonQuick, ReasonRepeatClose, ReasonNewOverCap, ReasonSlowWeekday, ReasonProteinClose,
+			ReasonBaseRepeat, ReasonHeavyClose, ReasonSharesFresh, ReasonLateFresh:
 		default:
 			out = append(out, r)
 		}
 	}
 	return append(out, why...)
-}
-
-// near — сколько дней от даты слота до ближайшей еды с этим рецептом (история и план, кроме самого слота).
-func (b *builder) near(s *slotState, recipe uint) int {
-	d := never
-	use := func(date Date) {
-		x := int(date - s.Key.Date)
-		if x < 0 {
-			x = -x
-		}
-		d = min(d, x)
-	}
-	for _, h := range b.history {
-		if h.RecipeID == recipe {
-			use(h.Date)
-		}
-	}
-	for _, o := range b.slots {
-		if o != s && o.out.RecipeID == recipe {
-			use(o.Key.Date)
-		}
-	}
-	return d
-}
-
-// penalties — мягкие правила подбора (6.4): повторы сверх лимита, «Не ела», одно блюдо малышу два дня подряд.
-func (b *builder) penalties(s *slotState, recipe uint) []Reason {
-	var out []Reason
-	limit := b.r.AdultMaxRepeats
-	if s.ForKid {
-		limit = b.r.KidMaxRepeats
-	}
-	if b.uses(recipe, s.ForKid, s) >= limit {
-		out = append(out, Reason{Code: ReasonRepeatOverLimit, Params: map[string]any{"recipe_id": recipe, "limit": limit}})
-	}
-	if !s.ForKid {
-		return out
-	}
-	from := s.Key.Date - Date(7*b.r.RefusalWeeks)
-	for _, f := range b.in.Refusals {
-		if f.RecipeID == recipe && f.Date >= from && f.Date <= s.Key.Date {
-			out = append(out, Reason{Code: ReasonKidRefused, Params: map[string]any{"recipe_id": recipe}})
-			break
-		}
-	}
-	for _, o := range b.slots {
-		if o != s && o.ForKid && o.Key.RoutineID == s.Key.RoutineID && o.out.RecipeID == recipe &&
-			(o.Key.Date == s.Key.Date-1 || o.Key.Date == s.Key.Date+1) {
-			out = append(out, Reason{Code: ReasonKidConsecutive, Params: map[string]any{"recipe_id": recipe}})
-			break
-		}
-	}
-	return out
-}
-
-// uses — сколько еды недели (взрослых или детских) уже с этим рецептом.
-func (b *builder) uses(recipe uint, kid bool, except *slotState) int {
-	n := 0
-	for _, o := range b.slots {
-		if o != except && o.ForKid == kid && o.out.RecipeID == recipe && o.Key.Date >= b.in.Week && o.Key.Date < b.in.Week+7 {
-			n++
-		}
-	}
-	return n
 }
 
 // mix — детерминированное «случайно» от seed, слота и рецепта (splitmix64).
@@ -904,7 +820,7 @@ func (b *builder) makeTwice(c *Cook, over int) bool {
 			continue
 		}
 		r := b.recipes[e.RecipeID]
-		if !slices.Contains(s.DishTypes, r.DishTypeID) || r.Audience == Child {
+		if r.Audience == Child || !slices.Contains(s.DishTypes, r.DishTypeID) && !leftoverFits(s.Slot, b.byKey[*e.Slot].Slot) {
 			continue
 		}
 		place := Now
@@ -915,7 +831,7 @@ func (b *builder) makeTwice(c *Cook, over int) bool {
 		default:
 			continue
 		}
-		if mealsFed(e, s.Key) > 3 || b.uses(e.RecipeID, false, s) >= b.r.AdultMaxRepeats { // H7; лимит повторов
+		if mealsFed(e, s.Key) > 3 { // H7
 			continue
 		}
 		if best == nil || moment(e.Slot.Date, e.Slot.Time) > moment(best.Slot.Date, best.Slot.Time) ||
@@ -973,14 +889,15 @@ func (b *builder) faster(c *Cook, over int) bool {
 	if len(cands) == 0 {
 		return false
 	}
-	// Меньше штрафов, потом быстрее; неизвестное время не выигрывает у известного.
+	// Лучше оценка (с бонусом «дома»: мягкий продукт не теряется), потом быстрее; неизвестное время не выигрывает у известного.
 	type rank struct{ cost, unknown, min int }
 	rk := func(r Recipe) rank {
 		u := 0
 		if r.ActiveMin == nil {
 			u = 1
 		}
-		return rank{cost(b.costFor(own, r.ID, also)), u, r.Minutes()}
+		score, _ := b.rate(c.Date, own, r, also, c.ID)
+		return rank{score, u, r.Minutes()}
 	}
 	less := func(x, y rank) bool {
 		if x.cost != y.cost {
@@ -991,8 +908,8 @@ func (b *builder) faster(c *Cook, over int) bool {
 		}
 		return x.min < y.min
 	}
-	// Замена не добавляет штрафов: повтор сверх лимита ради бюджета не ставим (лучше предупреждение).
-	curCost := cost(b.costFor(own, c.RecipeID, also))
+	// Замена не хуже по оценке: повтор вчерашнего ради бюджета не ставим (лучше предупреждение).
+	curCost, _ := b.rate(c.Date, own, b.recipes[c.RecipeID], also, c.ID)
 	var best *rank
 	for _, r := range cands {
 		if k := rk(r); k.cost <= curCost && (best == nil || less(k, *best)) {
