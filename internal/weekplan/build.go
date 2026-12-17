@@ -1030,6 +1030,7 @@ func (b *builder) stepUnmet() {
 
 func (b *builder) plan() Plan {
 	p := Plan{Week: b.in.Week, Seed: b.in.Seed, Slots: []SlotPlan{}, Cooks: []Cook{}, Minutes: []DayMinutes{}}
+	b.labels() // CR-12
 	for _, s := range b.slots {
 		if s.Prefer != 0 && s.out.RecipeID != 0 && s.out.RecipeID != s.Prefer && !s.out.Fixed {
 			s.out.Reasons = slices.DeleteFunc(s.out.Reasons, func(r Reason) bool { return r.Code == ReasonDishChanged })

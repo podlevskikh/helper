@@ -34,11 +34,8 @@ func (b *builder) extendRun(s *slotState, c *Cook) {
 	if len(run) == 0 {
 		return
 	}
-	of := len(run) + 1
-	s.out.Reasons = append(s.out.Reasons, Reason{Code: ReasonLeftoverDay, Params: map[string]any{"cook_id": c.ID, "day": 1, "of": of}})
-	for i, t := range run {
-		b.set(t, Source{Kind: SourcePart, CookID: c.ID, Place: Fridge}, c.RecipeID,
-			Reason{Code: ReasonLeftoverDay, Params: map[string]any{"cook_id": c.ID, "day": i + 2, "of": of}})
+	for _, t := range run { // «2-й день из 3» (leftover_day) ставят метки плана (CR-12)
+		b.set(t, Source{Kind: SourcePart, CookID: c.ID, Place: Fridge}, c.RecipeID)
 	}
 }
 

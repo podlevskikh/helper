@@ -37,8 +37,12 @@ func TestNEW09_LunchRun(t *testing.T) {
 		}
 		p := wp.Build(in)
 		mustValid(t, in, p)
-		if countReason(p, wp.ReasonLeftoverDay) != 0 {
-			t.Fatal("run with keeps 2")
+		for _, s := range p.Slots {
+			for _, r := range s.Reasons {
+				if r.Code == wp.ReasonLeftoverDay && r.Params["of"] == 3 {
+					t.Fatalf("3-day run with keeps 2: %+v", s)
+				}
+			}
 		}
 	})
 	t.Run("a dish already in the day breaks the run", func(t *testing.T) {
