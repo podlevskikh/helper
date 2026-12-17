@@ -59,6 +59,47 @@ type YieldView struct {
 	// Last — прошлое расхождение рецепта: если новое такое же, «Поправить рецепт» включён по умолчанию.
 	Last           *Discrepancy `json:"last,omitempty"`
 	RecipeServings int          `json:"recipe_servings"`
+	// Штучное блюдо (NEW-05): штук на порцию, сколько задумали и куда («Вафли ~12 шт. → завтраки пн, вт по ~4,
+	// ~4 в морозилку»), сколько вышло штук. Нет pieces_per_serving — полей нет.
+	PiecesPerServing int          `json:"pieces_per_serving,omitempty"`
+	PlannedPieces    int          `json:"planned_pieces,omitempty"`
+	Pieces           *int         `json:"pieces,omitempty"`
+	Split            []PieceShare `json:"split,omitempty"`
+	KcalPerPiece     int          `json:"kcal_per_piece,omitempty"` // «≈», только надпись
+}
+
+// PieceShare — сколько штук идёт в еду или в запас.
+type PieceShare struct {
+	Kind   string `json:"kind"` // meal | freezer | fridge
+	TaskID uint   `json:"task_id,omitempty"`
+	Date   string `json:"date,omitempty"`
+	Meal   string `json:"meal,omitempty"`
+	Pieces int    `json:"pieces"`
+}
+
+// pieceSplit — куда идут штуки готовки c: своя еда, части, заготовки (по порциям, округление до штуки).
+func pieceSplit(tx *gorm.DB, c *models.Cook, pps int) ([]PieceShare, error) {
+	out := []PieceShare{}
+	_, meals, err := remainder(tx, c)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range meals {
+		out = append(out, PieceShare{Kind: "meal", TaskID: m.TaskID, Date: m.Date, Meal: m.Meal, Pieces: models.PiecesOf(m.Servings, pps)})
+	}
+	var packs []models.Batch
+	if err := tx.Where("cook_id = ? AND eat_task_id IS NULL AND state IN ?", c.ID, []string{models.BatchPlanned, models.BatchInStock}).
+		Order("id").Find(&packs).Error; err != nil {
+		return nil, err
+	}
+	for _, b := range packs {
+		place := b.Place
+		if place == "" {
+			place = models.PlaceFreezer
+		}
+		out = append(out, PieceShare{Kind: place, Pieces: models.PiecesOf(b.Servings, pps)})
+	}
+	return out, nil
 }
 
 // YieldIn — ответ шторки.
@@ -67,6 +108,7 @@ type YieldIn struct {
 	To       string // tomorrow | freezer | discard; пусто — вариант плана
 	TaskID   uint   // для tomorrow: еда из Options (0 — первая)
 	Fix      *bool  // «Поправить рецепт»; nil — по умолчанию (второе такое же расхождение подряд)
+	Pieces   *int   // штучное блюдо: сколько штук вышло (Servings тогда считаются из штук)
 }
 
 // YieldResult — что сделали.
@@ -168,6 +210,18 @@ func YieldInfo(db *gorm.DB, org, id uint) (*YieldView, error) {
 			return nil, err
 		}
 		v.Preselected = v.Options[0].Kind
+		if rec.Pieces() > 0 && hasKind(v.Options, ExtraFreezer) { // лишние штуки — в морозилку (NEW-05)
+			v.Preselected = ExtraFreezer
+		}
+	}
+	if pps := rec.Pieces(); pps > 0 {
+		v.PiecesPerServing, v.PlannedPieces, v.Pieces = pps, models.PiecesOf(c.Total, pps), c.Pieces
+		if v.Split, err = pieceSplit(db, c, pps); err != nil {
+			return nil, err
+		}
+		if rec.Kcal > 0 {
+			v.KcalPerPiece = (rec.Kcal + pps/2) / pps
+		}
 	}
 	return v, nil
 }
@@ -343,12 +397,28 @@ func SetYield(tx *gorm.DB, org, id uint, in YieldIn, actor *uint) (*YieldResult,
 	if !link(org) {
 		return nil, ErrLinkOff
 	}
-	if in.Servings < 1 || in.Servings > MaxYield {
-		return nil, ErrBadYield
-	}
 	c, err := loadCook(tx, org, id)
 	if err != nil {
 		return nil, err
+	}
+	if in.Pieces != nil { // штучное: порции из штук
+		rec, err := recipeOf(tx, c)
+		if err != nil {
+			return nil, err
+		}
+		if rec.Pieces() == 0 || *in.Pieces < 1 {
+			return nil, ErrBadYield
+		}
+		in.Servings = models.HalvesOfPieces(*in.Pieces, rec.Pieces())
+		if in.To == "" && rec.Pieces() > 0 {
+			in.To = ExtraFreezer // больше — в морозилку, если можно (иначе вариант плана)
+			if opts, err := moreOptions(tx, c, rec); err != nil || !hasKind(opts, ExtraFreezer) {
+				in.To = ""
+			}
+		}
+	}
+	if in.Servings < 1 || in.Servings > MaxYield {
+		return nil, ErrBadYield
 	}
 	if c.Yield != nil {
 		if *c.Yield == in.Servings {
@@ -381,6 +451,9 @@ func SetYield(tx *gorm.DB, org, id uint, in YieldIn, actor *uint) (*YieldResult,
 	}
 	c.Yield = &in.Servings
 	fields := map[string]any{"yield_half": in.Servings}
+	if in.Pieces != nil {
+		c.Pieces, fields["pieces"] = in.Pieces, *in.Pieces
+	}
 	if in.Servings < planned {
 		c.State, fields["state"] = models.CookPartial, models.CookPartial
 	}
@@ -532,4 +605,14 @@ func fixRecipe(tx *gorm.DB, rec models.Recipe, planned models.Halves, in YieldIn
 	n := max(1, int(math.Round(float64(rec.Servings)*float64(in.Servings)/float64(planned))))
 	res.Fixed, res.Servings = true, n
 	return tx.Model(&models.Recipe{}).Where("id = ?", rec.ID).Updates(map[string]any{"servings": n, "yield_last": ""}).Error
+}
+
+// hasKind — среди вариантов есть kind.
+func hasKind(opts []YieldOption, kind string) bool {
+	for _, o := range opts {
+		if o.Kind == kind {
+			return true
+		}
+	}
+	return false
 }

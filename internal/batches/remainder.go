@@ -35,6 +35,9 @@ type CookStock struct {
 	Left     models.Halves `json:"left"`
 	EatBy    string        `json:"eat_by"`
 	Meals    []CookMeal    `json:"meals"`
+	// Штучное блюдо (NEW-05): осталось штук («Вафли: 6 шт.»).
+	PiecesPerServing int `json:"pieces_per_serving,omitempty"`
+	LeftPieces       int `json:"left_pieces,omitempty"`
 }
 
 // CookStockDays — готовки старше стольких дней на вкладке не показываем: окно порции (П-1) не длиннее.
@@ -121,7 +124,8 @@ func CookStocks(db *gorm.DB, org uint) ([]CookStock, error) {
 		}
 		rec, _ := recipeOf(db, c)
 		out = append(out, CookStock{CookID: c.ID, RecipeID: c.RecipeID, Recipe: rec.Name, Date: clock.Day(c.Date.UTC()).Format(dateFormat),
-			Total: c.Total, Left: left, EatBy: adultEatBy(rec, clock.Day(c.Date.UTC())).Format(dateFormat), Meals: meals})
+			Total: c.Total, Left: left, EatBy: adultEatBy(rec, clock.Day(c.Date.UTC())).Format(dateFormat), Meals: meals,
+			PiecesPerServing: rec.Pieces(), LeftPieces: models.PiecesOf(left, rec.Pieces())})
 	}
 	return out, nil
 }

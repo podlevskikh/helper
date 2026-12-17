@@ -75,3 +75,32 @@ func needOf(tx *gorm.DB, org uint, b *models.Batch) models.Halves {
 	}
 	return min(b.Servings, servingsOf(tx, eat, b.RecipeID))
 }
+
+// PiecesLeft — «Осталось N штук» у пакета (cook = false) или готовки (cook = true) в порциях (NEW-05).
+// Не штучное блюдо — ErrBadLeft.
+func PiecesLeft(db *gorm.DB, org, id uint, cook bool, n int) (models.Halves, error) {
+	var recipe uint
+	if cook {
+		c, err := loadCook(db, org, id)
+		if err != nil {
+			return 0, err
+		}
+		recipe = c.RecipeID
+	} else {
+		b, err := loadPack(db, org, id)
+		if err != nil {
+			return 0, err
+		}
+		recipe = b.RecipeID
+	}
+	var rec models.Recipe
+	if recipe != 0 {
+		if err := db.Where("organization_id = ?", org).Limit(1).Find(&rec, recipe).Error; err != nil {
+			return 0, err
+		}
+	}
+	if rec.Pieces() == 0 || n < 0 {
+		return 0, ErrBadLeft
+	}
+	return models.HalvesOfPiecesLeft(n, rec.Pieces()), nil
+}

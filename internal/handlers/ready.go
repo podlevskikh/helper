@@ -66,6 +66,7 @@ func (h *AdminHandler) SetCookYield(c *gin.Context) {
 		ExtraTo   string `json:"extra_to"`
 		TaskID    uint   `json:"task_id"`
 		FixRecipe *bool  `json:"fix_recipe"`
+		Pieces    *int   `json:"pieces"` // штучное блюдо (NEW-05): сколько штук вышло вместо порций
 	}
 	org, id := h.orgID(c), middleware.ID(c, "id")
 	if !batches.HasCook(h.db, org, id) {
@@ -83,8 +84,8 @@ func (h *AdminHandler) SetCookYield(c *gin.Context) {
 		bad(c, "bad_extra_to", "extra_to must be tomorrow|freezer|discard")
 		return
 	}
-	if !given {
-		bad(c, "bad_yield", "servings_half is required")
+	if !given && in.Pieces == nil {
+		bad(c, "bad_yield", "servings_half or pieces is required")
 		return
 	}
 	uid := currentUserID(c)
@@ -94,7 +95,7 @@ func (h *AdminHandler) SetCookYield(c *gin.Context) {
 			return err
 		}
 		var err error
-		res, err = batches.SetYield(tx, org, id, batches.YieldIn{Servings: n, To: in.ExtraTo, TaskID: in.TaskID, Fix: in.FixRecipe}, &uid)
+		res, err = batches.SetYield(tx, org, id, batches.YieldIn{Servings: n, To: in.ExtraTo, TaskID: in.TaskID, Fix: in.FixRecipe, Pieces: in.Pieces}, &uid)
 		return err
 	}); err != nil {
 		readyError(c, err)
@@ -108,7 +109,7 @@ func (h *AdminHandler) SetCookYield(c *gin.Context) {
 		trackEvent(h.db, who, "ready_discarded", map[string]any{"reason": "more_discard", "servings": int(res.Discarded)})
 	}
 	out := gin.H{"id": res.Cook.ID, "state": res.Cook.State, "total": res.Cook.Total, "yield": res.Cook.Yield,
-		"extra": res.Extra, "extra_to": res.To, "recipe_fixed": res.Fixed}
+		"extra": res.Extra, "extra_to": res.To, "recipe_fixed": res.Fixed, "pieces": res.Cook.Pieces}
 	if res.Fit != nil {
 		out["extra_meal"] = res.Fit
 	}
@@ -120,7 +121,10 @@ func (h *AdminHandler) SetCookYield(c *gin.Context) {
 
 // PackLeft — POST /admin/api/stock/:id/left {servings_half | servings}: «Осталось N» у пакета; 0 — закончилось.
 func (h *AdminHandler) PackLeft(c *gin.Context) {
-	var in models.ServingsIn
+	var in struct {
+		models.ServingsIn
+		Pieces *int `json:"pieces"` // штучное блюдо (NEW-05): осталось штук
+	}
 	org, id := h.orgID(c), middleware.ID(c, "id")
 	if !batches.HasPack(h.db, org, id) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
@@ -131,6 +135,14 @@ func (h *AdminHandler) PackLeft(c *gin.Context) {
 		return
 	}
 	n, given := in.Resolve(0)
+	if in.Pieces != nil {
+		var err error
+		if n, err = batches.PiecesLeft(h.db, org, id, false, *in.Pieces); err != nil {
+			readyError(c, err)
+			return
+		}
+		given = true
+	}
 	if !given {
 		bad(c, "bad_left", "servings_half is required")
 		return
@@ -156,6 +168,7 @@ func (h *AdminHandler) CookLeft(c *gin.Context) {
 	var in struct {
 		models.ServingsIn
 		MarkID string `json:"mark_id"`
+		Pieces *int   `json:"pieces"` // штучное блюдо (NEW-05): осталось штук
 	}
 	org, id := h.orgID(c), middleware.ID(c, "id")
 	if !batches.HasCook(h.db, org, id) {
@@ -167,6 +180,14 @@ func (h *AdminHandler) CookLeft(c *gin.Context) {
 		return
 	}
 	n, given := in.Resolve(0)
+	if in.Pieces != nil {
+		var err error
+		if n, err = batches.PiecesLeft(h.db, org, id, true, *in.Pieces); err != nil {
+			readyError(c, err)
+			return
+		}
+		given = true
+	}
 	if !given {
 		bad(c, "bad_left", "servings_half is required")
 		return
