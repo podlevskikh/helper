@@ -120,6 +120,10 @@ var serverEvents = map[string]bool{
 	"problem_reported": true, // отправили «Сообщить о проблеме» (kind problem | week7); без текста
 	// Сроки хранения рецепта (PRD сроков, 4.1): поправили в приложении — was estimated | unknown | manual.
 	"recipe_storage_edited": true,
+	// «Еда без лишнего» (NEW-02, SVC-08): ночная проверка готового в домах с флагом, раз в день на причину.
+	// reason fridge_window — порции холодильника без еды, у которых вчера кончилось окно (servings, packs);
+	// freezer_stale — заготовки без еды дольше 4 недель (gauge: servings, packs). Другие причины пишут их пути (CR-05, CR-08).
+	"ready_discarded": true,
 }
 
 func set(v ...string) map[string]bool {

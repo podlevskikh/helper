@@ -18,6 +18,14 @@ type TaskMark struct {
 	CreatedAt      time.Time `gorm:"not null;index:idx_task_marks_org_at,priority:2"`
 }
 
+// ReadyCheck — ночная проверка готового (NEW-02, «выброшенное и залежалое») за день дома уже прошла: один раз на дом
+// и день, даже при двух серверах.
+type ReadyCheck struct {
+	OrganizationID uint      `gorm:"primaryKey;autoIncrement:false"`
+	Day            time.Time `gorm:"primaryKey;type:date"`
+	CreatedAt      time.Time
+}
+
 // HomeDaySummary — ночная сводка дома за день уже отправлена (один раз на дом и день, даже при двух серверах).
 type HomeDaySummary struct {
 	OrganizationID uint      `gorm:"primaryKey;autoIncrement:false"`

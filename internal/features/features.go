@@ -7,6 +7,7 @@ package features
 
 import (
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -41,6 +42,19 @@ func ParseHomes(s string) map[uint]bool {
 func PrepLink(org uint) bool {
 	prepOnce.Do(func() { prepHomes = ParseHomes(os.Getenv(EnvPrepLinkHomes)) })
 	return prepHomes[org]
+}
+
+// PrepLinkHomes — дома с пачкой «еда без лишнего», по возрастанию id (ночная проверка готового, NEW-02).
+func PrepLinkHomes() []uint {
+	prepOnce.Do(func() { prepHomes = ParseHomes(os.Getenv(EnvPrepLinkHomes)) })
+	out := make([]uint, 0, len(prepHomes))
+	for id, on := range prepHomes {
+		if on {
+			out = append(out, id)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // SetPrepLinkHomes — подменить список домов (тесты); возвращает функцию отката.

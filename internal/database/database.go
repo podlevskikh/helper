@@ -135,6 +135,7 @@ func Initialize(databaseURL string) error {
 		&models.AppEvent{},
 		&models.TaskMark{},       // отметки задач для метрик (источник, роль, задним числом)
 		&models.HomeDaySummary{}, // ночная сводка дома отправлена
+		&models.ReadyCheck{},     // ночная проверка готового (NEW-02) прошла
 		&models.ToolSubscriber{}, // почта с анкеты /tool, только с согласием
 		// Коннектор для Claude (OAuth)
 		&models.OAuthClient{},

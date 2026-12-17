@@ -191,6 +191,7 @@ func main() {
 						handlers.RunAuthJobs(db, socialLogin)
 						handlers.RunRetention(db)
 						handlers.RunHomeDaySummaries(db) // ночная сводка дома (метрики, план аналитики §2)
+						sched.RunReadyCheck()            // ночная проверка готового в домах с флагом пачки (NEW-02)
 						handlers.RunToolMail(db)
 						photoSweep()
 						costWatch.Check(jobCtx)

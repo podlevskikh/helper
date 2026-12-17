@@ -43,6 +43,7 @@ type builder struct {
 	pinned  map[string]bool // готовки закреплённых слотов: рецепт и место не меняются
 	history []Served
 	onHand  []onHandItem // продукты «дома» (6.8), по ключу
+	repairs []Reason     // починки «ничего лишнего» (NEW-02): предупреждения плана
 }
 
 func newBuilder(in Input, frozen *Plan) *builder {
@@ -232,6 +233,9 @@ func (b *builder) run() {
 	b.stepBudget()    // шаги 4 и 6
 	b.stepLeftovers() // обед — остаток вчерашнего ужина: после бюджета, чтобы ужин с остатком бюджет ещё мог поменять
 	b.stepUnmet()
+	if b.in.PrepLink {
+		b.repair() // NEW-02: ничего лишнего, даже если шаг или прошлый план нарушили П-3
+	}
 }
 
 // free — слоты без источника, которые автоплан может менять, по порядку фазы А.
@@ -1124,7 +1128,7 @@ func (b *builder) warnings(mins []DayMinutes) []Reason {
 	if want := min(b.r.FreshDinners, len(dinners)); b.freshDinners() < want {
 		out = append(out, Reason{Code: WarnFewFresh, Params: map[string]any{"have": b.freshDinners(), "want": want}})
 	}
-	return out
+	return append(out, b.repairs...)
 }
 
 func cloneCook(c Cook) Cook {
