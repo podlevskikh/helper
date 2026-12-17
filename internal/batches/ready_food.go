@@ -69,7 +69,8 @@ func sameTypeDish(tx *gorm.DB, t *models.ScheduleTask, typ uint) uint {
 }
 
 // SetPackType — у покупного указали тип и роль («Пельмени без типа — указать?»): сохранить и попробовать поставить.
-func SetPackType(tx *gorm.DB, org, id uint, typ *uint, role string) (*Fit, error) {
+// place=false (нет manage_schedule): тип и роль сохраняются, в еду не ставим — это правка меню (план или админ).
+func SetPackType(tx *gorm.DB, org, id uint, typ *uint, role string, place bool) (*Fit, error) {
 	if !link(org) {
 		return nil, ErrLinkOff
 	}
@@ -98,6 +99,9 @@ func SetPackType(tx *gorm.DB, org, id uint, typ *uint, role string) (*Fit, error
 		if err := tx.Model(&models.Batch{}).Where("id = ?", b.ID).Updates(upd).Error; err != nil {
 			return nil, err
 		}
+	}
+	if !place {
+		return nil, nil
 	}
 	return PlaceNew(tx, org, id)
 }

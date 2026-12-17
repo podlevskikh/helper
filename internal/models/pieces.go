@@ -13,11 +13,18 @@ func PiecesOf(h Halves, pps int) int {
 	return int(math.Round(float64(h) * float64(pps) / 2))
 }
 
+// MaxPieces — больше штук за раз не бывает: ввод сверх — 400 bad_pieces (и перевод в порции не переполнится).
+const MaxPieces = 1000
+
+// ValidPieces — штук от 0 до MaxPieces.
+func ValidPieces(n *int) bool { return n == nil || *n >= 0 && *n <= MaxPieces }
+
 // HalvesOfPieces — n штук в порциях (до половинки); хоть одна штука — не меньше ½.
 func HalvesOfPieces(n, pps int) Halves {
 	if pps <= 0 || n <= 0 {
 		return 0
 	}
+	n = min(n, MaxPieces)
 	return Halves(max(1, int(math.Round(float64(n)*2/float64(pps)))))
 }
 

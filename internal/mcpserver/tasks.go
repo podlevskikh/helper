@@ -12,6 +12,7 @@ import (
 
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/features"
 	"podlevskikh/awesomeProject/internal/menu"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/notify"
@@ -124,7 +125,7 @@ func taskKind(t models.ScheduleTask) string {
 		return "routine"
 	case t.RecurringTaskID != nil:
 		return "repeating"
-	case t.TaskType == "custom":
+	case t.TaskType == "custom", t.TaskType == models.TaskPrep && features.PrepLink(t.OrganizationID): // разовая готовка впрок (NEW-07)
 		return kindOneOff
 	}
 	return t.TaskType

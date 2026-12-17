@@ -1049,6 +1049,14 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 	if dropDecision {
 		h.syncTaskDay(&task, currentUserID(c))
 	}
+	// Разовая готовка впрок (NEW-07): время, длительность или исполнитель поменялись — план недели сверяет её день.
+	if task.TaskType == models.TaskPrep && task.RoutineID == nil && features.PrepLink(task.OrganizationID) &&
+		(before.Time != task.Time || !samePtr(before.AssignedToUserID, task.AssignedToUserID)) {
+		var sched models.DailySchedule
+		if h.db.First(&sched, task.ScheduleID).Error == nil {
+			plans.PrepChanged(h.db, task.OrganizationID, sched.Date)
+		}
+	}
 
 	if input.RecipeIDs != nil && !h.replaceRecipes(c, &task, *input.RecipeIDs) {
 		return
@@ -1357,10 +1365,6 @@ func (h *AdminHandler) CreateCustomTask(c *gin.Context) {
 		return
 	}
 
-	if prep && (models.HasPrepOn(h.db, h.orgID(c), date) || routines.PrepDue(h.db, h.orgID(c), date)) { // в один день с другой готовкой впрок разовую не заводим
-		c.JSON(http.StatusConflict, gin.H{"error": "there is already a prep session that day", "code": "prep_exists"})
-		return
-	}
 	taskType := "custom"
 	if prep {
 		taskType = models.TaskPrep
@@ -1384,7 +1388,23 @@ func (h *AdminHandler) CreateCustomTask(c *gin.Context) {
 	task.Lang = models.AuthorLang(h.db, author)
 	// Человека выбрали на его выходной — так и задумано, переходить задаче не нужно.
 	task.RestKept = input.AssignedToUserID != nil && routines.HelperRests(h.db, h.orgID(c), *input.AssignedToUserID, date)
-	if err := h.db.Create(&task).Error; err != nil {
+	errPrepExists := errors.New("prep_exists")
+	err = h.db.Transaction(func(tx *gorm.DB) error {
+		if prep { // в один день с другой готовкой впрок разовую не заводим; под замком дня — два запроса сразу не заведут две
+			if err := routines.LockDay(tx, h.orgID(c), date); err != nil {
+				return err
+			}
+			if models.HasPrepOn(tx, h.orgID(c), date) || routines.PrepDue(tx, h.orgID(c), date) {
+				return errPrepExists
+			}
+		}
+		return tx.Create(&task).Error
+	})
+	if errors.Is(err, errPrepExists) {
+		c.JSON(http.StatusConflict, gin.H{"error": "there is already a prep session that day", "code": "prep_exists"})
+		return
+	}
+	if err != nil {
 		serverError(c, err)
 		return
 	}
@@ -1406,7 +1426,8 @@ func (h *AdminHandler) DeleteCustomTask(c *gin.Context) {
 	// Свою разовую задачу — удалить; задачу из «Ритма дома» любого вида (еда, уборка, ребёнок…) —
 	// убрать на этот день (решение владелицы 21.11.2026: еду отменяют так же, как остальное).
 	// Разовая готовка впрок (NEW-07) удаляется так же, как своя задача.
-	if task.TaskType != "custom" && task.TaskType != models.TaskPrep && task.RoutineID == nil {
+	oneOffPrep := task.TaskType == models.TaskPrep && features.PrepLink(task.OrganizationID)
+	if task.TaskType != "custom" && !oneOffPrep && task.RoutineID == nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "only custom tasks can be deleted this way"})
 		return
 	}

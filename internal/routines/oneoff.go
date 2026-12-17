@@ -15,6 +15,7 @@ import (
 
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/features"
 	"podlevskikh/awesomeProject/internal/models"
 )
 
@@ -105,8 +106,18 @@ func HelperRests(db *gorm.DB, orgID, uid uint, date time.Time) bool {
 func uintKey(n uint) string { b, _ := json.Marshal(n); return string(b) }
 
 // oneOff — личная или перешедшая разовая (и старая повторяющаяся): регулярные «Ритма дома» — не здесь.
-// Разовая готовка впрок (prep без распорядка, NEW-07) переходит так же.
-const oneOff = "schedule_tasks.task_type IN ('custom', 'prep') AND schedule_tasks.routine_id IS NULL"
+const oneOff = "schedule_tasks.task_type = 'custom' AND schedule_tasks.routine_id IS NULL"
+
+// oneOffLink — в доме пачки разовая готовка впрок (prep без распорядка, NEW-07) переходит так же. В других домах
+// старые строки prep без распорядка (миграции) не трогаем, как раньше.
+const oneOffLink = "schedule_tasks.task_type IN ('custom', 'prep') AND schedule_tasks.routine_id IS NULL"
+
+func oneOffOf(orgID uint) string {
+	if features.PrepLink(orgID) {
+		return oneOffLink
+	}
+	return oneOff
+}
 
 type oneOffRow struct {
 	models.ScheduleTask
@@ -117,7 +128,7 @@ func oneOffRows(db *gorm.DB, orgID uint, from, to time.Time, cond string, args .
 	var rows []oneOffRow
 	err := db.Table("schedule_tasks").Select("schedule_tasks.*, ds.date AS date").
 		Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
-		Where("schedule_tasks.organization_id = ? AND ds.organization_id = ? AND ds.date >= ? AND ds.date <= ? AND "+oneOff, orgID, orgID, from, to).
+		Where("schedule_tasks.organization_id = ? AND ds.organization_id = ? AND ds.date >= ? AND ds.date <= ? AND "+oneOffOf(orgID), orgID, orgID, from, to).
 		Where(cond, args...).Order("ds.date, schedule_tasks.id").Scan(&rows).Error
 	return rows, err
 }
@@ -171,6 +182,9 @@ func SyncTasks(db *gorm.DB, orgID uint, from, to time.Time) []TaskChange {
 			continue
 		}
 		moved = append(moved, now...)
+		for _, ch := range now {
+			prepMoved(db, orgID, ch.Task, d)
+		}
 	}
 	return moved
 }
@@ -403,6 +417,7 @@ func keptTask(d *models.TaskDayDecision) (*models.ScheduleTask, error) {
 		RestKept         *bool   `json:"rest_kept"`
 		ThawBatchID      *uint   `json:"thaw_batch_id"`
 		Lang             *string `json:"lang"`
+		TaskType         string  `json:"task_type"`
 	}
 	if err := json.Unmarshal(kept["schedule_tasks"], &raw); err != nil {
 		return nil, err
@@ -411,7 +426,11 @@ func keptTask(d *models.TaskDayDecision) (*models.ScheduleTask, error) {
 		return nil, ErrNotFound
 	}
 	r := raw[0]
-	return &models.ScheduleTask{ID: r.ID, OrganizationID: r.OrganizationID, ScheduleID: r.ScheduleID, TaskType: "custom", Title: r.Title,
+	typ := "custom"
+	if r.TaskType == models.TaskPrep { // разовая готовка впрок (NEW-07) возвращается собой
+		typ = models.TaskPrep
+	}
+	return &models.ScheduleTask{ID: r.ID, OrganizationID: r.OrganizationID, ScheduleID: r.ScheduleID, TaskType: typ, Title: r.Title,
 		Description: r.Description, Time: r.Time, EndTime: r.EndTime, Priority: r.Priority, TaskCategoryID: r.TaskCategoryID,
 		AssignedToUserID: r.AssignedToUserID, CreatedBy: r.CreatedBy, RestKept: r.RestKept != nil && *r.RestKept, ThawBatchID: r.ThawBatchID,
 		Lang: r.Lang}, nil
@@ -536,7 +555,8 @@ func DecideTask(db *gorm.DB, orgID, taskID uint, date time.Time, action string, 
 		if !hasTask && !decHere {
 			return ErrNotFound
 		}
-		if hasTask && (t.TaskType != "custom" && t.TaskType != models.TaskPrep || t.RoutineID != nil) {
+		oneOffPrep := t.TaskType == models.TaskPrep && features.PrepLink(orgID)
+		if hasTask && (t.TaskType != "custom" && !oneOffPrep || t.RoutineID != nil) {
 			return ErrNotInPlan
 		}
 		if hasTask && t.Completed {
@@ -604,6 +624,9 @@ func DecideTask(db *gorm.DB, orgID, taskID uint, date time.Time, action string, 
 			if !ok {
 				return ErrNoWorkday
 			}
+			if hasTask && t.TaskType == models.TaskPrep && (models.HasPrepOn(tx, orgID, d) || PrepDue(tx, orgID, d)) {
+				return ErrCannotMove // в тот день уже есть готовка впрок: двух в один день не ставим
+			}
 			to, restFrom, out.TargetDate = out.From, nil, &d
 		case models.DecisionSkip:
 		default:
@@ -663,6 +686,13 @@ func DecideTask(db *gorm.DB, orgID, taskID uint, date time.Time, action string, 
 		out.Now = to
 		return tx.First(&out.Task, t.ID).Error
 	})
+	if err == nil {
+		dates := []time.Time{date}
+		if out.TargetDate != nil {
+			dates = append(dates, *out.TargetDate)
+		}
+		prepMoved(db, orgID, out.Task, dates...)
+	}
 	return out, err
 }
 

@@ -84,6 +84,10 @@ func (h *AdminHandler) SetCookYield(c *gin.Context) {
 		bad(c, "bad_extra_to", "extra_to must be tomorrow|freezer|discard")
 		return
 	}
+	if !models.ValidPieces(in.Pieces) {
+		bad(c, "bad_pieces", "pieces must be 0..1000")
+		return
+	}
 	if !given && in.Pieces == nil {
 		bad(c, "bad_yield", "servings_half or pieces is required")
 		return
@@ -135,6 +139,10 @@ func (h *AdminHandler) PackLeft(c *gin.Context) {
 		return
 	}
 	n, given := in.Resolve(0)
+	if !models.ValidPieces(in.Pieces) {
+		bad(c, "bad_pieces", "pieces must be 0..1000")
+		return
+	}
 	if in.Pieces != nil {
 		var err error
 		if n, err = batches.PiecesLeft(h.db, org, id, false, *in.Pieces); err != nil {
@@ -180,6 +188,10 @@ func (h *AdminHandler) CookLeft(c *gin.Context) {
 		return
 	}
 	n, given := in.Resolve(0)
+	if !models.ValidPieces(in.Pieces) {
+		bad(c, "bad_pieces", "pieces must be 0..1000")
+		return
+	}
 	if in.Pieces != nil {
 		var err error
 		if n, err = batches.PiecesLeft(h.db, org, id, true, *in.Pieces); err != nil {

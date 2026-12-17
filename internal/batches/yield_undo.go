@@ -37,7 +37,10 @@ type yieldUndo struct {
 	RecipeID    uint          `json:"recipe_id"`
 	RecipeServ  int           `json:"recipe_servings"`
 	RecipeYield string        `json:"recipe_yield_last"`
-	dropped     bool
+	// Что ответ записал в рецепт: вернуть можно, только если с тех пор рецепт не правили (ревью части B).
+	ServAfter  int    `json:"recipe_servings_after"`
+	YieldAfter string `json:"recipe_yield_last_after"`
+	dropped    bool
 }
 
 func partsOf(tx *gorm.DB, c *models.Cook) ([]partState, error) {
@@ -66,6 +69,13 @@ func (u *yieldUndo) finish(tx *gorm.DB, c *models.Cook) error {
 		return err
 	}
 	u.After = after
+	if u.RecipeID != 0 {
+		var rec models.Recipe
+		if err := tx.Select("id", "servings", "yield_last").First(&rec, u.RecipeID).Error; err != nil {
+			return err
+		}
+		u.ServAfter, u.YieldAfter = rec.Servings, rec.YieldLast
+	}
 	had := map[uint]partState{}
 	for _, p := range u.Before {
 		had[p.ID] = p
@@ -160,10 +170,18 @@ func UndoYield(tx *gorm.DB, org, id uint) (*models.Cook, error) {
 			}
 		}
 	}
-	if u.RecipeID != 0 {
-		if err := tx.Model(&models.Recipe{}).Where("id = ?", u.RecipeID).Updates(map[string]any{"servings": u.RecipeServ,
-			"yield_last": u.RecipeYield}).Error; err != nil {
-			return nil, err
+	if u.RecipeID != 0 { // только то, что записал сам ответ и что с тех пор не меняли
+		if u.ServAfter != u.RecipeServ {
+			if err := tx.Model(&models.Recipe{}).Where("id = ? AND servings = ?", u.RecipeID, u.ServAfter).
+				Update("servings", u.RecipeServ).Error; err != nil {
+				return nil, err
+			}
+		}
+		if u.YieldAfter != u.RecipeYield {
+			if err := tx.Model(&models.Recipe{}).Where("id = ? AND yield_last = ?", u.RecipeID, u.YieldAfter).
+				Update("yield_last", u.RecipeYield).Error; err != nil {
+				return nil, err
+			}
 		}
 	}
 	if err := tx.Where("cook_id = ? AND created_at >= ?", c.ID, u.At).Delete(&models.ReadyNote{}).Error; err != nil {

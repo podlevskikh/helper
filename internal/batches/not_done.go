@@ -226,7 +226,7 @@ func ChooseNotDone(tx *gorm.DB, org, id uint, choice string, taskID uint) (*NotD
 		return nil, err
 	}
 	if err := tx.Where("batch_id IN (?) AND code IN ?", tx.Model(&models.Batch{}).Select("id").Where("cook_id = ?", c.ID),
-		[]string{models.NoteShort}).Delete(&models.ReadyNote{}).Error; err != nil {
+		[]string{models.NoteShort, models.NoteGone}).Delete(&models.ReadyNote{}).Error; err != nil { // «не хватило» — не про «не сделано»
 		return nil, err
 	}
 	return v, saveCook(tx, c.ID, map[string]any{"state": models.CookCancelled})

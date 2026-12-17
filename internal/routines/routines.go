@@ -1219,16 +1219,47 @@ func StashedTaskIDs(kept string) []uint {
 	return ids
 }
 
-// PrepDue — в день date по «Ритму дома» стоит постоянная готовка впрок (NEW-07: разовую в этот день не заводим).
+// PrepDue — в день date по «Ритму дома» действительно стоит постоянная готовка впрок (NEW-07: разовую в этот день не
+// заводим): по правилу, день не убран («не делаем», RoutineSkip), не перенесён и исполнитель работает (в его выходной
+// готовки впрок нет, H9) — или на день выбрали другого.
 func PrepDue(db *gorm.DB, org uint, date time.Time) bool {
+	date = day(date)
 	var list []models.Routine
 	if db.Where("organization_id = ? AND kind = ? AND active", org, models.RoutinePrep).Find(&list).Error != nil {
 		return false
 	}
 	for _, r := range list {
-		if DueByRule(r, date) {
+		if !DueByRule(r, date) {
+			continue
+		}
+		var n int64
+		db.Model(&models.RoutineSkip{}).Where("routine_id = ? AND date = ?", r.ID, date).Count(&n)
+		if n > 0 {
+			continue
+		}
+		var dec models.RoutineDayDecision
+		if db.Where("routine_id = ? AND date = ?", r.ID, date).Limit(1).Find(&dec); dec.ID != 0 {
+			if dec.Action == models.DecisionUser && dec.UserID != nil {
+				return true
+			}
+			continue // не делаем, перенесли или «на мне» владелицы в выходной помощницы — постоянной нет
+		}
+		if calendar.IsWorking(db, org, r.AssignedToUserID, date) {
 			return true
 		}
 	}
 	return false
+}
+
+// PrepMoved — разовую готовку впрок передали другому или перенесли (выходной помощницы): план недели сверяет дни
+// готовки впрок (plans.PrepChanged ставит его при init; routines не импортирует plans).
+var PrepMoved func(db *gorm.DB, orgID uint, date time.Time)
+
+func prepMoved(db *gorm.DB, orgID uint, t models.ScheduleTask, dates ...time.Time) {
+	if PrepMoved == nil || t.TaskType != models.TaskPrep || t.RoutineID != nil {
+		return
+	}
+	for _, d := range dates {
+		PrepMoved(db, orgID, d)
+	}
 }

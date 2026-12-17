@@ -94,6 +94,11 @@ func (h *AdminHandler) AddPack(c *gin.Context) {
 		bad(c, "bad_label", "label is too long")
 		return
 	}
+	org := h.orgID(c)
+	link := features.PrepLink(org)
+	if !link { // поля «Добавить готовую еду» — только дома пачки; остальные — как раньше
+		in.DishTypeID, in.MealRole, in.TaskID, in.Replace = nil, "", 0, 0
+	}
 	p := batches.PackIn{RecipeID: in.RecipeID, Servings: n, Place: in.Place, BeforeSalt: in.BeforeSalt, Label: in.Label,
 		DishTypeID: in.DishTypeID, MealRole: in.MealRole}
 	if in.BestBefore != "" {
@@ -105,18 +110,14 @@ func (h *AdminHandler) AddPack(c *gin.Context) {
 		p.BestBefore = &d
 	}
 	uid := currentUserID(c)
-	org := h.orgID(c)
 	var b *models.Batch
 	var placed *batches.Fit
-	link := features.PrepLink(org)
-	if in.TaskID != 0 && !middleware.Can(middleware.MustMembership(c), middleware.CapManageSchedule) {
+	canPlan := middleware.Can(middleware.MustMembership(c), middleware.CapManageSchedule)
+	if in.TaskID != 0 && !canPlan {
 		c.JSON(http.StatusForbidden, gin.H{"error": "pack_in_meal", "code": "pack_in_meal"}) // в еду — правка меню
 		return
 	}
-	if err := h.db.Transaction(func(tx *gorm.DB) error {
-		if err := batches.Lock(tx, org); err != nil {
-			return err
-		}
+	add := func(tx *gorm.DB) error {
 		var err error
 		if b, err = batches.AddPack(tx, org, p, &uid); err != nil {
 			return err
@@ -124,11 +125,23 @@ func (h *AdminHandler) AddPack(c *gin.Context) {
 		switch {
 		case in.TaskID != 0: // сразу выбрали еду
 			return batches.PutPack(tx, org, b.ID, in.TaskID, in.Replace)
-		case link:
+		case link && canPlan: // помощник меню не меняет: место найдёт план или админ
 			placed, err = batches.PlaceNew(tx, org, b.ID)
 		}
 		return err
-	}); err != nil {
+	}
+	var err error
+	if link { // еда могла смениться: партии и покупки — сразу, как у любой правки еды
+		err = h.batchTx(c, add)
+	} else {
+		err = h.db.Transaction(func(tx *gorm.DB) error {
+			if err := batches.Lock(tx, org); err != nil {
+				return err
+			}
+			return add(tx)
+		})
+	}
+	if err != nil {
 		stockError(c, err)
 		return
 	}
@@ -174,7 +187,8 @@ func (h *AdminHandler) SetPackType(c *gin.Context) {
 	var placed *batches.Fit
 	if err := h.batchTx(c, func(tx *gorm.DB) error {
 		var err error
-		placed, err = batches.SetPackType(tx, org, id, in.DishTypeID, in.MealRole)
+		placed, err = batches.SetPackType(tx, org, id, in.DishTypeID, in.MealRole,
+			middleware.Can(middleware.MustMembership(c), middleware.CapManageSchedule))
 		return err
 	}); err != nil {
 		readyError(c, err)

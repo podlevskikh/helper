@@ -15,6 +15,7 @@ import (
 
 	"podlevskikh/awesomeProject/internal/batches"
 	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/features"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/recipelog"
@@ -49,6 +50,11 @@ const waitHours = 48
 
 func init() {
 	routines.PlanWait = wait
+	routines.PrepMoved = func(db *gorm.DB, org uint, date time.Time) {
+		if features.PrepLink(org) && !routines.InTx(db) { // внутри чужой транзакции — порядок замков; досверит правка плана
+			PrepChanged(db, org, date)
+		}
+	}
 	batches.HeldPrep = heldPrep
 	batches.PlanDay = Active
 	shopping.PlanWaiting = Waiting
