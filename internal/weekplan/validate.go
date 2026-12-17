@@ -312,7 +312,8 @@ func (v *validator) prepDays() {
 		if v.in.PrepLink {
 			maxCooks = max(maxCooks, prepMaxPositions) // CR-16: не больше 6 позиций
 		}
-		if l.min > day.DurationMin-v.r.PrepCleanupMin || l.n+day.Busy > maxCooks || l.hands > 1 {
+		overMin := !v.in.PrepLink && l.min > day.DurationMin-v.r.PrepCleanupMin // П-8: с флагом минуты не складываем
+		if overMin || l.n+day.Busy > maxCooks || l.hands > 1 {
 			v.fail("H6", "prep day %s %s: %d min, %d cooks, %d hands-on", day.Date, day.Start, l.min, l.n, l.hands)
 		}
 	}

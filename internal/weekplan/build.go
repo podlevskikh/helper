@@ -727,6 +727,7 @@ func (b *builder) placeFrom(p *PrepDay, s *slotState, r Recipe) Place {
 }
 
 // prepFits — H6: минуты ≤ длительность − уборка, не больше N готовок, не больше одной «hands-on».
+// С флагом минуты не считаем (П-8 «минуты дел не складываем», CR-19 «бюджет — ориентир»): только позиции и «hands-on».
 func (b *builder) prepFits(p *PrepDay, r Recipe, extra ...Recipe) bool {
 	mins, n, hands := r.Minutes(), 1, 0
 	if r.has(TagHandsOn) {
@@ -748,7 +749,10 @@ func (b *builder) prepFits(p *PrepDay, r Recipe, extra ...Recipe) bool {
 			}
 		}
 	}
-	return mins <= p.DurationMin-b.r.PrepCleanupMin && n+p.Busy <= b.prepMax() && hands <= 1
+	if n+p.Busy > b.prepMax() || hands > 1 {
+		return false
+	}
+	return b.in.PrepLink || mins <= p.DurationMin-b.r.PrepCleanupMin
 }
 
 // --- шаг 4: бюджет по дням (и шаг 6: свежие ужины) ---
@@ -943,6 +947,9 @@ func (b *builder) faster(c *Cook, over int) bool {
 	cands := b.candidates(own, func(r Recipe) bool {
 		if r.ID == c.RecipeID || r.Minutes() >= c.ActiveMin {
 			return false
+		}
+		if b.in.PrepLink && r.Minutes() == 0 {
+			return false // время неизвестно — это не «быстрее»
 		}
 		for _, s := range also {
 			if !slices.Contains(s.DishTypes, r.DishTypeID) || s.ForKid && !r.KidOK {
