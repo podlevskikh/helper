@@ -383,7 +383,7 @@ func TestStartAtReady(t *testing.T) {
 		t.Errorf("готовим на два раза: %s", got)
 	}
 	title, body := Render(KindReminder, "ru", Params{Title: "Достать из морозилки", Time: "20:00", Dish: "Тушёная говядина", Meal: "Ужин"})
-	if title != "Достаньте заготовку" || body != "«Тушёная говядина», завтра на ужин. Переложите в холодильник, размораживать на столе нельзя." {
+	if title != "Достаньте из морозилки" || body != "«Тушёная говядина», завтра на ужин. Переложите в холодильник." {
 		t.Errorf("%q %q", title, body)
 	}
 	for l := range catalogs {
@@ -450,7 +450,7 @@ func TestThawNoteHalves(t *testing.T) {
 		{"en", 2, "“Суп” for tomorrow, 1 serving."},
 		{"en", 7, "“Суп” for tomorrow, 3½ servings."},
 	} {
-		if got := ThawNote(c.locale, "Суп", c.halves); !strings.HasPrefix(got, c.want) {
+		if got := ThawNote(c.locale, "Суп", c.halves, false); !strings.HasPrefix(got, c.want) {
 			t.Errorf("ThawNote(%s, %d) = %q, want prefix %q", c.locale, c.halves, got, c.want)
 		}
 	}
@@ -510,6 +510,33 @@ func TestWeekPlanScheduleTexts(t *testing.T) {
 	for l := range catalogs {
 		for _, k := range []string{"plan.menu", "plan_ready.title", "plan_auto.same", "prep_eve.body", "plan_guests.body"} {
 			if _, ok := catalogs[l][k]; !ok {
+				t.Errorf("%s: нет %s", l, k)
+			}
+		}
+	}
+}
+
+// PL-B44 (CR-07): тексты «Достать заготовку» — только дому пачки; без флага прежние.
+func TestThawLinkTexts(t *testing.T) {
+	if got := ThawTitle("ru", true); got != "Достать заготовку" {
+		t.Errorf("с флагом: %q", got)
+	}
+	if got := ThawTitle("ru", false); got != "Достать из морозилки" {
+		t.Errorf("без флага: %q", got)
+	}
+	if got := ThawNote("ru", "Суп", 2, true); got != "«Суп» на завтра, 1 порция. Переложите в холодильник, размораживать на столе нельзя. Съесть в течение суток." {
+		t.Errorf("текст с флагом: %q", got)
+	}
+	title, body := Render(KindReminder, "ru", Params{Dish: "Суп", Meal: "Обед", ThawLink: true})
+	if title != "Достаньте заготовку" || body != "«Суп», завтра на обед. Переложите в холодильник, размораживать на столе нельзя." {
+		t.Errorf("пуш с флагом: %q %q", title, body)
+	}
+	if !IsThawTitle("Достать заготовку") || !IsThawTitle("Достать из морозилки") || IsThawTitle("Своё") {
+		t.Error("IsThawTitle")
+	}
+	for l, c := range catalogs {
+		for _, k := range []string{"thaw.link.title", "thaw.link.note", "thaw.link.push_title", "thaw.link.push_body"} {
+			if c[k] == "" {
 				t.Errorf("%s: нет %s", l, k)
 			}
 		}

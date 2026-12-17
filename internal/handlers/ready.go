@@ -150,7 +150,7 @@ func (h *AdminHandler) PackLeft(c *gin.Context) {
 	var res *batches.LeftResult
 	if err := h.batchTx(c, func(tx *gorm.DB) error {
 		var err error
-		res, err = batches.PackLeft(tx, org, id, n)
+		res, err = batches.PackLeft(tx, org, id, n, middleware.Can(middleware.MustMembership(c), middleware.CapManageSchedule))
 		return err
 	}); err != nil {
 		readyError(c, err)
@@ -175,8 +175,8 @@ func (h *AdminHandler) CookLeft(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 		return
 	}
-	if err := c.ShouldBindJSON(&in); err != nil || len(in.MarkID) > 64 {
-		bad(c, "bad_left", "servings_half is required; mark_id up to 64 chars")
+	if err := c.ShouldBindJSON(&in); err != nil || in.MarkID == "" || len(in.MarkID) > 64 {
+		bad(c, "bad_left", "servings_half and mark_id (up to 64 chars) are required")
 		return
 	}
 	n, given := in.Resolve(0)

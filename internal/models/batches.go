@@ -285,6 +285,7 @@ func FillBatches(db *gorm.DB, tasks []ScheduleTask) {
 	}
 	var list []Batch
 	db.Where("id IN ?", others).Find(&list)
+	zones := map[uint]*time.Location{}
 	for _, b := range list {
 		var eat ScheduleTask
 		var rec Recipe
@@ -299,12 +300,16 @@ func FillBatches(db *gorm.DB, tasks []ScheduleTask) {
 		v := &ThawView{BatchID: b.ID, Recipe: rec.Name, Servings: b.Servings, EatDate: b.EatDate.Format("2006-01-02"), EatMeal: MealTitle(eat.Title),
 			RecipeLang: LangStr(rec.Lang), EatMealLang: LangStr(eat.Lang), EatTime: eat.Time}
 		if b.ThawedAt != nil {
-			var o Organization
-			loc := time.UTC
-			if db.Select("id", "timezone").First(&o, b.OrganizationID).Error == nil {
-				if l, err := time.LoadLocation(o.Timezone); err == nil {
-					loc = l
+			loc, ok := zones[b.OrganizationID] // часовой пояс дома — один раз на запрос
+			if !ok {
+				loc = time.UTC
+				var o Organization
+				if db.Select("id", "timezone").First(&o, b.OrganizationID).Error == nil {
+					if l, err := time.LoadLocation(o.Timezone); err == nil {
+						loc = l
+					}
 				}
+				zones[b.OrganizationID] = loc
 			}
 			v.EatBy = b.ThawedAt.In(loc).Add(ThawHours * time.Hour).Format("2006-01-02T15:04")
 		} else {

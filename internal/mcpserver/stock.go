@@ -5,7 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"podlevskikh/awesomeProject/internal/features"
 	"podlevskikh/awesomeProject/internal/models"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -124,13 +123,6 @@ func (s *srv) addStockTools(reg *registry) {
 					}
 				}
 				var out map[string]any
-				if in.Action == "discarded" && features.PrepLink(w.orgID) {
-					// Еда без лишнего (CR-09): «выбросили» — то же, что «осталось 0».
-					if e := s.call(w, "POST", fmt.Sprintf("/admin/api/stock/%d/left", in.ID), map[string]any{"servings_half": 0}, &out); e != nil {
-						return stockErr(e)
-					}
-					return jsonResult(out)
-				}
 				if e := s.call(w, "POST", fmt.Sprintf("/admin/api/stock/%d/close", in.ID), map[string]any{"state": in.Action}, &out); e != nil {
 					return stockErr(e)
 				}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"podlevskikh/awesomeProject/internal/features"
 	"sort"
 	"strings"
 	"time"
@@ -619,7 +620,7 @@ func (w *Worker) reminders(orgID uint, local time.Time, tasks []models.ScheduleT
 			params := Params{Title: t.Title, TaskType: t.TaskType, Time: t.Time, StartAt: start,
 				Lead: p.ReminderLeadMin, Important: EffectivePriority(w.DB, t) == "high", TaskID: t.ID, Date: day, Lang: models.LangStr(t.Lang)}
 			if t.Thaw != nil { // в тексте — блюдо и еда, а не название задачи
-				params.Dish, params.Meal = t.Thaw.Recipe, t.Thaw.EatMeal
+				params.Dish, params.Meal, params.ThawLink = t.Thaw.Recipe, t.Thaw.EatMeal, features.PrepLink(orgID)
 				params.Lang = MixLang(t.Thaw.RecipeLang, t.Thaw.EatMealLang)
 			}
 			Enqueue(w.DB, Item{OrgID: orgID, UserID: uid, Kind: KindReminder,

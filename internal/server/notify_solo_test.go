@@ -174,7 +174,7 @@ func TestSoloThaw(t *testing.T) {
 	h.e.db.Model(&models.ScheduleTask{}).Where("id = ?", uint(id)).Update("thaw_batch_id", b.ID)
 	h.tick(soloSun + "T20:01")
 	got := h.lines()
-	if len(got) != 1 || !strings.HasPrefix(got[0], "task_reminder Борис /task | Достаньте заготовку | «Суп»") {
+	if len(got) != 1 || !strings.HasPrefix(got[0], "task_reminder Борис /task | Достаньте из морозилки | «Суп»") {
 		t.Errorf("разморозка: %v", got)
 	}
 }

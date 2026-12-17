@@ -423,8 +423,8 @@ func wantThaw(db *gorm.DB, b *models.Batch) (*thaw, error) {
 			return nil, err
 		}
 	}
-	w.desc = notify.ThawNote(locale(db, b), rec.Name, int(b.Servings))
-	w.title = notify.ThawTitle(locale(db, b))
+	w.desc = notify.ThawNote(locale(db, b), rec.Name, int(b.Servings), link(b.OrganizationID))
+	w.title = notify.ThawTitle(locale(db, b), link(b.OrganizationID))
 	w.at = models.ThawAt(eat.Time)
 	if w.has != nil && w.has.Description == w.desc && w.has.Time == w.at && (w.has.Title == w.title || !thawTitle(w.has.Title)) &&
 		(same(w.has.AssignedToUserID, w.who) || !same(w.has.AssignedToUserID, b.ThawUserID)) {
@@ -513,7 +513,7 @@ func syncThaw(tx *gorm.DB, b *models.Batch) error {
 		return err
 	}
 	t := models.ScheduleTask{OrganizationID: b.OrganizationID, ScheduleID: day.ID, TaskType: "custom", Time: w.at,
-		Title: notify.ThawTitle(locale(tx, b)), Description: w.desc, AssignedToUserID: w.who, ThawBatchID: &b.ID}
+		Title: notify.ThawTitle(locale(tx, b), link(b.OrganizationID)), Description: w.desc, AssignedToUserID: w.who, ThawBatchID: &b.ID}
 	t.Lang = models.LangOf(locale(tx, b)) // название — словами того, кто отложил (ThawTitle)
 	var cat models.TaskCategory
 	if tx.Where("organization_id = ? AND system_key = 'meal'", b.OrganizationID).First(&cat).Error == nil {

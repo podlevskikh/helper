@@ -70,13 +70,15 @@ func remainder(tx *gorm.DB, c *models.Cook) (left models.Halves, meals []CookMea
 		}
 	}
 	var parts []models.Batch
-	if err := tx.Where("cook_id = ? AND state IN ?", c.ID, []string{models.BatchPlanned, models.BatchCooked, models.BatchEaten, models.BatchInStock}).
+	// done — еду отметили или день прошёл (SyncTx); discarded — выброшенная заготовка: из кастрюли её тоже нет.
+	if err := tx.Where("cook_id = ? AND state IN ?", c.ID, []string{models.BatchPlanned, models.BatchCooked, models.BatchEaten,
+		models.BatchInStock, models.BatchDone, models.BatchDiscarded}).
 		Order("eat_date, id").Find(&parts).Error; err != nil {
 		return 0, nil, err
 	}
 	for _, b := range parts {
-		if b.EatTaskID == 0 || b.State == models.BatchInStock {
-			if b.BestBefore != nil || b.State == models.BatchInStock {
+		if b.EatTaskID == 0 || b.State == models.BatchInStock || b.State == models.BatchDiscarded {
+			if b.BestBefore != nil || b.State == models.BatchInStock || b.State == models.BatchDiscarded {
 				used += b.Servings // пакет в запасе — уже не в кастрюле
 			}
 			continue
@@ -87,7 +89,7 @@ func remainder(tx *gorm.DB, c *models.Cook) (left models.Halves, meals []CookMea
 		}
 		day := clock.Day(b.EatDate.UTC())
 		m := CookMeal{TaskID: t.ID, Date: day.Format(dateFormat), Time: t.Time, Meal: models.MealTitle(t.Title), Servings: b.Servings,
-			Eaten: b.State == models.BatchEaten || mealPassed(tx, org, t, day), partID: b.ID}
+			Eaten: b.State == models.BatchEaten || b.State == models.BatchDone || mealPassed(tx, org, t, day), partID: b.ID}
 		meals = append(meals, m)
 	}
 	for _, m := range meals {
