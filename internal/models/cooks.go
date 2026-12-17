@@ -43,6 +43,8 @@ type Cook struct {
 	// Answered — готовку не отметили, но сказали «Да, разогреем».
 	Answered        bool       `gorm:"not null;default:false" json:"-"`
 	CookedAt        *time.Time `json:"cooked_at,omitempty"`
+	// Последняя отметка «Осталось N» (NEW-03): id отметки клиента — повтор той же отметки ничего не меняет.
+	LeftMark string `gorm:"type:varchar(64);not null;default:''" json:"-"`
 	WeekPlanID      *uint      `gorm:"index" json:"week_plan_id,omitempty"` // план недели (09)
 	CreatedByUserID *uint      `json:"created_by_user_id,omitempty"`
 	CreatedAt       time.Time  `json:"created_at"`

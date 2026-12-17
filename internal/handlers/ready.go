@@ -149,3 +149,44 @@ func (h *AdminHandler) PackLeft(c *gin.Context) {
 		map[string]any{"how": "left", "place": b.Place, "finished": b.Servings == 0})
 	c.JSON(http.StatusOK, gin.H{"id": b.ID, "state": b.State, "servings": b.Servings, "left_meal": res.Dropped})
 }
+
+// CookLeft — POST /admin/api/cooks/:id/left {servings_half | servings, mark_id?}: «Осталось N» у готовки (NEW-03).
+// mark_id — id отметки на клиенте: повтор той же отметки (сеть, офлайн-очередь) ничего не меняет.
+func (h *AdminHandler) CookLeft(c *gin.Context) {
+	var in struct {
+		models.ServingsIn
+		MarkID string `json:"mark_id"`
+	}
+	org, id := h.orgID(c), middleware.ID(c, "id")
+	if !batches.HasCook(h.db, org, id) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	if err := c.ShouldBindJSON(&in); err != nil || len(in.MarkID) > 64 {
+		bad(c, "bad_left", "servings_half is required; mark_id up to 64 chars")
+		return
+	}
+	n, given := in.Resolve(0)
+	if !given {
+		bad(c, "bad_left", "servings_half is required")
+		return
+	}
+	uid := currentUserID(c)
+	var res *batches.CookLeftResult
+	if err := h.batchTx(c, func(tx *gorm.DB) error {
+		if err := mayMarkCook(c, tx, org, id); err != nil {
+			return err
+		}
+		var err error
+		res, err = batches.CookLeft(tx, org, id, n, in.MarkID, &uid)
+		return err
+	}); err != nil {
+		readyError(c, err)
+		return
+	}
+	out := gin.H{"id": res.Cook.ID, "state": res.Cook.State, "total": res.Cook.Total, "yield": res.Cook.Yield, "left": res.Left}
+	if res.Extra != nil {
+		out["extra_pack_id"] = res.Extra.ID
+	}
+	c.JSON(http.StatusOK, out)
+}

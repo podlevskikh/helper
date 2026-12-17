@@ -144,6 +144,7 @@ PATCH /orgs/:orgId/members/:userId
 PATCH /orgs/:orgId/members/:userId/schedule-settings
 POST /admin/api/batches/:id/answer
 POST /admin/api/childcare
+POST /admin/api/cooks/:id/left
 POST /admin/api/cooks/:id/yield
 POST /admin/api/custom-tasks
 POST /admin/api/dish-types

@@ -53,6 +53,12 @@ func (h *AdminHandler) GetStock(c *gin.Context) {
 			return
 		}
 		out["notes"] = notes
+		cooks, err := batches.CookStocks(h.db, org) // готовки с остатком — вкладка «Холодильник» (NEW-03)
+		if err != nil {
+			serverError(c, err)
+			return
+		}
+		out["cooks"] = cooks
 	}
 	c.JSON(http.StatusOK, out)
 }

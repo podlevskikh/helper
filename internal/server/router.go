@@ -444,6 +444,7 @@ func NewRouter(d Deps) *gin.Engine {
 			// Еда без лишнего (дома пачки): «Вышло меньше / больше» у любой готовки — отмечают все, кто видит её еду.
 			api.GET("/cooks/:id/yield", middleware.Require(middleware.CapViewSchedule), adminHandler.CookYield)
 			api.POST("/cooks/:id/yield", middleware.Require(middleware.CapViewSchedule), adminHandler.SetCookYield)
+			api.POST("/cooks/:id/left", middleware.Require(middleware.CapViewSchedule), adminHandler.CookLeft)
 			// Запас (задача 06 автоплана): видят все; положить, «Съели», «Выбросили» — manage_stock (и помощник);
 			// отдать в еду — manage_schedule.
 			api.GET("/stock", middleware.Require(middleware.CapViewSchedule), adminHandler.GetStock)
