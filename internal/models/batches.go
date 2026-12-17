@@ -274,6 +274,7 @@ func FillBatches(db *gorm.DB, tasks []ScheduleTask) {
 			others = append(others, *t.ThawBatchID)
 		}
 	}
+	FillCooks(db, tasks)
 	views := BatchViews(db, meals)
 	for i := range tasks {
 		if v := views[tasks[i].ID]; len(v) > 0 && tasks[i].TaskType == "meal" {

@@ -211,3 +211,55 @@ func (h *AdminHandler) CookLeft(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, out)
 }
+
+// UndoCookYield — POST /admin/api/cooks/:id/yield/undo: «Вернуть» ответ «Вышло N» (макет X1–X4). С ответа что-то
+// трогали (порцию съели, переставили, еду отметили) — 409 undo_unsafe, приложение кнопку не показывает.
+func (h *AdminHandler) UndoCookYield(c *gin.Context) {
+	org, id := h.orgID(c), middleware.ID(c, "id")
+	if !batches.HasCook(h.db, org, id) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	var ck *models.Cook
+	if err := h.batchTx(c, func(tx *gorm.DB) error {
+		if err := mayMarkCook(c, tx, org, id); err != nil {
+			return err
+		}
+		var err error
+		ck, err = batches.UndoYield(tx, org, id)
+		return err
+	}); err != nil {
+		undoError(c, err)
+		return
+	}
+	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "ready_undo", map[string]any{"what": "yield"})
+	c.JSON(http.StatusOK, models.CookViewOf(h.db, *ck))
+}
+
+// ReopenPack — POST /admin/api/stock/:id/reopen: «Вернуть» после «Выбросить» (макет A5): порция снова в запасе.
+func (h *AdminHandler) ReopenPack(c *gin.Context) {
+	org, id := h.orgID(c), middleware.ID(c, "id")
+	if !batches.HasPack(h.db, org, id) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	var b *models.Batch
+	if err := h.batchTx(c, func(tx *gorm.DB) error {
+		var err error
+		b, err = batches.ReopenPack(tx, org, id)
+		return err
+	}); err != nil {
+		undoError(c, err)
+		return
+	}
+	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "ready_undo", map[string]any{"what": "discard"})
+	c.JSON(http.StatusOK, gin.H{"id": b.ID, "state": b.State})
+}
+
+func undoError(c *gin.Context, err error) {
+	if errors.Is(err, batches.ErrUndoUnsafe) || errors.Is(err, batches.ErrNotDiscarded) {
+		c.JSON(http.StatusConflict, gin.H{"error": "nothing to undo or it was already changed", "code": err.Error()})
+		return
+	}
+	readyError(c, err)
+}

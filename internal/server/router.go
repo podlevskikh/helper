@@ -445,11 +445,13 @@ func NewRouter(d Deps) *gin.Engine {
 			api.GET("/cooks/:id/yield", middleware.Require(middleware.CapViewSchedule), adminHandler.CookYield)
 			api.POST("/cooks/:id/yield", middleware.Require(middleware.CapViewSchedule), adminHandler.SetCookYield)
 			api.POST("/cooks/:id/left", middleware.Require(middleware.CapViewSchedule), adminHandler.CookLeft)
+			api.POST("/cooks/:id/yield/undo", middleware.Require(middleware.CapViewSchedule), adminHandler.UndoCookYield)
 			// Запас (задача 06 автоплана): видят все; положить, «Съели», «Выбросили» — manage_stock (и помощник);
 			// отдать в еду — manage_schedule.
 			api.GET("/stock", middleware.Require(middleware.CapViewSchedule), adminHandler.GetStock)
 			api.POST("/stock", middleware.Require(middleware.CapManageStock), adminHandler.AddPack)
 			api.POST("/stock/:id/close", middleware.Require(middleware.CapManageStock), adminHandler.ClosePack)
+			api.POST("/stock/:id/reopen", middleware.Require(middleware.CapManageStock), adminHandler.ReopenPack)
 			api.POST("/stock/:id/left", middleware.Require(middleware.CapManageStock), adminHandler.PackLeft)
 			api.PUT("/stock/:id/type", middleware.Require(middleware.CapManageStock), adminHandler.SetPackType)
 			api.GET("/stock/:id/meals", middleware.Require(middleware.CapManageSchedule), adminHandler.PackMeals)

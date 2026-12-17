@@ -48,6 +48,10 @@ type PrepCookView struct {
 	ActiveMin   int            `json:"active_min"`
 	ActiveKnown bool           `json:"active_known"`
 	Parts       []PrepPartView `json:"parts"`
+	// Дома пачки: куда лишние после «Вышло больше» и можно ли «Вернуть» ответ.
+	ExtraTo string `json:"extra_to,omitempty"`
+	Extra   Halves `json:"extra,omitempty"`
+	CanUndo bool   `json:"can_undo,omitempty"`
 }
 
 // PrepPartView — пакет в запас или часть в еду. Для этикетки: название, порции, день готовки, «съесть до», «до соли».
@@ -202,7 +206,8 @@ func PrepViewOf(db *gorm.DB, t ScheduleTask) (*PrepView, error) {
 			list = []PrepPartView{}
 		}
 		v.Cooks = append(v.Cooks, PrepCookView{ID: c.ID, RecipeID: c.RecipeID, RecipeName: c.RecipeName, Total: c.Total, State: c.State,
-			Yield: c.Yield, ActiveMin: mins, ActiveKnown: known, Parts: list})
+			Yield: c.Yield, ActiveMin: mins, ActiveKnown: known, Parts: list, ExtraTo: c.ExtraTo, Extra: c.Extra,
+			CanUndo: c.Yield != nil && c.YieldUndo != ""})
 		v.Minutes += mins
 		v.Estimated = v.Estimated || !known
 	}

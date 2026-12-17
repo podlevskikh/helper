@@ -63,7 +63,9 @@ type taskView struct {
 	ReadyBy     string     `json:"ready_by,omitempty"`
 	WaitingPlan bool       `json:"waiting_plan,omitempty"`
 	Prep        *prepView  `json:"prep,omitempty"`
-	Version     string     `json:"version"`
+	// Готовки еды (дома пачки): cook_id и итог «Вышло N» (куда ушли части и лишние).
+	Cooks   []models.CookView `json:"cooks,omitempty"`
+	Version string            `json:"version"`
 }
 
 // prepView — день заготовки (задача 07): сколько длится, сколько активных минут готовок, не перебор ли, и что готовят
@@ -140,7 +142,7 @@ func (s *srv) taskView(w *who, t models.ScheduleTask, date string) taskView {
 	}
 	if t.TaskType == "meal" && w.seesMenu() {
 		m := viewMeal(t, date)
-		v.Dishes, v.ReadyBy = m.Dishes, m.ReadyBy
+		v.Dishes, v.ReadyBy, v.Cooks = m.Dishes, m.ReadyBy, t.Cooks
 	}
 	v.Prep = prepOf(t.Prep, w.seesMenu())
 	if t.AssignedToUserID != nil {

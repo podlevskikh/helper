@@ -44,7 +44,13 @@ type Cook struct {
 	Answered bool       `gorm:"not null;default:false" json:"-"`
 	CookedAt *time.Time `json:"cooked_at,omitempty"`
 	// Последняя отметка «Осталось N» (NEW-03): id отметки клиента — повтор той же отметки ничего не меняет.
-	LeftMark        string    `gorm:"type:varchar(64);not null;default:''" json:"-"`
+	LeftMark string `gorm:"type:varchar(64);not null;default:''" json:"-"`
+	// Итог «Вышло больше» (CR-08): куда лишние (tomorrow | freezer | discard | none), сколько и в какую еду; пусто — не было.
+	ExtraTo     string `gorm:"type:varchar(12);not null;default:''" json:"-"`
+	Extra       Halves `gorm:"column:extra_half;not null;default:0" json:"-"`
+	ExtraTaskID *uint  `json:"-"`
+	// Как было до ответа «Вышло N» (JSON batches.yieldUndo): «Вернуть» по макету X1–X4.
+	YieldUndo       string    `gorm:"type:text;not null;default:''" json:"-"`
 	WeekPlanID      *uint     `gorm:"index" json:"week_plan_id,omitempty"` // план недели (09)
 	CreatedByUserID *uint     `json:"created_by_user_id,omitempty"`
 	CreatedAt       time.Time `json:"created_at"`

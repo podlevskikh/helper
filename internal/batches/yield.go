@@ -437,6 +437,10 @@ func SetYield(tx *gorm.DB, org, id uint, in YieldIn, actor *uint) (*YieldResult,
 	if err := cookAll(tx, c); err != nil {
 		return nil, err
 	}
+	before, err := snapshot(tx, c, rec)
+	if err != nil {
+		return nil, err
+	}
 	res := &YieldResult{Cook: c}
 	switch {
 	case in.Servings < planned:
@@ -457,10 +461,20 @@ func SetYield(tx *gorm.DB, org, id uint, in YieldIn, actor *uint) (*YieldResult,
 	if in.Servings < planned {
 		c.State, fields["state"] = models.CookPartial, models.CookPartial
 	}
-	if err := saveCook(tx, c.ID, fields); err != nil {
+	if res.To != "" { // итог «больше» — для строки «Вышло 10: 4 сейчас, 4 → обед чт, 2 в морозилку»
+		fields["extra_to"], fields["extra_half"] = res.To, res.Extra
+		if res.Fit != nil {
+			fields["extra_task_id"] = res.Fit.TaskID
+		}
+	}
+	if err := fixRecipe(tx, rec, planned, in, res); err != nil {
 		return nil, err
 	}
-	return res, fixRecipe(tx, rec, planned, in, res)
+	if err := before.finish(tx, c); err != nil {
+		return nil, err
+	}
+	fields["yield_undo"] = before.json()
+	return res, saveCook(tx, c.ID, fields)
 }
 
 // more — лишние res.Extra порций: в еду, в морозилку или выбросить.
