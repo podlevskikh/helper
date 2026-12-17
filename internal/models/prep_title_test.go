@@ -13,10 +13,10 @@ func TestRenamedPrepTitle(t *testing.T) {
 	}{
 		{"День заготовки", nil, "Готовка впрок", true},
 		{" заготовка ", nil, "Готовка впрок", true},
-		{"День заготовки", &uk, "Готування наперед", true},
+		{"День заготовки", &uk, "Готування впрок", true},
 		{"Prep day", nil, "Cooking ahead", true},
 		{"Prep day", &en, "Cooking ahead", true},
-		{"Día de preparación", nil, "Cocinar con antelación", true},
+		{"Día de preparación", nil, "Cocina anticipada", true},
 		{"Заготовки на неделю", nil, "", false},
 		{"Готовка впрок", nil, "", false},
 		{"", nil, "", false},
@@ -27,7 +27,7 @@ func TestRenamedPrepTitle(t *testing.T) {
 			t.Errorf("RenamedPrepTitle(%q) = %q %v, хотели %q %v", c.title, got, ok, c.want, c.ok)
 		}
 	}
-	if PrepTitle("xx") != "Готовка впрок" || PrepTitle("es") != "Cocinar con antelación" {
+	if PrepTitle("xx") != "Готовка впрок" || PrepTitle("es") != "Cocina anticipada" {
 		t.Fatal("PrepTitle")
 	}
 }

@@ -53,7 +53,7 @@ func TestPrepTitlesMigration(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	want := map[uint]string{ru.ID: "Готовка впрок", ukr.ID: "Готування наперед", own.ID: "Варим супы на неделю", food.ID: "Заготовка"}
+	want := map[uint]string{ru.ID: "Готовка впрок", ukr.ID: "Готування впрок", own.ID: "Варим супы на неделю", food.ID: "Заготовка"}
 	for id, title := range want {
 		var r models.Routine
 		DB.First(&r, id)
