@@ -317,6 +317,9 @@ type Input struct {
 	Now      time.Time      `json:"now"`
 	Location *time.Location `json:"-"`
 	Seed     uint64         `json:"seed"`
+	// PrepLink — дому включена пачка «еда без лишнего» (features.PrepLink, PREP_LINK_HOMES). С ней план не читает
+	// make_ahead: впрок — по keeps_days и freezer_ok, keeps_days = 0 не бывает в twice и ahead (CR-15, П-3).
+	PrepLink bool `json:"prep_link,omitempty"`
 }
 
 // SourceKind — откуда еда слота.

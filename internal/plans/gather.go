@@ -12,6 +12,7 @@ import (
 
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/features"
 	"podlevskikh/awesomeProject/internal/menu"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/routines"
@@ -202,7 +203,7 @@ func gather(db *gorm.DB, org uint, week time.Time, version int, pins map[weekpla
 	g := &gathered{rules: rules, slots: map[weekplan.SlotKey]models.Routine{}, shown: map[weekplan.SlotKey]uint{},
 		dbCooks: map[string]models.Cook{}, at: times{}}
 	g.in = weekplan.Input{Week: wdate(week), Rules: rules.core(models.KidStockOn(db, org)), Now: clock.Now(), Location: loc,
-		Seed: seed(org, week, version)}
+		Seed: seed(org, week, version), PrepLink: features.PrepLink(org)}
 	ds, err := loadDays(db, org, week, end)
 	if err != nil {
 		return nil, err

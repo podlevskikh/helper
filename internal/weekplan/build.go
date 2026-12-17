@@ -593,6 +593,20 @@ func (b *builder) stepPrep() {
 func (b *builder) fillPrep(p *PrepDay, group []*slotState, last bool) {
 	head := group[0]
 	ok := func(r Recipe) bool { return r.MakeAhead && r.FreezerOK && b.cooks[prepCookID(p, r.ID)] == nil }
+	if b.in.PrepLink { // CR-15: каждая часть по месту, где лежит до еды; детский буфер — в морозилку
+		buffer := last && head.ForKid && b.r.KidBuffer > 0
+		ok = func(r Recipe) bool {
+			if b.cooks[prepCookID(p, r.ID)] != nil || buffer && !b.aheadOK(r, Freezer) {
+				return false
+			}
+			for _, s := range group {
+				if !b.aheadOK(r, b.placeFrom(p, s, r)) {
+					return false
+				}
+			}
+			return true
+		}
+	}
 	var chosen []Recipe
 	var why [][]Reason
 	for len(chosen) < 2 {
@@ -655,6 +669,24 @@ func kidFreezerUntil(d Date, r Recipe) Date {
 		m = 1
 	}
 	return d.AddMonths(min(m, KidFreezerMonths))
+}
+
+// aheadOK — рецепт можно приготовить в день готовки впрок, если часть лежит до еды в place (CR-15). Без флага
+// пачки — по make_ahead, как было. С флагом make_ahead не читаем: keeps_days = 0 — никогда (П-3), в холодильник —
+// keeps_days ≥ 2, в морозилку — freezer_ok, в тот же день — keeps_days ≥ 1.
+func (b *builder) aheadOK(r Recipe, place Place) bool {
+	if !b.in.PrepLink {
+		return r.MakeAhead
+	}
+	switch {
+	case r.KeepsDays < 1:
+		return false
+	case place == Freezer:
+		return r.FreezerOK
+	case place == Fridge:
+		return r.KeepsDays >= 2
+	}
+	return true
 }
 
 // placeFrom — где лежит часть дня заготовки до еды: в тот же день «сразу», назавтра холодильник (H2; малышу тоже —
@@ -783,7 +815,7 @@ func (b *builder) movable(c *Cook) (*slotState, bool) {
 func (b *builder) moveToPrep(c *Cook, over int) bool {
 	s, ok := b.movable(c)
 	r := b.recipes[c.RecipeID]
-	if !ok || !r.MakeAhead {
+	if !ok || !b.in.PrepLink && !r.MakeAhead {
 		return false
 	}
 	var p *PrepDay
@@ -796,7 +828,7 @@ func (b *builder) moveToPrep(c *Cook, over int) bool {
 		return false
 	}
 	place := b.placeFrom(p, s, r)
-	if place == Freezer && (!r.FreezerOK || p.end() > takeOut(s.Key)) {
+	if place == Freezer && (!r.FreezerOK || p.end() > takeOut(s.Key)) || !b.aheadOK(r, place) {
 		return false
 	}
 	delete(b.cooks, c.ID)
@@ -820,8 +852,12 @@ func (b *builder) makeTwice(c *Cook, over int) bool {
 			continue
 		}
 		r := b.recipes[e.RecipeID]
-		if r.Audience == Child {
+		if r.Audience == Child || b.in.PrepLink && r.KeepsDays < 1 { // П-3: «к столу» не готовят на два раза
 			continue
+		}
+		fridge := min(r.FridgeDays, b.r.FridgeDays)
+		if b.in.PrepLink {
+			fridge = min(fridge, r.KeepsDays) // и не дольше, чем держит вкус
 		}
 		if !slices.Contains(s.DishTypes, r.DishTypeID) {
 			if o := b.byKey[*e.Slot]; o == nil || !leftoverFits(s.Slot, o.Slot) {
@@ -831,7 +867,7 @@ func (b *builder) makeTwice(c *Cook, over int) bool {
 		place := Now
 		switch days := int(s.Key.Date - e.Date); {
 		case days == 0 && moment(e.Slot.Date, e.Slot.Time) < moment(s.Key.Date, s.Key.Time):
-		case days >= 1 && days <= min(r.FridgeDays, b.r.FridgeDays):
+		case days >= 1 && days <= fridge:
 			place = Fridge
 		default:
 			continue
