@@ -275,6 +275,9 @@ func (b *builder) stepStock() {
 		}
 		s.prep = b.prepFor(s)
 	}
+	if b.in.PrepLink {
+		b.stepPacksAnywhere() // CR-06: готовое — в любую подходящую еду
+	}
 }
 
 func (b *builder) usePack(s *slotState, p *packState, extra ...Reason) {
@@ -303,6 +306,9 @@ func (b *builder) pickPack(s *slotState) (*packState, []Reason) {
 // 24 ч после «Достать» (H3). Холодильник «до завтра» малышу можно (ответ специалиста 10.12.2026): срок — в BestBefore.
 func (b *builder) packFits(s *slotState, p Pack) bool {
 	if !slices.Contains(s.DishTypes, p.DishTypeID) || p.Halves < s.Servings || s.Key.Date > p.BestBefore {
+		return false
+	}
+	if b.in.PrepLink && !servingsFit(p, s) { // П-5: порций ровно или больше не более чем на ½
 		return false
 	}
 	switch p.Place {

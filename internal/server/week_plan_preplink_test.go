@@ -72,3 +72,42 @@ func TestWeekPlanShownMovableInDraft(t *testing.T) {
 		})
 	}
 }
+
+// packDates — даты слотов плана, которые берут пакет id.
+func packDates(p map[string]any, id uint) []string {
+	var out []string
+	for _, sl := range objs(p["slots"]) {
+		src, _ := sl["source"].(map[string]any)
+		if src["kind"] == "pack" && src["pack_id"] == float64(id) {
+			out = append(out, fmt.Sprint(sl["key"].(map[string]any)["date"]))
+		}
+	}
+	return out
+}
+
+// CR-06 (PL-W20, W26): с флагом заготовка из морозилки встаёт в обычный ужин (не «Из запаса»), одна заготовка — только
+// в одной неделе; утверждение ставит её в день.
+func TestWeekPlanFreezerPackAnyMeal(t *testing.T) {
+	s := newWP(t, "wp-cr06", true)
+	defer features.SetPrepLinkHomes(s.o.Org)()
+	s.must("PUT", "/kitchen-rules", map[string]any{"autoplan": true, "fresh_dinners": 0})
+	var kotl models.Recipe
+	s.db.Where("organization_id = ? AND name = ?", s.o.Org, "Котлеты").First(&kotl)
+	s.freezable(kotl.ID)
+	id := s.addPack(kotl.ID, "freezer", map[string]any{"servings_half": 4})
+	p := s.build("2026-11-16", 0)
+	got := packDates(p, id)
+	if len(got) != 1 {
+		t.Fatalf("заготовка не встала в ужин: %v", slots(p))
+	}
+	if next := s.build("2026-11-23", 0); len(packDates(next, id)) != 0 {
+		t.Fatalf("одна заготовка в двух неделях: %v", packDates(next, id))
+	}
+	a := s.approve(p)
+	if a["needs_rebuild"] != false {
+		t.Fatalf("после утверждения «нужно пересобрать»: %v", a["rebuild"])
+	}
+	if _, dish := s.dinnerOn(got[0]); dish != "Котлеты" {
+		t.Errorf("ужин %s: %q, в плане заготовка", got[0], dish)
+	}
+}

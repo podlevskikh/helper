@@ -315,6 +315,11 @@ func gather(db *gorm.DB, org uint, week time.Time, version int, pins map[weekpla
 	}
 	g.history(db, org, week)
 	g.onHand(db, org)
+	if g.in.PrepLink {
+		// CR-06, П-5: заготовки — сначала в дни, когда готовит не помощница.
+		db.Model(&models.Membership{}).Where("organization_id = ? AND role = ? AND status = ?", org, models.RoleHelper,
+			models.MembershipActive).Order("user_id").Pluck("user_id", &g.in.Helpers)
+	}
 	return g, nil
 }
 
@@ -479,9 +484,23 @@ func (g *gathered) stockAndCooks(db *gorm.DB, org uint, week, end time.Time) err
 			cookDate[c.ID] = c.Date
 		}
 	}
+	elsewhere := map[uint]bool{}
+	if g.in.PrepLink {
+		// П-5: одна заготовка не стоит в двух неделях сразу — пакет, который уже взял план другой недели, не наш.
+		var ids []uint
+		db.Table("week_plan_slots s").Joins("JOIN week_plans w ON w.id = s.week_plan_id").
+			Where("w.organization_id = ? AND w.state IN ? AND w.week <> ? AND s.pack_id IS NOT NULL", org,
+				[]string{models.PlanDraft, models.PlanApproved}, week).Distinct("s.pack_id").Pluck("s.pack_id", &ids)
+		for _, id := range ids {
+			elsewhere[id] = true
+		}
+	}
 	for _, p := range packs {
 		if p.State == models.BatchPlanned && p.EatTaskID == 0 {
 			continue // пакет ещё не приготовлен: его готовка входит ниже
+		}
+		if elsewhere[p.ID] && p.EatTaskID == 0 {
+			continue
 		}
 		pk := weekplan.Pack{ID: p.ID, RecipeID: p.RecipeID, DishTypeID: typeOf[p.RecipeID], Halves: weekplan.Halves(p.Servings),
 			Place: weekplan.Place(p.Place), BestBefore: wdate(p.BestBefore.UTC()), BeforeSalt: p.BeforeSalt}

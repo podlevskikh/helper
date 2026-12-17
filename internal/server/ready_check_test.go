@@ -40,7 +40,7 @@ func TestReadyCheckNightly(t *testing.T) {
 	sched.RunReadyCheck()
 	sched.RunReadyCheck() // второй обход в тот же день — ничего
 	var rows []models.AppEvent
-	s.db.Where("name = ?", "ready_discarded").Order("id").Find(&rows)
+	s.db.Where("name = ? AND organization_id IN ?", "ready_discarded", []uint{s.o.Org, other.Org}).Order("id").Find(&rows)
 	got := map[string]map[string]any{}
 	for _, r := range rows {
 		if r.OrganizationID == nil || *r.OrganizationID != s.o.Org {
