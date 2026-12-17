@@ -286,7 +286,7 @@ func notifyGuests(db *gorm.DB, org uint, days []weekplan.Date) {
 
 // action — что сверка сделает со слотом.
 type action struct {
-	kind string // fill | pin | servings | rebuild | pick | drop | absorb | add | unflag
+	kind string // fill | prep | pin | servings | rebuild | pick | drop | absorb | add | unflag
 	slot weekplan.SlotKey
 	meal *dayMeal
 	why  weekplan.Reason
@@ -346,10 +346,13 @@ func diff(db *gorm.DB, org uint, p *Plan, ds *days, date time.Time) []action {
 		if sv := m.servings(sp.Key.Position); weekplan.Halves(sv) != sp.Servings && !m.task.Completed {
 			out = append(out, action{kind: "servings", slot: sp.Key, meal: m, sv: sv})
 		}
-		if got == sp.RecipeID && (sp.RecipeID == 0 || recipes[sp.RecipeID]) {
+		owed := got == sp.RecipeID && p.prepOwed(db, org, sp, m, past(sp.Key))
+		if got == sp.RecipeID && (sp.RecipeID == 0 || recipes[sp.RecipeID]) && !owed {
 			settled[sp.Key.String()] = true
 		}
 		switch {
+		case owed && recipes[sp.RecipeID] && !p.hasReason(RebuildProjectFail, sp.Key):
+			out = append(out, action{kind: "prep", slot: sp.Key, meal: m})
 		case got == sp.RecipeID:
 		case free && sp.RecipeID != 0 && !recipes[sp.RecipeID]:
 			out = append(out, gone(db, org, sp, date, m))
@@ -810,10 +813,14 @@ func apply(tx *gorm.DB, org uint, p *Plan, date time.Time) (changed bool, grew [
 			if err := pick(tx, a.meal, a.slot, date); err != nil {
 				return false, nil, err
 			}
-		case "fill":
+		case "fill", "prep":
 			// Каждый слот — своя точка сохранения: не встал (пакет взяли, день заготовки отмечен) — остальное встаёт,
 			// а этот слот виден в «нужно пересобрать».
-			if err := tx.Transaction(func(sp *gorm.DB) error { return fill(sp, org, p, a.meal, a.slot, date) }); err != nil {
+			put := func(sp *gorm.DB) error { return fill(sp, org, p, a.meal, a.slot, date) }
+			if a.kind == "prep" {
+				put = func(sp *gorm.DB) error { return owePrep(sp, org, p, a.meal, a.slot) }
+			}
+			if err := tx.Transaction(put); err != nil {
 				log.Printf("plans: project %s for org %d: %v", a.slot, org, err)
 				if !p.hasReason(RebuildProjectFail, a.slot) { // сверка идёт часто: одна пометка на слот, а не по разу на заход
 					p.Rebuild = append(p.Rebuild, weekplan.Reason{Code: RebuildProjectFail,
@@ -1095,6 +1102,57 @@ func prepPart(tx *gorm.DB, org uint, p *Plan, c *weekplan.Cook, m *dayMeal) erro
 		return tx.Model(&models.Cook{}).Where("id = ?", made.ID).Update("week_plan_id", p.Row.ID).Error
 	}
 	return batches.AddPrepPart(tx, org, have.ID, m.task.ID)
+}
+
+// prepOwed — слот плана — часть готовки дня заготовки, а блюдо этим рецептом уже стояло в дне своей готовкой: день
+// заполнили раньше, чем завели день заготовки (или разовую, NEW-07), и проекция (fill) ставит часть только в пустое
+// блюдо. Части нет — готовки в дне заготовки нет, он пустой и скрыт (DropEmptyPrep). Закреплённое человеком, прошедшее
+// (H8), отмеченное, день заготовки в прошлом или не заведён, часть плана к еде уже убирали — не трогаем.
+func (p *Plan) prepOwed(db *gorm.DB, org uint, sp weekplan.SlotPlan, m *dayMeal, past bool) bool {
+	if sp.Source.Kind != weekplan.SourcePart || sp.RecipeID == 0 || p.Pinned[sp.Key] || past || m.task.Completed {
+		return false
+	}
+	c := p.cook(sp.Source.CookID)
+	if c == nil || c.Slot != nil || c.Fixed || c.RecipeID != sp.RecipeID {
+		return false
+	}
+	d := m.dishes[sp.Key.Position]
+	if d == nil || d.RecipeID == nil || *d.RecipeID != sp.RecipeID || d.BatchID != nil || m.eats[sp.Key.Position] != nil {
+		return false
+	}
+	day := tdate(c.Date)
+	if day.Before(clock.OrgToday(db, org)) {
+		return false
+	}
+	var n int64
+	db.Model(&models.ScheduleTask{}).Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
+		Where("ds.organization_id = ? AND ds.date = ? AND schedule_tasks.task_type = ? AND NOT schedule_tasks.completed",
+			org, day, models.TaskPrep).Count(&n)
+	if n == 0 {
+		return false
+	}
+	// Часть этого плана к этой еде уже убрали (убрали готовку из дня заготовки, поменяли блюдо): еда готовит своё, план
+	// её не навязывает снова.
+	db.Model(&models.Batch{}).Joins("JOIN cooks ON cooks.id = batches.cook_id").
+		Where("batches.eat_task_id = ? AND batches.recipe_id = ? AND batches.state = ? AND cooks.prep AND cooks.week_plan_id = ?",
+			m.task.ID, sp.RecipeID, models.BatchCancelled, p.Row.ID).Count(&n)
+	return n == 0
+}
+
+// owePrep — часть готовки дня заготовки в блюдо k, где рецепт уже стоит (prepOwed): как проекция в пустое блюдо.
+func owePrep(tx *gorm.DB, org uint, p *Plan, m *dayMeal, k weekplan.SlotKey) error {
+	sp := p.slotPlan(k)
+	if sp == nil {
+		return nil
+	}
+	c := p.cook(sp.Source.CookID)
+	if c == nil || c.Slot != nil {
+		return nil
+	}
+	if err := recipelog.Tag(tx, recipelog.CauseDayBuild, recipelog.ReasonAutoPick); err != nil {
+		return err
+	}
+	return prepPart(tx, org, p, c, m)
 }
 
 // heal — пересобрать компоненты слотов keys (еды нет — слот уходит из плана; правку дня план принимает), остальное
