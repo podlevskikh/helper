@@ -356,7 +356,11 @@ func (b *builder) stepAnchors() {
 		if s.Feed != FeedCook && !s.kidOff {
 			continue
 		}
-		r, why := b.pick(s, b.candidates(s, func(Recipe) bool { return true }), b.dependents(s)...)
+		cands := b.candidates(s, func(Recipe) bool { return true })
+		r, why := b.pick(s, cands, b.dependents(s)...)
+		if i := slices.IndexFunc(cands, func(c Recipe) bool { return c.ID == s.Prefer }); s.Prefer != 0 && i >= 0 {
+			r, why = &cands[i], []Reason{{Code: ReasonInDay}} // CR-02: блюдо дня остаётся, пока ничего лучше нет
+		}
 		if r == nil {
 			b.set(s, Source{Kind: SourceNone}, 0, noSource(s, WhyNoRecipe))
 			continue
@@ -1011,6 +1015,11 @@ func (b *builder) stepUnmet() {
 func (b *builder) plan() Plan {
 	p := Plan{Week: b.in.Week, Seed: b.in.Seed, Slots: []SlotPlan{}, Cooks: []Cook{}, Minutes: []DayMinutes{}}
 	for _, s := range b.slots {
+		if s.Prefer != 0 && s.out.RecipeID != 0 && s.out.RecipeID != s.Prefer && !s.out.Fixed {
+			s.out.Reasons = slices.DeleteFunc(s.out.Reasons, func(r Reason) bool { return r.Code == ReasonDishChanged })
+			s.out.Reasons = append(s.out.Reasons, Reason{Code: ReasonDishChanged,
+				Params: map[string]any{"from_recipe": s.Prefer, "to_recipe": s.out.RecipeID}})
+		}
 		p.Slots = append(p.Slots, s.out)
 	}
 	ids := make([]string, 0, len(b.cooks))

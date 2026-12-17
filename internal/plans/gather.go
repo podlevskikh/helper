@@ -304,6 +304,9 @@ func gather(db *gorm.DB, org uint, week time.Time, version int, pins map[weekpla
 			}
 		}
 	}
+	if g.in.PrepLink && !approvedWeek(db, org, week) {
+		weekplan.SoftenShown(&g.in) // CR-02: неделя не утверждена — блюда «уже в дне» план может сменить
+	}
 	if err := g.recipes(db, org); err != nil {
 		return nil, err
 	}
@@ -313,6 +316,13 @@ func gather(db *gorm.DB, org uint, week time.Time, version int, pins map[weekpla
 	g.history(db, org, week)
 	g.onHand(db, org)
 	return g, nil
+}
+
+// approvedWeek — у недели есть утверждённый план: блюда «уже в дне» план не двигает, только правила замены (CR-02).
+func approvedWeek(db *gorm.DB, org uint, week time.Time) bool {
+	var n int64
+	db.Model(&models.WeekPlan{}).Where("organization_id = ? AND week = ? AND state = ?", org, week, models.PlanApproved).Count(&n)
+	return n > 0
 }
 
 // mealTimes — времена еды рутины в день: по правилам и заведённые в днях вне них (еду с ручной заменой смена

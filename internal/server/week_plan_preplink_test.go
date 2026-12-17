@@ -1,0 +1,74 @@
+package server
+
+import (
+	"fmt"
+	"testing"
+
+	"podlevskikh/awesomeProject/internal/features"
+	"podlevskikh/awesomeProject/internal/models"
+)
+
+// hasCode — параметры причины code у слота (nil — причины нет).
+func hasCode(sl map[string]any, code string) map[string]any {
+	for _, r := range objs(sl["reasons"]) {
+		if r["code"] == code {
+			if p, ok := r["params"].(map[string]any); ok {
+				return p
+			}
+			return map[string]any{}
+		}
+	}
+	return nil
+}
+
+// CR-02 (PL-W10…W12): в неутверждённой неделе дома с флагом блюдо «уже в дне» — обычный кандидат: держится, пока нет
+// лучше; сменилось — причина dish_changed, после утверждения день получает блюдо плана (а не закрепляет старое). Без
+// флага и в утверждённой неделе — как было: блюдо дня закреплено.
+func TestWeekPlanShownMovableInDraft(t *testing.T) {
+	for _, flag := range []bool{true, false} {
+		t.Run(fmt.Sprint("flag=", flag), func(t *testing.T) {
+			s := newWP(t, fmt.Sprint("wp-cr02-", flag), false)
+			if flag {
+				defer features.SetPrepLinkHomes(s.o.Org)()
+			}
+			_, bad := s.dinnerOn("2026-11-18")
+			_, keep := s.dinnerOn("2026-11-19")
+			if bad == "" || keep == "" || bad == keep {
+				t.Fatalf("дни до автоплана: %q, %q", bad, keep)
+			}
+			// Блюдо 18-го оценили на 1★: подбор такое не ставит — план с флагом его сменит.
+			if err := s.db.Model(&models.Recipe{}).Where("organization_id = ? AND name = ?", s.o.Org, bad).Update("rating", 1).Error; err != nil {
+				t.Fatal(err)
+			}
+			p := s.build("2026-11-16", 0)
+			sl := slotOf(p, "2026-11-18")
+			if flag {
+				ch := hasCode(sl, "dish_changed")
+				if sl["recipe_name"] == bad || ch == nil || ch["from_recipe_name"] != bad || sl["fixed"] == true {
+					t.Fatalf("черновик с флагом: блюдо дня %q не сменилось: %v", bad, sl)
+				}
+			} else if sl["recipe_name"] != bad || hasCode(sl, "dish_changed") != nil {
+				t.Fatalf("без флага блюдо дня сменилось: %v", sl)
+			}
+			if k := slotOf(p, "2026-11-19"); k["recipe_name"] != keep || hasCode(k, "in_day") == nil {
+				t.Errorf("блюдо без причины менять сменилось: %v", k)
+			}
+			a := s.approve(p)
+			if a["needs_rebuild"] != false {
+				t.Fatalf("после утверждения «нужно пересобрать»: %v", a["rebuild"])
+			}
+			want := slotOf(a, "2026-11-18")["recipe_name"]
+			if _, got := s.dinnerOn("2026-11-18"); got != want {
+				t.Errorf("день после утверждения: %q, в плане %v", got, want)
+			}
+			if sl := slotOf(a, "2026-11-18"); sl["pinned"] == true {
+				t.Errorf("смену плана закрепили как правку человека: %v", sl)
+			}
+			// Утверждённая неделя: пересборка блюда дня больше не двигает.
+			again := s.build("2026-11-16", a["version"])
+			if k := slotOf(again, "2026-11-18"); k["recipe_name"] != want || hasCode(k, "dish_changed") != nil {
+				t.Errorf("утверждённая неделя: пересборка сдвинула блюдо дня: %v", k)
+			}
+		})
+	}
+}
