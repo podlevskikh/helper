@@ -146,53 +146,6 @@ func TestWeekPlanDraftFollowsMeals(t *testing.T) {
 	}
 }
 
-// e (WP-76): у малыша в дне блюдо без «малышу до соли». «Обновить меню» писало «→ нет блюда» (H4), а «Утвердить»
-// оставляло блюдо в дне, и план возвращал его. Решение владелицы 16.12: при утверждении такое блюдо уходит из дня,
-// слот подбирается заново — малышу встаёт блюдо «малышу можно».
-func TestWeekPlanApproveDropsSaltyKidDish(t *testing.T) {
-	h := newGoneHome(t, "wp-unsalt")
-	task := h.mealOn(h.alice3, "2026-11-20")
-	var dish models.TaskDish
-	h.db.Where("task_id = ?", task).First(&dish)
-	salty := h.recipeOfType("Солёный омлет", "Яйца — 2 шт\nСоль", *dish.DishTypeID)
-	for _, q := range []string{"UPDATE task_dishes SET recipe_id = ? WHERE task_id = ?", "UPDATE schedule_tasks SET recipe_id = ? WHERE id = ?"} {
-		h.db.Exec(q, salty, task)
-	}
-	h.db.Exec("DELETE FROM meal_recipes WHERE schedule_task_id = ?", task)
-	h.db.Exec("INSERT INTO meal_recipes (schedule_task_id, recipe_id) VALUES (?, ?)", task, salty)
-	h.db.Exec("UPDATE schedule_tasks SET description = ? WHERE id = ?", "Солёный омлет", task)
-	h.dayTasks(h.o, "2026-11-20") // сверка: правка дня
+// e (WP-76, теперь WP-88) снят 17.12.2026: с 16.12 любое блюдо можно дать малышу (fa68d5c1, FeedsKid всегда true),
+// поэтому «блюдо не для малыша» при утверждении больше не бывает. Кейс заменён WP-85.
 
-	slotOf := func(p map[string]any) map[string]any {
-		for _, sl := range slotsBy(p) {
-			if routineOf(sl) == h.alice3 && dateOf(sl) == "2026-11-20" {
-				return sl
-			}
-		}
-		t.Fatalf("нет слота Alice 3 в пт: %v", p)
-		return nil
-	}
-	draft := h.build("2026-11-16", h.approved()["version"])
-	if r := slotOf(draft)["recipe_id"]; r != nil && r != float64(0) {
-		t.Fatalf("черновик поставил малышу блюдо: %v", r)
-	}
-	h.approve(draft)
-
-	h.db.Where("task_id = ?", task).First(&dish)
-	var meal models.ScheduleTask
-	h.db.First(&meal, task)
-	if strings.Contains(meal.Description, "Солёный омлет") {
-		t.Errorf("подпись еды осталась с убранным блюдом: %q", meal.Description)
-	}
-	if dish.RecipeID == nil || *dish.RecipeID == salty {
-		t.Fatalf("в дне малыша осталось блюдо не для малыша: %v", dish.RecipeID)
-	}
-	var kid models.Recipe
-	h.db.First(&kid, *dish.RecipeID)
-	if !kid.KidOK {
-		t.Errorf("в день малыша встало %q, не «малышу можно»", kid.Name)
-	}
-	if r := slotOf(h.approved())["recipe_id"]; r != float64(*dish.RecipeID) {
-		t.Errorf("план: %v, в дне: %d", r, *dish.RecipeID)
-	}
-}
