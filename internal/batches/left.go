@@ -1,0 +1,77 @@
+package batches
+
+import (
+	"errors"
+
+	"gorm.io/gorm"
+
+	"podlevskikh/awesomeProject/internal/models"
+)
+
+// «Осталось N» у пакета в запасе (CR-09 PRD «еда без лишнего», только дома пачки). 0 — закончилось.
+// Если пакет отдан еде и теперь его на неё не хватает, пакет уходит из еды: там снова прежнее блюдо (подбор замены
+// планом — за планом недели), админу строка ready_gone.
+
+// ErrBadLeft — «осталось» больше, чем было, или меньше нуля.
+var ErrBadLeft = errors.New("bad_left")
+
+// LeftResult — что стало с пакетом.
+type LeftResult struct {
+	Pack    *models.Batch
+	Dropped bool // ушёл из еды: на неё не хватает
+}
+
+// PackLeft — у пакета id осталось n порций (половинки). Повтор с тем же числом ничего не меняет.
+func PackLeft(tx *gorm.DB, org, id uint, n models.Halves) (*LeftResult, error) {
+	if !link(org) {
+		return nil, ErrLinkOff
+	}
+	if err := SyncTx(tx, org); err != nil {
+		return nil, err
+	}
+	b, err := lockPack(tx, org, id)
+	if err != nil {
+		return nil, err
+	}
+	switch b.State {
+	case models.BatchInStock, models.BatchPlanned, models.BatchCooked:
+	default:
+		return nil, models.ErrPackTaken
+	}
+	if n < 0 || n > b.Servings {
+		return nil, ErrBadLeft
+	}
+	res := &LeftResult{Pack: b}
+	if n == b.Servings {
+		return res, nil
+	}
+	if b.EatTaskID != 0 && (n == 0 || n < needOf(tx, org, b)) {
+		p := map[string]any{"recipe": b.Label, "servings": n}
+		eatID := b.EatTaskID
+		if eat, err := loadMeal(tx, org, eatID); err == nil && eat != nil {
+			p["date"], p["meal"] = b.EatDate.Format(dateFormat), models.MealTitle(eat.Title)
+		}
+		if err := release(tx, b); err != nil {
+			return nil, err
+		}
+		res.Dropped = true
+		if err := note(tx, org, models.NoteGone, p, noteRef{batch: b.ID, cook: b.CookID, task: eatID}); err != nil {
+			return nil, err
+		}
+	}
+	b.Servings = n
+	upd := map[string]any{"servings_half": n}
+	if n == 0 { // закончилось: порции пакета в базе не обнуляем — по ним считается остаток готовки (NEW-03)
+		b.State, upd = models.BatchEaten, map[string]any{"state": models.BatchEaten}
+	}
+	return res, tx.Model(&models.Batch{}).Where("id = ?", b.ID).Updates(upd).Error
+}
+
+// needOf — сколько порций ждёт еда, которой отдан пакет (не больше пакета).
+func needOf(tx *gorm.DB, org uint, b *models.Batch) models.Halves {
+	eat, err := loadMeal(tx, org, b.EatTaskID)
+	if err != nil || eat == nil || b.RecipeID == 0 {
+		return b.Servings
+	}
+	return min(b.Servings, servingsOf(tx, eat, b.RecipeID))
+}

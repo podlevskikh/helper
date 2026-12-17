@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"podlevskikh/awesomeProject/internal/features"
 	"podlevskikh/awesomeProject/internal/models"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -15,7 +16,7 @@ import (
 
 var stockRights = menuRights // «Рецепты и меню» (kitchen)
 
-const instructionsStock = `Stock: packs of cooked food in the fridge or the freezer, each eaten whole by one meal before its "eat by" date (get_stock). add_to_stock puts a pack (a recipe of the home, or just a name for something bought); update_stock_item gives it to a meal (to_meal, with task_id and version from get_menu) or closes it (eaten, discarded). Storage rules are the app's: the fridge only until tomorrow, the freezer only for recipes that can be frozen. A bought pack (just a name) keeps the "best before" date from its package instead (best_before).`
+const instructionsStock = `Stock: packs of cooked food in the fridge or the freezer, each eaten whole by one meal before its "eat by" date (get_stock). add_to_stock puts a pack (a recipe of the home, or just a name for something bought); update_stock_item gives it to a meal (to_meal, with task_id and version from get_menu) or closes it (eaten, discarded); left sets what is still in it (0 — finished). Storage rules are the app's: the fridge only until tomorrow, the freezer only for recipes that can be frozen. A bought pack (just a name) keeps the "best before" date from its package instead (best_before).`
 
 type addStockInput struct {
 	RecipeID   uint    `json:"recipe_id,omitempty" jsonschema:"recipe of the home (find_recipes); 0 — a pack with just a name (label)"`
@@ -27,17 +28,20 @@ type addStockInput struct {
 }
 
 type updateStockInput struct {
-	ID           uint   `json:"id" jsonschema:"pack id from get_stock"`
-	Action       string `json:"action" jsonschema:"to_meal (the whole pack goes into a meal), eaten or discarded"`
-	TaskID       uint   `json:"task_id,omitempty" jsonschema:"for to_meal: the meal from get_menu"`
-	Version      string `json:"version,omitempty" jsonschema:"for to_meal: the meal's version from get_menu"`
-	Replace      uint   `json:"replace_recipe_id,omitempty" jsonschema:"for to_meal: the dish of the meal the pack replaces; 0 — added to the meal"`
-	ConfirmToken string `json:"confirm_token,omitempty" jsonschema:"for discarded: the token from the needs_confirmation answer"`
+	ID           uint     `json:"id" jsonschema:"pack id from get_stock"`
+	Action       string   `json:"action" jsonschema:"to_meal (the whole pack goes into a meal), left (servings still in the pack; 0 means it is finished), eaten or discarded"`
+	TaskID       uint     `json:"task_id,omitempty" jsonschema:"for to_meal: the meal from get_menu"`
+	Version      string   `json:"version,omitempty" jsonschema:"for to_meal: the meal's version from get_menu"`
+	Replace      uint     `json:"replace_recipe_id,omitempty" jsonschema:"for to_meal: the dish of the meal the pack replaces; 0 — added to the meal"`
+	ConfirmToken string   `json:"confirm_token,omitempty" jsonschema:"for discarded: the token from the needs_confirmation answer"`
+	Servings     *float64 `json:"servings,omitempty" jsonschema:"for left: servings still in the pack, in halves (0 — finished)"`
 }
 
 // stockMessages — отказы запаса словами для ИИ (коды — как у приложения).
 var stockMessages = map[string]string{
 	"fridge_too_long":  "The fridge keeps it only until tomorrow: put it in the freezer or set an earlier date.",
+	"bad_left":         "servings: from 0 to what is in the pack now, in halves.",
+	"prep_link_off":    "left is not available for this home yet: use eaten or discarded.",
 	"freezer_too_long": "The freezer keeps it for a shorter time: set an earlier date.",
 	"freezer_not_ok":   "This recipe can't be frozen (freezer_ok is off): put it in the fridge.",
 	"expired":          "The pack is past its date: it can only be discarded.",
@@ -99,7 +103,7 @@ func (s *srv) addStockTools(reg *registry) {
 		})
 
 	tool(reg, stockRights, &mcp.Tool{Name: "update_stock_item", Annotations: writes("Use a pack from the stock", true),
-		Description: "Give a pack to a meal as a whole (to_meal: task_id and version from get_menu; replace_recipe_id — the dish it replaces), or close it: eaten, or discarded (can't be undone; returns needs_confirmation first)."},
+		Description: "Give a pack to a meal as a whole (to_meal: task_id and version from get_menu; replace_recipe_id — the dish it replaces), or close it: eaten, or discarded (can't be undone; returns needs_confirmation first); left: servings still in the pack (0 — finished)."},
 		func(w *who, in updateStockInput) *mcp.CallToolResult {
 			switch in.Action {
 			case "eaten", "discarded":
@@ -118,7 +122,27 @@ func (s *srv) addStockTools(reg *registry) {
 					}
 				}
 				var out map[string]any
+				if in.Action == "discarded" && features.PrepLink(w.orgID) {
+					// Еда без лишнего (CR-09): «выбросили» — то же, что «осталось 0».
+					if e := s.call(w, "POST", fmt.Sprintf("/admin/api/stock/%d/left", in.ID), map[string]any{"servings_half": 0}, &out); e != nil {
+						return stockErr(e)
+					}
+					return jsonResult(out)
+				}
 				if e := s.call(w, "POST", fmt.Sprintf("/admin/api/stock/%d/close", in.ID), map[string]any{"state": in.Action}, &out); e != nil {
+					return stockErr(e)
+				}
+				return jsonResult(out)
+			case "left":
+				if in.Servings == nil {
+					return bad("servings is required for left: what is still in the pack, 0 — finished")
+				}
+				n := models.HalvesOf(*in.Servings)
+				if float64(n) != *in.Servings*2 || n < 0 {
+					return bad("servings: from 0, in halves")
+				}
+				var out map[string]any
+				if e := s.call(w, "POST", fmt.Sprintf("/admin/api/stock/%d/left", in.ID), map[string]any{"servings_half": int(n)}, &out); e != nil {
 					return stockErr(e)
 				}
 				return jsonResult(out)
@@ -139,6 +163,6 @@ func (s *srv) addStockTools(reg *registry) {
 				}
 				return jsonResult(map[string]any{"id": in.ID, "meal": s.mealOf(w, t.ID, d.Format(dateFmt))})
 			}
-			return bad("action: to_meal, eaten or discarded")
+			return bad("action: to_meal, left, eaten or discarded")
 		})
 }

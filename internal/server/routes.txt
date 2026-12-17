@@ -164,6 +164,7 @@ POST /admin/api/regenerate-schedule
 POST /admin/api/routines
 POST /admin/api/stock
 POST /admin/api/stock/:id/close
+POST /admin/api/stock/:id/left
 POST /admin/api/tasks/:id/prep/cooks
 POST /admin/api/tasks/:id/recipes
 POST /admin/api/tasks/:id/refused

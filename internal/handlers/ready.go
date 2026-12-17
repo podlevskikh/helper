@@ -21,7 +21,7 @@ func readyError(c *gin.Context, err error) {
 	case errors.Is(err, batches.ErrLinkOff):
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found", "code": "prep_link_off"})
 		return
-	case errors.Is(err, batches.ErrBadYield):
+	case errors.Is(err, batches.ErrBadYield), errors.Is(err, batches.ErrBadLeft):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": err.Error()})
 		return
 	}
@@ -116,4 +116,36 @@ func (h *AdminHandler) SetCookYield(c *gin.Context) {
 		out["recipe_servings"] = res.Servings
 	}
 	c.JSON(http.StatusOK, out)
+}
+
+// PackLeft — POST /admin/api/stock/:id/left {servings_half | servings}: «Осталось N» у пакета; 0 — закончилось.
+func (h *AdminHandler) PackLeft(c *gin.Context) {
+	var in models.ServingsIn
+	org, id := h.orgID(c), middleware.ID(c, "id")
+	if !batches.HasPack(h.db, org, id) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		bad(c, "bad_left", "servings_half is required")
+		return
+	}
+	n, given := in.Resolve(0)
+	if !given {
+		bad(c, "bad_left", "servings_half is required")
+		return
+	}
+	var res *batches.LeftResult
+	if err := h.batchTx(c, func(tx *gorm.DB) error {
+		var err error
+		res, err = batches.PackLeft(tx, org, id, n)
+		return err
+	}); err != nil {
+		readyError(c, err)
+		return
+	}
+	b := res.Pack
+	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "stock_pack_closed",
+		map[string]any{"how": "left", "place": b.Place, "finished": b.Servings == 0})
+	c.JSON(http.StatusOK, gin.H{"id": b.ID, "state": b.State, "servings": b.Servings, "left_meal": res.Dropped})
 }

@@ -115,6 +115,7 @@ var routePolicy = map[string]policy{
 	"DELETE /admin/api/batches/:id": org(schedule), "POST /admin/api/batches/:id/answer": org(all),
 	// Запас (задача 06): видят все; положить и закрыть пакет — manage_stock (и помощник); в еду — manage_schedule.
 	"GET /admin/api/stock": org(all), "POST /admin/api/stock": org(all), "POST /admin/api/stock/:id/close": org(all),
+	"POST /admin/api/stock/:id/left": org(all), // «Осталось N» (CR-09): manage_stock, как закрыть пакет
 	"GET /admin/api/stock/:id/meals": org(schedule), "PUT /admin/api/stock/:id/meal": org(schedule), "GET /admin/api/tasks/:id/packs": org(schedule),
 	// День заготовки (07): видят и отмечают все (помощник — свой день); готовки задумывает manage_schedule.
 	"GET /admin/api/tasks/:id/prep": org(all), "GET /admin/api/tasks/:id/prep/meals": org(schedule), "POST /admin/api/tasks/:id/prep/cooks": org(schedule),
