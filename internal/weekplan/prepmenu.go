@@ -136,7 +136,8 @@ func (b *builder) prepDouble(p *PrepDay) {
 	}
 	var ids []string
 	for id, c := range b.cooks {
-		if c.Slot == nil && c.Date == p.Date && c.Start == p.Start && len(c.Parts) > 0 {
+		// Готовка из дней (уже стоит в дне заготовки, вход Cooks) и вне пересборки не меняется (H8): вдвое — только новая.
+		if c.Slot == nil && c.Date == p.Date && c.Start == p.Start && len(c.Parts) > 0 && !c.Fixed && !b.keep[id] {
 			ids = append(ids, id)
 		}
 	}
