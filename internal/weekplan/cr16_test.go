@@ -65,6 +65,12 @@ func TestCR16_PrepFromMenu(t *testing.T) {
 	t.Run("at most 6 positions", func(t *testing.T) {
 		in := prepWeek()
 		in.PrepDays[0].DurationMin = 600
+		for _, s := range in.Slots { // второе блюдо ужина: кандидатов больше 6
+			if s.Meal == wp.Dinner {
+				s.Key.Position = 1
+				in.Slots = append(in.Slots, s)
+			}
+		}
 		p := wp.Build(in)
 		mustValid(t, in, p)
 		if n := len(prepCooks(p)); n != 6 {

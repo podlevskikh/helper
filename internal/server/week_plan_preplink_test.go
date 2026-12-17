@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"podlevskikh/awesomeProject/internal/features"
 	"podlevskikh/awesomeProject/internal/models"
@@ -149,5 +150,36 @@ func TestWeekPlanPrepFromLastWeek(t *testing.T) {
 	}
 	if again := s.plan(this["id"]); warned(again) {
 		t.Errorf("следующая неделя утверждена, а строка осталась: %v", again["warnings"])
+	}
+}
+
+// NEW-09 (PL-W44, W45): меню до закупки — черновик встаёт сам накануне обычной закупки. Дом закупается по пятницам
+// утром: следующая неделя утвердится в чт, через 2 часа после сборки (чт 18:00 → 20:00); без флага — пт 18:00.
+func TestWeekPlanApproveBeforeShopping(t *testing.T) {
+	for _, flag := range []bool{true, false} {
+		t.Run(fmt.Sprint("flag ", flag), func(t *testing.T) {
+			s := newWP(t, fmt.Sprint("wp-new09-", flag), false)
+			if flag {
+				defer features.SetPrepLinkHomes(s.o.Org)()
+			}
+			loc, _ := time.LoadLocation("Asia/Nicosia")
+			for _, d := range []int{30, 6, 13} { // пт 30.10, 6.11, 13.11 в 10:30
+				m := time.November
+				if d == 30 {
+					m = time.October
+				}
+				at := time.Date(2026, m, d, 10, 30, 0, 0, loc)
+				s.db.Create(&models.ShoppingList{OrganizationID: s.o.Org, ListDate: at.Format(time.DateOnly), Status: models.ShoppingListClosed,
+					ClosedAt: &at, CreatedByUserID: s.o.UserID})
+			}
+			got := s.weekPlans(s.o, "2026-11-23")
+			want, why := "2026-11-19T20:00:00+02:00", "shopping"
+			if !flag {
+				want, why = "2026-11-20T18:00:00+02:00", "rules"
+			}
+			if got["auto_approve_at"] != want || got["auto_approve_reason"] != why {
+				t.Fatalf("утверждение %v (%v), ждали %s (%s)", got["auto_approve_at"], got["auto_approve_reason"], want, why)
+			}
+		})
 	}
 }

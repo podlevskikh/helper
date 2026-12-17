@@ -362,7 +362,7 @@ func (b *builder) prepUsable(p *PrepDay) bool {
 
 func (b *builder) stepAnchors() {
 	for _, s := range b.free() {
-		if s.Feed != FeedCook && !s.kidOff {
+		if s.Feed != FeedCook && !s.kidOff || s.out.Source.Kind != "" { // занят днём блюда на несколько дней (NEW-09)
 			continue
 		}
 		cands := b.candidates(s, func(Recipe) bool { return true })
@@ -378,7 +378,10 @@ func (b *builder) stepAnchors() {
 		if s.kidOff {
 			extra = append([]Reason{{Code: ReasonKidStockOff}}, extra...)
 		}
-		b.newMealCook(s, r.ID, Regular, extra...)
+		c := b.newMealCook(s, r.ID, Regular, extra...)
+		if !s.kidOff {
+			b.extendRun(s, c)
+		}
 	}
 }
 

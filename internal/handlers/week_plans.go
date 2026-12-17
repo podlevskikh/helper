@@ -102,7 +102,12 @@ func (h *AdminHandler) GetWeekPlans(c *gin.Context) {
 	if !ok {
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"week": week.Format("2006-01-02"), "draft": dv, "approved": av, "rules": plans.LoadRules(h.db, org)})
+	rules := plans.LoadRules(h.db, org)
+	at, why := scheduler.AutoApproveAt(h.db, org, week, rules, clock.OrgLocation(h.db, org))
+	c.JSON(http.StatusOK, gin.H{"week": week.Format("2006-01-02"), "draft": dv, "approved": av, "rules": rules,
+		// NEW-09: когда черновик встанет сам (по часам дома) и почему: rules — по правилам «Кухни», shopping — накануне
+		// обычной закупки.
+		"auto_approve_at": at.Format(time.RFC3339), "auto_approve_reason": why})
 }
 
 // BuildWeekPlan — POST /admin/api/week-plans/build {week, version}: собрать или пересобрать черновик. version — версия
