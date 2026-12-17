@@ -120,6 +120,10 @@ func dataMigrations(st migrationsState) []dataMigration {
 		{id: "2026-12-removed-recipes", run: removedRecipes},
 		// Сроки хранения у рецептов всех домов (PRD сроков, 4.1, решение 12.12.2026): пустые — по справочнику, «примерно».
 		{id: "2026-12-recipe-storage-estimated", run: recipeterms.Fill},
+		// Сколько дней блюдо держит вкус (NEW-01): пустое у рецептов всех домов — по классу блюда, «примерно».
+		{id: "2026-12-recipe-keeps", run: recipeterms.FillKeeps},
+		// «Готовка впрок» вместо стандартных «День заготовки» и «Заготовка» (SVC-06): свои названия не трогаем.
+		{id: "2026-12-routine-prep-title", run: prepTitles},
 	}
 }
 
@@ -427,4 +431,39 @@ func removedRecipes(tx *gorm.DB) error {
 		UPDATE recipes SET is_active = false, removed_at = now(), removed_reason = 'rating'
 			WHERE is_active = true AND rating >= 1 AND rating <= 2;
 		UPDATE recipes SET rated_at = updated_at WHERE rating > 0 AND rated_at IS NULL`).Error
+}
+
+// prepTitles — распорядки готовки впрок со стандартным названием («День заготовки», «Заготовка», «Prep day» …) и их
+// задачи в днях получают «Готовка впрок» на том же языке; разовые задачи готовки впрок — тоже. Своё название человека
+// не трогаем. UpdatedAt не меняем: переименовал сервер, а не люди. Повторный запуск ничего не меняет.
+func prepTitles(tx *gorm.DB) error {
+	var rs []models.Routine
+	if err := tx.Select("id", "title", "lang").Where("kind = ?", models.RoutinePrep).Find(&rs).Error; err != nil {
+		return err
+	}
+	for _, r := range rs {
+		title, ok := models.RenamedPrepTitle(r.Title, r.Lang)
+		if !ok {
+			continue
+		}
+		if err := tx.Model(&models.Routine{}).Where("id = ?", r.ID).UpdateColumn("title", title).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&models.ScheduleTask{}).Where("routine_id = ? AND lower(trim(title)) = lower(trim(?))", r.ID, r.Title).
+			UpdateColumn("title", title).Error; err != nil {
+			return err
+		}
+	}
+	var ts []models.ScheduleTask
+	if err := tx.Select("id", "title", "lang").Where("task_type = ? AND routine_id IS NULL", models.TaskPrep).Find(&ts).Error; err != nil {
+		return err
+	}
+	for _, t := range ts {
+		if title, ok := models.RenamedPrepTitle(t.Title, t.Lang); ok {
+			if err := tx.Model(&models.ScheduleTask{}).Where("id = ?", t.ID).UpdateColumn("title", title).Error; err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

@@ -62,6 +62,13 @@ type Recipe struct {
 	// Откуда сроки хранения: estimated — по справочнику («примерно»), manual — поправил человек, пусто — заданы до
 	// справочника или неизвестны (recipestore.SettleStorage).
 	StorageSource string `gorm:"type:varchar(10);not null;default:''" json:"storage_source"`
+	// Сколько дней блюдо держит вкус в холодильнике (NEW-01): 0 — только к столу, 1 — на завтра, 3 — 2–3 дня;
+	// nil — неизвестно (план считает как 0). Окно порции — models.EatBy. Людям слово «вкусно» не показываем.
+	KeepsDays *int `gorm:"type:smallint" json:"keeps_days"`
+	// Откуда keeps_days: estimated — по классу блюда (recipeterms), manual — поставил человек; оценка ручное не трогает.
+	KeepsSource string `gorm:"type:text;not null;default:''" json:"keeps_source"`
+	// Штук на порцию (котлеты, сырники); nil — блюдо не штучное или неизвестно.
+	PiecesPerServing *int `gorm:"type:smallint" json:"pieces_per_serving"`
 	// Для кого: family — едят все, child — только малыш (детский рецепт идёт в детские еды).
 	Audience string `gorm:"type:varchar(10);not null;default:'family'" json:"audience"`
 	// Метки для разнообразия меню (разбор подбора 16.12.2026), пусто — неизвестно. Белок: chicken, turkey, beef, fish,

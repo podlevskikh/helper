@@ -6,6 +6,7 @@ import (
 
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/recipeimport"
+	"podlevskikh/awesomeProject/internal/recipeterms"
 )
 
 // ApplyPlan — проверить поля автоплана (PRD 8.4) и перенести в рецепт: nil — не трогаем, 0 у чисел — «неизвестно».
@@ -25,7 +26,8 @@ func checkPlan(p recipeimport.Plan) *Error {
 		field string
 	}{{p.ActiveMin, recipeimport.MaxActiveMin, "active_min"}, {p.FridgeDays, recipeimport.MaxFridgeDays, "fridge_days"},
 		{p.FreezerMonths, recipeimport.MaxFreezerMonths, "freezer_months"},
-		{p.VacuumMonths, recipeimport.MaxFreezerMonths, "freezer_months_vacuum"}} {
+		{p.VacuumMonths, recipeimport.MaxFreezerMonths, "freezer_months_vacuum"},
+		{p.KeepsDays, recipeimport.MaxFridgeDays, "keeps_days"}, {p.PiecesPerServing, recipeimport.MaxPieces, "pieces_per_serving"}} {
 		if n.v != nil && (*n.v < 0 || *n.v > n.max) {
 			return fail(http.StatusBadRequest, "bad_number", fmt.Sprintf("%s must be 0–%d", n.field, n.max))
 		}
@@ -56,6 +58,15 @@ func setPlan(r *models.Recipe, p recipeimport.Plan) {
 	}
 	num(p.ActiveMin, &r.ActiveMin)
 	num(p.FridgeDays, &r.FridgeDays)
+	num(p.PiecesPerServing, &r.PiecesPerServing)
+	// keeps_days: 0 — «к столу», не «неизвестно». Человек поставил новое значение — оно ручное, оценка его не трогает.
+	if p.KeepsDays != nil {
+		if r.KeepsDays == nil || *r.KeepsDays != *p.KeepsDays || r.KeepsSource == "" {
+			r.KeepsSource = recipeterms.Manual
+		}
+		d := *p.KeepsDays
+		r.KeepsDays = &d
+	}
 	if p.MakeAhead != nil {
 		r.MakeAhead = *p.MakeAhead
 	}

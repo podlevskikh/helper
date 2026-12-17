@@ -17,6 +17,7 @@ const (
 	MaxActiveMin     = 600 // как подготовка и готовка в форме приложения
 	MaxFridgeDays    = 30
 	MaxFreezerMonths = 24
+	MaxPieces        = 50 // штук на порцию
 )
 
 // Plan — поля рецепта для автоплана недели (docs/work/meal-plan/PRD.md, 8.4 и 9.1).
@@ -30,6 +31,11 @@ type Plan struct {
 	VacuumMonths  *int    `json:"freezer_months_vacuum,omitempty"` // сколько месяцев в морозилке в вакууме
 	KidOK         *bool   `json:"kid_ok,omitempty"`                // детскую часть можно отложить до соли
 	Audience      *string `json:"audience,omitempty"`              // family | child
+	// KeepsDays — сколько дней держит вкус (NEW-01): 0 — к столу, 1 — на завтра, 3 — 2–3 дня. 0 — значение, а не
+	// «неизвестно»; присланное и отличное от прежнего делает его ручным (keeps_source = manual).
+	KeepsDays *int `json:"keeps_days,omitempty"`
+	// PiecesPerServing — штук на порцию (котлеты, сырники); 0 — не штучное.
+	PiecesPerServing *int `json:"pieces_per_serving,omitempty"`
 }
 
 var (

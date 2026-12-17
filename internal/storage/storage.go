@@ -18,22 +18,25 @@ type Class struct {
 	// FreezerMonths — месяцев в морозилке в контейнере; VacuumMonths — в вакууме (0 — вакуум срок не меняет).
 	FreezerMonths int
 	VacuumMonths  int
+	// KeepsDays — сколько дней держит вкус (NEW-01, recipes.keeps_days): 0 — к столу, 1 — на завтра, 3 — 2–3 дня.
+	// Это не срок безопасности: рыба и крупа лежат 3 дня, но на завтра уже не те.
+	KeepsDays int
 }
 
 // Классы по порядку проверки: первое совпадение побеждает («суп с фрикадельками» — суп, а не мясо).
 var (
-	Soup        = Class{Key: "soup", FridgeDays: 3, FreezerOK: true, FreezerMonths: 3}
-	Lasagna     = Class{Key: "lasagna", FridgeDays: 3, FreezerOK: true, FreezerMonths: 3, VacuumMonths: 6}
-	Stuffed     = Class{Key: "stuffed_veg", FridgeDays: 5, FreezerOK: true, FreezerMonths: 3, VacuumMonths: 6}
-	Curd        = Class{Key: "curd", FridgeDays: 3, FreezerOK: true, FreezerMonths: 2, VacuumMonths: 3}
-	Pate        = Class{Key: "pate", FridgeDays: 3, FreezerOK: true, FreezerMonths: 2, VacuumMonths: 3}
-	Sauce       = Class{Key: "sauce", FridgeDays: 7, FreezerOK: true, FreezerMonths: 3, VacuumMonths: 9}
-	SoupBase    = Class{Key: "soup_base", FridgeDays: 5, FreezerOK: true, FreezerMonths: 3, VacuumMonths: 6}
+	Soup        = Class{Key: "soup", FridgeDays: 3, FreezerOK: true, FreezerMonths: 3, KeepsDays: 3}
+	Lasagna     = Class{Key: "lasagna", FridgeDays: 3, FreezerOK: true, FreezerMonths: 3, VacuumMonths: 6, KeepsDays: 3}
+	Stuffed     = Class{Key: "stuffed_veg", FridgeDays: 5, FreezerOK: true, FreezerMonths: 3, VacuumMonths: 6, KeepsDays: 3}
+	Curd        = Class{Key: "curd", FridgeDays: 3, FreezerOK: true, FreezerMonths: 2, VacuumMonths: 3, KeepsDays: 1}
+	Pate        = Class{Key: "pate", FridgeDays: 3, FreezerOK: true, FreezerMonths: 2, VacuumMonths: 3, KeepsDays: 3}
+	Sauce       = Class{Key: "sauce", FridgeDays: 7, FreezerOK: true, FreezerMonths: 3, VacuumMonths: 9, KeepsDays: 3}
+	SoupBase    = Class{Key: "soup_base", FridgeDays: 5, FreezerOK: true, FreezerMonths: 3, VacuumMonths: 6, KeepsDays: 3}
 	Dough       = Class{Key: "dough", FridgeDays: 5, FreezerOK: true, FreezerMonths: 3, VacuumMonths: 6}
 	Dumplings   = Class{Key: "dumplings", FreezerOK: true, FreezerMonths: 3}
 	Salad       = Class{Key: "salad", FridgeDays: 5}
 	CookedFish  = Class{Key: "cooked_fish", FridgeDays: 3, FreezerOK: true, FreezerMonths: 2, VacuumMonths: 4}
-	CookedMeat  = Class{Key: "cooked_meat", FridgeDays: 4, FreezerOK: true, FreezerMonths: 2, VacuumMonths: 4}
+	CookedMeat  = Class{Key: "cooked_meat", FridgeDays: 4, FreezerOK: true, FreezerMonths: 2, VacuumMonths: 4, KeepsDays: 3}
 	CookedGrain = Class{Key: "cooked_grain", FridgeDays: 3, FreezerOK: true, FreezerMonths: 2, VacuumMonths: 4}
 )
 
@@ -114,6 +117,29 @@ func Guess(name, dishType, ingredients string) (Class, bool) {
 		}
 	}
 	return match(mainFood, norm(firstLines(ingredients, 3)))
+}
+
+// noKeep — «к столу» по названию (NEW-01): паста, рис, каша, омлет и яйца назавтра уже не те, даже с мясом в
+// названии («паста с курицей»). Суп и запеканку проверяем раньше: «суп с лапшой» и «запеканка из макарон» держат вкус.
+var noKeep = []string{"паста", "пасту", "пасты", "пастой", "макарон", "спагет", "лапш", "феттучин", "пенне", "ризотто",
+	" рис", "рисом", "рисов", "каша", "кашк", "омлет", "яичниц", "яйц", "фриттат", "шакшук",
+	"pasta", "spaghetti", "noodle", "penne", "fettuccine", "macaroni", "linguine", "tagliatelle", "risotto", " rice",
+	"porridge", "oatmeal", "omelet", "frittata", "shakshuka", "eggs", " egg ", "scrambled"}
+
+// Keeps — сколько дней блюдо держит вкус (NEW-01, recipes.keeps_days) по названию, типу и составу: суп, мясо,
+// котлеты, рагу, запеканка, соус — 3; крупа, паста, рыба, салат, омлет — 0. ok=false — класс не узнали (тогда 0).
+func Keeps(name, dishType, ingredients string) (days int, ok bool) {
+	n := norm(name)
+	if c, ok := match(byName[:2], n); ok { // суп, запеканка
+		return c.KeepsDays, true
+	}
+	for _, w := range noKeep {
+		if strings.Contains(n, w) {
+			return 0, true
+		}
+	}
+	c, ok := Guess(name, dishType, ingredients)
+	return c.KeepsDays, ok
 }
 
 // firstLines — первые n продуктов: главный продукт обычно сверху, а «куриный бульон» в конце не делает блюдо мясным.

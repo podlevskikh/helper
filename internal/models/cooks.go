@@ -38,6 +38,8 @@ type Cook struct {
 	State string `gorm:"type:varchar(12);index;not null" json:"state"`
 	// Сколько вышло на самом деле (07); пусто — как задумали.
 	Yield *Halves `gorm:"column:yield_half" json:"yield,omitempty"`
+	// Сколько штук вышло (штучные блюда, recipes.pieces_per_serving); пусто — не считали.
+	Pieces *int `json:"pieces,omitempty"`
 	// Answered — готовку не отметили, но сказали «Да, разогреем».
 	Answered        bool       `gorm:"not null;default:false" json:"-"`
 	CookedAt        *time.Time `json:"cooked_at,omitempty"`

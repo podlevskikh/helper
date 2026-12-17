@@ -164,7 +164,10 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	}
 	// Поля автоплана: проверить; «для кого» от старого приложения (family_member) — в audience.
 	plan := recipeimport.Plan{ActiveMin: recipe.ActiveMin, MakeAhead: &recipe.MakeAhead, FridgeDays: recipe.FridgeDays,
-		FreezerMonths: recipe.FreezerMonths, VacuumMonths: recipe.FreezerMonthsVacuum, KidOK: &recipe.KidOK}
+		FreezerMonths: recipe.FreezerMonths, VacuumMonths: recipe.FreezerMonthsVacuum, KidOK: &recipe.KidOK,
+		KeepsDays: recipe.KeepsDays, PiecesPerServing: recipe.PiecesPerServing}
+	// Источник keeps_days ставит сервер: присланный — ручной, нет — по классу блюда.
+	recipe.KeepsSource = ""
 	if recipe.FreezerOK { // «нет» по умолчанию не спорит со сроком: срок без «можно» включает морозилку, как в правке
 		plan.FreezerOK = &recipe.FreezerOK
 	}
@@ -257,6 +260,9 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 		VacuumMonths  *int    `json:"freezer_months_vacuum"`
 		KidOK         *bool   `json:"kid_ok"`
 		Audience      *string `json:"audience"`
+		// Сколько дней держит вкус (NEW-01) и штук на порцию: нет поля — не трогаем; новое значение keeps_days — ручное.
+		KeepsDays        *int `json:"keeps_days"`
+		PiecesPerServing *int `json:"pieces_per_serving"`
 		// В доме / убран и оценка — тоже указатели: нет поля — не трогаем. is_active: false убирает рецепт (с заменой
 		// в меню), true возвращает убранный — так делает старое приложение; новое убирает и возвращает своими маршрутами.
 		IsActive *bool    `json:"is_active"`
@@ -338,7 +344,7 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 		// Поля автоплана решают, что попадёт в меню, — тоже только с CapManageRecipes.
 		plan := recipeimport.Plan{ActiveMin: input.ActiveMin, MakeAhead: input.MakeAhead, FridgeDays: input.FridgeDays,
 			FreezerOK: input.FreezerOK, FreezerMonths: input.FreezerMonths, VacuumMonths: input.VacuumMonths, KidOK: input.KidOK,
-			Audience: input.Audience}
+			Audience: input.Audience, KeepsDays: input.KeepsDays, PiecesPerServing: input.PiecesPerServing}
 		if e := recipestore.ApplyPlan(&recipe, plan); e != nil {
 			c.JSON(e.Status, gin.H{"error": e.Msg, "code": e.Code})
 			return

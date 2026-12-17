@@ -401,14 +401,16 @@ type updateInput struct {
 	DishTypeID   *uint     `json:"dish_type_id,omitempty" jsonschema:"dish type id; 0 — no type"`
 	IsActive     *bool     `json:"is_active,omitempty" jsonschema:"false — remove the recipe from the home (from tomorrow the menu gets a similar dish instead; today and past days stay); true — bring a removed recipe back (its rating is cleared)"`
 	// Поля автоплана недели (PRD 8.4).
-	ActiveMin     *int    `json:"active_min,omitempty" jsonschema:"hands-on minutes (0–600) — when the cook's hands are busy, not the whole time; 0 — unknown"`
-	MakeAhead     *bool   `json:"make_ahead,omitempty" jsonschema:"can be cooked ahead on a prep day"`
-	FridgeDays    *int    `json:"fridge_days,omitempty" jsonschema:"days it keeps in the fridge (0–30); 0 — unknown"`
-	FreezerOK     *bool   `json:"freezer_ok,omitempty" jsonschema:"can be frozen; false also removes freezer_months"`
-	FreezerMonths *int    `json:"freezer_months,omitempty" jsonschema:"months it keeps in the freezer (0–24); a number turns freezer_ok on; 0 — unknown"`
-	VacuumMonths  *int    `json:"freezer_months_vacuum,omitempty" jsonschema:"months it keeps in the freezer vacuum-sealed (0–24); 0 — vacuum doesn't change the term"`
-	KidOK         *bool   `json:"kid_ok,omitempty" jsonschema:"not used since 16.12.2026: leave empty"`
-	Audience      *string `json:"audience,omitempty" jsonschema:"not used since 16.12.2026: leave empty"`
+	ActiveMin        *int    `json:"active_min,omitempty" jsonschema:"hands-on minutes (0–600) — when the cook's hands are busy, not the whole time; 0 — unknown"`
+	MakeAhead        *bool   `json:"make_ahead,omitempty" jsonschema:"can be cooked ahead on a prep day"`
+	FridgeDays       *int    `json:"fridge_days,omitempty" jsonschema:"days it keeps in the fridge (0–30); 0 — unknown"`
+	FreezerOK        *bool   `json:"freezer_ok,omitempty" jsonschema:"can be frozen; false also removes freezer_months"`
+	FreezerMonths    *int    `json:"freezer_months,omitempty" jsonschema:"months it keeps in the freezer (0–24); a number turns freezer_ok on; 0 — unknown"`
+	VacuumMonths     *int    `json:"freezer_months_vacuum,omitempty" jsonschema:"months it keeps in the freezer vacuum-sealed (0–24); 0 — vacuum doesn't change the term"`
+	KidOK            *bool   `json:"kid_ok,omitempty" jsonschema:"not used since 16.12.2026: leave empty"`
+	Audience         *string `json:"audience,omitempty" jsonschema:"not used since 16.12.2026: leave empty"`
+	KeepsDays        *int    `json:"keeps_days,omitempty" jsonschema:"how many days the dish stays good to eat after cooking (0–30): 0 — only freshly cooked (rice, pasta, fish, omelette), 1 — fine next day, 3 — 2–3 days (soup, stew, meatballs). Setting it marks keeps_source manual; the planner then never re-estimates it"`
+	PiecesPerServing *int    `json:"pieces_per_serving,omitempty" jsonschema:"pieces in one serving for dishes counted in pieces (meatballs, syrniki), 0–50; 0 — not counted in pieces"`
 }
 
 func (in updateInput) patch() recipestore.Patch {
@@ -416,7 +418,8 @@ func (in updateInput) patch() recipestore.Patch {
 		Instructions: in.Instructions, PrepTime: in.PrepTime, CookTime: in.CookTime, Servings: in.Servings, Kcal: in.Kcal,
 		Tags: in.Tags, VideoURL: in.VideoURL, SourceURL: in.SourceURL, DishTypeID: in.DishTypeID, IsActive: in.IsActive,
 		Plan: recipeimport.Plan{ActiveMin: in.ActiveMin, MakeAhead: in.MakeAhead, FridgeDays: in.FridgeDays, FreezerOK: in.FreezerOK,
-			FreezerMonths: in.FreezerMonths, VacuumMonths: in.VacuumMonths, KidOK: in.KidOK, Audience: in.Audience}}
+			FreezerMonths: in.FreezerMonths, VacuumMonths: in.VacuumMonths, KidOK: in.KidOK, Audience: in.Audience,
+			KeepsDays: in.KeepsDays, PiecesPerServing: in.PiecesPerServing}}
 }
 
 func optID(v uint) *uint {
@@ -591,7 +594,7 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 				out = append(out, map[string]any{"id": r.ID, "name": r.Name, "short_name": r.ShortName, "dish_type": typeName(types, r.DishTypeID),
 					"cooking_now": r.IsActive, "servings": r.Servings, "kcal": r.Kcal, "minutes": r.PrepTime + r.CookTime,
 					"rating": int(r.Rating), "photos": photos[r.ID], "active_min": r.ActiveMin, "make_ahead": r.MakeAhead,
-					"freezer_ok": r.FreezerOK, "kid_ok": r.KidOK, "audience": r.Audience})
+					"freezer_ok": r.FreezerOK, "kid_ok": r.KidOK, "audience": r.Audience, "keeps_days": r.KeepsDays})
 				if u := uses[r.ID]; len(u) > 0 {
 					out[len(out)-1]["uses"] = u
 				}
@@ -600,7 +603,7 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 		})
 
 	tool(reg, recipeRights, &mcp.Tool{Name: "get_recipe", Annotations: readOnly("Get a recipe"),
-		Description: "Get one recipe of the home: short_name (the caption under the photo in the menu grid, empty if not set), ingredients for 1 serving (one per line), how to cook, times, tags, links, week-plan fields (active_min — hands-on minutes, null if unknown; make_ahead; fridge_days; freezer_ok; freezer_months; freezer_months_vacuum — in a vacuum bag; storage_source — estimated when the app picked the terms by dish kind, manual when a person set them; kid_ok — the toddler's portion can be set aside before salt; audience — family or child), how many photos of the finished dish it has (photos are added in the app), cooking_now (true — in the home, false — removed; removed_at and removed_reason: manual or rating) and rated_at (when the rating was set)."},
+		Description: "Get one recipe of the home: short_name (the caption under the photo in the menu grid, empty if not set), ingredients for 1 serving (one per line), how to cook, times, tags, links, week-plan fields (active_min — hands-on minutes, null if unknown; make_ahead; fridge_days; freezer_ok; freezer_months; freezer_months_vacuum — in a vacuum bag; storage_source — estimated when the app picked the terms by dish kind, manual when a person set them; keeps_days — days the dish stays good after cooking: 0 only freshly cooked, 1 next day, 3 two–three days, with keeps_source estimated or manual; pieces_per_serving; kid_ok — the toddler's portion can be set aside before salt; audience — family or child), how many photos of the finished dish it has (photos are added in the app), cooking_now (true — in the home, false — removed; removed_at and removed_reason: manual or rating) and rated_at (when the rating was set)."},
 		func(w *who, in idInput) *mcp.CallToolResult {
 			var r models.Recipe
 			if err := s.db.Where("organization_id = ?", w.orgID).First(&r, in.ID).Error; errors.Is(err, gorm.ErrRecordNotFound) {
@@ -703,7 +706,8 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 					"cooking_now": r.IsActive, "kcal": r.Kcal, "active_min": r.ActiveMin, "make_ahead": r.MakeAhead,
 					"fridge_days": r.FridgeDays, "freezer_ok": r.FreezerOK, "freezer_months": r.FreezerMonths,
 					"freezer_months_vacuum": r.FreezerMonthsVacuum, "storage_source": r.StorageSource, "kid_ok": r.KidOK,
-					"audience": r.Audience})
+					"audience": r.Audience, "keeps_days": r.KeepsDays, "keeps_source": r.KeepsSource,
+					"pieces_per_serving": r.PiecesPerServing})
 			}
 			return jsonResult(map[string]any{"updated": len(rs), "recipes": out})
 		})
@@ -776,7 +780,8 @@ func recipeView(r models.Recipe, types map[uint]string) map[string]any {
 		"rating": int(r.Rating), "version": recipeVersion(r), "updated_at": r.UpdatedAt.Format(time.RFC3339),
 		"active_min": r.ActiveMin, "make_ahead": r.MakeAhead, "fridge_days": r.FridgeDays, "freezer_ok": r.FreezerOK,
 		"freezer_months": r.FreezerMonths, "freezer_months_vacuum": r.FreezerMonthsVacuum, "storage_source": r.StorageSource,
-		"kid_ok": r.KidOK, "audience": r.Audience}
+		"kid_ok": r.KidOK, "audience": r.Audience, "keeps_days": r.KeepsDays, "keeps_source": r.KeepsSource,
+		"pieces_per_serving": r.PiecesPerServing}
 }
 
 var template = fmt.Sprintf(`Recipe text format for preview_recipe_import / import_recipes (up to %d recipes, %d KB):

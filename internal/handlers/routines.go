@@ -81,6 +81,13 @@ func (h *AdminHandler) buildRoutine(c *gin.Context, in routineInput, r *models.R
 		return nil, nil, false
 	}
 	title := strings.TrimSpace(in.Title)
+	if title == "" && in.Kind == models.RoutinePrep { // без названия — «Готовка впрок» на языке автора (SVC-06)
+		lang := "ru"
+		if l := models.AuthorLang(h.db, currentUserID(c)); l != nil {
+			lang = *l
+		}
+		title = models.PrepTitle(lang)
+	}
 	if title == "" || utf8.RuneCountInString(title) > 120 {
 		bad(c, "bad_title", "title is required, up to 120 characters")
 		return nil, nil, false

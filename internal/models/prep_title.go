@@ -1,0 +1,64 @@
+package models
+
+import "strings"
+
+// Название задачи готовки впрок (PRD «еда без лишнего», раздел 2 «Слова»): «Готовка впрок» вместо «День заготовки» и
+// «Заготовка». «Заготовка» теперь — только морозилка. Переводы — те же, что ключ "Cooking ahead" в i18n приложения.
+var prepTitles = map[string]string{
+	"ru": "Готовка впрок", "en": "Cooking ahead", "uk": "Готування наперед", "es": "Cocinar con antelación",
+	"fil": "Pagluluto nang maaga", "id": "Masak lebih awal", "el": "Μαγείρεμα από πριν", "ne": "पहिले नै पकाउने",
+	"si": "කලින් පිසීම", "ar": "الطبخ مسبقًا",
+}
+
+// oldPrepTitles — стандартные названия прежних версий: «Заготовка» и «День заготовки» и «Prep day» приложения на
+// языках интерфейса. Миграция 2026-12-routine-prep-title меняет только их; своё название человека не трогает.
+var oldPrepTitles = map[string][]string{
+	"ru":  {"Заготовка", "День заготовки"},
+	"uk":  {"Заготовка", "День заготовки", "День заготовок"},
+	"en":  {"Prep day", "Meal prep", "Meal prep day"},
+	"es":  {"Día de preparación"},
+	"fil": {"Araw ng paghahanda"},
+	"id":  {"Hari persiapan"},
+	"el":  {"Μέρα προετοιμασίας"},
+	"ne":  {"तयारीको दिन"},
+	"si":  {"සූදානම් කරන දිනය"},
+	"ar":  {"يوم التحضير"},
+}
+
+// PrepTitle — «Готовка впрок» на языке lang (код интерфейса); неизвестный язык — по-русски.
+func PrepTitle(lang string) string {
+	if t, ok := prepTitles[lang]; ok {
+		return t
+	}
+	return prepTitles["ru"]
+}
+
+// RenamedPrepTitle — новое название для стандартного старого (без учёта регистра и пробелов по краям). lang —
+// язык записи, если известен: «День заготовки» одинаково по-русски и по-украински. ok=false — название своё.
+func RenamedPrepTitle(title string, lang *string) (string, bool) {
+	t := strings.ToLower(strings.TrimSpace(title))
+	if t == "" {
+		return "", false
+	}
+	var langs []string
+	for l, olds := range oldPrepTitles {
+		for _, o := range olds {
+			if strings.ToLower(o) == t {
+				langs = append(langs, l)
+			}
+		}
+	}
+	if len(langs) == 0 {
+		return "", false
+	}
+	pick := langs[0]
+	for _, l := range langs {
+		if lang != nil && *lang == l {
+			return PrepTitle(l), true
+		}
+		if l == "ru" {
+			pick = l // без языка кириллица — русский: так у большинства домов
+		}
+	}
+	return PrepTitle(pick), true
+}

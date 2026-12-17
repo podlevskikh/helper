@@ -29,7 +29,10 @@ func sameTerms(a, b storage.Terms) bool {
 // Settle — сроки хранения после создания (prev — nil) или правки рецепта. Поменяли срок или «можно заморозить» —
 // сроки становятся ручными, и справочник их больше не трогает. Иначе пустые сроки дополняем по классу блюда; дополнили
 // что-то — сроки «примерные». Сроки, заданные человеком до справочника, остаются без пометки (source пустой).
+//
+// Заодно keeps_days (NEW-01): см. SettleKeeps.
 func Settle(r *models.Recipe, prev *models.Recipe, dishType string) {
+	SettleKeeps(r, dishType)
 	if prev != nil && !sameTerms(terms(prev), terms(r)) {
 		r.StorageSource = Manual
 		return
@@ -76,6 +79,43 @@ func Fill(tx *gorm.DB) error {
 		if err := tx.Model(&models.Recipe{}).Where("id = ?", r.ID).UpdateColumns(map[string]any{
 			"fridge_days": r.FridgeDays, "freezer_ok": r.FreezerOK, "freezer_months": r.FreezerMonths,
 			"freezer_months_vacuum": r.FreezerMonthsVacuum, "storage_source": r.StorageSource,
+		}).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// SettleKeeps — сколько дней блюдо держит вкус (NEW-01), пока человек не поставил это сам: по классу блюда
+// (storage.Keeps), «примерно». Оценка пересчитывается при каждой правке (сменили название или тип — другой класс);
+// ручное (KeepsSource = Manual, ставит recipestore при правке keeps_days) не трогаем никогда.
+func SettleKeeps(r *models.Recipe, dishType string) {
+	if r.KeepsSource == Manual {
+		return
+	}
+	d, _ := storage.Keeps(r.Name, dishType, r.Ingredients)
+	r.KeepsDays, r.KeepsSource = &d, Estimated
+}
+
+// FillKeeps — разовый шаг миграции 2026-12-recipe-keeps: рецепты всех домов без keeps_days получают его по классу
+// блюда («примерно»). Ручное не трогаем; повторный запуск ничего не меняет.
+func FillKeeps(tx *gorm.DB) error {
+	type row struct {
+		models.Recipe
+		TypeName string
+	}
+	var rows []row
+	if err := tx.Table("recipes").Select("recipes.*, dish_types.name AS type_name").
+		Joins("LEFT JOIN dish_types ON dish_types.id = recipes.dish_type_id").
+		Where("recipes.keeps_days IS NULL AND recipes.keeps_source <> ?", Manual).Scan(&rows).Error; err != nil {
+		return err
+	}
+	for i := range rows {
+		r := rows[i].Recipe
+		SettleKeeps(&r, rows[i].TypeName)
+		// UpdatedAt не трогаем: в карточке «Изменено» — люди, а не справочник.
+		if err := tx.Model(&models.Recipe{}).Where("id = ?", r.ID).UpdateColumns(map[string]any{
+			"keeps_days": r.KeepsDays, "keeps_source": r.KeepsSource,
 		}).Error; err != nil {
 			return err
 		}
