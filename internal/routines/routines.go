@@ -771,6 +771,9 @@ func coreRecipe(r models.Recipe) weekplan.Recipe {
 	if r.DishTypeID != nil {
 		w.DishTypeID = *r.DishTypeID
 	}
+	if r.KeepsDays != nil {
+		w.KeepsDays = *r.KeepsDays
+	}
 	return w
 }
 

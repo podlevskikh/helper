@@ -110,7 +110,7 @@ func TestBuild_LeftoverLunch(t *testing.T) {
 		{Key: key(rLunch, mon+1, 13, 0), Servings: 2, DishTypes: []uint{tLunch}, Meal: wp.Lunch, Feed: wp.FeedCook, CookID: lucia},
 	}
 	in.Recipes = []wp.Recipe{
-		{ID: 1, DishTypeID: tDinner, Active: true, ActiveMin: intp(30), FridgeDays: 1},
+		{ID: 1, DishTypeID: tDinner, Active: true, ActiveMin: intp(30), FridgeDays: 1, KeepsDays: 3},
 		{ID: 2, DishTypeID: tLunch, Active: true, ActiveMin: intp(20), FridgeDays: 1},
 	}
 	p := wp.Build(in)
@@ -122,6 +122,34 @@ func TestBuild_LeftoverLunch(t *testing.T) {
 	}
 	if c := cookOf(t, p, lunch.Source.CookID); c.Total != 6 {
 		t.Fatalf("dinner cooked for %d halves, want 6", c.Total)
+	}
+}
+
+// CR-01 (PL-10, WASTE-1): остаток ужина на обед — только у блюд, которые держат вкус до завтра (keeps_days ≥ 1).
+// Рис, паста, рыба (0) и рецепт без метки на завтрашний обед не уходят; суп и рагу (3) уходят.
+func TestBuild_LeftoverLunchNeedsKeeps(t *testing.T) {
+	const tLunch, tDinner uint = 16, 17
+	for _, c := range []struct {
+		name     string
+		keeps    int
+		leftover bool
+	}{{"rice/pasta/fish", 0, false}, {"next day", 1, true}, {"soup/stew", 3, true}} {
+		in := week()
+		in.Stock, in.PrepDays, in.History = nil, nil, nil
+		in.Slots = []wp.Slot{
+			{Key: key(rDinner, mon, 18, 30), Servings: 4, DishTypes: []uint{tDinner}, Meal: wp.Dinner, Feed: wp.FeedCook, CookID: lucia},
+			{Key: key(rLunch, mon+1, 13, 0), Servings: 2, DishTypes: []uint{tLunch}, Meal: wp.Lunch, Feed: wp.FeedCook, CookID: lucia},
+		}
+		in.Recipes = []wp.Recipe{
+			{ID: 1, DishTypeID: tDinner, Active: true, ActiveMin: intp(30), FridgeDays: 3, KeepsDays: c.keeps},
+			{ID: 2, DishTypeID: tLunch, Active: true, ActiveMin: intp(20), FridgeDays: 3},
+		}
+		p := wp.Build(in)
+		mustValid(t, in, p)
+		lunch := slotOf(t, p, in.Slots[1].Key)
+		if got := lunch.Source.Kind == wp.SourcePart && hasReason(lunch.Reasons, wp.ReasonLeftover); got != c.leftover {
+			t.Errorf("%s (keeps %d): leftover %v, want %v: %+v", c.name, c.keeps, got, c.leftover, lunch)
+		}
 	}
 }
 

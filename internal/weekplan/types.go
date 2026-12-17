@@ -171,11 +171,14 @@ type Recipe struct {
 	DishTypeID uint `json:"dish_type_id"`
 	Active     bool `json:"active"` // «Сейчас готовим»
 	// ActiveMin — активные минуты; nil — неизвестно, считаем пессимистично PrepMin + CookMin.
-	ActiveMin     *int     `json:"active_min,omitempty"`
-	PrepMin       int      `json:"prep_min,omitempty"`
-	CookMin       int      `json:"cook_min,omitempty"`
-	MakeAhead     bool     `json:"make_ahead,omitempty"`
-	FridgeDays    int      `json:"fridge_days,omitempty"`
+	ActiveMin  *int `json:"active_min,omitempty"`
+	PrepMin    int  `json:"prep_min,omitempty"`
+	CookMin    int  `json:"cook_min,omitempty"`
+	MakeAhead  bool `json:"make_ahead,omitempty"`
+	FridgeDays int  `json:"fridge_days,omitempty"`
+	// KeepsDays — сколько дней блюдо держит вкус (NEW-01, recipes.keeps_days; неизвестно — 0): 0 — только к столу,
+	// 1 — на завтра, 3 — 2–3 дня. Остаток ужина на обед — от 1 (CR-01). Окно порции — models.PortionWindow.
+	KeepsDays     int      `json:"keeps_days,omitempty"`
 	FreezerOK     bool     `json:"freezer_ok,omitempty"`
 	FreezerMonths int      `json:"freezer_months,omitempty"`
 	KidOK         bool     `json:"kid_ok,omitempty"`

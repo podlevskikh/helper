@@ -38,7 +38,8 @@ func (b *builder) stepLeftovers() {
 }
 
 // dinnerBefore — готовка взрослого ужина накануне, которая может дать обед: свежая (не закреплённая и не
-// приготовленная), рецепт лежит в холодильнике день, всего не больше 3 еды (H7).
+// приготовленная), рецепт лежит в холодильнике день и держит вкус до завтра (keeps_days ≥ 1, CR-01: рис, паста и рыба
+// на обед не уходят; без метки — нельзя), всего не больше 3 еды (H7).
 func (b *builder) dinnerBefore(s *slotState) *Cook {
 	var best *Cook
 	for _, e := range b.sortedCooks() {
@@ -47,7 +48,7 @@ func (b *builder) dinnerBefore(s *slotState) *Cook {
 		}
 		own := b.byKey[*e.Slot]
 		r := b.recipes[e.RecipeID]
-		if own == nil || !leftoverFits(s.Slot, own.Slot) || r.Audience == Child || min(r.FridgeDays, b.r.FridgeDays) < 1 ||
+		if own == nil || !leftoverFits(s.Slot, own.Slot) || r.Audience == Child || min(r.FridgeDays, b.r.FridgeDays) < 1 || r.KeepsDays < 1 ||
 			mealsFed(e, s.Key) > 3 {
 			continue
 		}

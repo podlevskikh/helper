@@ -411,6 +411,9 @@ func (g *gathered) recipes(db *gorm.DB, org uint) error {
 		if r.FridgeDays != nil {
 			w.FridgeDays = *r.FridgeDays
 		}
+		if r.KeepsDays != nil {
+			w.KeepsDays = *r.KeepsDays
+		}
 		w.FreezerMonths = models.FreezerMonthsDefault // и морозилка — как у пакета
 		if r.FreezerMonths != nil && *r.FreezerMonths > 0 {
 			w.FreezerMonths = *r.FreezerMonths
