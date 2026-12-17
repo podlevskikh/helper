@@ -178,6 +178,7 @@ func (s *srv) dayTasks(w *who, d time.Time) ([]models.ScheduleTask, *toolError) 
 			Preload("Recipes").Preload("Recipe").Order("schedule_tasks.id").Find(&out).Error != nil {
 			return nil, &toolError{Code: "server_error", Message: "Something went wrong, try later.", Retry: true}
 		}
+		out = models.DropEmptyPrep(s.db, out)
 		models.FillMealInfo(s.db, out)
 		return out, nil
 	}

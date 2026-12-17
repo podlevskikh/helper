@@ -75,3 +75,32 @@ func HasPrepOn(db *gorm.DB, org uint, date time.Time) bool {
 		Where("schedule_tasks.organization_id = ? AND ds.date = ? AND schedule_tasks.task_type = ?", org, date, TaskPrep).Count(&n)
 	return n > 0
 }
+
+// DropEmptyPrep — без пустых задач готовки впрок (CR-17, дома пачки): пусто обычно потому, что запаса хватает (П-3),
+// и задачу не видит никто, ни в дне, ни в get_day, ни в пушах (решение 17.12). Разовую (без распорядка) человек
+// завёл сам — её видно и пустой, пока план не поставит в неё готовки.
+func DropEmptyPrep(db *gorm.DB, tasks []ScheduleTask) []ScheduleTask {
+	ids := []uint{}
+	for _, t := range tasks {
+		if t.TaskType == TaskPrep && t.RoutineID != nil && PrepLinkOn(t.OrganizationID) {
+			ids = append(ids, t.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return tasks
+	}
+	var full []uint
+	db.Model(&Cook{}).Where("task_id IN ? AND prep = ? AND state <> ?", ids, true, CookCancelled).Distinct().Pluck("task_id", &full)
+	has := map[uint]bool{}
+	for _, id := range full {
+		has[id] = true
+	}
+	out := make([]ScheduleTask, 0, len(tasks))
+	for _, t := range tasks {
+		if t.TaskType == TaskPrep && t.RoutineID != nil && PrepLinkOn(t.OrganizationID) && !has[t.ID] {
+			continue
+		}
+		out = append(out, t)
+	}
+	return out
+}

@@ -35,7 +35,10 @@ type WeekPlan struct {
 	Minutes  string `gorm:"type:text;not null;default:'[]'" json:"-"`
 	Warnings string `gorm:"type:text;not null;default:'[]'" json:"-"`
 	// Ждут ответа владелицы (С5 «День заготовки не состоялся»): JSON []plans.Pending.
-	Pending   string    `gorm:"type:text;not null;default:'[]'" json:"-"`
+	Pending string `gorm:"type:text;not null;default:'[]'" json:"-"`
+	// Дни готовки впрок, с которыми собран план (CR-17, дома пачки): «дата начало минуты кто» через «;». Сверка
+	// видит, что их завели, убрали или сдвинули. Пусто — план собран до этого поля.
+	PrepDays  string    `gorm:"type:text;not null;default:''" json:"-"`
 	CreatedAt time.Time `json:"-"`
 	UpdatedAt time.Time `json:"updated_at"`
 }

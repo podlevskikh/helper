@@ -34,6 +34,8 @@ type PrepView struct {
 	Cooks []PrepCookView `json:"cooks"`
 	// MoveDate — куда «Перенести на завтра» (ближайший рабочий день исполнителя); только тому, кто ведёт расписание.
 	MoveDate string `json:"move_date,omitempty"`
+	// «Успеть до ЧЧ:ММ» (CR-17): что-то из готовки впрок идёт в еду этого же дня; пусто — нет.
+	ReadyBy string `json:"ready_by,omitempty"`
 }
 
 // PrepCookView — готовка дня заготовки.
@@ -212,6 +214,15 @@ func PrepViewOf(db *gorm.DB, t ScheduleTask) (*PrepView, error) {
 		v.Estimated = v.Estimated || !known
 	}
 	v.Over = v.Minutes > v.DurationMin-PrepCleanupMin
+	// «Успеть до 13:00» (CR-17): часть идёт в еду этого же дня — к самой ранней такой еде. Дата — у готовок (день задачи).
+	day := cooks[0].Date.Format("2006-01-02")
+	for _, c := range v.Cooks {
+		for _, x := range c.Parts {
+			if x.Kind == "meal" && x.EatDate == day && x.EatTime != "" && x.State != BatchCancelled && (v.ReadyBy == "" || x.EatTime < v.ReadyBy) {
+				v.ReadyBy = x.EatTime
+			}
+		}
+	}
 	return v, nil
 }
 

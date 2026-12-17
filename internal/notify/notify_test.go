@@ -491,6 +491,7 @@ func TestWeekPlanScheduleTexts(t *testing.T) {
 		{KindPlanAuto, Params{Count: 2}, "План на неделю встал сам", "Изменилось блюд с черновика: 2."},
 		{KindPlanAuto, Params{}, "План на неделю встал сам", "С черновика ничего не изменилось."},
 		{KindPrepEve, Params{Day: "tomorrow"}, "Завтра день заготовки", "Проверьте покупки к нему: «Взять из меню» покажет, что купить."},
+		{KindPrepEve, Params{Day: "tomorrow", Count: 3, DayMin: 75}, "Завтра готовка впрок", "Позиций: 3, ~75 мин."}, // PL-B62, дом пачки
 		{KindPlanGuests, Params{}, "Порций стало больше", "Список покупок сам не меняется. Добавьте продукты через «Взять из меню»."},
 	} {
 		title, body := Render(c.kind, "ru", c.p)

@@ -421,6 +421,7 @@ func dayTasks(db *gorm.DB, orgID uint, day string) []models.ScheduleTask {
 	// Порядок постановки: без него Postgres после правок отдаёт строки как придётся, и списки в пушах
 	// (итог дня, «что осталось») при равной важности и времени меняли порядок от раза к разу.
 	db.Preload("Recipes").Preload("TaskCategory").Where("schedule_id = ?", s.ID).Order("id").Find(&tasks)
+	tasks = models.DropEmptyPrep(db, tasks) // пустую готовку впрок в пушах не называем (CR-17)
 	models.FillBatches(db, tasks)
 	return tasks
 }

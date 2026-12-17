@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/features"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/plans"
@@ -336,6 +337,17 @@ func (s *Scheduler) prepEve(org uint, today, now time.Time) {
 	// Готовки дня заготовки — в днях (проекция плана и добавленные руками; завтра всегда в 7-дневном горизонте).
 	var n int64
 	s.db.Model(&models.Cook{}).Where("organization_id = ? AND prep AND state = ? AND date = ?", org, models.CookPlanned, tomorrow).Count(&n)
+	if n > 0 && features.PrepLink(org) { // CR-17: «Завтра готовка впрок: позиций N, ~M мин», пустую не называем
+		var preps []models.ScheduleTask
+		s.db.Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
+			Where("ds.organization_id = ? AND ds.date = ? AND schedule_tasks.task_type = ?", org, tomorrow, models.TaskPrep).Find(&preps)
+		for _, t := range preps {
+			if v, err := models.PrepViewOf(s.db, t); err == nil && len(v.Cooks) > 0 {
+				notify.PrepEveLink(s.db, org, day, len(v.Cooks), v.Minutes, t.AssignedToUserID)
+			}
+		}
+		return
+	}
 	if n > 0 {
 		notify.PrepEve(s.db, org, day)
 	}

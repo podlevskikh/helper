@@ -158,6 +158,7 @@ func feedsSlot(c weekplan.Cook, k weekplan.SlotKey) bool {
 // Не сошлось — ErrInvalid.
 func (p *Plan) replan(tx *gorm.DB, g *gathered, gone []weekplan.SlotKey, changed ...weekplan.SlotKey) (weekplan.Plan, error) {
 	in := g.in
+	p.Row.PrepDays = prepSig(in)
 	prev, orphans := pruned(p.Core, in)
 	cut := &Plan{Core: prev, Pinned: p.Pinned}
 	anc := anchors(prev, in)
