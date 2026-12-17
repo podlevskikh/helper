@@ -131,6 +131,8 @@ var serverEvents = map[string]bool{
 	"cook_more_set":       true,
 	// «Вернуть» (макет X1–X4, A5): what yield (ответ «Вышло N») | discard («Выбросить» порции).
 	"ready_undo": true,
+	// «Не сделано» у готовки (NEW-08): how mark | unmark | redo | other.
+	"cook_not_done": true,
 }
 
 func set(v ...string) map[string]bool {

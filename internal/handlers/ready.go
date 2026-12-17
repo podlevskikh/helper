@@ -263,3 +263,65 @@ func undoError(c *gin.Context, err error) {
 	}
 	readyError(c, err)
 }
+
+// MarkCookNotDone — POST /admin/api/cooks/:id/not-done: «Не сделано» (NEW-08). Отмечает тот, кто видит задачу;
+// ответ — какие еды ждали готовку и вариант «Сварить в …».
+func (h *AdminHandler) MarkCookNotDone(c *gin.Context) {
+	h.notDone(c, func(tx *gorm.DB, org, id uint) (any, error) { return batches.MarkNotDone(tx, org, id) }, "mark")
+}
+
+// UnmarkCookNotDone — DELETE /admin/api/cooks/:id/not-done: «Снять отметку», план как был.
+func (h *AdminHandler) UnmarkCookNotDone(c *gin.Context) {
+	h.notDone(c, func(tx *gorm.DB, org, id uint) (any, error) {
+		ck, err := batches.UnmarkNotDone(tx, org, id)
+		if err != nil {
+			return nil, err
+		}
+		return models.CookViewOf(tx, *ck), nil
+	}, "unmark")
+}
+
+// ChooseCookNotDone — POST /admin/api/cooks/:id/not-done/choice {choice: redo|other, task_id?} (manage_schedule):
+// «Сварить в ср на 2 обеда» или «Подобрать другое».
+func (h *AdminHandler) ChooseCookNotDone(c *gin.Context) {
+	var in struct {
+		Choice string `json:"choice"`
+		TaskID uint   `json:"task_id"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		bad(c, "bad_choice", "choice must be redo|other")
+		return
+	}
+	h.notDone(c, func(tx *gorm.DB, org, id uint) (any, error) {
+		return batches.ChooseNotDone(tx, org, id, in.Choice, in.TaskID)
+	}, in.Choice)
+}
+
+func (h *AdminHandler) notDone(c *gin.Context, f func(tx *gorm.DB, org, id uint) (any, error), how string) {
+	org, id := h.orgID(c), middleware.ID(c, "id")
+	if !batches.HasCook(h.db, org, id) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	var out any
+	if err := h.batchTx(c, func(tx *gorm.DB) error {
+		if err := mayMarkCook(c, tx, org, id); err != nil {
+			return err
+		}
+		var err error
+		out, err = f(tx, org, id)
+		return err
+	}); err != nil {
+		switch {
+		case errors.Is(err, batches.ErrNotMarked):
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": err.Error()})
+		case errors.Is(err, batches.ErrBadChoice), errors.Is(err, batches.ErrNoDepends):
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": err.Error()})
+		default:
+			readyError(c, err)
+		}
+		return
+	}
+	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "cook_not_done", map[string]any{"how": how})
+	c.JSON(http.StatusOK, out)
+}

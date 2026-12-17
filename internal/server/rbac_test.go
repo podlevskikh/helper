@@ -125,6 +125,9 @@ var routePolicy = map[string]policy{
 	"GET /admin/api/cooks/:id/yield": org(all), "POST /admin/api/cooks/:id/yield": org(all),
 	"POST /admin/api/cooks/:id/left":       org(all),                                               // «Осталось N» у готовки (NEW-03)
 	"POST /admin/api/cooks/:id/yield/undo": org(all), "POST /admin/api/stock/:id/reopen": org(all), // «Вернуть» (X1–X4, A5)
+	// «Не сделано» (NEW-08): отметить и снять — все, кто видит задачу; выбрать вариант — manage_schedule.
+	"POST /admin/api/cooks/:id/not-done": org(all), "DELETE /admin/api/cooks/:id/not-done": org(all),
+	"POST /admin/api/cooks/:id/not-done/choice": org(schedule),
 	// «Дома» (задача 13): видят и правят все (помощник тоже); подсказка перед заменой — manage_schedule.
 	// План недели (задача 09): видят все; собрать, править, утвердить, «Кухня» — manage_routines; «Не ела» — manage_stock.
 	"GET /admin/api/week-plans": org(all), "POST /admin/api/week-plans/build": org(team),

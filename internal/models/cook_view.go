@@ -18,6 +18,8 @@ type CookView struct {
 	Outcome *CookOutcome `json:"outcome,omitempty"`
 	// Ответ можно «Вернуть» (с него ничего не трогали): иначе кнопки нет.
 	CanUndo bool `json:"can_undo,omitempty"`
+	// «Не сделано» отмечено (NEW-08): «Снять отметку».
+	NotDone bool `json:"not_done,omitempty"`
 }
 
 // CookOutcome — куда ушла готовка после ответа.
@@ -72,7 +74,7 @@ func FillCooks(db *gorm.DB, tasks []ScheduleTask) {
 // CookViewOf — готовка с итогом ответа.
 func CookViewOf(db *gorm.DB, c Cook) CookView {
 	v := CookView{CookID: c.ID, RecipeID: c.RecipeID, Total: c.Total, State: c.State, Yield: c.Yield, Pieces: c.Pieces,
-		CanUndo: c.Yield != nil && c.YieldUndo != ""}
+		CanUndo: c.Yield != nil && c.YieldUndo != "", NotDone: c.NotDoneAt != nil}
 	if c.Yield != nil {
 		v.Outcome = OutcomeOf(db, c)
 	}

@@ -1,6 +1,7 @@
 DELETE /admin/api/batches/:id
 DELETE /admin/api/childcare/:id
 DELETE /admin/api/comments/:id
+DELETE /admin/api/cooks/:id/not-done
 DELETE /admin/api/custom-tasks/:id
 DELETE /admin/api/dish-types/:id
 DELETE /admin/api/mealtimes/:id
@@ -145,6 +146,8 @@ PATCH /orgs/:orgId/members/:userId/schedule-settings
 POST /admin/api/batches/:id/answer
 POST /admin/api/childcare
 POST /admin/api/cooks/:id/left
+POST /admin/api/cooks/:id/not-done
+POST /admin/api/cooks/:id/not-done/choice
 POST /admin/api/cooks/:id/yield
 POST /admin/api/cooks/:id/yield/undo
 POST /admin/api/custom-tasks
