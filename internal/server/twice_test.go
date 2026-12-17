@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/features"
 	"podlevskikh/awesomeProject/internal/models"
 )
 
@@ -522,16 +523,16 @@ func TestTwiceThaw(t *testing.T) {
 	}
 	s.set(mon.ID, beef, fri.ID)
 	tk := thaw("2026-11-19")
-	if tk == nil || tk["time"] != "20:00" || tk["title"] != "Достать заготовку" || tk["assigned_to_user_id"] != float64(s.h.UserID) ||
-		tk["description"] != "«Говядина» на завтра, 2 порции. Переложите в холодильник, размораживать на столе нельзя. Съесть в течение суток." {
+	if tk == nil || tk["time"] != "20:00" || tk["title"] != "Достать из морозилки" || tk["assigned_to_user_id"] != float64(s.h.UserID) ||
+		tk["description"] != "«Говядина» на завтра, 2 порции. Переложить в холодильник." {
 		t.Fatalf("достать: %v", tk)
 	}
 	if th, _ := tk["thaw"].(map[string]any); th["recipe"] != "Говядина" || th["servings"] != 2.0 || th["eat_meal"] != "Ужин" || th["eat_date"] != "2026-11-20" ||
 		th["eat_time"] != "13:00" || th["eat_by"] != "2026-11-20T20:00" {
 		t.Errorf("достать: %v", tk["thaw"])
 	}
-	// CR-07 (PL-B14): задача со старым названием получает новое при сверке; своё название человека не трогаем.
-	s.db.Model(&models.ScheduleTask{}).Where("id = ?", uint(tk["id"].(float64))).Update("title", "Достать из морозилки")
+	// CR-07 (PL-B14, PL-B44): дом пачки — при сверке «Достать заготовку» и новый текст; без флага — прежние.
+	restore := features.SetPrepLinkHomes(s.o.Org)
 	s.servings(fri.ID, 5)
 	if tk = thaw("2026-11-19"); tk["title"] != "Достать заготовку" {
 		t.Errorf("старое название: %v", tk["title"])
@@ -539,6 +540,7 @@ func TestTwiceThaw(t *testing.T) {
 	if tk = thaw("2026-11-19"); tk["description"] != "«Говядина» на завтра, 5 порций. Переложите в холодильник, размораживать на столе нельзя. Съесть в течение суток." {
 		t.Errorf("порции: %v", tk["description"])
 	}
+	restore()
 	// Еду отдали другому — напоминание тоже ему; поменяли руками — не трогаем.
 	s.db.Model(&models.ScheduleTask{}).Where("id = ?", fri.ID).Update("assigned_to_user_id", s.m.UserID)
 	if tk = thaw("2026-11-19"); tk["assigned_to_user_id"] != float64(s.m.UserID) {

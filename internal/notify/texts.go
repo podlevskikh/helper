@@ -28,11 +28,12 @@ type Params struct {
 	Left      int      `json:"left,omitempty"`
 	At        string   `json:"at,omitempty"` // время отметки HH:MM
 	Titles    []string `json:"titles,omitempty"`
-	Dish      string   `json:"dish,omitempty"`   // что достать из морозилки
-	Meal      string   `json:"meal,omitempty"`   // для какой еды
-	Reason    string   `json:"reason,omitempty"` // почему помощник отдыхает: weekly | holiday | vacation | day_off
-	Own       bool     `json:"own,omitempty"`    // план: дом ведут несколько, это задачи получателя («На вас сегодня…»)
-	Leads     bool     `json:"leads,omitempty"`  // вступил тот, кто ведёт дом (админ, участник), а не помощник
+	Dish      string   `json:"dish,omitempty"`      // что достать из морозилки
+	ThawLink  bool     `json:"thaw_link,omitempty"` // дом пачки «еда без лишнего»: «Достаньте заготовку» (CR-07)
+	Meal      string   `json:"meal,omitempty"`      // для какой еды
+	Reason    string   `json:"reason,omitempty"`    // почему помощник отдыхает: weekly | holiday | vacation | day_off
+	Own       bool     `json:"own,omitempty"`       // план: дом ведут несколько, это задачи получателя («На вас сегодня…»)
+	Leads     bool     `json:"leads,omitempty"`     // вступил тот, кто ведёт дом (админ, участник), а не помощник
 	// Итог черновика недели (задача 10 автоплана): дней заготовки, готовок в днях, минут в обычный день, предупреждений.
 	PrepDays int `json:"prep_days,omitempty"`
 	Cooks    int `json:"cooks,omitempty"`
@@ -138,7 +139,16 @@ func lowerFirst(s string) string {
 }
 
 // ThawTitle и ThawNote — задача «Достать из морозилки» словами, для приложений, которые ещё не умеют показать её сами.
-func ThawTitle(locale string) string { return tr(Lang(locale), "thaw.title") }
+// link — дом пачки «еда без лишнего» (CR-07: «Достать заготовку», на столе не размораживать, съесть за сутки).
+func ThawTitle(locale string, link bool) string { return tr(Lang(locale), thawKey("title", link)) }
+
+// thawKey — ключ текста разморозки: thaw.<name> или, в доме пачки, thaw.link.<name>.
+func thawKey(name string, link bool) string {
+	if link {
+		return "thaw.link." + name
+	}
+	return "thaw." + name
+}
 
 // oldThawTitles — прежние названия задачи «Достать из морозилки» (до CR-07, 17.12.2026): такие задачи сверка
 // переименовывает в новое название.
@@ -152,7 +162,7 @@ func IsThawTitle(t string) bool {
 		return true
 	}
 	for _, c := range catalogs {
-		if c["thaw.title"] == t {
+		if c["thaw.title"] == t || c["thaw.link.title"] == t {
 			return true
 		}
 	}
@@ -160,9 +170,9 @@ func IsThawTitle(t string) bool {
 }
 
 // halves — порции в половинках (models.Halves): «2½ порции».
-func ThawNote(locale, dish string, halves int) string {
+func ThawNote(locale, dish string, halves int, link bool) string {
 	l := Lang(locale)
-	return trHalves(l, "thaw.note", halves, "dish", quote(l, dish))
+	return trHalves(l, thawKey("note", link), halves, "dish", quote(l, dish))
 }
 
 // Render собирает заголовок и текст пуша на языке получателя (см. Lang; незнакомый язык — английский).
@@ -209,11 +219,11 @@ func render(kind Kind, l, locale string, p Params) (title, body string, hidden b
 		}
 	case KindReminder:
 		if p.Dish != "" {
-			title = tr(l, "thaw.push_title")
+			title = tr(l, thawKey("push_title", p.ThawLink))
 			if hide { // что достать и к какой еде — на чужом языке
 				hidden = true
 			} else {
-				body = tr(l, "thaw.push_body", "dish", quote(l, clip(p.Dish, maxTitle)), "meal", lowerFirst(p.Meal))
+				body = tr(l, thawKey("push_body", p.ThawLink), "dish", quote(l, clip(p.Dish, maxTitle)), "meal", lowerFirst(p.Meal))
 			}
 		} else if p.StartAt != "" {
 			title = tr(l, "reminder.cook_title", "task", task, "time", p.StartAt)

@@ -290,6 +290,9 @@ func gather(db *gorm.DB, org uint, week time.Time, version int, pins map[weekpla
 			}
 		}
 	}
+	if g.in.PrepLink { // NEW-07: разовые готовки впрок (задача без распорядка) — тоже дни готовки впрок
+		g.oneOffPrepDays(week, end, ds, skipPrep, isWorking)
+	}
 	if g.in.PrepLink && !approvedWeek(db, org, week) {
 		weekplan.SoftenShown(&g.in) // CR-02: неделя не утверждена — блюда «уже в дне» план может сменить
 	}
@@ -332,6 +335,34 @@ func prepDay(r models.Routine, d time.Time, who uint, made []models.ScheduleTask
 		dur = models.DefaultPrepMin
 	}
 	return weekplan.PrepDay{Date: wdate(d), Start: wclock(at), DurationMin: dur, PersonID: who, Working: isWorking(who, d)}
+}
+
+// oneOffPrepDays — разовые готовки впрок недели (NEW-07): задача типа prep без распорядка. В день, где уже есть
+// постоянная, вторую не добавляем (её и не заводят).
+func (g *gathered) oneOffPrepDays(week, end time.Time, ds *days, skipPrep map[weekplan.Date]bool, isWorking func(uint, time.Time) bool) {
+	have := map[weekplan.Date]bool{}
+	for _, p := range g.in.PrepDays {
+		have[p.Date] = true
+	}
+	for d := week; !d.After(end); d = d.AddDate(0, 0, 1) {
+		wd := wdate(d)
+		if have[wd] || skipPrep[wd] {
+			continue
+		}
+		for _, t := range ds.preps[wd] {
+			if t.RoutineID != nil || t.Completed {
+				continue
+			}
+			who := uint(0)
+			if t.AssignedToUserID != nil {
+				who = *t.AssignedToUserID
+			}
+			g.in.PrepDays = append(g.in.PrepDays, weekplan.PrepDay{Date: wd, Start: wclock(t.Time), DurationMin: models.PrepDuration(t),
+				PersonID: who, Working: who == 0 || isWorking(who, d)})
+			have[wd] = true
+			break
+		}
+	}
 }
 
 // prevPrepDays — дни готовки впрок за 3 дня до недели (CR-16): их окно доходит до её пн–ср.

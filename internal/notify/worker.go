@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"podlevskikh/awesomeProject/internal/features"
 	"sort"
 	"strings"
 	"time"
@@ -420,6 +421,7 @@ func dayTasks(db *gorm.DB, orgID uint, day string) []models.ScheduleTask {
 	// Порядок постановки: без него Postgres после правок отдаёт строки как придётся, и списки в пушах
 	// (итог дня, «что осталось») при равной важности и времени меняли порядок от раза к разу.
 	db.Preload("Recipes").Preload("TaskCategory").Where("schedule_id = ?", s.ID).Order("id").Find(&tasks)
+	tasks = models.DropEmptyPrep(db, tasks) // пустую готовку впрок в пушах не называем (CR-17)
 	models.FillBatches(db, tasks)
 	return tasks
 }
@@ -619,7 +621,7 @@ func (w *Worker) reminders(orgID uint, local time.Time, tasks []models.ScheduleT
 			params := Params{Title: t.Title, TaskType: t.TaskType, Time: t.Time, StartAt: start,
 				Lead: p.ReminderLeadMin, Important: EffectivePriority(w.DB, t) == "high", TaskID: t.ID, Date: day, Lang: models.LangStr(t.Lang)}
 			if t.Thaw != nil { // в тексте — блюдо и еда, а не название задачи
-				params.Dish, params.Meal = t.Thaw.Recipe, t.Thaw.EatMeal
+				params.Dish, params.Meal, params.ThawLink = t.Thaw.Recipe, t.Thaw.EatMeal, features.PrepLink(orgID)
 				params.Lang = MixLang(t.Thaw.RecipeLang, t.Thaw.EatMealLang)
 			}
 			Enqueue(w.DB, Item{OrgID: orgID, UserID: uid, Kind: KindReminder,

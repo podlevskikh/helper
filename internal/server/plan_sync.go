@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"podlevskikh/awesomeProject/internal/features"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/plans"
@@ -33,6 +34,9 @@ func planSync(db *gorm.DB) gin.HandlerFunc {
 		plans.SyncFrom(db, m.OrganizationID)
 		if strings.Contains(c.FullPath(), "/routines") {
 			plans.SyncDrafts(db, m.OrganizationID) // еды поменялись — черновики «Проверки меню» тоже (QA релиза 20, A6)
+			if features.PrepLink(m.OrganizationID) {
+				plans.CheckPrepDays(db, m.OrganizationID) // готовку впрок в «Ритме дома» сменили — «нужно пересобрать» (CR-17)
+			}
 		}
 	}
 }

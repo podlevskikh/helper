@@ -63,7 +63,9 @@ type taskView struct {
 	ReadyBy     string     `json:"ready_by,omitempty"`
 	WaitingPlan bool       `json:"waiting_plan,omitempty"`
 	Prep        *prepView  `json:"prep,omitempty"`
-	Version     string     `json:"version"`
+	// Готовки еды (дома пачки): cook_id и итог «Вышло N» (куда ушли части и лишние).
+	Cooks   []models.CookView `json:"cooks,omitempty"`
+	Version string            `json:"version"`
 }
 
 // prepView — день заготовки (задача 07): сколько длится, сколько активных минут готовок, не перебор ли, и что готовят
@@ -140,7 +142,7 @@ func (s *srv) taskView(w *who, t models.ScheduleTask, date string) taskView {
 	}
 	if t.TaskType == "meal" && w.seesMenu() {
 		m := viewMeal(t, date)
-		v.Dishes, v.ReadyBy = m.Dishes, m.ReadyBy
+		v.Dishes, v.ReadyBy, v.Cooks = m.Dishes, m.ReadyBy, t.Cooks
 	}
 	v.Prep = prepOf(t.Prep, w.seesMenu())
 	if t.AssignedToUserID != nil {
@@ -176,6 +178,7 @@ func (s *srv) dayTasks(w *who, d time.Time) ([]models.ScheduleTask, *toolError) 
 			Preload("Recipes").Preload("Recipe").Order("schedule_tasks.id").Find(&out).Error != nil {
 			return nil, &toolError{Code: "server_error", Message: "Something went wrong, try later.", Retry: true}
 		}
+		out = models.DropEmptyPrep(s.db, out)
 		models.FillMealInfo(s.db, out)
 		return out, nil
 	}
@@ -342,6 +345,9 @@ type newTask struct {
 	PersonID  uint   `json:"person_id,omitempty" jsonschema:"who does it (list_people); 0 — any helper"`
 	Comment   string `json:"comment,omitempty"`
 	Important bool   `json:"important,omitempty"`
+	// Разовая готовка впрок (NEW-07): type prep и длительность; заголовок можно не давать.
+	Type        string `json:"type,omitempty" jsonschema:"custom (default) or prep: a one-off cooking-ahead session (homes with the food-without-waste batch); one per day"`
+	DurationMin int    `json:"duration_min,omitempty" jsonschema:"for prep: minutes, 0 — the default"`
 }
 
 type createTasksInput struct {
@@ -718,6 +724,9 @@ func (s *srv) createTasks(w *who, in createTasksInput) *mcp.CallToolResult {
 	days := map[string][]models.ScheduleTask{} // что уже стоит в этих днях; поставленное этим же запросом — следом
 	for i := range in.Tasks {
 		x := &in.Tasks[i]
+		if x.Type == models.TaskPrep && strings.TrimSpace(x.Title) == "" {
+			x.Title = models.PrepTitle(models.LangStr(models.AuthorLang(s.db, w.userID)))
+		}
 		d, e := s.day(w, x.Date, false)
 		if e == nil {
 			e = checkTexts(x.Title, x.Comment)
@@ -769,7 +778,8 @@ func (s *srv) createTasks(w *who, in createTasksInput) *mcp.CallToolResult {
 		out := []map[string]any{}
 		failed := 0
 		for _, x := range in.Tasks {
-			body := map[string]any{"date": x.Date, "time": x.Time, "end_time": x.EndTime, "title": x.Title, "description": x.Comment}
+			body := map[string]any{"date": x.Date, "time": x.Time, "end_time": x.EndTime, "title": x.Title, "description": x.Comment,
+				"task_type": x.Type, "duration_min": x.DurationMin}
 			if x.Important {
 				body["priority"] = "high"
 			}

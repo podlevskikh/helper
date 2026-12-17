@@ -35,6 +35,9 @@ type CookStock struct {
 	Left     models.Halves `json:"left"`
 	EatBy    string        `json:"eat_by"`
 	Meals    []CookMeal    `json:"meals"`
+	// Штучное блюдо (NEW-05): осталось штук («Вафли: 6 шт.»).
+	PiecesPerServing int `json:"pieces_per_serving,omitempty"`
+	LeftPieces       int `json:"left_pieces,omitempty"`
 }
 
 // CookStockDays — готовки старше стольких дней на вкладке не показываем: окно порции (П-1) не длиннее.
@@ -67,13 +70,15 @@ func remainder(tx *gorm.DB, c *models.Cook) (left models.Halves, meals []CookMea
 		}
 	}
 	var parts []models.Batch
-	if err := tx.Where("cook_id = ? AND state IN ?", c.ID, []string{models.BatchPlanned, models.BatchCooked, models.BatchEaten, models.BatchInStock}).
+	// done — еду отметили или день прошёл (SyncTx); discarded — выброшенная заготовка: из кастрюли её тоже нет.
+	if err := tx.Where("cook_id = ? AND state IN ?", c.ID, []string{models.BatchPlanned, models.BatchCooked, models.BatchEaten,
+		models.BatchInStock, models.BatchDone, models.BatchDiscarded}).
 		Order("eat_date, id").Find(&parts).Error; err != nil {
 		return 0, nil, err
 	}
 	for _, b := range parts {
-		if b.EatTaskID == 0 || b.State == models.BatchInStock {
-			if b.BestBefore != nil || b.State == models.BatchInStock {
+		if b.EatTaskID == 0 || b.State == models.BatchInStock || b.State == models.BatchDiscarded {
+			if b.BestBefore != nil || b.State == models.BatchInStock || b.State == models.BatchDiscarded {
 				used += b.Servings // пакет в запасе — уже не в кастрюле
 			}
 			continue
@@ -84,7 +89,7 @@ func remainder(tx *gorm.DB, c *models.Cook) (left models.Halves, meals []CookMea
 		}
 		day := clock.Day(b.EatDate.UTC())
 		m := CookMeal{TaskID: t.ID, Date: day.Format(dateFormat), Time: t.Time, Meal: models.MealTitle(t.Title), Servings: b.Servings,
-			Eaten: b.State == models.BatchEaten || mealPassed(tx, org, t, day), partID: b.ID}
+			Eaten: b.State == models.BatchEaten || b.State == models.BatchDone || mealPassed(tx, org, t, day), partID: b.ID}
 		meals = append(meals, m)
 	}
 	for _, m := range meals {
@@ -121,7 +126,8 @@ func CookStocks(db *gorm.DB, org uint) ([]CookStock, error) {
 		}
 		rec, _ := recipeOf(db, c)
 		out = append(out, CookStock{CookID: c.ID, RecipeID: c.RecipeID, Recipe: rec.Name, Date: clock.Day(c.Date.UTC()).Format(dateFormat),
-			Total: c.Total, Left: left, EatBy: adultEatBy(rec, clock.Day(c.Date.UTC())).Format(dateFormat), Meals: meals})
+			Total: c.Total, Left: left, EatBy: adultEatBy(rec, clock.Day(c.Date.UTC())).Format(dateFormat), Meals: meals,
+			PiecesPerServing: rec.Pieces(), LeftPieces: models.PiecesOf(left, rec.Pieces())})
 	}
 	return out, nil
 }

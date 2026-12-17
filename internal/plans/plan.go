@@ -93,6 +93,7 @@ func build(db *gorm.DB, org uint, week time.Time, expect int, onlyNew bool) (*Pl
 		if err := weekplan.Validate(g.in, core); err != nil {
 			return fmt.Errorf("%w: %v", ErrInvalid, err)
 		}
+		p.Row.PrepDays = prepSig(g.in)
 		if base != nil {
 			carryReasons(base.Core, &core)
 		}

@@ -36,7 +36,18 @@ type PackIn struct {
 	BestBefore *time.Time // пусто — самый долгий срок по правилам; у покупного (без рецепта) — «Годен до» с упаковки
 	BeforeSalt bool
 	Label      string // пусто — название рецепта
+	DishTypeID *uint  // тип блюда покупного (NEW-06); у рецепта — тип рецепта
+	MealRole   string // whole | needs_side | пусто
 }
+
+// Роль готовой еды в приёме пищи (NEW-06).
+const (
+	RoleWhole     = "whole"
+	RoleNeedsSide = "needs_side"
+)
+
+// ErrBadRole — роль — whole или needs_side.
+var ErrBadRole = errors.New("bad_meal_role")
 
 // AddPack кладёт пакет в запас: готовка «положили руками» и пакет без еды.
 func AddPack(tx *gorm.DB, org uint, in PackIn, actor *uint) (*models.Batch, error) {
@@ -82,9 +93,22 @@ func AddPack(tx *gorm.DB, org uint, in PackIn, actor *uint) (*models.Batch, erro
 	if err := tx.Create(&c).Error; err != nil {
 		return nil, err
 	}
+	if in.MealRole != "" && in.MealRole != RoleWhole && in.MealRole != RoleNeedsSide {
+		return nil, ErrBadRole
+	}
 	b := models.Batch{OrganizationID: org, CookID: c.ID, RecipeID: rec.ID, Label: label, EatDate: today, Servings: in.Servings,
 		Place: in.Place, State: models.BatchInStock, BestBefore: &best, BeforeSalt: in.BeforeSalt, Manual: true, CreatedByUserID: actor,
-		Lang: lang}
+		Lang: lang, MealRole: in.MealRole}
+	if rec.ID == 0 && in.DishTypeID != nil {
+		var n int64
+		if err := tx.Model(&models.DishType{}).Where("id = ? AND organization_id = ?", *in.DishTypeID, org).Count(&n).Error; err != nil {
+			return nil, err
+		}
+		if n == 0 {
+			return nil, gorm.ErrRecordNotFound
+		}
+		b.DishTypeID = in.DishTypeID
+	}
 	if err := tx.Create(&b).Error; err != nil {
 		return nil, err
 	}
@@ -114,8 +138,13 @@ type PackView struct {
 	Lang      string `json:"lang,omitempty"` // язык подписи пакета (models/lang.go); нет — неизвестен
 	// Детская порция не съедена к 18:00 второго дня (П-1, дома пачки): to_adult — во взрослую еду OfferMeal,
 	// discard — взрослой еды в окне нет, только «Выбросить».
-	Offer     string      `json:"offer,omitempty"`
-	OfferMeal *PackOption `json:"offer_meal,omitempty"`
+	// Готовая еда (NEW-06): тип блюда и роль; NeedsType — покупное без типа: план его в меню не поставит, админу
+	// подсказка «Пельмени без типа — указать, чтобы поставить в меню?».
+	DishTypeID *uint       `json:"dish_type_id,omitempty"`
+	MealRole   string      `json:"meal_role,omitempty"`
+	NeedsType  bool        `json:"needs_type,omitempty"`
+	Offer      string      `json:"offer,omitempty"`
+	OfferMeal  *PackOption `json:"offer_meal,omitempty"`
 }
 
 // Stock — пакеты, которые сейчас лежат: в запасе и отданные в еду, которую ещё не съели. Порядок — как их брать:
@@ -161,7 +190,8 @@ func Stock(db *gorm.DB, org uint) ([]PackView, error) {
 		v := PackView{ID: b.ID, RecipeID: b.RecipeID, Label: b.Label, Servings: b.Servings, Place: b.Place, State: b.State,
 			BestBefore: b.BestBefore.Format(dateFormat), BeforeSalt: b.BeforeSalt, Manual: b.Manual,
 			Made: cooks[b.CookID].Date.Format(dateFormat), ThawedAt: b.ThawedAt, RecipeGone: b.RecipeID != 0 && !live[b.RecipeID],
-			Expired: models.PackExpired(b, now, loc), Lang: models.LangStr(b.Lang)}
+			Expired: models.PackExpired(b, now, loc), Lang: models.LangStr(b.Lang), DishTypeID: b.DishTypeID, MealRole: b.MealRole,
+			NeedsType: link(org) && b.RecipeID == 0 && b.DishTypeID == nil && b.State == models.BatchInStock}
 		if t, ok := meals[b.EatTaskID]; ok {
 			v.EatTaskID, v.EatDate, v.EatTime, v.EatMeal = t.ID, b.EatDate.Format(dateFormat), t.Time, models.MealTitle(t.Title)
 		}

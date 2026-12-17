@@ -41,6 +41,7 @@ const (
 	RebuildRecipeGone  = "recipe_gone"  // {slot, recipe_id}: рецепт удалили или выключили
 	RebuildProjectFail = "project_fail" // {slot, error}: план не встал в день (пакет уже взяли, день заготовки прошёл)
 	RebuildPrepMissed  = "prep_missed"  // {date}: день заготовки не состоялся, пересобрали
+	RebuildPrepChanged = "prep_changed" // {date}: готовку впрок завели, убрали или перенесли (дом с флагом пачки, CR-17)
 )
 
 // waitHours — меньше стольких часов до дня, а плана нет — блюда ставит PickRecipe, как раньше (PRD 6.1).

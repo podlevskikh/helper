@@ -189,7 +189,7 @@ func (p *Plan) write(tx *gorm.DB, expect int, at times) error {
 			"version": p.Row.Version + 1, "state": p.Row.State, "seed": p.Row.Seed, "built_at": p.Row.BuiltAt,
 			"approved_at": p.Row.ApprovedAt, "approved_by_user_id": p.Row.ApprovedByUserID, "auto_approved": p.Row.AutoApproved,
 			"needs_rebuild": p.Row.NeedsRebuild, "rebuild": p.Row.Rebuild, "minutes": p.Row.Minutes,
-			"warnings": p.Row.Warnings, "pending": p.Row.Pending, "updated_at": time.Now()})
+			"warnings": p.Row.Warnings, "pending": p.Row.Pending, "prep_days": p.Row.PrepDays, "updated_at": time.Now()})
 		if res.Error != nil {
 			return res.Error
 		}

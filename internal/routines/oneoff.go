@@ -105,7 +105,8 @@ func HelperRests(db *gorm.DB, orgID, uid uint, date time.Time) bool {
 func uintKey(n uint) string { b, _ := json.Marshal(n); return string(b) }
 
 // oneOff — личная или перешедшая разовая (и старая повторяющаяся): регулярные «Ритма дома» — не здесь.
-const oneOff = "schedule_tasks.task_type = 'custom' AND schedule_tasks.routine_id IS NULL"
+// Разовая готовка впрок (prep без распорядка, NEW-07) переходит так же.
+const oneOff = "schedule_tasks.task_type IN ('custom', 'prep') AND schedule_tasks.routine_id IS NULL"
 
 type oneOffRow struct {
 	models.ScheduleTask
@@ -535,7 +536,7 @@ func DecideTask(db *gorm.DB, orgID, taskID uint, date time.Time, action string, 
 		if !hasTask && !decHere {
 			return ErrNotFound
 		}
-		if hasTask && (t.TaskType != "custom" || t.RoutineID != nil) {
+		if hasTask && (t.TaskType != "custom" && t.TaskType != models.TaskPrep || t.RoutineID != nil) {
 			return ErrNotInPlan
 		}
 		if hasTask && t.Completed {

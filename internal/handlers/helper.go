@@ -156,6 +156,7 @@ func (h *HelperHandler) respondSchedule(c *gin.Context, schedule models.DailySch
 		}
 		schedule.Tasks = kept
 	}
+	schedule.Tasks = models.DropEmptyPrep(h.db, schedule.Tasks)
 	models.FillMealInfo(h.db, schedule.Tasks)
 	fillUsual(h.db, schedule.OrganizationID, schedule.Tasks)
 	c.JSON(http.StatusOK, scheduleResponse{DailySchedule: schedule, DayOff: off})
@@ -331,6 +332,7 @@ func (h *HelperHandler) GetUpcomingSchedules(c *gin.Context) {
 	for i := range schedules {
 		h.mergeChildcareTasks(c, &schedules[i], schedules[i].Date)
 		h.withRecurring(c, &schedules[i], schedules[i].Date)
+		schedules[i].Tasks = models.DropEmptyPrep(h.db, schedules[i].Tasks)
 		models.FillMealInfo(h.db, schedules[i].Tasks)
 	}
 

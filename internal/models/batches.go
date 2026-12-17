@@ -69,6 +69,10 @@ type Batch struct {
 	BestBefore *time.Time `gorm:"type:date" json:"best_before,omitempty"`
 	BeforeSalt bool       `gorm:"not null;default:false" json:"before_salt"` // отложен до соли и специй: пакет можно малышу, часть идёт в детскую еду (H4)
 	Manual     bool       `gorm:"not null;default:false" json:"manual"`      // положили руками (+ Пакет), а не из готовки
+	// «Добавить готовую еду» (NEW-06): тип блюда, чтобы план поставил в меню (у рецепта — тип рецепта), и роль в еде:
+	// whole — целое блюдо, needs_side — нужен гарнир; пусто — не сказали (у рецепта — по рецепту).
+	DishTypeID *uint  `json:"dish_type_id,omitempty"`
+	MealRole   string `gorm:"type:varchar(12);not null;default:''" json:"meal_role,omitempty"`
 	// Когда достали из морозилки (отметили «Достать»): дальше он в холодильнике и съесть его — за 24 часа.
 	ThawedAt *time.Time `json:"thawed_at,omitempty"`
 	// Задача «Достать из морозилки» накануне и кому мы её дали (поменяли руками — не трогаем).
@@ -270,6 +274,7 @@ func FillBatches(db *gorm.DB, tasks []ScheduleTask) {
 			others = append(others, *t.ThawBatchID)
 		}
 	}
+	FillCooks(db, tasks)
 	views := BatchViews(db, meals)
 	for i := range tasks {
 		if v := views[tasks[i].ID]; len(v) > 0 && tasks[i].TaskType == "meal" {
@@ -281,6 +286,7 @@ func FillBatches(db *gorm.DB, tasks []ScheduleTask) {
 	}
 	var list []Batch
 	db.Where("id IN ?", others).Find(&list)
+	zones := map[uint]*time.Location{}
 	for _, b := range list {
 		var eat ScheduleTask
 		var rec Recipe
@@ -295,12 +301,16 @@ func FillBatches(db *gorm.DB, tasks []ScheduleTask) {
 		v := &ThawView{BatchID: b.ID, Recipe: rec.Name, Servings: b.Servings, EatDate: b.EatDate.Format("2006-01-02"), EatMeal: MealTitle(eat.Title),
 			RecipeLang: LangStr(rec.Lang), EatMealLang: LangStr(eat.Lang), EatTime: eat.Time}
 		if b.ThawedAt != nil {
-			var o Organization
-			loc := time.UTC
-			if db.Select("id", "timezone").First(&o, b.OrganizationID).Error == nil {
-				if l, err := time.LoadLocation(o.Timezone); err == nil {
-					loc = l
+			loc, ok := zones[b.OrganizationID] // часовой пояс дома — один раз на запрос
+			if !ok {
+				loc = time.UTC
+				var o Organization
+				if db.Select("id", "timezone").First(&o, b.OrganizationID).Error == nil {
+					if l, err := time.LoadLocation(o.Timezone); err == nil {
+						loc = l
+					}
 				}
+				zones[b.OrganizationID] = loc
 			}
 			v.EatBy = b.ThawedAt.In(loc).Add(ThawHours * time.Hour).Format("2006-01-02T15:04")
 		} else {

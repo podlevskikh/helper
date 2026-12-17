@@ -1,6 +1,11 @@
 package models
 
-import "strings"
+import (
+	"strings"
+	"time"
+
+	"gorm.io/gorm"
+)
 
 // Название задачи готовки впрок (PRD «еда без лишнего», раздел 2 «Слова»): «Готовка впрок» вместо «День заготовки» и
 // «Заготовка». «Заготовка» теперь — только морозилка. Переводы — те же, что значение ключа "Prep day" в i18n приложения (сверено 17.12.2026).
@@ -61,4 +66,41 @@ func RenamedPrepTitle(title string, lang *string) (string, bool) {
 		}
 	}
 	return PrepTitle(pick), true
+}
+
+// HasPrepOn — в день date у дома уже есть готовка впрок (регулярная или разовая, NEW-07).
+func HasPrepOn(db *gorm.DB, org uint, date time.Time) bool {
+	var n int64
+	db.Model(&ScheduleTask{}).Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
+		Where("schedule_tasks.organization_id = ? AND ds.date = ? AND schedule_tasks.task_type = ?", org, date, TaskPrep).Count(&n)
+	return n > 0
+}
+
+// DropEmptyPrep — без пустых задач готовки впрок (CR-17, дома пачки): пусто обычно потому, что запаса хватает (П-3),
+// и задачу не видит никто, ни в дне, ни в get_day, ни в пушах (решение 17.12). Разовую (без распорядка) человек
+// завёл сам — её видно и пустой, пока план не поставит в неё готовки.
+func DropEmptyPrep(db *gorm.DB, tasks []ScheduleTask) []ScheduleTask {
+	ids := []uint{}
+	for _, t := range tasks {
+		if t.TaskType == TaskPrep && t.RoutineID != nil && PrepLinkOn(t.OrganizationID) {
+			ids = append(ids, t.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return tasks
+	}
+	var full []uint
+	db.Model(&Cook{}).Where("task_id IN ? AND prep = ? AND state <> ?", ids, true, CookCancelled).Distinct().Pluck("task_id", &full)
+	has := map[uint]bool{}
+	for _, id := range full {
+		has[id] = true
+	}
+	out := make([]ScheduleTask, 0, len(tasks))
+	for _, t := range tasks {
+		if t.TaskType == TaskPrep && t.RoutineID != nil && PrepLinkOn(t.OrganizationID) && !has[t.ID] {
+			continue
+		}
+		out = append(out, t)
+	}
+	return out
 }

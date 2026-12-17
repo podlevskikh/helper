@@ -394,14 +394,14 @@ func TestMCPStock(t *testing.T) {
 		t.Errorf("выбросили: %v", r)
 	}
 	s.fails(s.tok, "not_found", "update_stock_item", map[string]any{"id": 999999, "action": "eaten"})
-	// PL-B25 (CR-09): «осталось» — только дома пачки; там «выбросили» — то же, что «осталось 0».
+	// PL-B25 (CR-09): «осталось» — только дома пачки; «выбросили» и там закрывает пакет как выброшенный.
 	s.fails(s.tok, "prep_link_off", "update_stock_item", map[string]any{"id": y["id"], "action": "left", "servings": 0.5})
 	t.Cleanup(features.SetPrepLinkHomes(s.o.Org))
 	if r := s.call(s.tok, "update_stock_item", map[string]any{"id": y["id"], "action": "left", "servings": 0.5}); r["servings"] != 0.5 {
 		t.Errorf("осталось ½: %v", r)
 	}
-	if _, r := s.confirmWith(s.tok, "update_stock_item", map[string]any{"id": y["id"], "action": "discarded"}); r["state"] != "eaten" || r["servings"] != 0.0 {
-		t.Errorf("выбросили = осталось 0: %v", r)
+	if _, r := s.confirmWith(s.tok, "update_stock_item", map[string]any{"id": y["id"], "action": "discarded"}); r["state"] != "discarded" {
+		t.Errorf("выбросили — как раньше, discarded (PL-B49): %v", r)
 	}
 	s.fails(s.tok, "bad_input", "update_stock_item", map[string]any{"id": f["id"], "action": "cook"})
 	s.fails(s.shop, "no_access", "get_stock", nil)

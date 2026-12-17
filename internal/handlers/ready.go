@@ -21,7 +21,7 @@ func readyError(c *gin.Context, err error) {
 	case errors.Is(err, batches.ErrLinkOff):
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found", "code": "prep_link_off"})
 		return
-	case errors.Is(err, batches.ErrBadYield), errors.Is(err, batches.ErrBadLeft):
+	case errors.Is(err, batches.ErrBadYield), errors.Is(err, batches.ErrBadLeft), errors.Is(err, batches.ErrBadRole):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": err.Error()})
 		return
 	}
@@ -66,6 +66,7 @@ func (h *AdminHandler) SetCookYield(c *gin.Context) {
 		ExtraTo   string `json:"extra_to"`
 		TaskID    uint   `json:"task_id"`
 		FixRecipe *bool  `json:"fix_recipe"`
+		Pieces    *int   `json:"pieces"` // штучное блюдо (NEW-05): сколько штук вышло вместо порций
 	}
 	org, id := h.orgID(c), middleware.ID(c, "id")
 	if !batches.HasCook(h.db, org, id) {
@@ -83,8 +84,8 @@ func (h *AdminHandler) SetCookYield(c *gin.Context) {
 		bad(c, "bad_extra_to", "extra_to must be tomorrow|freezer|discard")
 		return
 	}
-	if !given {
-		bad(c, "bad_yield", "servings_half is required")
+	if !given && in.Pieces == nil {
+		bad(c, "bad_yield", "servings_half or pieces is required")
 		return
 	}
 	uid := currentUserID(c)
@@ -94,7 +95,7 @@ func (h *AdminHandler) SetCookYield(c *gin.Context) {
 			return err
 		}
 		var err error
-		res, err = batches.SetYield(tx, org, id, batches.YieldIn{Servings: n, To: in.ExtraTo, TaskID: in.TaskID, Fix: in.FixRecipe}, &uid)
+		res, err = batches.SetYield(tx, org, id, batches.YieldIn{Servings: n, To: in.ExtraTo, TaskID: in.TaskID, Fix: in.FixRecipe, Pieces: in.Pieces}, &uid)
 		return err
 	}); err != nil {
 		readyError(c, err)
@@ -108,7 +109,7 @@ func (h *AdminHandler) SetCookYield(c *gin.Context) {
 		trackEvent(h.db, who, "ready_discarded", map[string]any{"reason": "more_discard", "servings": int(res.Discarded)})
 	}
 	out := gin.H{"id": res.Cook.ID, "state": res.Cook.State, "total": res.Cook.Total, "yield": res.Cook.Yield,
-		"extra": res.Extra, "extra_to": res.To, "recipe_fixed": res.Fixed}
+		"extra": res.Extra, "extra_to": res.To, "recipe_fixed": res.Fixed, "pieces": res.Cook.Pieces}
 	if res.Fit != nil {
 		out["extra_meal"] = res.Fit
 	}
@@ -120,7 +121,10 @@ func (h *AdminHandler) SetCookYield(c *gin.Context) {
 
 // PackLeft — POST /admin/api/stock/:id/left {servings_half | servings}: «Осталось N» у пакета; 0 — закончилось.
 func (h *AdminHandler) PackLeft(c *gin.Context) {
-	var in models.ServingsIn
+	var in struct {
+		models.ServingsIn
+		Pieces *int `json:"pieces"` // штучное блюдо (NEW-05): осталось штук
+	}
 	org, id := h.orgID(c), middleware.ID(c, "id")
 	if !batches.HasPack(h.db, org, id) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
@@ -131,6 +135,14 @@ func (h *AdminHandler) PackLeft(c *gin.Context) {
 		return
 	}
 	n, given := in.Resolve(0)
+	if in.Pieces != nil {
+		var err error
+		if n, err = batches.PiecesLeft(h.db, org, id, false, *in.Pieces); err != nil {
+			readyError(c, err)
+			return
+		}
+		given = true
+	}
 	if !given {
 		bad(c, "bad_left", "servings_half is required")
 		return
@@ -138,7 +150,7 @@ func (h *AdminHandler) PackLeft(c *gin.Context) {
 	var res *batches.LeftResult
 	if err := h.batchTx(c, func(tx *gorm.DB) error {
 		var err error
-		res, err = batches.PackLeft(tx, org, id, n)
+		res, err = batches.PackLeft(tx, org, id, n, middleware.Can(middleware.MustMembership(c), middleware.CapManageSchedule))
 		return err
 	}); err != nil {
 		readyError(c, err)
@@ -156,17 +168,26 @@ func (h *AdminHandler) CookLeft(c *gin.Context) {
 	var in struct {
 		models.ServingsIn
 		MarkID string `json:"mark_id"`
+		Pieces *int   `json:"pieces"` // штучное блюдо (NEW-05): осталось штук
 	}
 	org, id := h.orgID(c), middleware.ID(c, "id")
 	if !batches.HasCook(h.db, org, id) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 		return
 	}
-	if err := c.ShouldBindJSON(&in); err != nil || len(in.MarkID) > 64 {
-		bad(c, "bad_left", "servings_half is required; mark_id up to 64 chars")
+	if err := c.ShouldBindJSON(&in); err != nil || in.MarkID == "" || len(in.MarkID) > 64 {
+		bad(c, "bad_left", "servings_half and mark_id (up to 64 chars) are required")
 		return
 	}
 	n, given := in.Resolve(0)
+	if in.Pieces != nil {
+		var err error
+		if n, err = batches.PiecesLeft(h.db, org, id, true, *in.Pieces); err != nil {
+			readyError(c, err)
+			return
+		}
+		given = true
+	}
 	if !given {
 		bad(c, "bad_left", "servings_half is required")
 		return
@@ -188,5 +209,119 @@ func (h *AdminHandler) CookLeft(c *gin.Context) {
 	if res.Extra != nil {
 		out["extra_pack_id"] = res.Extra.ID
 	}
+	c.JSON(http.StatusOK, out)
+}
+
+// UndoCookYield — POST /admin/api/cooks/:id/yield/undo: «Вернуть» ответ «Вышло N» (макет X1–X4). С ответа что-то
+// трогали (порцию съели, переставили, еду отметили) — 409 undo_unsafe, приложение кнопку не показывает.
+func (h *AdminHandler) UndoCookYield(c *gin.Context) {
+	org, id := h.orgID(c), middleware.ID(c, "id")
+	if !batches.HasCook(h.db, org, id) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	var ck *models.Cook
+	if err := h.batchTx(c, func(tx *gorm.DB) error {
+		if err := mayMarkCook(c, tx, org, id); err != nil {
+			return err
+		}
+		var err error
+		ck, err = batches.UndoYield(tx, org, id)
+		return err
+	}); err != nil {
+		undoError(c, err)
+		return
+	}
+	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "ready_undo", map[string]any{"what": "yield"})
+	c.JSON(http.StatusOK, models.CookViewOf(h.db, *ck))
+}
+
+// ReopenPack — POST /admin/api/stock/:id/reopen: «Вернуть» после «Выбросить» (макет A5): порция снова в запасе.
+func (h *AdminHandler) ReopenPack(c *gin.Context) {
+	org, id := h.orgID(c), middleware.ID(c, "id")
+	if !batches.HasPack(h.db, org, id) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	var b *models.Batch
+	if err := h.batchTx(c, func(tx *gorm.DB) error {
+		var err error
+		b, err = batches.ReopenPack(tx, org, id)
+		return err
+	}); err != nil {
+		undoError(c, err)
+		return
+	}
+	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "ready_undo", map[string]any{"what": "discard"})
+	c.JSON(http.StatusOK, gin.H{"id": b.ID, "state": b.State})
+}
+
+func undoError(c *gin.Context, err error) {
+	if errors.Is(err, batches.ErrUndoUnsafe) || errors.Is(err, batches.ErrNotDiscarded) {
+		c.JSON(http.StatusConflict, gin.H{"error": "nothing to undo or it was already changed", "code": err.Error()})
+		return
+	}
+	readyError(c, err)
+}
+
+// MarkCookNotDone — POST /admin/api/cooks/:id/not-done: «Не сделано» (NEW-08). Отмечает тот, кто видит задачу;
+// ответ — какие еды ждали готовку и вариант «Сварить в …».
+func (h *AdminHandler) MarkCookNotDone(c *gin.Context) {
+	h.notDone(c, func(tx *gorm.DB, org, id uint) (any, error) { return batches.MarkNotDone(tx, org, id) }, "mark")
+}
+
+// UnmarkCookNotDone — DELETE /admin/api/cooks/:id/not-done: «Снять отметку», план как был.
+func (h *AdminHandler) UnmarkCookNotDone(c *gin.Context) {
+	h.notDone(c, func(tx *gorm.DB, org, id uint) (any, error) {
+		ck, err := batches.UnmarkNotDone(tx, org, id)
+		if err != nil {
+			return nil, err
+		}
+		return models.CookViewOf(tx, *ck), nil
+	}, "unmark")
+}
+
+// ChooseCookNotDone — POST /admin/api/cooks/:id/not-done/choice {choice: redo|other, task_id?} (manage_schedule):
+// «Сварить в ср на 2 обеда» или «Подобрать другое».
+func (h *AdminHandler) ChooseCookNotDone(c *gin.Context) {
+	var in struct {
+		Choice string `json:"choice"`
+		TaskID uint   `json:"task_id"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		bad(c, "bad_choice", "choice must be redo|other")
+		return
+	}
+	h.notDone(c, func(tx *gorm.DB, org, id uint) (any, error) {
+		return batches.ChooseNotDone(tx, org, id, in.Choice, in.TaskID)
+	}, in.Choice)
+}
+
+func (h *AdminHandler) notDone(c *gin.Context, f func(tx *gorm.DB, org, id uint) (any, error), how string) {
+	org, id := h.orgID(c), middleware.ID(c, "id")
+	if !batches.HasCook(h.db, org, id) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	var out any
+	if err := h.batchTx(c, func(tx *gorm.DB) error {
+		if err := mayMarkCook(c, tx, org, id); err != nil {
+			return err
+		}
+		var err error
+		out, err = f(tx, org, id)
+		return err
+	}); err != nil {
+		switch {
+		case errors.Is(err, batches.ErrNotMarked):
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": err.Error()})
+		case errors.Is(err, batches.ErrBadChoice), errors.Is(err, batches.ErrNoDepends):
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": err.Error()})
+		default:
+			readyError(c, err)
+		}
+		return
+	}
+	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "cook_not_done", map[string]any{"how": how})
 	c.JSON(http.StatusOK, out)
 }

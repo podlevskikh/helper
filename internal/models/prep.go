@@ -34,6 +34,8 @@ type PrepView struct {
 	Cooks []PrepCookView `json:"cooks"`
 	// MoveDate — куда «Перенести на завтра» (ближайший рабочий день исполнителя); только тому, кто ведёт расписание.
 	MoveDate string `json:"move_date,omitempty"`
+	// «Успеть до ЧЧ:ММ» (CR-17): что-то из готовки впрок идёт в еду этого же дня; пусто — нет.
+	ReadyBy string `json:"ready_by,omitempty"`
 }
 
 // PrepCookView — готовка дня заготовки.
@@ -48,6 +50,11 @@ type PrepCookView struct {
 	ActiveMin   int            `json:"active_min"`
 	ActiveKnown bool           `json:"active_known"`
 	Parts       []PrepPartView `json:"parts"`
+	// Дома пачки: куда лишние после «Вышло больше» и можно ли «Вернуть» ответ.
+	ExtraTo string `json:"extra_to,omitempty"`
+	Extra   Halves `json:"extra,omitempty"`
+	CanUndo bool   `json:"can_undo,omitempty"`
+	NotDone bool   `json:"not_done,omitempty"` // «Не сделано» (NEW-08)
 }
 
 // PrepPartView — пакет в запас или часть в еду. Для этикетки: название, порции, день готовки, «съесть до», «до соли».
@@ -202,11 +209,21 @@ func PrepViewOf(db *gorm.DB, t ScheduleTask) (*PrepView, error) {
 			list = []PrepPartView{}
 		}
 		v.Cooks = append(v.Cooks, PrepCookView{ID: c.ID, RecipeID: c.RecipeID, RecipeName: c.RecipeName, Total: c.Total, State: c.State,
-			Yield: c.Yield, ActiveMin: mins, ActiveKnown: known, Parts: list})
+			Yield: c.Yield, ActiveMin: mins, ActiveKnown: known, Parts: list, ExtraTo: c.ExtraTo, Extra: c.Extra,
+			CanUndo: c.Yield != nil && c.YieldUndo != "", NotDone: c.NotDoneAt != nil})
 		v.Minutes += mins
 		v.Estimated = v.Estimated || !known
 	}
 	v.Over = v.Minutes > v.DurationMin-PrepCleanupMin
+	// «Успеть до 13:00» (CR-17): часть идёт в еду этого же дня — к самой ранней такой еде. Дата — у готовок (день задачи).
+	day := cooks[0].Date.Format("2006-01-02")
+	for _, c := range v.Cooks {
+		for _, x := range c.Parts {
+			if x.Kind == "meal" && x.EatDate == day && x.EatTime != "" && x.State != BatchCancelled && (v.ReadyBy == "" || x.EatTime < v.ReadyBy) {
+				v.ReadyBy = x.EatTime
+			}
+		}
+	}
 	return v, nil
 }
 

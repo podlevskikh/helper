@@ -236,6 +236,8 @@ type ScheduleTask struct {
 	Thaw    *ThawView   `gorm:"-" json:"thaw,omitempty"`
 	// День заготовки (TaskType = TaskPrep): его готовки и минуты (FillPrep).
 	Prep *PrepView `gorm:"-" json:"prep,omitempty"`
+	// Готовки еды (дома пачки, FillCooks): cook_id и итог «Вышло N».
+	Cooks []CookView `gorm:"-" json:"cooks,omitempty"`
 	// Задача «Ритма дома» перешла к другому (исполнитель отдыхает): чья она обычно.
 	UsualUserID uint   `gorm:"-" json:"usual_user_id,omitempty"`
 	UsualName   string `gorm:"-" json:"usual_name,omitempty"`

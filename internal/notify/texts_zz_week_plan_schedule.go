@@ -91,6 +91,10 @@ func renderSchedule(kind Kind, l string, p Params, extra int) (title, body strin
 		}
 		return tr(l, "plan_auto.title"), body, true
 	case KindPrepEve:
+		if p.Count > 0 { // дом пачки (CR-17): позиции и минуты
+			title, body = prepEveLink(l, p)
+			return title, body, true
+		}
 		return tr(l, "prep_eve.title"), tr(l, "prep_eve.body", "menu", menu), true
 	case KindPlanGuests:
 		return tr(l, "plan_guests.title"), tr(l, "plan_guests.body", "menu", menu), true
