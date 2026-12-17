@@ -1365,6 +1365,9 @@ func (h *AdminHandler) CreateCustomTask(c *gin.Context) {
 		return
 	}
 
+	if prep { // постоянная готовка впрок встаёт в день с готовками плана: так видно, пустая ли она (ReplaceEmptyPrep)
+		routines.MaterializeDay(h.db, h.orgID(c), &schedule, date)
+	}
 	taskType := "custom"
 	if prep {
 		taskType = models.TaskPrep
@@ -1394,7 +1397,12 @@ func (h *AdminHandler) CreateCustomTask(c *gin.Context) {
 			if err := routines.LockDay(tx, h.orgID(c), date); err != nil {
 				return err
 			}
-			if models.HasPrepOn(tx, h.orgID(c), date) || routines.PrepDue(tx, h.orgID(c), date) {
+			// Постоянную, которую никто не видит (пустая, CR-17), разовая заменяет на этот день; видимая — 409.
+			ok, err := routines.ReplaceEmptyPrep(tx, h.orgID(c), date)
+			if err != nil {
+				return err
+			}
+			if !ok {
 				return errPrepExists
 			}
 		}

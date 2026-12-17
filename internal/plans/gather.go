@@ -101,7 +101,9 @@ func loadDays(db *gorm.DB, org uint, from, to time.Time) (*days, error) {
 		return out, nil
 	}
 	var tasks []models.ScheduleTask
-	if err := db.Where("schedule_id IN ? AND routine_id IS NOT NULL", ids).Order("id").Find(&tasks).Error; err != nil {
+	// Задачи распорядков и разовые готовки впрок (NEW-07): без них план не видел разовую и не ставил в неё готовки.
+	if err := db.Where("schedule_id IN ? AND (routine_id IS NOT NULL OR task_type = ?)", ids, models.TaskPrep).Order("id").
+		Find(&tasks).Error; err != nil {
 		return nil, err
 	}
 	taskIDs := []uint{}

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"log"
 	"math/rand"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1223,11 +1224,17 @@ func StashedTaskIDs(kept string) []uint {
 // заводим): по правилу, день не убран («не делаем», RoutineSkip), не перенесён и исполнитель работает (в его выходной
 // готовки впрок нет, H9) — или на день выбрали другого.
 func PrepDue(db *gorm.DB, org uint, date time.Time) bool {
+	return len(prepDueRoutines(db, org, date)) > 0
+}
+
+// prepDueRoutines — распорядки готовки впрок, которые по PrepDue стоят в день date.
+func prepDueRoutines(db *gorm.DB, org uint, date time.Time) []uint {
 	date = day(date)
 	var list []models.Routine
-	if db.Where("organization_id = ? AND kind = ? AND active", org, models.RoutinePrep).Find(&list).Error != nil {
-		return false
+	if db.Where("organization_id = ? AND kind = ? AND active", org, models.RoutinePrep).Order("id").Find(&list).Error != nil {
+		return nil
 	}
+	var due []uint
 	for _, r := range list {
 		if !DueByRule(r, date) {
 			continue
@@ -1240,15 +1247,66 @@ func PrepDue(db *gorm.DB, org uint, date time.Time) bool {
 		var dec models.RoutineDayDecision
 		if db.Where("routine_id = ? AND date = ?", r.ID, date).Limit(1).Find(&dec); dec.ID != 0 {
 			if dec.Action == models.DecisionUser && dec.UserID != nil {
-				return true
+				due = append(due, r.ID)
 			}
 			continue // не делаем, перенесли или «на мне» владелицы в выходной помощницы — постоянной нет
 		}
 		if calendar.IsWorking(db, org, r.AssignedToUserID, date) {
-			return true
+			due = append(due, r.ID)
 		}
 	}
-	return false
+	return due
+}
+
+// ReplaceEmptyPrep — разовая готовка впрок встаёт вместо постоянной, которую никто не видит (CR-17, дома с флагом):
+// задачи постоянной в день date нет или она пустая (models.DropEmptyPrep). Постоянную убирает на этот день так же, как
+// «Убрать из этого дня» (RoutineSkip, задача удалена), — иначе сборка дня и план вернули бы её. Видимая готовка впрок
+// (разовая или постоянная с готовками) — false, ничего не меняет. Звать под LockDay.
+func ReplaceEmptyPrep(tx *gorm.DB, org uint, date time.Time) (bool, error) {
+	date = day(date)
+	var tasks []models.ScheduleTask
+	if err := tx.Model(&models.ScheduleTask{}).Select("schedule_tasks.*").Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
+		Where("schedule_tasks.organization_id = ? AND ds.date = ? AND schedule_tasks.task_type = ?", org, date, models.TaskPrep).
+		Order("schedule_tasks.id").Find(&tasks).Error; err != nil {
+		return false, err
+	}
+	if len(models.DropEmptyPrep(tx, tasks)) > 0 {
+		return false, nil
+	}
+	skip := prepDueRoutines(tx, org, date)
+	for _, t := range tasks {
+		if t.RoutineID == nil { // DropEmptyPrep прячет только постоянные; без флага разовая видна
+			return false, nil
+		}
+		if !slices.Contains(skip, *t.RoutineID) {
+			skip = append(skip, *t.RoutineID)
+		}
+	}
+	for _, id := range skip {
+		s := models.RoutineSkip{RoutineID: id, Date: date}
+		if err := tx.Where(s).FirstOrCreate(&s).Error; err != nil {
+			return false, err
+		}
+	}
+	for i := range tasks {
+		t := &tasks[i]
+		if err := tx.Model(t).Association("Recipes").Clear(); err != nil {
+			return false, err
+		}
+		if err := tx.Model(t).Association("Zones").Clear(); err != nil {
+			return false, err
+		}
+		for _, q := range []string{"DELETE FROM meal_swaps WHERE task_id = ?", "DELETE FROM meal_pins WHERE task_id = ?",
+			"DELETE FROM task_dishes WHERE task_id = ?", "DELETE FROM schedule_tasks WHERE id = ?"} {
+			if err := tx.Exec(q, t.ID).Error; err != nil {
+				return false, err
+			}
+		}
+		if err := DropTaskDecision(tx, org, t.ID); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 // PrepMoved — разовую готовку впрок передали другому или перенесли (выходной помощницы): план недели сверяет дни
