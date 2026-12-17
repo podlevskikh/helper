@@ -164,6 +164,9 @@ type PrepDay struct {
 	DurationMin int   `json:"duration_min"`
 	PersonID    uint  `json:"person_id"`
 	Working     bool  `json:"working"` // рабочий ли день у того, кто его делает (H9)
+	// Busy — готовок в этот день уже ставит план другой недели (CR-16: готовка впрок в вс кормит и пн–ср следующей);
+	// их минуты уже вычтены из DurationMin.
+	Busy int `json:"busy,omitempty"`
 }
 
 func (p PrepDay) end() int64 { return moment(p.Date, p.Start+Clock(p.DurationMin)) }
@@ -339,6 +342,9 @@ type Input struct {
 	PrepLink bool `json:"prep_link,omitempty"`
 	// Helpers — помощники дома (роль helper): заготовки из морозилки — сначала в дни, когда готовит не она (П-5, CR-06).
 	Helpers []uint `json:"helpers,omitempty"`
+	// NextApproved — меню следующей недели утверждено: еду на несколько дней из него можно готовить впрок в конце этой
+	// (CR-16). Нет — предупреждение approve_for_fridge_food.
+	NextApproved bool `json:"next_approved,omitempty"`
 }
 
 // SourceKind — откуда еда слота.

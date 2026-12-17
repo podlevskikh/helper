@@ -111,3 +111,43 @@ func TestWeekPlanFreezerPackAnyMeal(t *testing.T) {
 		t.Errorf("ужин %s: %q, в плане заготовка", got[0], dish)
 	}
 }
+
+// CR-16 (PL-W33, W35): готовка впрок в сб кормит пн–вт следующей недели — её план видит прошлый день готовки впрок;
+// неделя с этой готовкой просит утвердить следующую, пока та не утверждена.
+func TestWeekPlanPrepFromLastWeek(t *testing.T) {
+	s := newWP(t, "wp-cr16", true)
+	defer features.SetPrepLinkHomes(s.o.Org)()
+	s.must("PUT", "/kitchen-rules", map[string]any{"autoplan": true, "fresh_dinners": 0})
+	s.db.Model(&models.Recipe{}).Where("organization_id = ?", s.o.Org).Updates(map[string]any{"fridge_days": 3, "keeps_days": 3})
+	s.prepRoutine(6)
+	this := s.build("2026-11-16", 0)
+	warned := func(p map[string]any) bool {
+		for _, w := range objs(p["warnings"]) {
+			if w["code"] == "approve_for_fridge_food" {
+				return true
+			}
+		}
+		return false
+	}
+	if !warned(this) {
+		t.Fatalf("нет «Утвердите меню…»: %v", this["warnings"])
+	}
+	next := s.build("2026-11-23", 0)
+	fed := map[string]bool{}
+	for _, c := range objs(next["cooks"]) {
+		if c["date"] == "2026-11-21" && c["slot"] == nil {
+			for _, part := range objs(c["parts"]) {
+				fed[fmt.Sprint(part["slot"].(map[string]any)["date"])] = true
+			}
+		}
+	}
+	if !fed["2026-11-23"] || fed["2026-11-25"] {
+		t.Fatalf("готовка впрок сб 21.11 кормит %v, ждали пн–вт", fed)
+	}
+	if a := s.approve(next); a["needs_rebuild"] != false {
+		t.Errorf("после утверждения «нужно пересобрать»: %v", a["rebuild"])
+	}
+	if again := s.plan(this["id"]); warned(again) {
+		t.Errorf("следующая неделя утверждена, а строка осталась: %v", again["warnings"])
+	}
+}

@@ -75,7 +75,8 @@ func TestPrepLink_MoveToPrepByKeeps(t *testing.T) {
 			in := budgetWeek(c.flag, stew(c.makeAhead, c.keeps))
 			p := wp.Build(in)
 			mustValid(t, in, p)
-			if got := countReason(p, wp.ReasonMovedToPrep) > 0; got != c.moved {
+			// С флагом еда на несколько дней уходит в готовку впрок и без перебора бюджета (CR-16, from_prep).
+			if got := countReason(p, wp.ReasonMovedToPrep)+countReason(p, wp.ReasonFromPrep) > 0; got != c.moved {
 				t.Fatalf("moved %v, want %v: %+v", got, c.moved, p.Slots)
 			}
 			if c.flag {

@@ -226,10 +226,13 @@ func (b *builder) run() {
 			b.set(s, Source{Kind: SourceNoCook}, 0, Reason{Code: ReasonNoCook})
 		}
 	}
-	b.stepStock()     // шаг 1
-	b.stepAnchors()   // шаг 2
-	b.stepFromMeal()  // шаг 3
-	b.stepPrep()      // шаг 5 раньше шага 4: детское место в дне заготовки занимается первым
+	b.stepStock()    // шаг 1
+	b.stepAnchors()  // шаг 2
+	b.stepFromMeal() // шаг 3
+	b.stepPrep()     // шаг 5 раньше шага 4: детское место в дне заготовки занимается первым
+	if b.in.PrepLink {
+		b.stepPrepFromMenu() // CR-16: еда на несколько дней из меню — в готовку впрок
+	}
 	b.stepBudget()    // шаги 4 и 6
 	b.stepLeftovers() // обед — остаток вчерашнего ужина: после бюджета, чтобы ужин с остатком бюджет ещё мог поменять
 	b.stepUnmet()
@@ -706,10 +709,14 @@ func (b *builder) aheadOK(r Recipe, place Place) bool {
 // placeFrom — где лежит часть дня заготовки до еды: в тот же день «сразу», назавтра холодильник (H2; малышу тоже —
 // H3 после ответа специалиста 10.12.2026), иначе морозилка.
 func (b *builder) placeFrom(p *PrepDay, s *slotState, r Recipe) Place {
+	fridge := min(r.FridgeDays, b.r.FridgeDays)
+	if b.in.PrepLink {
+		fridge = max(fridge, portionWindow(r, s.ForKid)) // окно П-1: еда на несколько дней лежит до d+3
+	}
 	switch days := int(s.Key.Date - p.Date); {
 	case days == 0:
 		return Now
-	case days <= min(r.FridgeDays, b.r.FridgeDays):
+	case days <= fridge:
 		return Fridge
 	default:
 		return Freezer
@@ -738,7 +745,7 @@ func (b *builder) prepFits(p *PrepDay, r Recipe, extra ...Recipe) bool {
 			}
 		}
 	}
-	return mins <= p.DurationMin-b.r.PrepCleanupMin && n <= b.r.PrepMaxCooks && hands <= 1
+	return mins <= p.DurationMin-b.r.PrepCleanupMin && n+p.Busy <= b.prepMax() && hands <= 1
 }
 
 // --- шаг 4: бюджет по дням (и шаг 6: свежие ужины) ---
@@ -1143,6 +1150,7 @@ func (b *builder) warnings(mins []DayMinutes) []Reason {
 	if want := min(b.r.FreshDinners, len(dinners)); b.freshDinners() < want {
 		out = append(out, Reason{Code: WarnFewFresh, Params: map[string]any{"have": b.freshDinners(), "want": want}})
 	}
+	out = append(out, b.approveWarnings()...)
 	return append(out, b.repairs...)
 }
 
