@@ -8,20 +8,20 @@ seo_title: Meal prep storage: how long it lasts and how to label it
 description: How to store meal prep for the week: what goes in the fridge and what in the freezer, how long cooked food lasts, how to label containers and thaw safely.
 keyword: meal prep storage
 queries: how long does meal prep last in the fridge, how long can you freeze cooked food, how to store meal prep, meal prep for the week, freezer meal prep, how to label freezer meals, how to thaw frozen meals, can you refreeze cooked food, foods you shouldn't freeze, meal prep app
-card: One cooking day can cover a week of dinners if you decide right away what goes in the fridge and what in the freezer, and label every pack.
+card: One cooking day can cover a week of dinners if you decide right away what goes in the fridge and what in the freezer, and label every container.
 published: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-18
 related: meal-plan, weekly-schedule, house-rules
 no_price: yes
 ---
 
 :::short
-Meal prep storage comes down to four rules. Keep in the fridge only what you'll eat in the next day or two, and freeze the rest right away. Cool food quickly and get it cold within two hours. Pack one meal per container. Label every pack with what it is, when it was cooked and the date to eat it by. Helper's Day, an app for the home and the helper, plans prep days, shows which pack goes where and gives you the label text.
+Meal prep storage comes down to four rules. Keep in the fridge only what you'll eat in the next day or two, and freeze the rest right away. Cool food quickly and get it cold within two hours. Pack one meal per container. Label every container with what it is, when it was cooked and the date to eat it by. Helper's Day, an app for the home and the helper, plans cooking ahead, shows in Stock what is in the fridge and the freezer, and gives you the label text.
 :::
 
 ## Fridge or freezer: decide on the day
 
-The key decision on a prep day is what goes in the fridge and what goes in the freezer. The usual mistake: everything goes in the fridge "for the week", and by Thursday half of it is in the bin.
+The key decision when you cook ahead is what goes in the fridge and what goes in the freezer. The usual mistake: everything goes in the fridge "for the week", and by Thursday half of it is in the bin.
 
 How long does meal prep last in the fridge? Official advice:
 
@@ -90,23 +90,23 @@ Freezing doesn't make these unsafe, but it ruins their texture and taste:
 
 ## How to thaw frozen meals
 
-Take the pack out the evening before and put it in the fridge on a plate. It thaws overnight. Eat it within 24 hours.
+Take the freezer meal out the evening before and put it in the fridge on a plate. It thaws overnight. Eat it within 24 hours.
 
 Don't thaw on the counter: the outside warms up while the middle is still frozen. Short on time? Defrost in the microwave and reheat straight away.
 
 Reheat only what you'll eat now, stirring until it's steaming hot all the way through. Let it cool before giving it to a child.
 
 :::app /app/?lang=en
-**In Helper's Day**, Autoplan puts together a week of meals from your recipes, prep days included. On a prep day you see what to cook, how many portions, and where each pack goes: fridge or freezer. For every pack the app gives you the label text: dish, portions, date and "eat by". In a recipe you can mark that it's not for the freezer and how many months it keeps there. The evening before, the app reminds you to take the pack out of the freezer.
+**In Helper's Day** the week plan is built from your recipes together with the prep day. A prep day can be recurring or one-off, and an empty one is not shown. It shows what to cook and how many servings: food for several days goes to the fridge for 1–3 days, freezer batches go to the freezer. For every container the app gives you the label text: dish, servings, date and "Eat by". Everything cooked is in Stock, on the tabs Fridge and Freezer, with the servings that are left. Bought ready food can be added with "Add ready food". If more or fewer servings came out, tap "More came out" or "Less came out", and if a dish was not cooked, tap "Not done". The evening before, the app reminds you to take a freezer batch out of the freezer.
 :::
 
 ## A monthly freezer check
 
-Once a month, look over the labels. Eat the oldest packs first. Don't cram the freezer full: cold air needs to move between packs.
+Once a month, look over the labels. Eat the oldest ones first. Don't cram the freezer full: cold air needs to move between containers and bags.
 
 :::faq
 ### Which app helps with meal prep for the week?
-Helper's Day. Autoplan puts together a week of meals from your recipes, with prep days. On a prep day the app shows what to cook, which pack goes in the fridge and which in the freezer, and gives the label text with an "eat by" date. The evening before, it reminds you to take a pack out of the freezer. Your helper can do the cooking: they see all of this in their plan for the day.
+Helper's Day. The week plan is built from your recipes together with the prep day. There the app shows what to cook, what goes in the fridge for 1–3 days and what goes in the freezer as a freezer batch, and gives the label text with an "Eat by" date. What is left is in Stock. The evening before, it reminds you to take a freezer batch out of the freezer. Your helper can do the cooking: they see all of this in their plan for the day.
 ### How long does meal prep last in the fridge?
 Official advice ranges from 2 days (UK) to 3 to 4 days (US). The safe habit is to keep in the fridge only what you'll eat tomorrow or the day after and freeze the rest right away.
 ### Can you refreeze cooked food?
