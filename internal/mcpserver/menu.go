@@ -294,6 +294,9 @@ type swapInput struct {
 	To      uint   `json:"to_recipe_id"`
 
 	ConfirmToken string `json:"confirm_token,omitempty" jsonschema:"from needs_confirmation, after the user agreed"`
+	// Готовое без еды (CR-05): выбор из needs_confirmation.
+	OrphanChoice string `json:"orphan_choice,omitempty" jsonschema:"when needs_confirmation returned orphan_ready: the kind of the option the user chose (tomorrow, day_after, freezer, discard)"`
+	OrphanTaskID uint   `json:"orphan_task_id,omitempty" jsonschema:"for orphan_choice tomorrow or day_after: task_id of that option"`
 }
 
 type undoSwapInput struct {
@@ -383,16 +386,35 @@ func (s *srv) addMenuTools(reg *registry) {
 		})
 
 	tool(reg, menuRights, &mcp.Tool{Name: "swap_dish", Annotations: writes("Replace a dish", true),
-		Description: "Replace one dish of a meal on its day with another recipe of the home (undo_swap returns it)."},
+		Description: "Replace one dish of a meal on its day with another recipe of the home (undo_swap returns it). If the dish is already cooked, its portion moves to the next fitting meal; when there is none, needs_confirmation returns orphan_ready with options (eat tomorrow instead of a dish, the day after, freezer, discard): pass the chosen kind as orphan_choice."},
 		func(w *who, in swapInput) *mcp.CallToolResult {
 			t, d, e := s.meal(w, in.TaskID, in.Version)
 			if e != nil {
 				return ref(e)
 			}
-			if r := s.askTwice(w, "swap_dish", []any{in.TaskID, in.Version, in.From, in.To}, *t, in.From, in.ConfirmToken); r != nil {
+			args := []any{in.TaskID, in.Version, in.From, in.To}
+			// Готовое, которому после замены нет места (CR-05, дома пачки): спросить, куда его.
+			o, err := batches.OrphanCheck(s.db, w.orgID, in.TaskID, in.From)
+			if err != nil {
+				return ref(writeFailed("swap: orphan", err))
+			}
+			if o != nil && o.Fit == nil {
+				if in.ConfirmToken == "" || in.OrphanChoice == "" {
+					return s.needsConfirmation(w, "swap_dish", args, map[string]any{"orphan_ready": o},
+						"The dish is already cooked and no other meal can take it. Ask the user which option to take and pass its kind as orphan_choice (with orphan_task_id for tomorrow or day_after).")
+				}
+				if !s.confirms.take(in.ConfirmToken, w.grantID, "swap_dish", args, time.Now()) {
+					return errResult(confirmationExpired)
+				}
+			} else if r := s.askTwice(w, "swap_dish", args, *t, in.From, in.ConfirmToken); r != nil {
 				return r
 			}
-			if e = s.swap(w, in.TaskID, in.From, in.To); e != nil {
+			if o != nil && o.Fit == nil {
+				body := map[string]any{"from_recipe_id": in.From, "to_recipe_id": in.To, "orphan_choice": in.OrphanChoice, "orphan_task_id": in.OrphanTaskID}
+				if e = s.call(w, "POST", fmt.Sprintf("/admin/api/tasks/%d/swap", in.TaskID), body, nil); e != nil {
+					return ref(e)
+				}
+			} else if e = s.swap(w, in.TaskID, in.From, in.To); e != nil {
 				return ref(e)
 			}
 			return s.mealAfter(w, in.TaskID, d)

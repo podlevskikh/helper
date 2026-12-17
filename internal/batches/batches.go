@@ -942,13 +942,14 @@ func BeforeReplace(tx *gorm.DB, taskID, from uint) (uint, bool, error) {
 	if err != nil || b == nil {
 		return from, false, err
 	}
+	prev := b.PrevRecipeID // orphan (CR-04) очищает его у части, ставшей порцией
 	if err := cancel(tx, b); err != nil {
 		return from, false, err
 	}
-	if b.PrevRecipeID == nil {
+	if prev == nil {
 		return 0, true, nil
 	}
-	return *b.PrevRecipeID, true, nil
+	return *prev, true, nil
 }
 
 // DropRecipe — рецепт удаляют: его партии отменяются и уходят вместе с готовками, вместо удалённого на второй день

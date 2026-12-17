@@ -32,13 +32,14 @@ type Fit struct {
 
 // fitQuery — что ищем.
 type fitQuery struct {
-	rec  models.Recipe
-	kid  bool
-	last time.Time     // последний день окна (включительно)
-	skip map[uint]bool // еды, где эта готовка уже стоит
-	from time.Time     // не раньше этого момента (+ FitAheadHours); нуль — сейчас
-	max  int           // сколько вариантов нужно (0 — один)
-	pack *models.Batch // порция-пакет: проверить и правила хранения (fits)
+	rec   models.Recipe
+	kid   bool
+	first time.Time     // первый день (нуль — сегодня)
+	last  time.Time     // последний день окна (включительно)
+	skip  map[uint]bool // еды, где эта готовка уже стоит
+	from  time.Time     // не раньше этого момента (+ FitAheadHours); нуль — сейчас
+	max   int           // сколько вариантов нужно (0 — один)
+	pack  *models.Batch // порция-пакет: проверить и правила хранения (fits)
 }
 
 // fitMeals — подходящие еды по П-2, ближайшие первыми.
@@ -51,6 +52,10 @@ func fitMeals(tx *gorm.DB, org uint, q fitQuery) ([]Fit, error) {
 	if last.Before(today) {
 		return nil, nil
 	}
+	first := today
+	if !q.first.IsZero() && q.first.After(today) {
+		first = clock.Day(q.first)
+	}
 	from := q.from
 	if from.IsZero() {
 		from = clock.Now()
@@ -60,7 +65,7 @@ func fitMeals(tx *gorm.DB, org uint, q fitQuery) ([]Fit, error) {
 	var tasks []models.ScheduleTask
 	if err := tx.Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
 		Where("schedule_tasks.organization_id = ? AND schedule_tasks.task_type = 'meal' AND schedule_tasks.completed = false AND ds.date >= ? AND ds.date <= ?",
-			org, today, last).
+			org, first, last).
 		Preload("Recipes").Preload("Recipe").Order("ds.date, schedule_tasks.time, schedule_tasks.id").Find(&tasks).Error; err != nil {
 		return nil, err
 	}
