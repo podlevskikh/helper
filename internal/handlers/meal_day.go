@@ -118,10 +118,11 @@ func syncBatches(tx *gorm.DB, orgID uint) error {
 var errDishGone = errors.New("the dish is not in this meal")
 
 // beforeReplace — блюдо from сейчас заменят: если оно на два раза, партия отменяется. Отвечает, какое блюдо теперь
-// на этом месте (0 — никакого). Под блокировкой перечитывает блюда задачи: нет блюда — errDishGone.
-func beforeReplace(tx *gorm.DB, task *models.ScheduleTask, from uint) (uint, error) {
+// на этом месте (0 — никакого) и номер пустого блюда, которое оставило готовое (0 — нет). Под блокировкой
+// перечитывает блюда задачи: нет блюда — errDishGone.
+func beforeReplace(tx *gorm.DB, task *models.ScheduleTask, from uint) (uint, int, error) {
 	if err := batches.Lock(tx, task.OrganizationID); err != nil {
-		return from, err
+		return from, 0, err
 	}
 	reload := func() error {
 		var fresh models.ScheduleTask
@@ -132,22 +133,22 @@ func beforeReplace(tx *gorm.DB, task *models.ScheduleTask, from uint) (uint, err
 		return nil
 	}
 	if err := reload(); err != nil {
-		return from, err
+		return from, 0, err
 	}
 	if !hasDish(task, from) {
-		return from, errDishGone
+		return from, 0, errDishGone
 	}
-	now, changed, err := batches.BeforeReplace(tx, task.ID, from)
+	now, at, changed, err := batches.BeforeReplaceAt(tx, task.ID, from)
 	if err != nil || !changed {
-		return now, err
+		return now, at, err
 	}
 	if err := reload(); err != nil {
-		return now, err
+		return now, at, err
 	}
 	if now != 0 && !hasDish(task, now) {
 		now = 0
 	}
-	return now, nil
+	return now, at, nil
 }
 
 // SwapTaskRecipe — POST /admin/api/tasks/:id/swap {from_recipe_id, to_recipe_id}: заменить блюдо на этот день.
@@ -251,14 +252,19 @@ func (e *orphanAsk) Error() string { return "orphan_ready" }
 func (h *AdminHandler) swapTx(c *gin.Context, tx *gorm.DB, task *models.ScheduleTask, fromID uint, to models.Recipe) error {
 	uid := currentUserID(c)
 	{
-		from, err := beforeReplace(tx, task, fromID)
+		from, at, err := beforeReplace(tx, task, fromID)
 		switch {
 		case err != nil:
 			return err
 		case from == to.ID: // вернулось то, чем и заменяли
 			return syncShopping(c, tx, task.OrganizationID)
 		case from == 0: // готовое было лишним блюдом — просто ставим новое
-			if err := batches.AddDish(tx, task, to); err != nil {
+			if !features.PrepLink(task.OrganizationID) {
+				at = 0 // без пачки — как было: ещё одно блюдо
+			}
+			// Готовое стояло в пустом блюде (часть дня заготовки или готовки плана): новое — на его место, иначе
+			// пустое блюдо снова займёт часть из плана, и в еде будет два блюда.
+			if err := batches.AddDishAt(tx, task, at, to); err != nil {
 				return err
 			}
 			return syncShopping(c, tx, task.OrganizationID)
@@ -320,7 +326,7 @@ func (h *AdminHandler) UndoTaskSwap(c *gin.Context) {
 		if err := batches.Lock(tx, task.OrganizationID); err != nil {
 			return err
 		}
-		if _, err := beforeReplace(tx, task, input.RecipeID); err != nil {
+		if _, _, err := beforeReplace(tx, task, input.RecipeID); err != nil {
 			return err
 		}
 		if hasDish(task, original.ID) { // исходное блюдо уже стоит в задаче — только убираем замену

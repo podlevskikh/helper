@@ -931,25 +931,53 @@ func Answer(tx *gorm.DB, org, id uint, cooked bool) (*models.Batch, error) {
 // BeforeReplace — блюдо from в еде taskID сейчас заменят. Готовили на два раза — второй день возвращает прежнее;
 // было готовым — возвращается то, что стояло. Отвечает, какое блюдо теперь на этом месте (0 — никакого).
 func BeforeReplace(tx *gorm.DB, taskID, from uint) (uint, bool, error) {
+	now, _, changed, err := BeforeReplaceAt(tx, taskID, from)
+	return now, changed, err
+}
+
+// BeforeReplaceAt — BeforeReplace; at — номер блюда еды, которое готовое занимало и оставило пустым (часть стояла
+// в блюде без рецепта: её поставил план недели или день заготовки), 0 — такого нет.
+func BeforeReplaceAt(tx *gorm.DB, taskID, from uint) (now uint, at int, changed bool, err error) {
 	list, err := cookParts(tx, taskID, from)
 	if err != nil {
-		return from, false, err
+		return from, 0, false, err
 	}
 	if err := cancelCookParts(tx, list); err != nil {
-		return from, false, err
+		return from, 0, false, err
 	}
 	b, err := one(active(tx).Where("eat_task_id = ? AND recipe_id = ?", taskID, from))
 	if err != nil || b == nil {
-		return from, false, err
+		return from, 0, false, err
 	}
 	prev := b.PrevRecipeID // orphan (CR-04) очищает его у части, ставшей порцией
 	if err := cancel(tx, b); err != nil {
-		return from, false, err
+		return from, 0, false, err
 	}
-	if prev == nil {
-		return 0, true, nil
+	if prev != nil {
+		return *prev, 0, true, nil
 	}
-	return *prev, true, nil
+	if b.Position != nil && !b.EatAdded {
+		var n int64
+		if err := tx.Model(&models.TaskDish{}).Where("task_id = ? AND position = ? AND recipe_id IS NULL AND batch_id IS NULL",
+			taskID, *b.Position).Count(&n).Error; err != nil {
+			return 0, 0, true, err
+		}
+		if n > 0 {
+			at = *b.Position
+		}
+	}
+	return 0, at, true, nil
+}
+
+// AddDishAt — поставить блюдо rec в пустое блюдо еды номер at (готовое, которое там стояло, убрали при замене): то же
+// место, тип и порции, а не ещё одно блюдо рядом с пустым (его бы снова заняла часть из плана недели). at = 0 или
+// блюдо уже занято — как AddDish.
+func AddDishAt(tx *gorm.DB, task *models.ScheduleTask, at int, rec models.Recipe) error {
+	if err := AddDish(tx, task, rec); err != nil || at <= 0 {
+		return err
+	}
+	return tx.Model(&models.TaskDish{}).Where("task_id = ? AND position = ? AND recipe_id IS NULL AND batch_id IS NULL", task.ID, at).
+		Update("recipe_id", rec.ID).Error
 }
 
 // DropRecipe — рецепт удаляют: его партии отменяются и уходят вместе с готовками, вместо удалённого на второй день
