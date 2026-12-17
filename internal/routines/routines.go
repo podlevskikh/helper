@@ -1264,6 +1264,9 @@ func prepDueRoutines(db *gorm.DB, org uint, date time.Time) []uint {
 // (разовая или постоянная с готовками) — false, ничего не меняет. Звать под LockDay.
 func ReplaceEmptyPrep(tx *gorm.DB, org uint, date time.Time) (bool, error) {
 	date = day(date)
+	if !models.PrepLinkOn(org) { // без флага всё как было: любая готовка впрок дня, собранная или по правилу, — 409
+		return !models.HasPrepOn(tx, org, date) && !PrepDue(tx, org, date), nil
+	}
 	var tasks []models.ScheduleTask
 	if err := tx.Model(&models.ScheduleTask{}).Select("schedule_tasks.*").Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
 		Where("schedule_tasks.organization_id = ? AND ds.date = ? AND schedule_tasks.task_type = ?", org, date, models.TaskPrep).
