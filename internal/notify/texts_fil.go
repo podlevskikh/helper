@@ -61,9 +61,9 @@ func init() {
 		"summary.list_sent":       "listahan ng bibilhin mula kay {actor}",
 		"task_title.cleaning":     "Paglilinis: {zone}",
 		"task_title.childcare":    "Pag-aalaga sa bata",
-		"thaw.title":              "Ilabas sa freezer",
-		"thaw.note":               "{dish} para bukas, {n} serving. Ilipat sa ref.|{dish} para bukas, {n} serving. Ilipat sa ref.",
-		"thaw.push_title":         "Ilabas po sa freezer",
-		"thaw.push_body":          "{dish}, para sa {meal} bukas. Ilipat po sa ref.",
+		"thaw.title":              "Ilabas ang frozen na ulam",
+		"thaw.note":               "{dish} para bukas, {n} serving. Ilipat sa ref, huwag i-thaw sa mesa. Kainin sa loob ng isang araw.|{dish} para bukas, {n} serving. Ilipat sa ref, huwag i-thaw sa mesa. Kainin sa loob ng isang araw.",
+		"thaw.push_title":         "Ilabas po ang frozen na ulam",
+		"thaw.push_body":          "{dish}, para sa {meal} bukas. Ilipat po sa ref, huwag i-thaw sa mesa.",
 	}
 }

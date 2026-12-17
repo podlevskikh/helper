@@ -129,6 +129,9 @@ type ThawView struct {
 	// Языки текстов (lang.go): Recipe — рецепта (пакет без рецепта — подписи), EatMeal — задачи еды. Пусто — неизвестен.
 	RecipeLang  string `json:"recipe_lang,omitempty"`
 	EatMealLang string `json:"eat_meal_lang,omitempty"`
+	// CR-07: время еды и «съесть до» (ГГГГ-ММ-ДДTЧЧ:ММ, время дома) — сутки после задачи «Достать» (ThawHours).
+	EatTime string `json:"eat_time,omitempty"`
+	EatBy   string `json:"eat_by,omitempty"`
 }
 
 // MealTitle: «Обед - all» → «Обед».
@@ -281,7 +284,7 @@ func FillBatches(db *gorm.DB, tasks []ScheduleTask) {
 	for _, b := range list {
 		var eat ScheduleTask
 		var rec Recipe
-		if db.Select("id", "title", "lang").First(&eat, b.EatTaskID).Error != nil {
+		if db.Select("id", "title", "lang", "time").First(&eat, b.EatTaskID).Error != nil {
 			continue
 		}
 		if b.RecipeID == 0 { // пакет без рецепта — по названию
@@ -290,7 +293,19 @@ func FillBatches(db *gorm.DB, tasks []ScheduleTask) {
 			continue
 		}
 		v := &ThawView{BatchID: b.ID, Recipe: rec.Name, Servings: b.Servings, EatDate: b.EatDate.Format("2006-01-02"), EatMeal: MealTitle(eat.Title),
-			RecipeLang: LangStr(rec.Lang), EatMealLang: LangStr(eat.Lang)}
+			RecipeLang: LangStr(rec.Lang), EatMealLang: LangStr(eat.Lang), EatTime: eat.Time}
+		if b.ThawedAt != nil {
+			var o Organization
+			loc := time.UTC
+			if db.Select("id", "timezone").First(&o, b.OrganizationID).Error == nil {
+				if l, err := time.LoadLocation(o.Timezone); err == nil {
+					loc = l
+				}
+			}
+			v.EatBy = b.ThawedAt.In(loc).Add(ThawHours * time.Hour).Format("2006-01-02T15:04")
+		} else {
+			v.EatBy = b.EatDate.Format("2006-01-02") + "T" + ThawAt(eat.Time) // «Достать» накануне в ThawAt + сутки
+		}
 		for i := range tasks {
 			if tasks[i].ThawBatchID != nil && *tasks[i].ThawBatchID == b.ID {
 				tasks[i].Thaw = v

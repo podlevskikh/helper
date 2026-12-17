@@ -522,15 +522,21 @@ func TestTwiceThaw(t *testing.T) {
 	}
 	s.set(mon.ID, beef, fri.ID)
 	tk := thaw("2026-11-19")
-	if tk == nil || tk["time"] != "20:00" || tk["title"] != "Достать из морозилки" || tk["assigned_to_user_id"] != float64(s.h.UserID) ||
-		tk["description"] != "«Говядина» на завтра, 2 порции. Переложить в холодильник." {
+	if tk == nil || tk["time"] != "20:00" || tk["title"] != "Достать заготовку" || tk["assigned_to_user_id"] != float64(s.h.UserID) ||
+		tk["description"] != "«Говядина» на завтра, 2 порции. Переложите в холодильник, размораживать на столе нельзя. Съесть в течение суток." {
 		t.Fatalf("достать: %v", tk)
 	}
-	if th, _ := tk["thaw"].(map[string]any); th["recipe"] != "Говядина" || th["servings"] != 2.0 || th["eat_meal"] != "Ужин" || th["eat_date"] != "2026-11-20" {
+	if th, _ := tk["thaw"].(map[string]any); th["recipe"] != "Говядина" || th["servings"] != 2.0 || th["eat_meal"] != "Ужин" || th["eat_date"] != "2026-11-20" ||
+		th["eat_time"] != "13:00" || th["eat_by"] != "2026-11-20T20:00" {
 		t.Errorf("достать: %v", tk["thaw"])
 	}
+	// CR-07 (PL-B14): задача со старым названием получает новое при сверке; своё название человека не трогаем.
+	s.db.Model(&models.ScheduleTask{}).Where("id = ?", uint(tk["id"].(float64))).Update("title", "Достать из морозилки")
 	s.servings(fri.ID, 5)
-	if tk = thaw("2026-11-19"); tk["description"] != "«Говядина» на завтра, 5 порций. Переложить в холодильник." {
+	if tk = thaw("2026-11-19"); tk["title"] != "Достать заготовку" {
+		t.Errorf("старое название: %v", tk["title"])
+	}
+	if tk = thaw("2026-11-19"); tk["description"] != "«Говядина» на завтра, 5 порций. Переложите в холодильник, размораживать на столе нельзя. Съесть в течение суток." {
 		t.Errorf("порции: %v", tk["description"])
 	}
 	// Еду отдали другому — напоминание тоже ему; поменяли руками — не трогаем.

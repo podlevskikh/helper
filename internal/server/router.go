@@ -441,11 +441,16 @@ func NewRouter(d Deps) *gin.Engine {
 			api.DELETE("/prep-cooks/:id", middleware.Require(middleware.CapManageSchedule), adminHandler.RemovePrepCook)
 			api.POST("/prep-cooks/:id/done", middleware.Require(middleware.CapViewSchedule), adminHandler.PrepCookDone)
 			api.DELETE("/prep-cooks/:id/done", middleware.Require(middleware.CapViewSchedule), adminHandler.PrepCookUndo)
+			// Еда без лишнего (дома пачки): «Вышло меньше / больше» у любой готовки — отмечают все, кто видит её еду.
+			api.GET("/cooks/:id/yield", middleware.Require(middleware.CapViewSchedule), adminHandler.CookYield)
+			api.POST("/cooks/:id/yield", middleware.Require(middleware.CapViewSchedule), adminHandler.SetCookYield)
+			api.POST("/cooks/:id/left", middleware.Require(middleware.CapViewSchedule), adminHandler.CookLeft)
 			// Запас (задача 06 автоплана): видят все; положить, «Съели», «Выбросили» — manage_stock (и помощник);
 			// отдать в еду — manage_schedule.
 			api.GET("/stock", middleware.Require(middleware.CapViewSchedule), adminHandler.GetStock)
 			api.POST("/stock", middleware.Require(middleware.CapManageStock), adminHandler.AddPack)
 			api.POST("/stock/:id/close", middleware.Require(middleware.CapManageStock), adminHandler.ClosePack)
+			api.POST("/stock/:id/left", middleware.Require(middleware.CapManageStock), adminHandler.PackLeft)
 			api.GET("/stock/:id/meals", middleware.Require(middleware.CapManageSchedule), adminHandler.PackMeals)
 			api.PUT("/stock/:id/meal", middleware.Require(middleware.CapManageSchedule), adminHandler.PutPack)
 			api.GET("/tasks/:id/packs", middleware.Require(middleware.CapManageSchedule), adminHandler.TaskPacks)

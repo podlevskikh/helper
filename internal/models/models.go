@@ -67,6 +67,9 @@ type Recipe struct {
 	KeepsDays *int `gorm:"type:smallint" json:"keeps_days"`
 	// Откуда keeps_days: estimated — по классу блюда (recipeterms), manual — поставил человек; оценка ручное не трогает.
 	KeepsSource string `gorm:"type:text;not null;default:''" json:"keeps_source"`
+	// Последнее расхождение «вышло / по плану» у готовки рецепта (CR-08), «план:вышло» в половинках; пусто — не было.
+	// Второе такое же подряд — «Поправить рецепт» включён по умолчанию.
+	YieldLast string `gorm:"type:varchar(16);not null;default:''" json:"-"`
 	// Штук на порцию (котлеты, сырники); nil — блюдо не штучное или неизвестно.
 	PiecesPerServing *int `gorm:"type:smallint" json:"pieces_per_serving"`
 	// Для кого: family — едят все, child — только малыш (детский рецепт идёт в детские еды).
@@ -291,14 +294,16 @@ type ShoppingListItem struct {
 // MealSwap — блюдо приёма пищи заменили на этот день. Одна строка на заменённое блюдо задачи:
 // повторная замена меняет CurrentRecipeID, OriginalRecipeID остаётся первым — «Вернуть» возвращает его.
 type MealSwap struct {
-	ID               uint      `gorm:"primaryKey" json:"id"`
-	OrganizationID   uint      `gorm:"index;not null" json:"organization_id"`
-	TaskID           uint      `gorm:"index;not null" json:"task_id"`
-	OriginalRecipeID uint      `gorm:"not null" json:"original_recipe_id"`
-	CurrentRecipeID  uint      `gorm:"not null" json:"current_recipe_id"`
-	CreatedByUserID  *uint     `json:"created_by_user_id,omitempty"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
+	ID               uint `gorm:"primaryKey" json:"id"`
+	OrganizationID   uint `gorm:"index;not null" json:"organization_id"`
+	TaskID           uint `gorm:"index;not null" json:"task_id"`
+	OriginalRecipeID uint `gorm:"not null" json:"original_recipe_id"`
+	CurrentRecipeID  uint `gorm:"not null" json:"current_recipe_id"`
+	// Готовая часть, которую замена оставила без еды (CR-05): «Вернуть» ставит её обратно, если с тех пор её не трогали.
+	OrphanBatchID   *uint     `json:"-"`
+	CreatedByUserID *uint     `json:"created_by_user_id,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 }
 
 // MealSwapView — замена в ответе задачи.

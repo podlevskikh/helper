@@ -8,6 +8,7 @@ import (
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/batches"
+	"podlevskikh/awesomeProject/internal/features"
 	"podlevskikh/awesomeProject/internal/menu"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
@@ -158,6 +159,9 @@ func (h *AdminHandler) SwapTaskRecipe(c *gin.Context) {
 	var input struct {
 		From uint `json:"from_recipe_id"`
 		To   uint `json:"to_recipe_id"`
+		// Готовое без еды (CR-05, дома пачки): выбор из 409 orphan_ready — tomorrow|day_after|freezer|discard|fridge.
+		OrphanChoice string `json:"orphan_choice"`
+		OrphanTaskID uint   `json:"orphan_task_id"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil || input.From == 0 || input.To == 0 || input.From == input.To {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "from_recipe_id and to_recipe_id are required and must differ"})
@@ -176,9 +180,19 @@ func (h *AdminHandler) SwapTaskRecipe(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Recipe not found"})
 		return
 	}
-	err := h.swapDish(c, task, input.From, to)
+	err := h.swapDish(c, task, input.From, to, orphanIn{choice: input.OrphanChoice, taskID: input.OrphanTaskID,
+		ask: features.ClientHas(c, features.ConfirmOrphan)})
 	if errors.Is(err, errDishGone) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "not_in_meal"})
+		return
+	}
+	var ask *orphanAsk
+	if errors.As(err, &ask) { // готовое без места: спросить человека, ничего не поменяли
+		c.JSON(http.StatusConflict, gin.H{"error": "orphan_ready", "code": "orphan_ready", "orphan": ask.o})
+		return
+	}
+	if errors.Is(err, batches.ErrBadOrphan) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": err.Error()})
 		return
 	}
 	if err != nil {
@@ -191,12 +205,52 @@ func (h *AdminHandler) SwapTaskRecipe(c *gin.Context) {
 // swapDish — заменить блюдо from в еде на to на этот день (одна транзакция): готовка «на несколько раз» отменяется,
 // партии и список покупок подстраиваются, исходное блюдо дня запоминается для «Вернуть». Повторная замена — от
 // нового блюда, исходное остаётся прежним; замена обратно на исходное снимает замену (WP-64).
-func (h *AdminHandler) swapDish(c *gin.Context, task *models.ScheduleTask, fromID uint, to models.Recipe) error {
-	uid := currentUserID(c)
-	return h.tagged(c, recipelog.CauseMenu, recipelog.ReasonSwap, func(tx *gorm.DB) error {
+func (h *AdminHandler) swapDish(c *gin.Context, task *models.ScheduleTask, fromID uint, to models.Recipe, o orphanIn) error {
+	var orph *batches.Orphan
+	choice := ""
+	err := h.tagged(c, recipelog.CauseMenu, recipelog.ReasonSwap, func(tx *gorm.DB) error {
 		if err := batches.Lock(tx, task.OrganizationID); err != nil {
 			return err
 		}
+		var err error
+		if orph, err = batches.OrphanCheck(tx, task.OrganizationID, task.ID, fromID); err != nil {
+			return err
+		}
+		if orph != nil && orph.Fit == nil && o.choice == "" && o.ask {
+			return &orphanAsk{o: orph}
+		}
+		if err := h.swapTx(c, tx, task, fromID, to); err != nil || orph == nil {
+			return err
+		}
+		if choice, err = batches.ResolveOrphan(tx, task.OrganizationID, orph, o.choice, o.taskID); err != nil {
+			return err
+		}
+		return tx.Model(&models.MealSwap{}).Where("task_id = ? AND current_recipe_id = ?", task.ID, to.ID).
+			Update("orphan_batch_id", orph.BatchID).Error
+	})
+	if err == nil && orph != nil {
+		trackEvent(h.db, eventWho{c: c, home: task.OrganizationID, role: memberRole(c), day: true}, "ready_orphan_choice",
+			map[string]any{"choice": choice})
+	}
+	return err
+}
+
+// orphanIn — что делать с готовым, которое замена оставит без еды (CR-05): выбор человека и можно ли спросить (409).
+type orphanIn struct {
+	choice string
+	taskID uint
+	ask    bool // клиент умеет orphan_ready (X-App-Features: confirm_orphan)
+}
+
+// orphanAsk — нужен выбор человека: 409 orphan_ready с вариантами.
+type orphanAsk struct{ o *batches.Orphan }
+
+func (e *orphanAsk) Error() string { return "orphan_ready" }
+
+// swapTx — замена блюда в транзакции tx (swapDish).
+func (h *AdminHandler) swapTx(c *gin.Context, tx *gorm.DB, task *models.ScheduleTask, fromID uint, to models.Recipe) error {
+	uid := currentUserID(c)
+	{
 		from, err := beforeReplace(tx, task, fromID)
 		switch {
 		case err != nil:
@@ -236,7 +290,7 @@ func (h *AdminHandler) swapDish(c *gin.Context, task *models.ScheduleTask, fromI
 			sw.CreatedByUserID = &uid
 		}
 		return tx.Create(&sw).Error
-	})
+	}
 }
 
 // UndoTaskSwap — POST /admin/api/tasks/:id/swap/undo {recipe_id}: вернуть исходное блюдо дня.
@@ -275,6 +329,11 @@ func (h *AdminHandler) UndoTaskSwap(c *gin.Context) {
 			}
 		} else {
 			if err := batches.ReplaceDish(tx, task, input.RecipeID, original); err != nil {
+				return err
+			}
+		}
+		if sw.OrphanBatchID != nil { // готовое, которое замена оставила без еды, — обратно, если его не трогали (CR-05)
+			if err := batches.UndoOrphan(tx, task.OrganizationID, *sw.OrphanBatchID, task.ID, original.ID); err != nil {
 				return err
 			}
 		}

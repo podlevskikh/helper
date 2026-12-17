@@ -38,6 +38,7 @@ GET /.well-known/oauth-protected-resource/mcp
 GET /admin/
 GET /admin/api/childcare
 GET /admin/api/childcare/:id
+GET /admin/api/cooks/:id/yield
 GET /admin/api/dish-types
 GET /admin/api/kitchen-rules
 GET /admin/api/mealtimes
@@ -143,6 +144,8 @@ PATCH /orgs/:orgId/members/:userId
 PATCH /orgs/:orgId/members/:userId/schedule-settings
 POST /admin/api/batches/:id/answer
 POST /admin/api/childcare
+POST /admin/api/cooks/:id/left
+POST /admin/api/cooks/:id/yield
 POST /admin/api/custom-tasks
 POST /admin/api/dish-types
 POST /admin/api/mealtimes
@@ -162,6 +165,7 @@ POST /admin/api/regenerate-schedule
 POST /admin/api/routines
 POST /admin/api/stock
 POST /admin/api/stock/:id/close
+POST /admin/api/stock/:id/left
 POST /admin/api/tasks/:id/prep/cooks
 POST /admin/api/tasks/:id/recipes
 POST /admin/api/tasks/:id/refused

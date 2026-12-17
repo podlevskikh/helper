@@ -61,9 +61,9 @@ func init() {
 		"summary.list_sent":       "daftar belanja dari {actor}",
 		"task_title.cleaning":     "Bersih-bersih: {zone}",
 		"task_title.childcare":    "Bersama anak",
-		"thaw.title":              "Keluarkan dari freezer",
-		"thaw.note":               "{dish} untuk besok, {n} porsi. Pindahkan ke kulkas.",
-		"thaw.push_title":         "Keluarkan dari freezer",
-		"thaw.push_body":          "{dish}, untuk {meal} besok. Pindahkan ke kulkas.",
+		"thaw.title":              "Keluarkan makanan beku",
+		"thaw.note":               "{dish} untuk besok, {n} porsi. Pindahkan ke kulkas, jangan dicairkan di meja. Habiskan dalam sehari.",
+		"thaw.push_title":         "Keluarkan makanan beku",
+		"thaw.push_body":          "{dish}, untuk {meal} besok. Pindahkan ke kulkas, jangan dicairkan di meja.",
 	}
 }

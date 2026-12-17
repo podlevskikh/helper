@@ -502,6 +502,10 @@ func (g *gathered) recipes(db *gorm.DB, org uint) error {
 		if r.KeepsDays != nil {
 			w.KeepsDays = *r.KeepsDays
 		}
+		if g.in.PrepLink {
+			// П-1 (CR-03): одно окно порции — меньшее из «безопасно» и «вкусно»; «к столу» — 0, в холодильник не идёт.
+			w.FridgeDays = models.PortionWindow(r.FridgeDays, r.KeepsDays, false)
+		}
 		w.FreezerMonths = models.FreezerMonthsDefault // и морозилка — как у пакета
 		if r.FreezerMonths != nil && *r.FreezerMonths > 0 {
 			w.FreezerMonths = *r.FreezerMonths

@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/batches"
+	"podlevskikh/awesomeProject/internal/features"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/routines"
@@ -44,7 +45,22 @@ func (h *AdminHandler) GetStock(c *gin.Context) {
 		serverError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"packs": list, "kid_stock_enabled": models.KidStockOn(h.db, org)})
+	out := gin.H{"packs": list, "kid_stock_enabled": models.KidStockOn(h.db, org)}
+	if features.PrepLink(org) { // строки админу об изменениях готового (еда без лишнего)
+		notes, err := batches.Notes(h.db, org, 0)
+		if err != nil {
+			serverError(c, err)
+			return
+		}
+		out["notes"] = notes
+		cooks, err := batches.CookStocks(h.db, org) // готовки с остатком — вкладка «Холодильник» (NEW-03)
+		if err != nil {
+			serverError(c, err)
+			return
+		}
+		out["cooks"] = cooks
+	}
+	c.JSON(http.StatusOK, out)
 }
 
 // AddPack — POST /admin/api/stock {recipe_id?, servings_half, place, best_before?, before_salt, label?}: «+ Пакет».
@@ -135,6 +151,14 @@ func (h *AdminHandler) ClosePack(c *gin.Context) {
 		return
 	}
 	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "stock_pack_closed", map[string]any{"how": b.State, "place": b.Place})
+	if b.State == models.BatchDiscarded && features.PrepLink(org) {
+		reason := "manual"
+		if b.BeforeSalt && b.Place == models.PlaceFridge {
+			reason = "kid_window" // детская порция после 2 дней (П-1): «Выбросить» в предложении
+		}
+		trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "ready_discarded",
+			map[string]any{"reason": reason, "servings": int(b.Servings), "place": b.Place})
+	}
 	c.JSON(http.StatusOK, gin.H{"id": b.ID, "state": b.State})
 }
 

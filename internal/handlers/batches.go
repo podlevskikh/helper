@@ -22,7 +22,7 @@ import (
 // batchError — ответ на ошибку выбора.
 func batchError(c *gin.Context, err error) {
 	for _, known := range []error{batches.ErrNotInMeal, batches.ErrReady, batches.ErrCompleted, batches.ErrPast, batches.ErrBadDay, batches.ErrAnswered, batches.ErrNotYet,
-		batches.ErrTooMany, batches.ErrSalty} {
+		batches.ErrTooMany, batches.ErrSalty, batches.ErrBadParts, batches.ErrTableOnly, models.ErrFreezerNotOK} {
 		if errors.Is(err, known) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": known.Error(), "code": known.Error()})
 			return
@@ -101,6 +101,10 @@ func (h *AdminHandler) SetBatch(c *gin.Context) {
 		RecipeID   uint   `json:"recipe_id"`
 		EatTaskID  uint   `json:"eat_task_id"`
 		EatTaskIDs []uint `json:"eat_task_ids"`
+		// Заготовки в морозилку из этой готовки (NEW-04, дома пачки): сколько и по сколько порций (половинки);
+		// нет packs — заготовки не трогаем, 0 — убрать; по умолчанию по порции одной еды (порции блюда здесь).
+		Packs            *int `json:"packs"`
+		PackServingsHalf *int `json:"pack_servings_half"`
 	}
 	err := c.ShouldBindJSON(&in)
 	eats := in.EatTaskIDs
@@ -111,9 +115,28 @@ func (h *AdminHandler) SetBatch(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "recipe_id and eat_task_ids are required"})
 		return
 	}
+	var packs []models.Halves
+	if in.Packs != nil {
+		if *in.Packs < 0 || *in.Packs > models.MaxPrepParts {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "packs must be 0..6", "code": "bad_parts"})
+			return
+		}
+		n := models.Halves(0)
+		if in.PackServingsHalf != nil {
+			n = models.Halves(*in.PackServingsHalf)
+		} else if n = models.DishServings(h.db, []uint{task.ID})[task.ID][in.RecipeID]; n == 0 {
+			if n = task.Servings; n == 0 {
+				n = models.DefaultMealServings
+			}
+		}
+		packs = make([]models.Halves, *in.Packs)
+		for i := range packs {
+			packs[i] = n
+		}
+	}
 	uid := currentUserID(c)
 	if err := h.batchTx(c, func(tx *gorm.DB) error {
-		return batches.Set(tx, task.OrganizationID, task.ID, in.RecipeID, eats, &uid)
+		return batches.SetPacks(tx, task.OrganizationID, task.ID, in.RecipeID, eats, packs, &uid)
 	}); err != nil {
 		batchError(c, err)
 		return

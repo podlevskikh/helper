@@ -90,6 +90,26 @@ func plan(db *gorm.DB, org uint) ([]step, error) {
 		if err != nil {
 			return nil, err
 		}
+		if b.EatTaskID == 0 && b.BestBefore == nil && b.State == models.BatchPlanned { // заготовка из готовки (NEW-04)
+			if _, ok := whole[c.ID]; !ok {
+				whole[c.ID] = c.State == models.CookPlanned && cook != nil
+				if whole[c.ID] {
+					totals[c.ID] = servingsOf(db, cook, b.RecipeID)
+				}
+			}
+			switch {
+			case cook != nil && cook.Completed && has(cook, b.RecipeID), c.State == models.CookCooked, c.State == models.CookPartial,
+				link(org) && cookPassed(db, &c):
+				out = append(out, step{b, c, toStock})
+				whole[c.ID] = false
+			case cook == nil || !has(cook, b.RecipeID):
+				out = append(out, step{b, c, onPart(cancel)})
+				whole[c.ID] = false
+			default:
+				totals[c.ID] += b.Servings
+			}
+			continue
+		}
 		eat, err := loadMeal(db, org, b.EatTaskID)
 		if err != nil {
 			return nil, err
@@ -131,7 +151,11 @@ func plan(db *gorm.DB, org uint) ([]step, error) {
 				add(setState(models.BatchPlanned))
 			}
 		case b.State == models.BatchPlanned && (cook == nil || !has(cook, b.RecipeID)): // готовку отменили или заменили
-			add(onPart(cancel))
+			if link(org) && cookPassed(db, &c) {
+				add(keepCooked) // уже приготовили (П-4): часть в своей еде остаётся готовой (CR-04)
+			} else {
+				add(onPart(cancel))
+			}
 		case b.State == models.BatchPlanned && cooked:
 			add(markCooked)
 		case b.State == models.BatchCooked && !c.Answered && cook != nil && !cook.Completed && has(cook, b.RecipeID):
@@ -355,11 +379,12 @@ func SyncNow(db *gorm.DB, org uint) {
 
 // thaw — какой должна быть задача накануне.
 type thaw struct {
-	date time.Time
-	at   string // ЧЧ:ММ: еда до 12:00 — в 12:00, иначе в 20:00 (models.ThawAt)
-	who  *uint
-	desc string
-	has  *models.ScheduleTask
+	date  time.Time
+	at    string // ЧЧ:ММ: еда до 12:00 — в 12:00, иначе в 20:00 (models.ThawAt)
+	who   *uint
+	title string
+	desc  string
+	has   *models.ScheduleTask
 }
 
 // wantThaw — что поправить в задаче накануне (nil — всё как надо). Убранную руками не возвращаем.
@@ -399,13 +424,17 @@ func wantThaw(db *gorm.DB, b *models.Batch) (*thaw, error) {
 		}
 	}
 	w.desc = notify.ThawNote(locale(db, b), rec.Name, int(b.Servings))
+	w.title = notify.ThawTitle(locale(db, b))
 	w.at = models.ThawAt(eat.Time)
-	if w.has != nil && w.has.Description == w.desc && w.has.Time == w.at &&
+	if w.has != nil && w.has.Description == w.desc && w.has.Time == w.at && (w.has.Title == w.title || !thawTitle(w.has.Title)) &&
 		(same(w.has.AssignedToUserID, w.who) || !same(w.has.AssignedToUserID, b.ThawUserID)) {
 		return nil, nil
 	}
 	return w, nil
 }
+
+// thawTitle — название задачи «Достать» написал сервер: нынешнее или прежнее на любом языке.
+func thawTitle(t string) bool { return notify.IsThawTitle(t) }
 
 func same(a, b *uint) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 
@@ -467,6 +496,9 @@ func syncThaw(tx *gorm.DB, b *models.Batch) error {
 	}
 	if w.has != nil {
 		upd := map[string]any{"description": w.desc, "time": w.at}
+		if thawTitle(w.has.Title) { // наше название (прежнее «Достать из морозилки» тоже) — на новое (CR-07); своё человека не трогаем
+			upd["title"] = w.title
+		}
 		if same(w.has.AssignedToUserID, b.ThawUserID) {
 			upd["assigned_to_user_id"] = w.who
 			b.ThawUserID = w.who

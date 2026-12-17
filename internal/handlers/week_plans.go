@@ -264,7 +264,7 @@ func (h *AdminHandler) swapInDay(c *gin.Context, planID uint, day plans.InDay, e
 	if err := h.orgDB(c).First(&to, edit.RecipeID).Error; err != nil {
 		return false, true
 	}
-	if err := h.swapDish(c, &task, day.RecipeID, to); err != nil {
+	if err := h.swapDish(c, &task, day.RecipeID, to, orphanIn{}); err != nil {
 		if errors.Is(err, errDishGone) {
 			return false, true
 		}

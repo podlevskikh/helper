@@ -115,10 +115,14 @@ var routePolicy = map[string]policy{
 	"DELETE /admin/api/batches/:id": org(schedule), "POST /admin/api/batches/:id/answer": org(all),
 	// Запас (задача 06): видят все; положить и закрыть пакет — manage_stock (и помощник); в еду — manage_schedule.
 	"GET /admin/api/stock": org(all), "POST /admin/api/stock": org(all), "POST /admin/api/stock/:id/close": org(all),
+	"POST /admin/api/stock/:id/left": org(all), // «Осталось N» (CR-09): manage_stock, как закрыть пакет
 	"GET /admin/api/stock/:id/meals": org(schedule), "PUT /admin/api/stock/:id/meal": org(schedule), "GET /admin/api/tasks/:id/packs": org(schedule),
 	// День заготовки (07): видят и отмечают все (помощник — свой день); готовки задумывает manage_schedule.
 	"GET /admin/api/tasks/:id/prep": org(all), "GET /admin/api/tasks/:id/prep/meals": org(schedule), "POST /admin/api/tasks/:id/prep/cooks": org(schedule),
 	"DELETE /admin/api/prep-cooks/:id": org(schedule), "POST /admin/api/prep-cooks/:id/done": org(all), "DELETE /admin/api/prep-cooks/:id/done": org(all),
+	// Еда без лишнего (CR-08): «Вышло меньше / больше» — все, кто видит еду готовки (помощник тоже).
+	"GET /admin/api/cooks/:id/yield": org(all), "POST /admin/api/cooks/:id/yield": org(all),
+	"POST /admin/api/cooks/:id/left": org(all), // «Осталось N» у готовки (NEW-03)
 	// «Дома» (задача 13): видят и правят все (помощник тоже); подсказка перед заменой — manage_schedule.
 	// План недели (задача 09): видят все; собрать, править, утвердить, «Кухня» — manage_routines; «Не ела» — manage_stock.
 	"GET /admin/api/week-plans": org(all), "POST /admin/api/week-plans/build": org(team),
