@@ -138,6 +138,23 @@ type Slot struct {
 	Pin uint `json:"pin,omitempty"`
 	// Shown — Pin пришёл из заведённого дня, а не от человека: место то же, но причина «уже в дне», а не «закреплено вами».
 	Shown bool `json:"shown,omitempty"`
+	// Prefer — рецепт, который уже стоит в дне, в неутверждённой неделе дома с флагом пачки (CR-02, SoftenShown): обычный
+	// кандидат — остаётся, если ничего лучше нет, но бюджет, морозилка, готовка впрок и остаток ужина могут его сменить
+	// (тогда у слота причина dish_changed).
+	Prefer uint `json:"prefer,omitempty"`
+}
+
+// SoftenShown — неделя ещё не утверждена (CR-02, решение 16.12): блюда «уже в дне» (Shown) из закреплённых становятся
+// обычными кандидатами (Prefer). Закреплённое человеком (Pin без Shown) не трогаем никогда. Только с флагом пачки.
+func SoftenShown(in *Input) {
+	if !in.PrepLink {
+		return
+	}
+	for i := range in.Slots {
+		if s := &in.Slots[i]; s.Shown && s.Pin != 0 {
+			s.Prefer, s.Pin = s.Pin, 0
+		}
+	}
 }
 
 // PrepDay — день заготовки недели.
@@ -147,6 +164,9 @@ type PrepDay struct {
 	DurationMin int   `json:"duration_min"`
 	PersonID    uint  `json:"person_id"`
 	Working     bool  `json:"working"` // рабочий ли день у того, кто его делает (H9)
+	// Busy — готовок в этот день уже ставит план другой недели (CR-16: готовка впрок в вс кормит и пн–ср следующей);
+	// их минуты уже вычтены из DurationMin.
+	Busy int `json:"busy,omitempty"`
 }
 
 func (p PrepDay) end() int64 { return moment(p.Date, p.Start+Clock(p.DurationMin)) }
@@ -320,6 +340,11 @@ type Input struct {
 	// PrepLink — дому включена пачка «еда без лишнего» (features.PrepLink, PREP_LINK_HOMES). С ней план не читает
 	// make_ahead: впрок — по keeps_days и freezer_ok, keeps_days = 0 не бывает в twice и ahead (CR-15, П-3).
 	PrepLink bool `json:"prep_link,omitempty"`
+	// Helpers — помощники дома (роль helper): заготовки из морозилки — сначала в дни, когда готовит не она (П-5, CR-06).
+	Helpers []uint `json:"helpers,omitempty"`
+	// NextApproved — меню следующей недели утверждено: еду на несколько дней из него можно готовить впрок в конце этой
+	// (CR-16). Нет — предупреждение approve_for_fridge_food.
+	NextApproved bool `json:"next_approved,omitempty"`
 }
 
 // SourceKind — откуда еда слота.
@@ -480,6 +505,10 @@ const (
 	ReasonHeavyClose   = "heavy_close"   // тяжёлое после тяжёлого (штраф)
 	ReasonSharesFresh  = "shares_fresh"  // {product}: скоропорт делит с блюдами соседних дней (одна пачка на 2–3 блюда)
 	ReasonLateFresh    = "late_fresh"    // {product, days}: скоропорт к концу недели после закупки испортится (штраф)
+
+	// «Еда без лишнего» (PRD docs/заготовки, CR-02): блюдо, которое уже стояло в дне, план поменял на другое —
+	// {from_recipe, to_recipe}; экран «Блюдо поменялось: …» (from_recipe_name добавляет ответ плана).
+	ReasonDishChanged = "dish_changed"
 
 	WarnNoSource   = "no_source"         // {slot, why}
 	WarnOverBudget = "over_budget"       // {date, person_id, min, budget_min}

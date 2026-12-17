@@ -1,6 +1,7 @@
 package plans
 
 import (
+	"slices"
 	"time"
 
 	"gorm.io/gorm"
@@ -125,9 +126,15 @@ func ViewOf(db *gorm.DB, p *Plan) (*View, error) {
 	for _, r := range rts {
 		titles[r.ID] = r.Title
 	}
+	warnings := p.Core.Warnings
+	if slices.ContainsFunc(warnings, func(r weekplan.Reason) bool { return r.Code == weekplan.WarnApproveForFridge }) &&
+		approvedWeek(db, p.Row.OrganizationID, week.AddDate(0, 0, 7)) {
+		// CR-16: меню следующей недели с тех пор утвердили — строка «Утвердите меню…» больше не про что.
+		warnings = slices.DeleteFunc(slices.Clone(warnings), func(r weekplan.Reason) bool { return r.Code == weekplan.WarnApproveForFridge })
+	}
 	v := &View{ID: p.Row.ID, Week: week.Format(dateFormat), State: p.Row.State, Version: p.Row.Version,
 		BuiltAt: p.Row.BuiltAt, ApprovedAt: p.Row.ApprovedAt, AutoApproved: p.Row.AutoApproved,
-		NeedsRebuild: p.Row.NeedsRebuild, Rebuild: orNone(p.Rebuild), Pending: p.Pending, Warnings: orNone(p.Core.Warnings),
+		NeedsRebuild: p.Row.NeedsRebuild, Rebuild: orNone(p.Rebuild), Pending: p.Pending, Warnings: orNone(warnings),
 		Minutes: []MinutesView{}, Slots: []SlotView{}, Cooks: []CookView{}}
 	if v.Pending == nil {
 		v.Pending = []Pending{}

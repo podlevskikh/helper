@@ -106,7 +106,8 @@ func (s *Scheduler) weekPlansOf(org uint) {
 		if s.failedRecently(org, week) {
 			continue
 		}
-		s.weekPlan(org, week, ApproveMoment(build, r, loc), now)
+		at, _ := AutoApproveAt(s.db, org, week, r, loc) // NEW-09: накануне обычной закупки, если она раньше
+		s.weekPlan(org, week, at, now)
 	}
 	s.prepEve(org, today, now)
 }

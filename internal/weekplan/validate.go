@@ -55,6 +55,11 @@ func Validate(in Input, p Plan) error {
 	v.prepDays()
 	v.fixed()
 	v.onHand()
+	if in.PrepLink {
+		for _, x := range NoLostFood(in, p) { // NEW-02: ничего лишнего (П-3), с флагом пачки
+			v.fail("P3", "%s", x)
+		}
+	}
 	return errors.Join(v.errs...)
 }
 
@@ -209,8 +214,12 @@ func (v *validator) partRules(s Slot, c Cook, part Part, at int64) {
 			v.fail("H2", "slot %s: «now» part from %s", s.Key, c.Date)
 		}
 	case Fridge:
-		// Малышу так же, как взрослым (H3 после ответа специалиста 10.12.2026).
-		if days < 1 || days > min(r.FridgeDays, v.r.FridgeDays) {
+		// Малышу так же, как взрослым (H3 после ответа специалиста 10.12.2026). С флагом пачки — окно П-1 (NoLostFood).
+		limit := min(r.FridgeDays, v.r.FridgeDays)
+		if v.in.PrepLink {
+			limit = max(limit, portionWindow(r, s.ForKid))
+		}
+		if days < 1 || days > limit {
 			v.fail("H2", "slot %s: fridge part %d days (recipe %d)", s.Key, days, r.ID)
 		}
 	case Freezer:
@@ -299,7 +308,11 @@ func (v *validator) prepDays() {
 		if v.recipes[c.RecipeID].has(TagHandsOn) {
 			l.hands++
 		}
-		if l.min > day.DurationMin-v.r.PrepCleanupMin || l.n > v.r.PrepMaxCooks || l.hands > 1 {
+		maxCooks := v.r.PrepMaxCooks
+		if v.in.PrepLink {
+			maxCooks = max(maxCooks, prepMaxPositions) // CR-16: не больше 6 позиций
+		}
+		if l.min > day.DurationMin-v.r.PrepCleanupMin || l.n+day.Busy > maxCooks || l.hands > 1 {
 			v.fail("H6", "prep day %s %s: %d min, %d cooks, %d hands-on", day.Date, day.Start, l.min, l.n, l.hands)
 		}
 	}

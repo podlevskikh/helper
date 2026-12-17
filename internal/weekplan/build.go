@@ -43,6 +43,7 @@ type builder struct {
 	pinned  map[string]bool // готовки закреплённых слотов: рецепт и место не меняются
 	history []Served
 	onHand  []onHandItem // продукты «дома» (6.8), по ключу
+	repairs []Reason     // починки «ничего лишнего» (NEW-02): предупреждения плана
 }
 
 func newBuilder(in Input, frozen *Plan) *builder {
@@ -225,13 +226,19 @@ func (b *builder) run() {
 			b.set(s, Source{Kind: SourceNoCook}, 0, Reason{Code: ReasonNoCook})
 		}
 	}
-	b.stepStock()     // шаг 1
-	b.stepAnchors()   // шаг 2
-	b.stepFromMeal()  // шаг 3
-	b.stepPrep()      // шаг 5 раньше шага 4: детское место в дне заготовки занимается первым
+	b.stepStock()    // шаг 1
+	b.stepAnchors()  // шаг 2
+	b.stepFromMeal() // шаг 3
+	b.stepPrep()     // шаг 5 раньше шага 4: детское место в дне заготовки занимается первым
+	if b.in.PrepLink {
+		b.stepPrepFromMenu() // CR-16: еда на несколько дней из меню — в готовку впрок
+	}
 	b.stepBudget()    // шаги 4 и 6
 	b.stepLeftovers() // обед — остаток вчерашнего ужина: после бюджета, чтобы ужин с остатком бюджет ещё мог поменять
 	b.stepUnmet()
+	if b.in.PrepLink {
+		b.repair() // NEW-02: ничего лишнего, даже если шаг или прошлый план нарушили П-3
+	}
 }
 
 // free — слоты без источника, которые автоплан может менять, по порядку фазы А.
@@ -271,6 +278,9 @@ func (b *builder) stepStock() {
 		}
 		s.prep = b.prepFor(s)
 	}
+	if b.in.PrepLink {
+		b.stepPacksAnywhere() // CR-06: готовое — в любую подходящую еду
+	}
 }
 
 func (b *builder) usePack(s *slotState, p *packState, extra ...Reason) {
@@ -299,6 +309,9 @@ func (b *builder) pickPack(s *slotState) (*packState, []Reason) {
 // 24 ч после «Достать» (H3). Холодильник «до завтра» малышу можно (ответ специалиста 10.12.2026): срок — в BestBefore.
 func (b *builder) packFits(s *slotState, p Pack) bool {
 	if !slices.Contains(s.DishTypes, p.DishTypeID) || p.Halves < s.Servings || s.Key.Date > p.BestBefore {
+		return false
+	}
+	if b.in.PrepLink && !servingsFit(p, s) { // П-5: порций ровно или больше не более чем на ½
 		return false
 	}
 	switch p.Place {
@@ -349,10 +362,14 @@ func (b *builder) prepUsable(p *PrepDay) bool {
 
 func (b *builder) stepAnchors() {
 	for _, s := range b.free() {
-		if s.Feed != FeedCook && !s.kidOff {
+		if s.Feed != FeedCook && !s.kidOff || s.out.Source.Kind != "" { // занят днём блюда на несколько дней (NEW-09)
 			continue
 		}
-		r, why := b.pick(s, b.candidates(s, func(Recipe) bool { return true }), b.dependents(s)...)
+		cands := b.candidates(s, func(Recipe) bool { return true })
+		r, why := b.pick(s, cands, b.dependents(s)...)
+		if i := slices.IndexFunc(cands, func(c Recipe) bool { return c.ID == s.Prefer }); s.Prefer != 0 && i >= 0 {
+			r, why = &cands[i], []Reason{{Code: ReasonInDay}} // CR-02: блюдо дня остаётся, пока ничего лучше нет
+		}
 		if r == nil {
 			b.set(s, Source{Kind: SourceNone}, 0, noSource(s, WhyNoRecipe))
 			continue
@@ -361,7 +378,10 @@ func (b *builder) stepAnchors() {
 		if s.kidOff {
 			extra = append([]Reason{{Code: ReasonKidStockOff}}, extra...)
 		}
-		b.newMealCook(s, r.ID, Regular, extra...)
+		c := b.newMealCook(s, r.ID, Regular, extra...)
+		if !s.kidOff {
+			b.extendRun(s, c)
+		}
 	}
 }
 
@@ -692,10 +712,14 @@ func (b *builder) aheadOK(r Recipe, place Place) bool {
 // placeFrom — где лежит часть дня заготовки до еды: в тот же день «сразу», назавтра холодильник (H2; малышу тоже —
 // H3 после ответа специалиста 10.12.2026), иначе морозилка.
 func (b *builder) placeFrom(p *PrepDay, s *slotState, r Recipe) Place {
+	fridge := min(r.FridgeDays, b.r.FridgeDays)
+	if b.in.PrepLink {
+		fridge = max(fridge, portionWindow(r, s.ForKid)) // окно П-1: еда на несколько дней лежит до d+3
+	}
 	switch days := int(s.Key.Date - p.Date); {
 	case days == 0:
 		return Now
-	case days <= min(r.FridgeDays, b.r.FridgeDays):
+	case days <= fridge:
 		return Fridge
 	default:
 		return Freezer
@@ -724,7 +748,7 @@ func (b *builder) prepFits(p *PrepDay, r Recipe, extra ...Recipe) bool {
 			}
 		}
 	}
-	return mins <= p.DurationMin-b.r.PrepCleanupMin && n <= b.r.PrepMaxCooks && hands <= 1
+	return mins <= p.DurationMin-b.r.PrepCleanupMin && n+p.Busy <= b.prepMax() && hands <= 1
 }
 
 // --- шаг 4: бюджет по дням (и шаг 6: свежие ужины) ---
@@ -1006,7 +1030,13 @@ func (b *builder) stepUnmet() {
 
 func (b *builder) plan() Plan {
 	p := Plan{Week: b.in.Week, Seed: b.in.Seed, Slots: []SlotPlan{}, Cooks: []Cook{}, Minutes: []DayMinutes{}}
+	b.labels() // CR-12
 	for _, s := range b.slots {
+		if s.Prefer != 0 && s.out.RecipeID != 0 && s.out.RecipeID != s.Prefer && !s.out.Fixed {
+			s.out.Reasons = slices.DeleteFunc(s.out.Reasons, func(r Reason) bool { return r.Code == ReasonDishChanged })
+			s.out.Reasons = append(s.out.Reasons, Reason{Code: ReasonDishChanged,
+				Params: map[string]any{"from_recipe": s.Prefer, "to_recipe": s.out.RecipeID}})
+		}
 		p.Slots = append(p.Slots, s.out)
 	}
 	ids := make([]string, 0, len(b.cooks))
@@ -1124,7 +1154,8 @@ func (b *builder) warnings(mins []DayMinutes) []Reason {
 	if want := min(b.r.FreshDinners, len(dinners)); b.freshDinners() < want {
 		out = append(out, Reason{Code: WarnFewFresh, Params: map[string]any{"have": b.freshDinners(), "want": want}})
 	}
-	return out
+	out = append(out, b.approveWarnings()...)
+	return append(out, b.repairs...)
 }
 
 func cloneCook(c Cook) Cook {

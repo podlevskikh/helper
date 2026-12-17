@@ -349,6 +349,11 @@ func diff(db *gorm.DB, org uint, p *Plan, ds *days, date time.Time) []action {
 			out = append(out, action{kind: "fill", slot: sp.Key, meal: m})
 		case free:
 			// План здесь не готовит (без готовки, нет источника) — блюдо ждёт, предупреждение в плане.
+		case !p.Pinned[sp.Key] && sp.RecipeID != 0 && changedFrom(sp) == got && dish.BatchID == nil &&
+			m.eats[sp.Key.Position] == nil && !m.task.Completed && !past(sp.Key) && recipes[sp.RecipeID]:
+			// CR-02: план недели (до утверждения) сменил блюдо, которое уже стояло в дне, — ставим в день план, а не
+			// закрепляем старое как правку человека.
+			out = append(out, action{kind: "swap", slot: sp.Key, meal: m, got: got})
 		case !p.Pinned[sp.Key] || sp.RecipeID != got:
 			out = append(out, action{kind: "pin", slot: sp.Key, meal: m, got: got})
 		}
@@ -703,6 +708,27 @@ func apply(tx *gorm.DB, org uint, p *Plan, date time.Time) (changed bool, grew [
 		}
 		acts = diff(tx, org, p, ds, date)
 	}
+	// План сменил блюдо, которое стояло в дне (CR-02): сначала они, чтобы пересборка ниже видела день уже по плану.
+	swapped := false
+	for _, a := range acts {
+		if a.kind != "swap" {
+			continue
+		}
+		if err := tx.Transaction(func(sp *gorm.DB) error { return swapDish(sp, org, p, a.meal, a.slot, a.got, date) }); err != nil {
+			log.Printf("plans: swap %s for org %d: %v", a.slot, org, err)
+			if !p.hasReason(RebuildProjectFail, a.slot) {
+				p.Rebuild = append(p.Rebuild, weekplan.Reason{Code: RebuildProjectFail,
+					Params: map[string]any{"slot": a.slot.String(), "error": errCode(err)}})
+			}
+		}
+		swapped, changed = true, true
+	}
+	if swapped {
+		if ds, err = loadDays(tx, org, date, date); err != nil {
+			return false, nil, err
+		}
+		acts = diff(tx, org, p, ds, date)
+	}
 	// Еды больше нет, правка дня задела готовку (часть, пакет, готовка на несколько раз): план пересобирает связанное
 	// сам, остальные слоты — как были. Не сошлось — «нужно пересобрать», как раньше.
 	var heal, linked []weekplan.SlotKey
@@ -788,6 +814,57 @@ func apply(tx *gorm.DB, org uint, p *Plan, date time.Time) (changed bool, grew [
 		}
 	}
 	return changed, grew, nil
+}
+
+// changedFrom — рецепт, который стоял в дне до того, как план его сменил (причина dish_changed, CR-02); 0 — нет.
+func changedFrom(sp weekplan.SlotPlan) uint {
+	for _, r := range sp.Reasons {
+		if r.Code == weekplan.ReasonDishChanged {
+			if id, ok := recipeParam(r.Params["from_recipe"]); ok {
+				return id
+			}
+		}
+	}
+	return 0
+}
+
+// swapDish — блюдо pos еды m — рецепт old, который план сменил (CR-02): блюдо освобождается и встаёт по плану, как
+// пустое (fill). Подпись еды, если её не правили руками, — по новым блюдам. Блюдо уже другое — ничего.
+func swapDish(tx *gorm.DB, org uint, p *Plan, m *dayMeal, k weekplan.SlotKey, old uint, date time.Time) error {
+	d := m.dishes[k.Position]
+	if d == nil {
+		return nil
+	}
+	if err := recipelog.Tag(tx, recipelog.CauseDayBuild, recipelog.ReasonAutoPick); err != nil {
+		return err
+	}
+	before := mealNames(tx, m.task.ID)
+	res := tx.Model(&models.TaskDish{}).Where("id = ? AND recipe_id = ? AND batch_id IS NULL", d.ID, old).Update("recipe_id", nil)
+	if res.Error != nil || res.RowsAffected == 0 {
+		return res.Error
+	}
+	d.RecipeID = nil
+	var n int64
+	if err := tx.Model(&models.TaskDish{}).Where("task_id = ? AND recipe_id = ?", m.task.ID, old).Count(&n).Error; err != nil {
+		return err
+	}
+	if n == 0 {
+		if err := tx.Exec("DELETE FROM meal_recipes WHERE schedule_task_id = ? AND recipe_id = ?", m.task.ID, old).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&models.ScheduleTask{}).Where("id = ? AND recipe_id = ?", m.task.ID, old).Update("recipe_id", nil).Error; err != nil {
+			return err
+		}
+	}
+	if err := fill(tx, org, p, m, k, date); err != nil {
+		return err
+	}
+	var r models.Routine
+	if m.task.RoutineID != nil && tx.Select("id", "description").First(&r, *m.task.RoutineID).Error == nil && r.Description == "" {
+		return tx.Model(&models.ScheduleTask{}).Where("id = ? AND description = ?", m.task.ID, before).
+			Update("description", mealNames(tx, m.task.ID)).Error
+	}
+	return nil
 }
 
 // errCode — код ошибки проекции для клиента (без текста базы).
