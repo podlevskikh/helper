@@ -21,7 +21,7 @@ func readyError(c *gin.Context, err error) {
 	case errors.Is(err, batches.ErrLinkOff):
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found", "code": "prep_link_off"})
 		return
-	case errors.Is(err, batches.ErrBadYield), errors.Is(err, batches.ErrBadLeft):
+	case errors.Is(err, batches.ErrBadYield), errors.Is(err, batches.ErrBadLeft), errors.Is(err, batches.ErrBadRole):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": err.Error()})
 		return
 	}

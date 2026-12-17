@@ -25,6 +25,8 @@ type addStockInput struct {
 	Place      string  `json:"place" jsonschema:"freezer or fridge"`
 	BestBefore string  `json:"best_before,omitempty" jsonschema:"eat by YYYY-MM-DD; empty — the longest the app's rules allow. For a bought pack (label, no recipe) — the best before date from the package: the fridge-until-tomorrow rule doesn't apply"`
 	BeforeSalt bool    `json:"before_salt,omitempty" jsonschema:"set aside before salt: fits the toddler; such a pack keeps in the freezer up to 3 months"`
+	DishTypeID *uint   `json:"dish_type_id,omitempty" jsonschema:"for food without a recipe: the dish type (list_dish_types), so the app can put it into the menu"`
+	MealRole   string  `json:"meal_role,omitempty" jsonschema:"whole (a whole dish) or needs_side (needs a side dish)"`
 }
 
 type updateStockInput struct {
@@ -94,7 +96,7 @@ func (s *srv) addStockTools(reg *registry) {
 				}
 			}
 			body := map[string]any{"recipe_id": in.RecipeID, "label": in.Label, "servings_half": int(n), "place": in.Place,
-				"best_before": in.BestBefore, "before_salt": in.BeforeSalt}
+				"best_before": in.BestBefore, "before_salt": in.BeforeSalt, "dish_type_id": in.DishTypeID, "meal_role": in.MealRole}
 			var out map[string]any
 			if e := s.call(w, "POST", "/admin/api/stock", body, &out); e != nil {
 				return stockErr(e)

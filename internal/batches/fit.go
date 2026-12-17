@@ -100,6 +100,9 @@ func fitMeals(tx *gorm.DB, org uint, q fitQuery) ([]Fit, error) {
 			continue // там готовое
 		}
 		f := Fit{TaskID: t.ID, Date: day.Format(dateFormat), Time: t.Time, Meal: models.MealTitle(t.Title), Kid: kid}
+		if q.rec.ID == 0 && q.rec.DishTypeID != nil { // покупное (NEW-06): встанет вместо блюда того же типа
+			s.recipe = sameTypeDish(tx, t, *q.rec.DishTypeID)
+		}
 		if s.recipe != 0 && s.recipe != q.rec.ID {
 			var r models.Recipe
 			if tx.Select("id", "name").First(&r, s.recipe).Error == nil {

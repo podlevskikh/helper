@@ -258,6 +258,7 @@ PUT /admin/api/recipes/:id/rating
 PUT /admin/api/routines/:id
 PUT /admin/api/routines/:id/day-decision
 PUT /admin/api/stock/:id/meal
+PUT /admin/api/stock/:id/type
 PUT /admin/api/tasks/:id
 PUT /admin/api/tasks/:id/batch
 PUT /admin/api/tasks/:id/day-decision

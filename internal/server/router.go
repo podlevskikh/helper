@@ -451,6 +451,7 @@ func NewRouter(d Deps) *gin.Engine {
 			api.POST("/stock", middleware.Require(middleware.CapManageStock), adminHandler.AddPack)
 			api.POST("/stock/:id/close", middleware.Require(middleware.CapManageStock), adminHandler.ClosePack)
 			api.POST("/stock/:id/left", middleware.Require(middleware.CapManageStock), adminHandler.PackLeft)
+			api.PUT("/stock/:id/type", middleware.Require(middleware.CapManageStock), adminHandler.SetPackType)
 			api.GET("/stock/:id/meals", middleware.Require(middleware.CapManageSchedule), adminHandler.PackMeals)
 			api.PUT("/stock/:id/meal", middleware.Require(middleware.CapManageSchedule), adminHandler.PutPack)
 			api.GET("/tasks/:id/packs", middleware.Require(middleware.CapManageSchedule), adminHandler.TaskPacks)

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -27,7 +28,7 @@ func stockError(c *gin.Context, err error) {
 	}
 	for _, known := range []error{models.ErrFridgeTooLong, models.ErrFreezerTooLong, models.ErrExpired, models.ErrKidStockOff,
 		models.ErrSalted, models.ErrThawLate, models.ErrPackTaken, models.ErrFreezerNotOK, models.ErrBadBestBefore,
-		batches.ErrRecipeGone, batches.ErrBadPlace, batches.ErrBadState} {
+		batches.ErrRecipeGone, batches.ErrBadPlace, batches.ErrBadState, batches.ErrBadRole} {
 		if errors.Is(err, known) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": known.Error(), "code": known.Error()})
 			return
@@ -73,6 +74,11 @@ func (h *AdminHandler) AddPack(c *gin.Context) {
 		BestBefore string `json:"best_before"` // ГГГГ-ММ-ДД; пусто — самый долгий срок по правилам; покупное — с упаковки
 		BeforeSalt bool   `json:"before_salt"`
 		Label      string `json:"label"`
+		// «Добавить готовую еду» (NEW-06, дома пачки): тип блюда покупного, «Целое блюдо / Нужен гарнир», сразу в еду.
+		DishTypeID *uint  `json:"dish_type_id"`
+		MealRole   string `json:"meal_role"`
+		TaskID     uint   `json:"task_id"`
+		Replace    uint   `json:"replace_recipe_id"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil || (in.RecipeID == 0 && strings.TrimSpace(in.Label) == "") {
 		bad(c, "bad_input", "recipe_id or label is required")
@@ -88,7 +94,8 @@ func (h *AdminHandler) AddPack(c *gin.Context) {
 		bad(c, "bad_label", "label is too long")
 		return
 	}
-	p := batches.PackIn{RecipeID: in.RecipeID, Servings: n, Place: in.Place, BeforeSalt: in.BeforeSalt, Label: in.Label}
+	p := batches.PackIn{RecipeID: in.RecipeID, Servings: n, Place: in.Place, BeforeSalt: in.BeforeSalt, Label: in.Label,
+		DishTypeID: in.DishTypeID, MealRole: in.MealRole}
 	if in.BestBefore != "" {
 		d, err := time.Parse("2006-01-02", in.BestBefore)
 		if err != nil {
@@ -100,20 +107,82 @@ func (h *AdminHandler) AddPack(c *gin.Context) {
 	uid := currentUserID(c)
 	org := h.orgID(c)
 	var b *models.Batch
+	var placed *batches.Fit
+	link := features.PrepLink(org)
+	if in.TaskID != 0 && !middleware.Can(middleware.MustMembership(c), middleware.CapManageSchedule) {
+		c.JSON(http.StatusForbidden, gin.H{"error": "pack_in_meal", "code": "pack_in_meal"}) // в еду — правка меню
+		return
+	}
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
 		if err := batches.Lock(tx, org); err != nil {
 			return err
 		}
 		var err error
-		b, err = batches.AddPack(tx, org, p, &uid)
+		if b, err = batches.AddPack(tx, org, p, &uid); err != nil {
+			return err
+		}
+		switch {
+		case in.TaskID != 0: // сразу выбрали еду
+			return batches.PutPack(tx, org, b.ID, in.TaskID, in.Replace)
+		case link:
+			placed, err = batches.PlaceNew(tx, org, b.ID)
+		}
 		return err
 	}); err != nil {
 		stockError(c, err)
 		return
 	}
 	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "stock_pack_added",
-		map[string]any{"place": b.Place, "bought": b.RecipeID == 0, "dated": p.BestBefore != nil})
-	c.JSON(http.StatusCreated, h.packView(c, b.ID))
+		map[string]any{"place": b.Place, "bought": b.RecipeID == 0, "dated": p.BestBefore != nil, "placed": placed != nil})
+	if !link {
+		c.JSON(http.StatusCreated, h.packView(c, b.ID))
+		return
+	}
+	c.JSON(http.StatusCreated, placedView(h.packView(c, b.ID), placed, b))
+}
+
+// placedView — пакет и куда его поставили (NEW-06): placed — еда; no_place — холодильник с типом, а места нет
+// (сказать сразу при внесении).
+func placedView(view any, placed *batches.Fit, b *models.Batch) map[string]any {
+	out := map[string]any{}
+	raw, _ := json.Marshal(view)
+	_ = json.Unmarshal(raw, &out)
+	if placed != nil {
+		out["placed"] = placed
+	}
+	_, inMeal := out["eat_task_id"]
+	out["no_place"] = placed == nil && !inMeal && b.Place == models.PlaceFridge && (b.RecipeID != 0 || b.DishTypeID != nil)
+	return out
+}
+
+// SetPackType — PUT /admin/api/stock/:id/type {dish_type_id?, meal_role?}: тип и роль готовой еды (NEW-06); с типом
+// холодильник сразу встаёт в ближайшую подходящую еду.
+func (h *AdminHandler) SetPackType(c *gin.Context) {
+	var in struct {
+		DishTypeID *uint  `json:"dish_type_id"`
+		MealRole   string `json:"meal_role"`
+	}
+	org, id := h.orgID(c), middleware.ID(c, "id")
+	if !batches.HasPack(h.db, org, id) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		bad(c, "bad_input", "dish_type_id or meal_role")
+		return
+	}
+	var placed *batches.Fit
+	if err := h.batchTx(c, func(tx *gorm.DB) error {
+		var err error
+		placed, err = batches.SetPackType(tx, org, id, in.DishTypeID, in.MealRole)
+		return err
+	}); err != nil {
+		readyError(c, err)
+		return
+	}
+	var b models.Batch
+	h.db.First(&b, id)
+	c.JSON(http.StatusOK, placedView(h.packView(c, id), placed, &b))
 }
 
 func (h *AdminHandler) packView(c *gin.Context, id uint) any {

@@ -69,6 +69,10 @@ type Batch struct {
 	BestBefore *time.Time `gorm:"type:date" json:"best_before,omitempty"`
 	BeforeSalt bool       `gorm:"not null;default:false" json:"before_salt"` // отложен до соли и специй: пакет можно малышу, часть идёт в детскую еду (H4)
 	Manual     bool       `gorm:"not null;default:false" json:"manual"`      // положили руками (+ Пакет), а не из готовки
+	// «Добавить готовую еду» (NEW-06): тип блюда, чтобы план поставил в меню (у рецепта — тип рецепта), и роль в еде:
+	// whole — целое блюдо, needs_side — нужен гарнир; пусто — не сказали (у рецепта — по рецепту).
+	DishTypeID *uint  `json:"dish_type_id,omitempty"`
+	MealRole   string `gorm:"type:varchar(12);not null;default:''" json:"meal_role,omitempty"`
 	// Когда достали из морозилки (отметили «Достать»): дальше он в холодильнике и съесть его — за 24 часа.
 	ThawedAt *time.Time `json:"thawed_at,omitempty"`
 	// Задача «Достать из морозилки» накануне и кому мы её дали (поменяли руками — не трогаем).
