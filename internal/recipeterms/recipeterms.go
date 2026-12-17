@@ -3,6 +3,8 @@
 package recipeterms
 
 import (
+	"time"
+
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/models"
@@ -56,6 +58,9 @@ func Settle(r *models.Recipe, prev *models.Recipe, dishType string) {
 // Edited — правка поменяла сроки хранения или «можно заморозить» (для метки аналитики recipe_storage_edited).
 func Edited(prev, r *models.Recipe) bool { return !sameTerms(terms(prev), terms(r)) }
 
+// FreezerToggleSince — с этого дня человек мог сам снять «Можно заморозить» у рецепта (b5d08f32 фронта, 96ae04db бэкенда).
+var FreezerToggleSince = time.Date(2026, time.December, 10, 0, 0, 0, 0, time.UTC)
+
 // Fill — разовый шаг миграции (PRD 4.1, п. 4): рецепты всех домов без отметки об источнике сроков получают
 // пустые сроки по справочнику. Ручные и уже подобранные не трогаем; повторный запуск ничего не меняет.
 func Fill(tx *gorm.DB) error {
@@ -71,9 +76,17 @@ func Fill(tx *gorm.DB) error {
 	}
 	for i := range rows {
 		r := rows[i].Recipe
+		// «Можно заморозить» в форме и MCP — с 10.12.2026 (FreezerToggleSince). Рецепт, который с тех пор заводили
+		// или правили, мог получить «не морозить» от человека: журнал это поле не пишет, и отличить его от значения
+		// по умолчанию нельзя. Такому рецепту морозилку не включаем, а сроки помечаем ручными — иначе следующее
+		// сохранение (Settle) включит её само. Срок холодильника подбираем как всем.
+		keepNo := !r.FreezerOK && !r.UpdatedAt.Before(FreezerToggleSince)
 		Settle(&r, nil, rows[i].TypeName)
-		if r.StorageSource != Estimated {
-			continue
+		if keepNo && r.FreezerOK { // справочник включил бы морозилку — оставляем «не морозить» человека
+			r.FreezerOK, r.FreezerMonths, r.FreezerMonthsVacuum, r.StorageSource = false, nil, nil, Manual
+		}
+		if r.StorageSource == "" {
+			continue // справочник блюда не знает
 		}
 		// UpdatedAt не трогаем: в карточке «Изменено» — люди, а не справочник.
 		if err := tx.Model(&models.Recipe{}).Where("id = ?", r.ID).UpdateColumns(map[string]any{

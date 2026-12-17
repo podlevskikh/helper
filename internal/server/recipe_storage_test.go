@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/recipestore"
@@ -86,11 +87,16 @@ func TestRecipeStorageTerms(t *testing.T) {
 		{OrganizationID: o.Org, Name: "Тефтели", Servings: 2, FridgeDays: &three},
 		{OrganizationID: o.Org, Name: "Блины", Servings: 2},
 	}
+	// До 10.12 «Можно заморозить» снять было нельзя: false у старых — значение по умолчанию, справочник его дополняет.
+	// Рецепт, правленный позже, мог получить «не морозить» от человека: морозилку не включаем, сроки — ручные.
+	before := recipeterms.FreezerToggleSince.Add(-24 * time.Hour)
+	old = append(old, models.Recipe{OrganizationID: o.Org, Name: "Гречка с грибами", Servings: 2})
 	for i := range old {
 		if err := e.db.Create(&old[i]).Error; err != nil {
 			t.Fatal(err)
 		}
 	}
+	e.db.Model(&models.Recipe{}).Where("id IN ?", []uint{old[0].ID, old[1].ID, old[2].ID}).UpdateColumn("updated_at", before)
 	if err := recipeterms.Fill(e.db); err != nil {
 		t.Fatal(err)
 	}
@@ -105,5 +111,9 @@ func TestRecipeStorageTerms(t *testing.T) {
 	}
 	if r := recipe(id); r.StorageSource != recipestore.StorageManual || r.FridgeDays != nil {
 		t.Fatalf("разовый шаг тронул ручные сроки: %+v", r)
+	}
+	// Находка сессии релиза 18.12: «не морозить», которое мог поставить человек, шаг не превращает в «можно».
+	if k := recipe(float64(old[3].ID)); k.FreezerOK || k.FreezerMonths != nil || k.StorageSource != recipestore.StorageManual || k.FridgeDays == nil {
+		t.Fatalf("правленный после 10.12 рецепт: морозилка выключена, срок холодильника подобран, сроки ручные: %+v", k)
 	}
 }
