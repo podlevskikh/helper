@@ -10,6 +10,7 @@ import (
 
 	"podlevskikh/awesomeProject/internal/analytics"
 	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/features"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/plans"
 	"podlevskikh/awesomeProject/internal/recipelog"
@@ -302,9 +303,20 @@ func (h *AdminHandler) ResolvePrepMissed(c *gin.Context) {
 	h.sendPlan(c, fresh)
 }
 
-// GetKitchenRules — GET /admin/api/kitchen-rules: правила «Кухни» (PRD 6.7).
+// kitchenRulesView — правила «Кухни» и флаг пачки «еда без лишнего» дома (prep_link, SVC-04): флаг считается на
+// каждый запрос из PREP_LINK_HOMES и в JSON правил не хранится.
+type kitchenRulesView struct {
+	plans.Rules
+	PrepLink bool `json:"prep_link"`
+}
+
+func kitchenRules(db *gorm.DB, org uint) kitchenRulesView {
+	return kitchenRulesView{Rules: plans.LoadRules(db, org), PrepLink: features.PrepLink(org)}
+}
+
+// GetKitchenRules — GET /admin/api/kitchen-rules: правила «Кухни» (PRD 6.7) и prep_link.
 func (h *AdminHandler) GetKitchenRules(c *gin.Context) {
-	c.JSON(http.StatusOK, plans.LoadRules(h.db, h.orgID(c)))
+	c.JSON(http.StatusOK, kitchenRules(h.db, h.orgID(c)))
 }
 
 // PutKitchenRules — PUT /admin/api/kitchen-rules {…правила, kid_simple_days?}: сохранить «Кухню». kid_simple_days —
@@ -339,7 +351,7 @@ func (h *AdminHandler) PutKitchenRules(c *gin.Context) {
 			return
 		}
 	}
-	c.JSON(http.StatusOK, plans.LoadRules(h.db, org))
+	c.JSON(http.StatusOK, kitchenRules(h.db, org))
 }
 
 // SetRefused — POST /admin/api/tasks/:id/refused {recipe_id}: «Не ела» у блюда детской еды (С5); DELETE — снять.

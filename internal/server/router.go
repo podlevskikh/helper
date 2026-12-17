@@ -81,7 +81,7 @@ func NewRouter(d Deps) *gin.Engine {
 	appCORS := cors.New(cors.Config{
 		AllowOrigins:     webOrigins,
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "X-Org-Id", "X-App-Version", "X-App-Platform", "X-App-PWA", "X-App-Device", "X-QR-Secret"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "X-Org-Id", "X-App-Version", "X-App-Features", "X-App-Platform", "X-App-PWA", "X-App-Device", "X-QR-Secret"},
 		ExposeHeaders:    []string{"Content-Length"},
 		AllowCredentials: true,
 	})
