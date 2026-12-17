@@ -342,6 +342,9 @@ type newTask struct {
 	PersonID  uint   `json:"person_id,omitempty" jsonschema:"who does it (list_people); 0 — any helper"`
 	Comment   string `json:"comment,omitempty"`
 	Important bool   `json:"important,omitempty"`
+	// Разовая готовка впрок (NEW-07): type prep и длительность; заголовок можно не давать.
+	Type        string `json:"type,omitempty" jsonschema:"custom (default) or prep: a one-off cooking-ahead session (homes with the food-without-waste batch); one per day"`
+	DurationMin int    `json:"duration_min,omitempty" jsonschema:"for prep: minutes, 0 — the default"`
 }
 
 type createTasksInput struct {
@@ -718,6 +721,9 @@ func (s *srv) createTasks(w *who, in createTasksInput) *mcp.CallToolResult {
 	days := map[string][]models.ScheduleTask{} // что уже стоит в этих днях; поставленное этим же запросом — следом
 	for i := range in.Tasks {
 		x := &in.Tasks[i]
+		if x.Type == models.TaskPrep && strings.TrimSpace(x.Title) == "" {
+			x.Title = models.PrepTitle(models.LangStr(models.AuthorLang(s.db, w.userID)))
+		}
 		d, e := s.day(w, x.Date, false)
 		if e == nil {
 			e = checkTexts(x.Title, x.Comment)
@@ -769,7 +775,8 @@ func (s *srv) createTasks(w *who, in createTasksInput) *mcp.CallToolResult {
 		out := []map[string]any{}
 		failed := 0
 		for _, x := range in.Tasks {
-			body := map[string]any{"date": x.Date, "time": x.Time, "end_time": x.EndTime, "title": x.Title, "description": x.Comment}
+			body := map[string]any{"date": x.Date, "time": x.Time, "end_time": x.EndTime, "title": x.Title, "description": x.Comment,
+				"task_type": x.Type, "duration_min": x.DurationMin}
 			if x.Important {
 				body["priority"] = "high"
 			}

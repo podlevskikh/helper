@@ -3,6 +3,7 @@ package plans
 import (
 	"errors"
 	"log"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -24,13 +25,13 @@ func SyncDrafts(db *gorm.DB, org uint) {
 	db.Model(&models.WeekPlan{}).Where("organization_id = ? AND state = ? AND week BETWEEN ? AND ?", org, models.PlanDraft,
 		Monday(today), Horizon(today)).Order("week").Pluck("id", &ids)
 	for _, id := range ids {
-		if err := syncDraft(db, org, id); err != nil {
+		if err := syncDraft(db, org, id, false); err != nil {
 			log.Printf("plans: sync draft %d of org %d: %v", id, org, err)
 		}
 	}
 }
 
-func syncDraft(db *gorm.DB, org, id uint) error {
+func syncDraft(db *gorm.DB, org, id uint, force bool) error {
 	row, err := Load(db, org, id)
 	if err != nil {
 		return err
@@ -48,7 +49,7 @@ func syncDraft(db *gorm.DB, org, id uint) error {
 		if err != nil {
 			return err
 		}
-		if sameSlots(p.Core, g.in) {
+		if !force && sameSlots(p.Core, g.in) {
 			return nil
 		}
 		core, err := p.replan(tx, g, nil)
@@ -89,4 +90,46 @@ func sameSlots(core weekplan.Plan, in weekplan.Input) bool {
 		}
 	}
 	return true
+}
+
+// PrepChanged — в день date завели, убрали или перенесли готовку впрок (NEW-07, CR-17), дом с флагом пачки.
+// Черновик недели дособирается сразу (готовки встают в новый день); утверждённый план не трогаем молча: «нужно
+// пересобрать» с кодом prep_changed {date} (одна строка на день).
+func PrepChanged(db *gorm.DB, org uint, date time.Time) {
+	if !LoadRules(db, org).Autoplan {
+		return
+	}
+	date = clock.Day(date)
+	var row models.WeekPlan
+	db.Where("organization_id = ? AND week = ? AND state IN ?", org, Monday(date), []string{models.PlanDraft, models.PlanApproved}).
+		Order("id DESC").Limit(1).Find(&row)
+	if row.ID == 0 || date.Before(clock.OrgToday(db, org)) {
+		return
+	}
+	if row.State == models.PlanDraft {
+		if err := syncDraft(db, org, row.ID, true); err != nil {
+			log.Printf("plans: prep changed, draft %d of org %d: %v", row.ID, org, err)
+		}
+		return
+	}
+	err := db.Transaction(func(tx *gorm.DB) error {
+		if err := lockWeek(tx, org, row.Week); err != nil {
+			return err
+		}
+		p, err := lockRow(tx, org, row.ID)
+		if err != nil || p.Row.State != models.PlanApproved {
+			return err
+		}
+		day := date.Format(dateFormat)
+		for _, r := range p.Rebuild {
+			if r.Code == RebuildPrepChanged && r.Params["date"] == day {
+				return nil
+			}
+		}
+		p.Rebuild = append(p.Rebuild, weekplan.Reason{Code: RebuildPrepChanged, Params: map[string]any{"date": day}})
+		return p.write(tx, 0, p.atOf)
+	})
+	if err != nil {
+		log.Printf("plans: prep changed, plan %d of org %d: %v", row.ID, org, err)
+	}
 }

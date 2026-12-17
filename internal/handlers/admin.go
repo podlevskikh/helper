@@ -11,10 +11,12 @@ import (
 	"podlevskikh/awesomeProject/internal/batches"
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/features"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/photostore"
+	"podlevskikh/awesomeProject/internal/plans"
 	"podlevskikh/awesomeProject/internal/recipeimport"
 	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/recipestore"
@@ -1314,10 +1316,24 @@ func (h *AdminHandler) CreateCustomTask(c *gin.Context) {
 		Description      string `json:"description"`
 		TaskCategoryID   *uint  `json:"task_category_id"`
 		AssignedToUserID *uint  `json:"assigned_to_user_id"`
+		// Разовая готовка впрок (NEW-07, дома пачки): task_type prep и длительность в минутах (0 — по умолчанию).
+		TaskType    string `json:"task_type"`
+		DurationMin int    `json:"duration_min"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
+	}
+	prep := input.TaskType == models.TaskPrep
+	switch {
+	case input.TaskType != "" && input.TaskType != "custom" && !prep,
+		prep && !features.PrepLink(h.orgID(c)),
+		input.DurationMin < 0 || input.DurationMin > 600:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "task_type must be custom or prep (prep-link homes), duration_min 0..600", "code": "bad_task_type"})
+		return
+	}
+	if prep && input.Title == "" {
+		input.Title = models.PrepTitle(models.LangStr(models.AuthorLang(h.db, currentUserID(c))))
 	}
 	if input.Title == "" || input.Date == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "date and title are required"})
@@ -1341,10 +1357,19 @@ func (h *AdminHandler) CreateCustomTask(c *gin.Context) {
 		return
 	}
 
+	if prep && (models.HasPrepOn(h.db, h.orgID(c), date) || routines.PrepDue(h.db, h.orgID(c), date)) { // в один день с другой готовкой впрок разовую не заводим
+		c.JSON(http.StatusConflict, gin.H{"error": "there is already a prep session that day", "code": "prep_exists"})
+		return
+	}
+	taskType := "custom"
+	if prep {
+		taskType = models.TaskPrep
+	}
 	task := models.ScheduleTask{
 		ScheduleID:       schedule.ID,
 		OrganizationID:   h.orgID(c),
-		TaskType:         "custom",
+		TaskType:         taskType,
+		Duration:         input.DurationMin,
 		Time:             input.Time,
 		EndTime:          input.EndTime,
 		Priority:         input.Priority,
@@ -1364,6 +1389,9 @@ func (h *AdminHandler) CreateCustomTask(c *gin.Context) {
 		return
 	}
 	notify.TaskCreated(h.db, currentUserID(c), &task)
+	if prep {
+		plans.PrepChanged(h.db, h.orgID(c), date) // готовки недели встают в новый день (черновик) или «нужно пересобрать»
+	}
 	c.JSON(http.StatusCreated, task)
 }
 
@@ -1377,10 +1405,12 @@ func (h *AdminHandler) DeleteCustomTask(c *gin.Context) {
 	}
 	// Свою разовую задачу — удалить; задачу из «Ритма дома» любого вида (еда, уборка, ребёнок…) —
 	// убрать на этот день (решение владелицы 21.11.2026: еду отменяют так же, как остальное).
-	if task.TaskType != "custom" && task.RoutineID == nil {
+	// Разовая готовка впрок (NEW-07) удаляется так же, как своя задача.
+	if task.TaskType != "custom" && task.TaskType != models.TaskPrep && task.RoutineID == nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "only custom tasks can be deleted this way"})
 		return
 	}
+	var day time.Time
 	// Всё вместе и под блокировкой: параллельное «не делаем» не оставит слепок, из которого удалённая вернулась бы.
 	err := h.tagged(c, recipelog.CauseTask, recipelog.ReasonTaskGone, func(tx *gorm.DB) error {
 		cur, err := routines.LockOneOff(tx, task.OrganizationID, task.ID)
@@ -1392,6 +1422,7 @@ func (h *AdminHandler) DeleteCustomTask(c *gin.Context) {
 		if err := tx.First(&sched, task.ScheduleID).Error; err != nil {
 			return err
 		}
+		day = sched.Date
 		// Повторяющаяся: запоминаем день, чтобы задача не появилась снова (перенесённую — и в том дне, откуда перенесли).
 		if task.RecurringTaskID != nil {
 			days := []time.Time{sched.Date}
@@ -1437,6 +1468,9 @@ func (h *AdminHandler) DeleteCustomTask(c *gin.Context) {
 	}
 	notify.TaskDeleted(h.db, currentUserID(c), &task)
 	batches.SyncNow(h.db, task.OrganizationID) // отменили еду на два раза — второй день возвращает прежнее
+	if task.TaskType == models.TaskPrep && features.PrepLink(task.OrganizationID) {
+		plans.PrepChanged(h.db, task.OrganizationID, day)
+	}
 	c.JSON(http.StatusOK, gin.H{"message": "Custom task deleted"})
 }
 

@@ -1218,3 +1218,17 @@ func StashedTaskIDs(kept string) []uint {
 	}
 	return ids
 }
+
+// PrepDue — в день date по «Ритму дома» стоит постоянная готовка впрок (NEW-07: разовую в этот день не заводим).
+func PrepDue(db *gorm.DB, org uint, date time.Time) bool {
+	var list []models.Routine
+	if db.Where("organization_id = ? AND kind = ? AND active", org, models.RoutinePrep).Find(&list).Error != nil {
+		return false
+	}
+	for _, r := range list {
+		if DueByRule(r, date) {
+			return true
+		}
+	}
+	return false
+}
