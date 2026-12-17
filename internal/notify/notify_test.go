@@ -383,7 +383,7 @@ func TestStartAtReady(t *testing.T) {
 		t.Errorf("готовим на два раза: %s", got)
 	}
 	title, body := Render(KindReminder, "ru", Params{Title: "Достать из морозилки", Time: "20:00", Dish: "Тушёная говядина", Meal: "Ужин"})
-	if title != "Достаньте из морозилки" || body != "«Тушёная говядина», завтра на ужин. Переложите в холодильник." {
+	if title != "Достаньте заготовку" || body != "«Тушёная говядина», завтра на ужин. Переложите в холодильник, размораживать на столе нельзя." {
 		t.Errorf("%q %q", title, body)
 	}
 	for l := range catalogs {

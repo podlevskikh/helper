@@ -140,6 +140,25 @@ func lowerFirst(s string) string {
 // ThawTitle и ThawNote — задача «Достать из морозилки» словами, для приложений, которые ещё не умеют показать её сами.
 func ThawTitle(locale string) string { return tr(Lang(locale), "thaw.title") }
 
+// oldThawTitles — прежние названия задачи «Достать из морозилки» (до CR-07, 17.12.2026): такие задачи сверка
+// переименовывает в новое название.
+var oldThawTitles = map[string]bool{"Take out of the freezer": true, "Достать из морозилки": true, "Дістати з морозилки": true,
+	"Sacar del congelador": true, "Βγάλτε από την κατάψυξη": true, "Ilabas sa freezer": true, "Keluarkan dari freezer": true,
+	"फ्रिजरबाट निकाल्ने": true, "ෆ්‍රීසර් එකෙන් එළියට ගන්න": true, "إخراج من المجمّد": true}
+
+// IsThawTitle — название задачи «Достать» — наше (нынешнее на любом языке или прежнее), а не своё человека.
+func IsThawTitle(t string) bool {
+	if oldThawTitles[t] {
+		return true
+	}
+	for _, c := range catalogs {
+		if c["thaw.title"] == t {
+			return true
+		}
+	}
+	return false
+}
+
 // halves — порции в половинках (models.Halves): «2½ порции».
 func ThawNote(locale, dish string, halves int) string {
 	l := Lang(locale)

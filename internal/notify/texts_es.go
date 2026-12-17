@@ -61,9 +61,9 @@ func init() {
 		"summary.list_sent":       "lista de compras de {actor}",
 		"task_title.cleaning":     "Limpieza: {zone}",
 		"task_title.childcare":    "Cuidado de los niños",
-		"thaw.title":              "Sacar del congelador",
-		"thaw.note":               "{dish} para mañana, {n} porción. Pasarlo a la nevera.|{dish} para mañana, {n} porciones. Pasarlo a la nevera.",
-		"thaw.push_title":         "Saque del congelador",
-		"thaw.push_body":          "{dish}, mañana para {meal}. Páselo a la nevera.",
+		"thaw.title":              "Sacar la comida congelada",
+		"thaw.note":               "{dish} para mañana, {n} porción. Pásela a la nevera, no la descongele fuera. Cómala en un día.|{dish} para mañana, {n} porciones. Pásela a la nevera, no la descongele fuera. Cómala en un día.",
+		"thaw.push_title":         "Saque la comida congelada",
+		"thaw.push_body":          "{dish}, mañana para {meal}. Pásela a la nevera, no la descongele fuera.",
 	}
 }

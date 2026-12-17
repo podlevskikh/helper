@@ -381,8 +381,9 @@ func SyncNow(db *gorm.DB, org uint) {
 type thaw struct {
 	date time.Time
 	at   string // ЧЧ:ММ: еда до 12:00 — в 12:00, иначе в 20:00 (models.ThawAt)
-	who  *uint
-	desc string
+	who   *uint
+	title string
+	desc  string
 	has  *models.ScheduleTask
 }
 
@@ -423,13 +424,17 @@ func wantThaw(db *gorm.DB, b *models.Batch) (*thaw, error) {
 		}
 	}
 	w.desc = notify.ThawNote(locale(db, b), rec.Name, int(b.Servings))
+	w.title = notify.ThawTitle(locale(db, b))
 	w.at = models.ThawAt(eat.Time)
-	if w.has != nil && w.has.Description == w.desc && w.has.Time == w.at &&
+	if w.has != nil && w.has.Description == w.desc && w.has.Time == w.at && (w.has.Title == w.title || !thawTitle(w.has.Title)) &&
 		(same(w.has.AssignedToUserID, w.who) || !same(w.has.AssignedToUserID, b.ThawUserID)) {
 		return nil, nil
 	}
 	return w, nil
 }
+
+// thawTitle — название задачи «Достать» написал сервер: нынешнее или прежнее на любом языке.
+func thawTitle(t string) bool { return notify.IsThawTitle(t) }
 
 func same(a, b *uint) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 
@@ -491,6 +496,9 @@ func syncThaw(tx *gorm.DB, b *models.Batch) error {
 	}
 	if w.has != nil {
 		upd := map[string]any{"description": w.desc, "time": w.at}
+		if thawTitle(w.has.Title) { // наше название (прежнее «Достать из морозилки» тоже) — на новое (CR-07); своё человека не трогаем
+			upd["title"] = w.title
+		}
 		if same(w.has.AssignedToUserID, b.ThawUserID) {
 			upd["assigned_to_user_id"] = w.who
 			b.ThawUserID = w.who
