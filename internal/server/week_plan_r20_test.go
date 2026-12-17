@@ -77,32 +77,8 @@ func TestRoutineSplitAfterMealTime(t *testing.T) {
 	}
 }
 
-// TWICE-19: «На несколько раз» из детской еды, где стоит недетское блюдо (QA релиза 20): источник помечен «малышу
-// нельзя» (salty в ответе вариантов), поставить части — 400 salty. Отменить уже стоящее можно. «Малышу можно» — как раньше.
-func TestPartsKidSourceSalty(t *testing.T) {
-	s := newTwice(t, "parts-kid-src")
-	curry := s.recipe("Карри", "Курица — 150 г\nСоль")
-	ragu := s.recipe("Рагу", "Говядина — 200 г")
-	s.db.Model(&models.Recipe{}).Where("id = ?", ragu).Update("kid_ok", true)
-	monKid := s.kidMeal(0, "Ужин малыша", "17:30", curry)
-	tue := s.mealAt(1, "Обед", "13:00", ragu, 2)
-	tueKid := s.kidMeal(1, "Ужин малыша", "17:30", ragu)
-
-	opts := s.must("GET", fmt.Sprintf("/tasks/%d/batch-days?recipe_id=%d", monKid.ID, curry), nil)
-	if opts["salty"] != true {
-		t.Errorf("карри в детской еде — источник не помечен: %v", opts)
-	}
-	if r := s.setParts(monKid.ID, curry, tue.ID); r["_code"] != 400 || r["code"] != "salty" {
-		t.Fatalf("на несколько раз из недетского блюда малыша: %v", r)
-	}
-	s.wantDishes("обед вт свой", tue.ID, "Рагу")
-	if r := s.setParts(monKid.ID, curry); r["_code"] != 200 {
-		t.Errorf("на один раз (ничего не откладываем) — можно: %v", r)
-	}
-	if opts := s.must("GET", fmt.Sprintf("/tasks/%d/batch-days?recipe_id=%d", tueKid.ID, ragu), nil); opts["salty"] == true {
-		t.Errorf("рагу «малышу можно» помечено: %v", opts)
-	}
-}
+// Бывший TestPartsKidSourceSalty (TWICE-19) снят 17.12.2026: с 16.12 любое блюдо можно дать малышу (FeedsKid всегда
+// true), а «На несколько раз» убирается целиком (CR-11).
 
 // A6 (WP-75): черновик недели не видел новые еды (и держал удалённые), пока в нём ничего не поправили: сверка после
 // правок шла только по утверждённым планам. Теперь черновик дособирается сам, блюда остальных слотов — как были.
