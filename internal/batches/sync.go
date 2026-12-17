@@ -90,6 +90,26 @@ func plan(db *gorm.DB, org uint) ([]step, error) {
 		if err != nil {
 			return nil, err
 		}
+		if b.EatTaskID == 0 && b.BestBefore == nil && b.State == models.BatchPlanned { // заготовка из готовки (NEW-04)
+			if _, ok := whole[c.ID]; !ok {
+				whole[c.ID] = c.State == models.CookPlanned && cook != nil
+				if whole[c.ID] {
+					totals[c.ID] = servingsOf(db, cook, b.RecipeID)
+				}
+			}
+			switch {
+			case cook != nil && cook.Completed && has(cook, b.RecipeID), c.State == models.CookCooked, c.State == models.CookPartial,
+				link(org) && cookPassed(db, &c):
+				out = append(out, step{b, c, toStock})
+				whole[c.ID] = false
+			case cook == nil || !has(cook, b.RecipeID):
+				out = append(out, step{b, c, onPart(cancel)})
+				whole[c.ID] = false
+			default:
+				totals[c.ID] += b.Servings
+			}
+			continue
+		}
 		eat, err := loadMeal(db, org, b.EatTaskID)
 		if err != nil {
 			return nil, err

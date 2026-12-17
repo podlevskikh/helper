@@ -538,6 +538,12 @@ func slotServings(t *models.ScheduleTask, s slot) models.Halves {
 // Set — приготовить recipe в еде taskID и на еду eats (до MaxCookParts; пусто — на один раз). Части на другие еды
 // отменяются (там снова прежнее блюдо), на новые — добавляются к той же готовке.
 func Set(tx *gorm.DB, org, taskID, recipe uint, eats []uint, actor *uint) error {
+	return SetPacks(tx, org, taskID, recipe, eats, nil, actor)
+}
+
+// SetPacks — Set и заготовки в морозилку из этой же готовки (NEW-04, дома пачки): packs — порции каждой заготовки
+// (nil — заготовки не трогаем, пусто — убрать). Заготовка — задуманная часть без еды; приготовили — она в запасе.
+func SetPacks(tx *gorm.DB, org, taskID, recipe uint, eats []uint, packs []models.Halves, actor *uint) error {
 	cook, day, err := cookMeal(tx, org, taskID, recipe)
 	if err != nil {
 		return err
@@ -552,6 +558,13 @@ func Set(tx *gorm.DB, org, taskID, recipe uint, eats []uint, actor *uint) error 
 	if len(eats) > models.MaxCookParts {
 		return ErrTooMany
 	}
+	var rec models.Recipe
+	if err := tx.Where("organization_id = ?", org).First(&rec, recipe).Error; err != nil {
+		return err
+	}
+	if err := checkPacks(org, rec, packs); err != nil {
+		return err
+	}
 	parts, err := cookParts(tx, taskID, recipe)
 	if err != nil {
 		return err
@@ -559,6 +572,19 @@ func Set(tx *gorm.DB, org, taskID, recipe uint, eats []uint, actor *uint) error 
 	var c *models.Cook
 	had := map[uint]bool{}
 	for i := range parts {
+		if parts[i].EatTaskID == 0 { // заготовка этой готовки
+			if c == nil {
+				if c, err = cookOf(tx, &parts[i]); err != nil {
+					return err
+				}
+			}
+			if packs != nil {
+				if err := cancel(tx, &parts[i]); err != nil {
+					return err
+				}
+			}
+			continue
+		}
 		if !want[parts[i].EatTaskID] {
 			if err := cancel(tx, &parts[i]); err != nil {
 				return err
@@ -572,9 +598,13 @@ func Set(tx *gorm.DB, org, taskID, recipe uint, eats []uint, actor *uint) error 
 			}
 		}
 	}
-	var rec models.Recipe
-	if err := tx.Where("organization_id = ?", org).First(&rec, recipe).Error; err != nil {
-		return err
+	newCook := func() error {
+		if c != nil {
+			return nil
+		}
+		c = &models.Cook{OrganizationID: org, RecipeID: recipe, RecipeName: rec.Name, TaskID: cook.ID, Date: day,
+			Total: servingsOf(tx, cook, recipe), State: models.CookPlanned, CreatedByUserID: actor}
+		return tx.Create(c).Error
 	}
 	for _, id := range eats {
 		if had[id] {
@@ -583,14 +613,20 @@ func Set(tx *gorm.DB, org, taskID, recipe uint, eats []uint, actor *uint) error 
 		if salty, err := SaltySource(tx, cook, rec); err != nil || salty {
 			return errors.Join(err, boolErr(salty, ErrSalty))
 		}
-		if c == nil {
-			c = &models.Cook{OrganizationID: org, RecipeID: recipe, RecipeName: rec.Name, TaskID: cook.ID, Date: day,
-				Total: servingsOf(tx, cook, recipe), State: models.CookPlanned, CreatedByUserID: actor}
-			if err := tx.Create(c).Error; err != nil {
-				return err
-			}
+		if err := newCook(); err != nil {
+			return err
 		}
 		if err := addPart(tx, cook, c, rec, id, -1, actor); err != nil {
+			return err
+		}
+	}
+	for _, n := range packs {
+		if err := newCook(); err != nil {
+			return err
+		}
+		b := models.Batch{OrganizationID: org, CookID: c.ID, RecipeID: rec.ID, Label: rec.Name, Lang: rec.Lang, EatDate: day,
+			Servings: n, Place: models.PlaceFreezer, State: models.BatchPlanned, CreatedByUserID: actor}
+		if err := tx.Create(&b).Error; err != nil {
 			return err
 		}
 	}
@@ -640,8 +676,8 @@ func addPart(tx *gorm.DB, cook *models.ScheduleTask, c *models.Cook, rec models.
 	if !partOK(org, rec, where, kid) {
 		return ErrBadDay // П-3: дальше окна порции — только морозилка, а блюдо не морозится или «к столу»
 	}
-	var n int64
-	if err := tx.Model(&models.Batch{}).Where("cook_id = ? AND state <> ?", c.ID, models.BatchCancelled).Count(&n).Error; err != nil {
+	var n int64 // заготовки в морозилку (без еды) — не еды: H7 считает только еды
+	if err := tx.Model(&models.Batch{}).Where("cook_id = ? AND state <> ? AND eat_task_id IS NOT NULL", c.ID, models.BatchCancelled).Count(&n).Error; err != nil {
 		return err
 	}
 	if n >= models.MaxCookParts && !c.Prep { // день заготовки под H7 не подпадает

@@ -224,3 +224,59 @@ func cancelCookParts(tx *gorm.DB, list []models.Batch) error {
 	}
 	return nil
 }
+
+// ErrTableOnly — блюдо «к столу» (keeps_days = 0): в морозилку его не кладём (П-3).
+var ErrTableOnly = errors.New("table_only")
+
+// checkPacks — заготовки из готовки рецепта rec можно: только дома пачки, блюдо морозится и держит вкус (П-3),
+// порции каждой — от ½ до предела, заготовок — не больше MaxPrepParts.
+func checkPacks(org uint, rec models.Recipe, packs []models.Halves) error {
+	if len(packs) == 0 {
+		return nil
+	}
+	switch {
+	case !link(org) || len(packs) > models.MaxPrepParts:
+		return ErrBadParts
+	case !rec.FreezerOK:
+		return models.ErrFreezerNotOK
+	case keepsDays(rec) < 1:
+		return ErrTableOnly
+	}
+	for _, n := range packs {
+		if !models.ValidServings(n) {
+			return ErrBadParts
+		}
+	}
+	return nil
+}
+
+// toStock — заготовку приготовили: она в запасе со сроком морозилки от дня готовки.
+func toStock(tx *gorm.DB, b *models.Batch, c *models.Cook) error {
+	var rec models.Recipe
+	if b.RecipeID != 0 {
+		if err := tx.Limit(1).Find(&rec, b.RecipeID).Error; err != nil {
+			return err
+		}
+	}
+	best := models.PackLimit(b.Place, clock.Day(c.Date.UTC()), rec, b.BeforeSalt)
+	b.State, b.BestBefore = models.BatchInStock, &best
+	return tx.Model(&models.Batch{}).Where("id = ?", b.ID).Updates(map[string]any{"state": models.BatchInStock, "best_before": best}).Error
+}
+
+// AddStockPack — новая заготовка из уже приготовленной готовки c (NEW-04: «Вышло больше», остаток, порция без еды):
+// сразу в запасе, морозилка, срок от дня готовки.
+func AddStockPack(tx *gorm.DB, c *models.Cook, n models.Halves, actor *uint) (*models.Batch, error) {
+	var rec models.Recipe
+	if c.RecipeID != 0 {
+		if err := tx.Limit(1).Find(&rec, c.RecipeID).Error; err != nil {
+			return nil, err
+		}
+	}
+	best := models.PackLimit(models.PlaceFreezer, clock.Day(c.Date.UTC()), rec, false)
+	b := models.Batch{OrganizationID: c.OrganizationID, CookID: c.ID, RecipeID: c.RecipeID, Label: c.RecipeName, Lang: rec.Lang,
+		EatDate: c.Date, Servings: n, Place: models.PlaceFreezer, State: models.BatchInStock, BestBefore: &best, CreatedByUserID: actor}
+	if rec.ID != 0 {
+		b.Label = rec.Name
+	}
+	return &b, tx.Create(&b).Error
+}
