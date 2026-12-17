@@ -881,7 +881,7 @@ func (b *builder) makeTwice(c *Cook, over int) bool {
 		}
 		fridge := min(r.FridgeDays, b.r.FridgeDays)
 		if b.in.PrepLink {
-			fridge = min(fridge, r.KeepsDays) // и не дольше, чем держит вкус
+			fridge = portionWindow(r, s.ForKid) // окно П-1 вместо общего «только на завтра»; детской порции — 1 день
 		}
 		if !slices.Contains(s.DishTypes, r.DishTypeID) {
 			if o := b.byKey[*e.Slot]; o == nil || !leftoverFits(s.Slot, o.Slot) {

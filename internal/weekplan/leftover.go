@@ -48,7 +48,11 @@ func (b *builder) dinnerBefore(s *slotState) *Cook {
 		}
 		own := b.byKey[*e.Slot]
 		r := b.recipes[e.RecipeID]
-		if own == nil || !leftoverFits(s.Slot, own.Slot) || r.Audience == Child || min(r.FridgeDays, b.r.FridgeDays) < 1 || r.KeepsDays < 1 ||
+		fridge := min(r.FridgeDays, b.r.FridgeDays)
+		if b.in.PrepLink {
+			fridge = portionWindow(r, s.ForKid) // окно П-1 (дома пачки)
+		}
+		if own == nil || !leftoverFits(s.Slot, own.Slot) || r.Audience == Child || fridge < 1 || r.KeepsDays < 1 ||
 			mealsFed(e, s.Key) > 3 {
 			continue
 		}
