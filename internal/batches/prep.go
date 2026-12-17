@@ -269,7 +269,10 @@ func PrepOptions(db *gorm.DB, org, taskID, recipe uint) (*models.ScheduleTask, [
 			continue // там готовое
 		}
 		o := Option{TaskID: t.ID, Date: d.Format(dateFormat), Time: t.Time, Meal: models.MealTitle(t.Title),
-			Place: models.PlaceFor(day, d), Servings: slotServings(t, s), Kid: kid, Salty: kid && !rec.FeedsKid()}
+			Place: placeFor(org, rec, day, d, kid), Servings: slotServings(t, s), Kid: kid, Salty: kid && !rec.FeedsKid()}
+		if !partOK(org, rec, o.Place, kid) {
+			continue // П-3
+		}
 		if s.recipe != 0 && s.recipe != rec.ID {
 			var r models.Recipe
 			if db.Select("id", "name").First(&r, s.recipe).Error == nil {
@@ -327,7 +330,7 @@ func PrepDone(tx *gorm.DB, org, id uint, yield *models.Halves) (*models.Cook, er
 			}
 			continue
 		}
-		best := models.PackLimit(b.Place, c.Date, rec, b.BeforeSalt)
+		best := models.PackLimitIn(link(org), b.Place, c.Date, rec, b.BeforeSalt)
 		if err := tx.Model(&models.Batch{}).Where("id = ?", b.ID).
 			Updates(map[string]any{"state": models.BatchInStock, "best_before": best, "servings_half": b.Servings}).Error; err != nil {
 			return nil, err
@@ -518,13 +521,15 @@ func FollowPrep(tx *gorm.DB, org, routineID uint, from []uint, date time.Time) e
 					return err
 				}
 			}
-			if eat == nil || !models.AfterPrep(end, b.EatDate, eat.Time, loc) || (kid && !kidDayOK(date, b.EatDate, freezer)) {
+			where := placeFor(org, rec, date, b.EatDate, kid)
+			if eat == nil || !models.AfterPrep(end, b.EatDate, eat.Time, loc) || (kid && !kidDayOK(date, b.EatDate, freezer)) ||
+				!partOK(org, rec, where, kid) {
 				if err := cancel(tx, b); err != nil {
 					return err
 				}
 				continue
 			}
-			b.Place = models.PlaceFor(date, b.EatDate)
+			b.Place = where
 			if err := tx.Model(&models.Batch{}).Where("id = ?", b.ID).Update("place", b.Place).Error; err != nil {
 				return err
 			}

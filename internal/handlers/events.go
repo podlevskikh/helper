@@ -120,6 +120,13 @@ var serverEvents = map[string]bool{
 	"problem_reported": true, // отправили «Сообщить о проблеме» (kind problem | week7); без текста
 	// Сроки хранения рецепта (PRD сроков, 4.1): поправили в приложении — was estimated | unknown | manual.
 	"recipe_storage_edited": true,
+	// Еда без лишнего (SVC-08, дома пачки): выбросили готовое — reason kid_window (детская порция после 2 дней) |
+	// more_discard («Вышло больше» → «Выбросить») | orphan_discard (замена готового → «Выбросить») | manual, servings —
+	// половинки порций; выбор в шторке «останется без еды» — choice tomorrow | day_after | freezer | discard | fridge
+	// (старый клиент), via app | mcp; «Вышло больше» — to tomorrow | freezer | discard | none («к столу»), extra.
+	"ready_discarded":     true,
+	"ready_orphan_choice": true,
+	"cook_more_set":       true,
 }
 
 func set(v ...string) map[string]bool {

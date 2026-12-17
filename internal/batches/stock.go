@@ -61,11 +61,12 @@ func AddPack(tx *gorm.DB, org uint, in PackIn, actor *uint) (*models.Batch, erro
 		return nil, err
 	}
 	today := clock.OrgToday(tx, org)
-	best := models.PackLimit(in.Place, today, rec, in.BeforeSalt)
+	window := link(org) && rec.ID != 0
+	best := models.PackLimitIn(window, in.Place, today, rec, in.BeforeSalt)
 	if in.BestBefore != nil {
 		best = clock.Day(*in.BestBefore)
 	}
-	check := models.CheckBestBefore(in.Place, today, best, rec, in.BeforeSalt)
+	check := models.CheckBestBeforeIn(window, in.Place, today, best, rec, in.BeforeSalt)
 	if in.BestBefore != nil && rec.ID == 0 { // покупное: «Годен до» с упаковки сильнее правил хранения (задача 15)
 		check = models.CheckBoughtBestBefore(today, best)
 	}
@@ -111,6 +112,10 @@ type PackView struct {
 	EatTime   string `json:"eat_time,omitempty"`
 	EatMeal   string `json:"eat_meal,omitempty"`
 	Lang      string `json:"lang,omitempty"` // язык подписи пакета (models/lang.go); нет — неизвестен
+	// Детская порция не съедена к 18:00 второго дня (П-1, дома пачки): to_adult — во взрослую еду OfferMeal,
+	// discard — взрослой еды в окне нет, только «Выбросить».
+	Offer     string      `json:"offer,omitempty"`
+	OfferMeal *PackOption `json:"offer_meal,omitempty"`
 }
 
 // Stock — пакеты, которые сейчас лежат: в запасе и отданные в еду, которую ещё не съели. Порядок — как их брать:
@@ -159,6 +164,17 @@ func Stock(db *gorm.DB, org uint) ([]PackView, error) {
 			Expired: models.PackExpired(b, now, loc), Lang: models.LangStr(b.Lang)}
 		if t, ok := meals[b.EatTaskID]; ok {
 			v.EatTaskID, v.EatDate, v.EatTime, v.EatMeal = t.ID, b.EatDate.Format(dateFormat), t.Time, models.MealTitle(t.Title)
+		}
+		if made := cooks[b.CookID].Date; link(org) && b.State == models.BatchInStock && b.BeforeSalt && b.Place == models.PlaceFridge &&
+			b.ThawedAt == nil && b.RecipeID != 0 && !now.Before(models.KidOfferAt(made, loc)) {
+			o, err := kidOffer(db, org, &b, made)
+			if err != nil {
+				return nil, err
+			}
+			v.Offer, v.OfferMeal = OfferDiscard, o
+			if o != nil {
+				v.Offer = OfferToAdult
+			}
 		}
 		out = append(out, v)
 	}
@@ -299,7 +315,82 @@ func fits(tx *gorm.DB, org uint, b *models.Batch, t *models.ScheduleTask, day ti
 			return ErrRecipeGone
 		}
 	}
-	return models.PackFits(*b, packMeal(tx, org, t, day), clock.Now(), models.KidStockOn(tx, org))
+	m := packMeal(tx, org, t, day)
+	return models.PackFits(asAdult(tx, org, b, m), m, clock.Now(), models.KidStockOn(tx, org))
+}
+
+// asAdult — детская порция из холодильника во взрослую еду (П-1, CR-03): в домах пачки её срок — взрослое окно
+// рецепта от дня готовки, а не «до завтра». Иначе — пакет как есть.
+func asAdult(tx *gorm.DB, org uint, b *models.Batch, m models.PackMeal) models.Batch {
+	out := *b
+	if m.ForKid || !b.BeforeSalt || b.Place != models.PlaceFridge || b.ThawedAt != nil || b.RecipeID == 0 || !link(org) {
+		return out
+	}
+	var rec models.Recipe
+	var c models.Cook
+	if tx.Where("organization_id = ?", org).First(&rec, b.RecipeID).Error != nil || tx.Select("id", "date").First(&c, b.CookID).Error != nil {
+		return out
+	}
+	if by := adultEatBy(rec, c.Date); b.BestBefore == nil || by.After(*b.BestBefore) {
+		out.BestBefore = &by
+	}
+	return out
+}
+
+// Предложения по детской порции (PackView.Offer).
+const (
+	OfferToAdult = "to_adult" // поставить во взрослую еду (OfferMeal)
+	OfferDiscard = "discard"  // взрослой еды в окне нет: только «Выбросить»
+)
+
+// kidOffer — детская порция в холодильнике, которую не съели к 18:00 второго дня (П-1): первая взрослая еда, куда
+// её можно поставить в окне взрослых; nil — некуда (тогда «Выбросить»). Только дома пачки.
+func kidOffer(db *gorm.DB, org uint, b *models.Batch, made time.Time) (*PackOption, error) {
+	var rec models.Recipe
+	if err := db.Where("organization_id = ?", org).Limit(1).Find(&rec, b.RecipeID).Error; err != nil || rec.ID == 0 {
+		return nil, err
+	}
+	today := clock.OrgToday(db, org)
+	last := clock.Day(adultEatBy(rec, made))
+	if last.Before(today) {
+		return nil, nil
+	}
+	var tasks []models.ScheduleTask
+	if err := db.Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
+		Where("schedule_tasks.organization_id = ? AND schedule_tasks.task_type = 'meal' AND schedule_tasks.completed = false AND ds.date >= ? AND ds.date <= ?",
+			org, today, last).
+		Preload("Recipes").Preload("Recipe").Order("ds.date, schedule_tasks.time, schedule_tasks.id").Find(&tasks).Error; err != nil {
+		return nil, err
+	}
+	for i := range tasks {
+		t := &tasks[i]
+		day, err := dateOf(db, t.ScheduleID)
+		if err != nil {
+			return nil, err
+		}
+		if kid, err := forKid(db, t); err != nil || kid {
+			if err != nil {
+				return nil, err
+			}
+			continue
+		}
+		if passed(db, org, day, t.Time) || fits(db, org, b, t, day) != nil {
+			continue
+		}
+		s, err := packSlot(db, t, b.RecipeID, 0)
+		if err != nil {
+			continue // там готовое
+		}
+		o := &PackOption{TaskID: t.ID, Date: day.Format(dateFormat), Time: t.Time, Meal: models.MealTitle(t.Title)}
+		if s.recipe != 0 && s.recipe != b.RecipeID {
+			var r models.Recipe
+			if db.Select("id", "name").First(&r, s.recipe).Error == nil {
+				o.Replaces = r.Name
+			}
+		}
+		return o, nil
+	}
+	return nil, nil
 }
 
 // PackOption — еда, в которую можно отдать пакет.

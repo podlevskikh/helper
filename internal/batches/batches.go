@@ -367,7 +367,8 @@ func cancelAll(tx *gorm.DB, list []models.Batch) error {
 // же день и из холодильника на завтра — всегда, из морозилки — пока включены детские пакеты и блюдо можно морозить
 // (freezer = kidFreezer).
 func kidDayOK(cook, eat time.Time, freezer bool) bool {
-	return !eat.Before(cook) && (models.PlaceFor(cook, eat) != models.PlaceFreezer || freezer)
+	// Окно детской порции — день готовки и следующий у всех домов (П-1): то же, что PlaceFor «на завтра».
+	return !eat.Before(cook) && (models.PlaceIn(models.Recipe{}, cook, eat, true) != models.PlaceFreezer || freezer)
 }
 
 // kidFreezer — детскую часть блюда rec можно класть в морозилку: детские пакеты включены и блюдо морозится.
@@ -485,7 +486,10 @@ func Options(db *gorm.DB, org, taskID, recipe uint, sameDay bool) (*models.Sched
 			continue
 		}
 		o := Option{TaskID: t.ID, Date: d.Format(dateFormat), Time: t.Time, Meal: models.MealTitle(t.Title),
-			Place: models.PlaceFor(day, d), Servings: slotServings(t, s), Kid: kid, Salty: kid && !rec.FeedsKid()}
+			Place: placeFor(org, rec, day, d, kid), Servings: slotServings(t, s), Kid: kid, Salty: kid && !rec.FeedsKid()}
+		if !partOK(org, rec, o.Place, kid) {
+			continue // П-3: «к столу» или не морозится — дальше окна не откладываем
+		}
 		var part *models.Batch
 		for j := range mine {
 			if mine[j].EatTaskID == t.ID {
@@ -632,6 +636,10 @@ func addPart(tx *gorm.DB, cook *models.ScheduleTask, c *models.Cook, rec models.
 	case kid && !rec.FeedsKid():
 		return ErrSalty
 	}
+	where := placeFor(org, rec, c.Date, eatDay, kid)
+	if !partOK(org, rec, where, kid) {
+		return ErrBadDay // П-3: дальше окна порции — только морозилка, а блюдо не морозится или «к столу»
+	}
 	var n int64
 	if err := tx.Model(&models.Batch{}).Where("cook_id = ? AND state <> ?", c.ID, models.BatchCancelled).Count(&n).Error; err != nil {
 		return err
@@ -667,7 +675,7 @@ func addPart(tx *gorm.DB, cook *models.ScheduleTask, c *models.Cook, rec models.
 		}
 	}
 	b := models.Batch{OrganizationID: org, CookID: c.ID, RecipeID: rec.ID, Label: rec.Name, Lang: rec.Lang, EatTaskID: eat.ID, EatDate: eatDay,
-		Servings: slotServings(eat, s), Place: models.PlaceFor(c.Date, eatDay), State: models.BatchPlanned, CreatedByUserID: actor,
+		Servings: slotServings(eat, s), Place: where, State: models.BatchPlanned, CreatedByUserID: actor,
 		BeforeSalt: kid && rec.Audience != "child"} // детский рецепт и так без соли
 	if s.recipe != 0 {
 		b.PrevRecipeID = &s.recipe

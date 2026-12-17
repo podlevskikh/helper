@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/batches"
+	"podlevskikh/awesomeProject/internal/features"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/routines"
@@ -135,6 +136,14 @@ func (h *AdminHandler) ClosePack(c *gin.Context) {
 		return
 	}
 	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "stock_pack_closed", map[string]any{"how": b.State, "place": b.Place})
+	if b.State == models.BatchDiscarded && features.PrepLink(org) {
+		reason := "manual"
+		if b.BeforeSalt && b.Place == models.PlaceFridge {
+			reason = "kid_window" // детская порция после 2 дней (П-1): «Выбросить» в предложении
+		}
+		trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "ready_discarded",
+			map[string]any{"reason": reason, "servings": int(b.Servings), "place": b.Place})
+	}
 	c.JSON(http.StatusOK, gin.H{"id": b.ID, "state": b.State})
 }
 

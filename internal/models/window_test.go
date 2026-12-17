@@ -46,3 +46,52 @@ func TestEatBy(t *testing.T) {
 		t.Error("PortionWindow")
 	}
 }
+
+// CR-03 (PL-B01): место части и срок пакета по окну П-1, детская порция — предложение в 18:00 второго дня.
+func TestPlaceInWindow(t *testing.T) {
+	n := func(v int) *int { return &v }
+	day := func(s string) time.Time { d, _ := time.Parse(time.DateOnly, s); return d }
+	soup := Recipe{FridgeDays: n(3), KeepsDays: n(3)}
+	rice := Recipe{FridgeDays: n(3), KeepsDays: n(0)}
+	mon := day("2026-12-14")
+	cases := []struct {
+		name string
+		r    Recipe
+		eat  string
+		kid  bool
+		want string
+	}{
+		{"тот же день", soup, "2026-12-14", false, PlaceNow},
+		{"суп в чт — холодильник", soup, "2026-12-17", false, PlaceFridge},
+		{"суп в пт — морозилка", soup, "2026-12-18", false, PlaceFreezer},
+		{"рис назавтра — морозилка (окна нет)", rice, "2026-12-15", false, PlaceFreezer},
+		{"детская назавтра — холодильник", soup, "2026-12-15", true, PlaceFridge},
+		{"детская послезавтра — морозилка", soup, "2026-12-16", true, PlaceFreezer},
+	}
+	for _, c := range cases {
+		if got := PlaceIn(c.r, mon, day(c.eat), c.kid); got != c.want {
+			t.Errorf("%s: %s, хотели %s", c.name, got, c.want)
+		}
+	}
+	if got := PackLimitIn(true, PlaceFridge, mon, soup, false); got.Format(time.DateOnly) != "2026-12-17" {
+		t.Errorf("холодильник по окну: %s", got)
+	}
+	if got := PackLimitIn(false, PlaceFridge, mon, soup, false); got.Format(time.DateOnly) != "2026-12-15" {
+		t.Errorf("без пачки — до завтра: %s", got)
+	}
+	if got := PackLimitIn(true, PlaceFridge, mon, soup, true); got.Format(time.DateOnly) != "2026-12-15" {
+		t.Errorf("детская — до завтра: %s", got)
+	}
+	if CheckBestBeforeIn(true, PlaceFridge, mon, day("2026-12-17"), soup, false) != nil ||
+		CheckBestBeforeIn(true, PlaceFridge, mon, day("2026-12-18"), soup, false) != ErrFridgeTooLong ||
+		CheckBestBeforeIn(false, PlaceFridge, mon, day("2026-12-17"), soup, false) != ErrFridgeTooLong {
+		t.Error("CheckBestBeforeIn")
+	}
+	nic, err := time.LoadLocation("Asia/Nicosia")
+	if err != nil {
+		t.Skip(err)
+	}
+	if got := KidOfferAt(mon, nic); got.Format("2006-01-02 15:04") != "2026-12-15 18:00" || got.Location() != nic {
+		t.Errorf("KidOfferAt: %s", got)
+	}
+}
