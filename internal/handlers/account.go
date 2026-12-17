@@ -592,6 +592,8 @@ func deleteOrganization(tx *gorm.DB, orgID uint) error {
 		&models.ShoppingList{},
 		&models.MealSwap{},
 		&models.TaskDayDecision{},
+		&models.ReadyNote{},
+		&models.ReadyCheck{},
 		&models.Batch{},
 		&models.Cook{},
 		&models.ScheduleTask{},

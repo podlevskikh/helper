@@ -35,6 +35,8 @@ var homeTables = map[string]string{
 	"task_day_decisions":      "organization_id = @org",
 	"batches":                 "organization_id = @org",
 	"cooks":                   "organization_id = @org",
+	"ready_notes":             "organization_id = @org",
+	"ready_checks":            "organization_id = @org",
 	"pantry_items":            "organization_id = @org",
 	"pantry_uses":             "organization_id = @org",
 	"week_plans":              "organization_id = @org",
@@ -520,6 +522,8 @@ func mkHome(t *testing.T, db *gorm.DB, owner, helper person) uint {
 	create(&models.TaskMark{OrganizationID: id, TaskID: 1, UserID: owner.ID, Role: "owner", Source: "app", Done: true})
 	create(&models.AppEvent{Name: "translate_used", OrganizationID: &id, UserID: &owner.ID, Role: "owner"})
 	create(&models.HomeDaySummary{OrganizationID: id, Day: time.Now().UTC().Truncate(24 * time.Hour)})
+	create(&models.ReadyCheck{OrganizationID: id, Day: time.Now().UTC().Truncate(24 * time.Hour)})
+	create(&models.ReadyNote{OrganizationID: id, Code: models.NoteOrphan, CookID: &cook.ID, TaskID: &task.ID})
 	create(&models.StaffDayOverride{OrganizationID: id, UserID: helper.ID, Kind: models.DayOverrideDayOff, StartDate: today, EndDate: today, CreatedBy: owner.ID})
 	create(&models.StaffDay{OrganizationID: id, UserID: helper.ID, Date: today.AddDate(0, 0, -1)})
 	create(&models.StaffDayEvent{OrganizationID: id, UserID: helper.ID, CreatedBy: owner.ID, Action: models.DayEventAdded, Kind: models.DayOverrideDayOff,
