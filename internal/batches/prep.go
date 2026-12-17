@@ -88,6 +88,10 @@ func AddPrepCook(tx *gorm.DB, org, taskID uint, in PrepCookIn, actor *uint) (*mo
 	if in.BeforeSalt && !rec.FeedsKid() {
 		return nil, ErrSalty
 	}
+	// П-3: блюдо «только к столу» (keeps_days = 0) впрок не готовят; неизвестный срок (nil) не запрещаем.
+	if models.PrepLinkOn(org) && rec.KeepsDays != nil && *rec.KeepsDays == 0 {
+		return nil, ErrTableOnly
+	}
 	var have []models.Cook
 	if err := tx.Where("task_id = ? AND prep = ? AND state <> ?", prep.ID, true, models.CookCancelled).Find(&have).Error; err != nil {
 		return nil, err
