@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -30,5 +31,8 @@ func planSync(db *gorm.DB) gin.HandlerFunc {
 			return
 		}
 		plans.SyncFrom(db, m.OrganizationID)
+		if strings.Contains(c.FullPath(), "/routines") {
+			plans.SyncDrafts(db, m.OrganizationID) // еды поменялись — черновики «Проверки меню» тоже (QA релиза 20, A6)
+		}
 	}
 }

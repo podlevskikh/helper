@@ -358,15 +358,24 @@ func Approve(db *gorm.DB, org, id uint, expect int, actor *uint, auto bool) (*Pl
 			delete(pins, k)
 			delete(p.Pinned, k)
 		}
+		// Малышу в дне блюдо не «малышу до соли» — уходит из дня, слот подбирается заново (решение 16.12.2026).
+		unsalted, err := unsaltKid(tx, org, p)
+		if err != nil {
+			return err
+		}
+		for _, k := range unsalted {
+			delete(pins, k)
+			delete(p.Pinned, k)
+		}
 		g, err := gather(tx, org, p.Row.Week, p.Row.Version, pins, nil)
 		if err != nil {
 			return err
 		}
 		g.in.Seed = p.Core.Seed
-		if err := weekplan.Validate(g.in, p.Core); err != nil || len(gone) > 0 {
+		if err := weekplan.Validate(g.in, p.Core); err != nil || len(gone) > 0 || len(unsalted) > 0 {
 			// Время шло (еды прошли) или дни поправили после сборки: досбираем новое и то, что в днях поменяли руками
 			// (WP-65: правка дня — это решение владелицы, а не повод пересобирать), остальное как в черновике.
-			core, rerr := p.replan(tx, g, gone)
+			core, rerr := p.replan(tx, g, gone, unsalted...)
 			if errors.Is(rerr, ErrInvalid) {
 				// Не сошлось и так — собираем неделю заново: закреплённое и уже стоящее в днях остаётся (H8, RT-68).
 				core = weekplan.Build(g.in)

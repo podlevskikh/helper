@@ -287,7 +287,7 @@ func fits(tx *gorm.DB, org uint, b *models.Batch, t *models.ScheduleTask, day ti
 		return ErrCompleted
 	case day.Before(today):
 		return ErrPast
-	case !day.Before(today.AddDate(0, 0, Days)):
+	case !day.Before(today.AddDate(0, 0, Days)) && !(PlanDay != nil && PlanDay(tx, org, day)):
 		return ErrBadDay
 	}
 	if b.RecipeID != 0 {

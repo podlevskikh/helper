@@ -77,7 +77,17 @@ func (h *AdminHandler) BatchDays(c *gin.Context) {
 			n = models.DefaultMealServings
 		}
 	}
-	c.JSON(http.StatusOK, gin.H{"servings": n, "days": list, "max_parts": models.MaxCookParts})
+	var rec models.Recipe
+	if err := h.db.Where("organization_id = ?", task.OrganizationID).First(&rec, recipe).Error; err != nil {
+		batchError(c, err)
+		return
+	}
+	salty, err := batches.SaltySource(h.db, meal, rec) // блюдо в детской еде не «малышу до соли»: на несколько раз нельзя
+	if err != nil {
+		batchError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"servings": n, "days": list, "max_parts": models.MaxCookParts, "salty": salty})
 }
 
 // SetBatch — PUT /admin/api/tasks/:id/batch {recipe_id, eat_task_ids}: приготовить и на эти еды (до двух; пусто — на
