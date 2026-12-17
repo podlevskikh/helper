@@ -119,6 +119,8 @@ var routePolicy = map[string]policy{
 	// День заготовки (07): видят и отмечают все (помощник — свой день); готовки задумывает manage_schedule.
 	"GET /admin/api/tasks/:id/prep": org(all), "GET /admin/api/tasks/:id/prep/meals": org(schedule), "POST /admin/api/tasks/:id/prep/cooks": org(schedule),
 	"DELETE /admin/api/prep-cooks/:id": org(schedule), "POST /admin/api/prep-cooks/:id/done": org(all), "DELETE /admin/api/prep-cooks/:id/done": org(all),
+	// Еда без лишнего (CR-08): «Вышло меньше / больше» — все, кто видит еду готовки (помощник тоже).
+	"GET /admin/api/cooks/:id/yield": org(all), "POST /admin/api/cooks/:id/yield": org(all),
 	// «Дома» (задача 13): видят и правят все (помощник тоже); подсказка перед заменой — manage_schedule.
 	// План недели (задача 09): видят все; собрать, править, утвердить, «Кухня» — manage_routines; «Не ела» — manage_stock.
 	"GET /admin/api/week-plans": org(all), "POST /admin/api/week-plans/build": org(team),

@@ -379,12 +379,12 @@ func SyncNow(db *gorm.DB, org uint) {
 
 // thaw — какой должна быть задача накануне.
 type thaw struct {
-	date time.Time
-	at   string // ЧЧ:ММ: еда до 12:00 — в 12:00, иначе в 20:00 (models.ThawAt)
+	date  time.Time
+	at    string // ЧЧ:ММ: еда до 12:00 — в 12:00, иначе в 20:00 (models.ThawAt)
 	who   *uint
 	title string
 	desc  string
-	has  *models.ScheduleTask
+	has   *models.ScheduleTask
 }
 
 // wantThaw — что поправить в задаче накануне (nil — всё как надо). Убранную руками не возвращаем.

@@ -67,6 +67,9 @@ type Recipe struct {
 	KeepsDays *int `gorm:"type:smallint" json:"keeps_days"`
 	// Откуда keeps_days: estimated — по классу блюда (recipeterms), manual — поставил человек; оценка ручное не трогает.
 	KeepsSource string `gorm:"type:text;not null;default:''" json:"keeps_source"`
+	// Последнее расхождение «вышло / по плану» у готовки рецепта (CR-08), «план:вышло» в половинках; пусто — не было.
+	// Второе такое же подряд — «Поправить рецепт» включён по умолчанию.
+	YieldLast string `gorm:"type:varchar(16);not null;default:''" json:"-"`
 	// Штук на порцию (котлеты, сырники); nil — блюдо не штучное или неизвестно.
 	PiecesPerServing *int `gorm:"type:smallint" json:"pieces_per_serving"`
 	// Для кого: family — едят все, child — только малыш (детский рецепт идёт в детские еды).
