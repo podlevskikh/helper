@@ -67,8 +67,23 @@ func TestWeekPlanShownMovableInDraft(t *testing.T) {
 			}
 			// Утверждённая неделя: пересборка блюда дня больше не двигает.
 			again := s.build("2026-11-16", a["version"])
-			if k := slotOf(again, "2026-11-18"); k["recipe_name"] != want || hasCode(k, "dish_changed") != nil {
+			if k := slotOf(again, "2026-11-18"); k["recipe_name"] != want {
 				t.Errorf("утверждённая неделя: пересборка сдвинула блюдо дня: %v", k)
+			}
+			if !flag {
+				return
+			}
+			// Человек вернул в день старое блюдо: это её правка (pin), сверка не меняет его обратно на блюдо плана.
+			task, _ := s.dinnerOn("2026-11-18")
+			var from, to uint
+			s.db.Model(&models.Recipe{}).Where("organization_id = ? AND name = ?", s.o.Org, want).Pluck("id", &from)
+			s.db.Model(&models.Recipe{}).Where("organization_id = ? AND name = ?", s.o.Org, bad).Pluck("id", &to)
+			s.swap(task, from, to)
+			if _, now := s.dinnerOn("2026-11-18"); now != bad {
+				t.Fatalf("вернула %q, в дне %q", bad, now)
+			}
+			if sl := slotOf(s.plan(a["id"]), "2026-11-18"); sl["recipe_name"] != bad || sl["pinned"] != true {
+				t.Errorf("возврат старого блюда не закреплён как правка человека: %v", sl)
 			}
 		})
 	}
@@ -101,6 +116,19 @@ func TestWeekPlanFreezerPackAnyMeal(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("заготовка не встала в ужин: %v", slots(p))
 	}
+	// Прошлая утверждённая неделя, где заготовка когда-то стояла (еду потом сменили руками): заготовку не держит.
+	old := models.WeekPlan{OrganizationID: s.o.Org, Week: time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC), State: models.PlanApproved, BuiltAt: time.Now()}
+	if err := s.db.Create(&old).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := s.db.Create(&models.WeekPlanSlot{WeekPlanID: old.ID, RoutineID: 1, Date: time.Date(2026, 11, 12, 0, 0, 0, 0, time.UTC),
+		Time: "19:00", Source: "pack", PackID: &id}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if p = s.build("2026-11-16", p["version"]); len(packDates(p, id)) != 1 {
+		t.Fatalf("заготовку держит прошлая неделя: %v", packDates(p, id))
+	}
+	got = packDates(p, id)
 	if next := s.build("2026-11-23", 0); len(packDates(next, id)) != 0 {
 		t.Fatalf("одна заготовка в двух неделях: %v", packDates(next, id))
 	}
@@ -153,32 +181,44 @@ func TestWeekPlanPrepFromLastWeek(t *testing.T) {
 	}
 }
 
-// NEW-09 (PL-W44, W45): меню до закупки — черновик встаёт сам накануне обычной закупки. Дом закупается по пятницам
-// утром: следующая неделя утвердится в чт, через 2 часа после сборки (чт 18:00 → 20:00); без флага — пт 18:00.
+// NEW-09 (PL-W44…W47): меню до закупки — черновик встаёт сам накануне обычной закупки, но у владелицы всегда есть ночь:
+// не раньше 09:00 утра после сборки (пересборка руками отодвигает срок). История походов — до сборки недели по
+// расписанию (чт 18:00), поэтому поход после неё срок уже собранной недели раньше не сдвигает. Без флага — пт 18:00.
 func TestWeekPlanApproveBeforeShopping(t *testing.T) {
-	for _, flag := range []bool{true, false} {
-		t.Run(fmt.Sprint("flag ", flag), func(t *testing.T) {
-			s := newWP(t, fmt.Sprint("wp-new09-", flag), false)
-			if flag {
+	loc, _ := time.LoadLocation("Asia/Nicosia")
+	at := func(m time.Month, d, h, min int) time.Time { return time.Date(2026, m, d, h, min, 0, 0, loc) }
+	fridays := []time.Time{at(time.October, 30, 10, 30), at(time.November, 6, 10, 30), at(time.November, 13, 10, 30)}
+	for _, c := range []struct {
+		name    string
+		flag    bool
+		trips   []time.Time
+		builtAt time.Time // пересобран руками в это время (нулевое — черновика нет)
+		want    string
+		why     string
+	}{
+		{"закупка по пятницам: пт 09:00, а не чт 20:00", true, fridays, time.Time{}, "2026-11-20T09:00:00+02:00", "shopping"},
+		{"пересобрали в пт 10:00: срок отодвинулся", true, fridays, at(time.November, 20, 10, 0), "2026-11-20T18:00:00+02:00", "rules"},
+		{"поход в пт после сборки срок раньше не сдвигает", true, []time.Time{at(time.October, 31, 11, 0), at(time.November, 7, 11, 0),
+			at(time.November, 13, 10, 30), at(time.November, 20, 10, 30)}, time.Time{}, "2026-11-20T18:00:00+02:00", "rules"},
+		{"без флага", false, fridays, time.Time{}, "2026-11-20T18:00:00+02:00", "rules"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := newWP(t, "wp-new09", false)
+			if c.flag {
 				defer features.SetPrepLinkHomes(s.o.Org)()
 			}
-			loc, _ := time.LoadLocation("Asia/Nicosia")
-			for _, d := range []int{30, 6, 13} { // пт 30.10, 6.11, 13.11 в 10:30
-				m := time.November
-				if d == 30 {
-					m = time.October
-				}
-				at := time.Date(2026, m, d, 10, 30, 0, 0, loc)
-				s.db.Create(&models.ShoppingList{OrganizationID: s.o.Org, ListDate: at.Format(time.DateOnly), Status: models.ShoppingListClosed,
-					ClosedAt: &at, CreatedByUserID: s.o.UserID})
+			for _, tr := range c.trips {
+				tr := tr
+				s.db.Create(&models.ShoppingList{OrganizationID: s.o.Org, ListDate: tr.Format(time.DateOnly), Status: models.ShoppingListClosed,
+					ClosedAt: &tr, CreatedByUserID: s.o.UserID})
+			}
+			if !c.builtAt.IsZero() {
+				s.build("2026-11-23", 0)
+				s.db.Model(&models.WeekPlan{}).Where("organization_id = ?", s.o.Org).Update("built_at", c.builtAt)
 			}
 			got := s.weekPlans(s.o, "2026-11-23")
-			want, why := "2026-11-19T20:00:00+02:00", "shopping"
-			if !flag {
-				want, why = "2026-11-20T18:00:00+02:00", "rules"
-			}
-			if got["auto_approve_at"] != want || got["auto_approve_reason"] != why {
-				t.Fatalf("утверждение %v (%v), ждали %s (%s)", got["auto_approve_at"], got["auto_approve_reason"], want, why)
+			if got["auto_approve_at"] != c.want || got["auto_approve_reason"] != c.why {
+				t.Fatalf("утверждение %v (%v), ждали %s (%s)", got["auto_approve_at"], got["auto_approve_reason"], c.want, c.why)
 			}
 		})
 	}

@@ -60,3 +60,44 @@ func TestReadyCheckNightly(t *testing.T) {
 		t.Errorf("freezer_stale: %v", p)
 	}
 }
+
+// NEW-02, PL-W05: сервер лежал утром 17-го (проверка за 16.11 не прошла) — проверка 18-го считает холодильник за 16 и
+// 17; отметка дня пишется вместе с событиями.
+func TestReadyCheckCatchesUpMissedDay(t *testing.T) {
+	s := newTwice(t, "readycheck-gap")
+	defer features.SetPrepLinkHomes(s.o.Org)()
+	withNow(t, "2026-11-18T03:30:00Z") // ср 05:30 в Никосии
+	rec := s.recipe("Суп", "Картофель — 2 шт")
+	for _, bb := range []string{"2026-11-14", "2026-11-16", "2026-11-17"} {
+		d, _ := time.Parse(time.DateOnly, bb)
+		c := models.Cook{OrganizationID: s.o.Org, RecipeID: rec, Date: d.AddDate(0, 0, -2), Total: 2, State: models.CookCooked}
+		if err := s.db.Create(&c).Error; err != nil {
+			t.Fatal(err)
+		}
+		if err := s.db.Create(&models.Batch{OrganizationID: s.o.Org, CookID: c.ID, RecipeID: rec, EatDate: c.Date, Servings: 2,
+			Place: models.PlaceFridge, State: models.BatchInStock, BestBefore: &d}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Последняя проверка — за 15.11 (14-е она уже посчитала).
+	s.db.Exec(`INSERT INTO ready_checks (organization_id, day, created_at) VALUES (?, ?, now())`, s.o.Org, "2026-11-15")
+	scheduler.NewScheduler(s.db).RunReadyCheck()
+	var rows []models.AppEvent
+	s.db.Where("name = ? AND organization_id = ?", "ready_discarded", s.o.Org).Find(&rows)
+	found := false
+	for _, r := range rows {
+		var p map[string]any
+		_ = json.Unmarshal([]byte(r.Props), &p)
+		if p["reason"] == "fridge_window" {
+			found = true
+			if p["packs"] != 2.0 {
+				t.Errorf("fridge_window за 16 и 17: %v", p)
+			}
+		}
+	}
+	var marks int64
+	s.db.Table("ready_checks").Where("organization_id = ? AND day = ?", s.o.Org, "2026-11-17").Count(&marks)
+	if !found || marks != 1 {
+		t.Fatalf("событие %v, отметка %d", found, marks)
+	}
+}

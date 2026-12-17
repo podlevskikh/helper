@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -720,6 +721,8 @@ func apply(tx *gorm.DB, org uint, p *Plan, date time.Time) (changed bool, grew [
 				p.Rebuild = append(p.Rebuild, weekplan.Reason{Code: RebuildProjectFail,
 					Params: map[string]any{"slot": a.slot.String(), "error": errCode(err)}})
 			}
+		} else {
+			p.markSwapped(a.slot) // замена сделана один раз: старое блюдо, которое человек вернёт потом, — его правка
 		}
 		swapped, changed = true, true
 	}
@@ -816,16 +819,37 @@ func apply(tx *gorm.DB, org uint, p *Plan, date time.Time) (changed bool, grew [
 	return changed, grew, nil
 }
 
-// changedFrom — рецепт, который стоял в дне до того, как план его сменил (причина dish_changed, CR-02); 0 — нет.
+// changedFrom — рецепт, который стоял в дне до того, как план его сменил (причина dish_changed, CR-02) и который сверка
+// ещё не заменила в дне; 0 — нет.
 func changedFrom(sp weekplan.SlotPlan) uint {
 	for _, r := range sp.Reasons {
-		if r.Code == weekplan.ReasonDishChanged {
+		if r.Code == weekplan.ReasonDishChanged && r.Params["synced"] != true {
 			if id, ok := recipeParam(r.Params["from_recipe"]); ok {
 				return id
 			}
 		}
 	}
 	return 0
+}
+
+// markSwapped — день слота k уже по плану: причина dish_changed остаётся для экрана («Блюдо поменялось»), но с
+// synced, и следующая сверка старое блюдо в дне считает правкой человека (pin), а не заменяет его снова.
+func (p *Plan) markSwapped(k weekplan.SlotKey) {
+	for i := range p.Core.Slots {
+		if p.Core.Slots[i].Key != k {
+			continue
+		}
+		for j, r := range p.Core.Slots[i].Reasons {
+			if r.Code == weekplan.ReasonDishChanged {
+				params := maps.Clone(r.Params)
+				if params == nil {
+					params = map[string]any{}
+				}
+				params["synced"] = true
+				p.Core.Slots[i].Reasons[j].Params = params
+			}
+		}
+	}
 }
 
 // swapDish — блюдо pos еды m — рецепт old, который план сменил (CR-02): блюдо освобождается и встаёт по плану, как

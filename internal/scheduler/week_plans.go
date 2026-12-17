@@ -106,8 +106,7 @@ func (s *Scheduler) weekPlansOf(org uint) {
 		if s.failedRecently(org, week) {
 			continue
 		}
-		at, _ := AutoApproveAt(s.db, org, week, r, loc) // NEW-09: накануне обычной закупки, если она раньше
-		s.weekPlan(org, week, at, now)
+		s.weekPlan(org, week, r, loc, now)
 	}
 	s.prepEve(org, today, now)
 }
@@ -148,7 +147,7 @@ func hm(s string) (int, int) {
 }
 
 // weekPlan — неделя, чей день сборки прошёл: нет плана — собрать; черновик к дню утверждения не утвердили — утвердить.
-func (s *Scheduler) weekPlan(org uint, week, approveAt, now time.Time) {
+func (s *Scheduler) weekPlan(org uint, week time.Time, r plans.Rules, loc *time.Location, now time.Time) {
 	defer func() {
 		if r := recover(); r != nil {
 			log.Printf("week plans: org %d week %s: panic: %v", org, week.Format(time.DateOnly), r)
@@ -179,6 +178,8 @@ func (s *Scheduler) weekPlan(org uint, week, approveAt, now time.Time) {
 		s.track(org, "week_plan_built", map[string]any{"how": "auto"})
 		draft = p
 	}
+	// NEW-09: накануне обычной закупки, если она раньше правил; срок считается от сборки черновика и раньше не прыгает.
+	approveAt, _ := AutoApproveAt(s.db, org, week, r, loc, draft.Row.BuiltAt)
 	due := approveAt
 	if draft.Row.BuiltAt.After(approveAt) {
 		// Собран позже дня утверждения (догон или руками «посмотреть»): владелица знает, что он встанет сам.

@@ -559,10 +559,12 @@ func (g *gathered) stockAndCooks(db *gorm.DB, org uint, week, end time.Time) err
 	elsewhere := map[uint]bool{}
 	if g.in.PrepLink {
 		// П-5: одна заготовка не стоит в двух неделях сразу — пакет, который уже взял план другой недели, не наш.
+		// Только еды, которые ещё впереди: прошлая неделя, где пакет когда-то стоял, его не держит (иначе он залежится).
+		today := clock.OrgToday(db, org)
 		var ids []uint
 		db.Table("week_plan_slots s").Joins("JOIN week_plans w ON w.id = s.week_plan_id").
-			Where("w.organization_id = ? AND w.state IN ? AND w.week <> ? AND s.pack_id IS NOT NULL", org,
-				[]string{models.PlanDraft, models.PlanApproved}, week).Distinct("s.pack_id").Pluck("s.pack_id", &ids)
+			Where("w.organization_id = ? AND w.state IN ? AND w.week <> ? AND w.week >= ? AND s.date >= ? AND s.pack_id IS NOT NULL", org,
+				[]string{models.PlanDraft, models.PlanApproved}, week, Monday(today), today).Distinct("s.pack_id").Pluck("s.pack_id", &ids)
 		for _, id := range ids {
 			elsewhere[id] = true
 		}
