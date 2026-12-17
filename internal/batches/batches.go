@@ -786,9 +786,28 @@ func cancel(tx *gorm.DB, b *models.Batch) error { return cancelKeep(tx, b, false
 
 // cancelKeep — cancel; keep — вторая еда оставляет блюдо, которое ела из партии (готовку убрали вместе с её едой:
 // блюдо в плане и в дне то же, готовят его теперь сами), а не возвращает то, что стояло до партии.
-func cancelKeep(tx *gorm.DB, b *models.Batch, keep bool) error {
+func cancelKeep(tx *gorm.DB, b *models.Batch, keep bool) error { return cancelHow(tx, b, keep, true) }
+
+// cancelHow — cancelKeep; в домах пачки приготовленная часть не отменяется, а остаётся порцией без еды (CR-04).
+// byTime — «приготовлено» и по прошедшему времени готовки (П-4); false — только по отметке (еду готовки «Не делать»:
+// её не готовили).
+func cancelHow(tx *gorm.DB, b *models.Batch, keep, byTime bool) error {
 	if b.IsPack() { // пакет запаса не пропадает: снова лежит в запасе (PRD 6.6)
+		if link(b.OrganizationID) && b.ThawedAt == nil && thawDone(tx, b) != nil {
+			if err := markThawed(tx, b); err != nil { // достали — в морозилку не возвращается (24 часа)
+				return err
+			}
+		}
 		return release(tx, b)
+	}
+	if link(b.OrganizationID) {
+		cooked, c, err := cookedNow(tx, b, byTime)
+		if err != nil {
+			return err
+		}
+		if cooked {
+			return orphan(tx, b, c, keep)
+		}
 	}
 	var eat *models.ScheduleTask
 	if b.EatTaskID != 0 { // задуманный пакет дня заготовки — без еды
@@ -880,7 +899,7 @@ func BeforeReplace(tx *gorm.DB, taskID, from uint) (uint, bool, error) {
 	if err != nil {
 		return from, false, err
 	}
-	if err := cancelAll(tx, list); err != nil {
+	if err := cancelCookParts(tx, list); err != nil {
 		return from, false, err
 	}
 	b, err := one(active(tx).Where("eat_task_id = ? AND recipe_id = ?", taskID, from))
@@ -905,8 +924,15 @@ func DropRecipe(tx *gorm.DB, recipe uint) error {
 		return err
 	}
 	for i := range list {
-		if err := cancel(tx, &list[i]); err != nil {
+		b := &list[i]
+		if err := cancel(tx, b); err != nil {
 			return err
+		}
+		if b.State == models.BatchInStock && link(b.OrganizationID) { // приготовленное осталось порцией: план её не поставит
+			if err := note(tx, b.OrganizationID, models.NoteRecipeGone, map[string]any{"recipe": b.Label, "servings": b.Servings,
+				"place": b.Place}, noteRef{batch: b.ID, cook: b.CookID}); err != nil {
+				return err
+			}
 		}
 	}
 	if err := tx.Where("recipe_id = ? AND best_before IS NULL", recipe).Delete(&models.Batch{}).Error; err != nil {
@@ -960,7 +986,26 @@ func cancelRoutine(db *gorm.DB, org, routineID uint, match func(t models.Schedul
 				return err
 			}
 			for i := range list {
-				if err := cancelKeep(tx, &list[i], keep); err != nil {
+				b := &list[i]
+				if b.EatTaskID != t.ID && link(org) { // готовка в этой еде, часть — в другой
+					// Распорядок удалили (keep), а время готовки прошло — часть уже готова и остаётся в своей еде
+					// (CR-04); еду готовки «Не делать» — её не готовили: считается только отметка.
+					cooked, c, err := cookedNow(tx, b, keep)
+					if err != nil {
+						return err
+					}
+					if cooked && keep {
+						if err := keepCooked(tx, b, c); err != nil {
+							return err
+						}
+						continue
+					}
+					if err := cancelHow(tx, b, keep, keep); err != nil {
+						return err
+					}
+					continue
+				}
+				if err := cancelKeep(tx, b, keep); err != nil {
 					return err
 				}
 			}

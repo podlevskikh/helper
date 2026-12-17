@@ -131,7 +131,11 @@ func plan(db *gorm.DB, org uint) ([]step, error) {
 				add(setState(models.BatchPlanned))
 			}
 		case b.State == models.BatchPlanned && (cook == nil || !has(cook, b.RecipeID)): // готовку отменили или заменили
-			add(onPart(cancel))
+			if link(org) && cookPassed(db, &c) {
+				add(keepCooked) // уже приготовили (П-4): часть в своей еде остаётся готовой (CR-04)
+			} else {
+				add(onPart(cancel))
+			}
 		case b.State == models.BatchPlanned && cooked:
 			add(markCooked)
 		case b.State == models.BatchCooked && !c.Answered && cook != nil && !cook.Completed && has(cook, b.RecipeID):

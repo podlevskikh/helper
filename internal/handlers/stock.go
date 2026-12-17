@@ -45,7 +45,16 @@ func (h *AdminHandler) GetStock(c *gin.Context) {
 		serverError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"packs": list, "kid_stock_enabled": models.KidStockOn(h.db, org)})
+	out := gin.H{"packs": list, "kid_stock_enabled": models.KidStockOn(h.db, org)}
+	if features.PrepLink(org) { // строки админу об изменениях готового (еда без лишнего)
+		notes, err := batches.Notes(h.db, org, 0)
+		if err != nil {
+			serverError(c, err)
+			return
+		}
+		out["notes"] = notes
+	}
+	c.JSON(http.StatusOK, out)
 }
 
 // AddPack — POST /admin/api/stock {recipe_id?, servings_half, place, best_before?, before_salt, label?}: «+ Пакет».
