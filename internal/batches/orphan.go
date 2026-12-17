@@ -3,6 +3,7 @@ package batches
 import (
 	"errors"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/clock"
@@ -51,7 +52,7 @@ func OrphanCheck(tx *gorm.DB, org, taskID, from uint) (*Orphan, error) {
 	if !link(org) {
 		return nil, nil
 	}
-	b, err := one(active(tx).Where("eat_task_id = ? AND recipe_id = ?", taskID, from))
+	b, err := one(active(tx).Where("organization_id = ? AND eat_task_id = ? AND recipe_id = ?", org, taskID, from))
 	if err != nil || b == nil || b.IsPack() {
 		return nil, err
 	}
@@ -171,7 +172,8 @@ func ResolveOrphan(tx *gorm.DB, org uint, o *Orphan, choice string, taskID uint)
 	p := map[string]any{"recipe": o.Recipe, "servings": o.Servings, "from_date": o.FromDate, "from_meal": o.FromMeal}
 	switch choice {
 	case OrphanDiscard:
-		return choice, tx.Model(&models.Batch{}).Where("id = ?", b.ID).Update("state", models.BatchDiscarded).Error
+		return choice, tx.Model(&models.Batch{}).Where("id = ?", b.ID).
+			Updates(map[string]any{"state": models.BatchDiscarded, "discarded_at": clock.Now()}).Error
 	case OrphanFreezer:
 		rec, err := recipeOf(tx, &models.Cook{OrganizationID: org, RecipeID: b.RecipeID, RecipeName: b.Label})
 		if err != nil {
@@ -201,7 +203,7 @@ func ResolveOrphan(tx *gorm.DB, org uint, o *Orphan, choice string, taskID uint)
 func UndoOrphan(tx *gorm.DB, org, id, taskID, recipe uint) error {
 	b, err := lockPack(tx, org, id)
 	if err != nil {
-		return nil
+		return sqlErr(err)
 	}
 	switch b.State {
 	case models.BatchDiscarded:
@@ -221,11 +223,19 @@ func UndoOrphan(tx *gorm.DB, org, id, taskID, recipe uint) error {
 	default:
 		return nil
 	}
-	if err := PutPack(tx, org, b.ID, taskID, recipe); err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil
-		}
-		return nil // правила хранения не пускают — порция остаётся в запасе
+	// Точка сохранения: правила хранения не пускают — всё, что PutPack успел, откатываем, порция остаётся в запасе
+	// (тихо); ошибку базы возвращаем.
+	if err := tx.Transaction(func(t *gorm.DB) error { return PutPack(t, org, b.ID, taskID, recipe) }); err != nil {
+		return sqlErr(err)
 	}
 	return tx.Where("batch_id = ? AND code IN ?", b.ID, []string{models.NoteOrphan, models.NoteMoved}).Delete(&models.ReadyNote{}).Error
+}
+
+// sqlErr — ошибка базы (её возвращаем); «не нашли» и отказ по правилам — nil (тихо).
+func sqlErr(err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) {
+		return err
+	}
+	return nil
 }

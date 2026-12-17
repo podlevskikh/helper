@@ -75,6 +75,8 @@ type Batch struct {
 	MealRole   string `gorm:"type:varchar(12);not null;default:''" json:"meal_role,omitempty"`
 	// Когда достали из морозилки (отметили «Достать»): дальше он в холодильнике и съесть его — за 24 часа.
 	ThawedAt *time.Time `json:"thawed_at,omitempty"`
+	// Когда выбросили (state discarded): «Вернуть» — только в первые сутки (ReopenWindow в batches).
+	DiscardedAt *time.Time `json:"discarded_at,omitempty"`
 	// Задача «Достать из морозилки» накануне и кому мы её дали (поменяли руками — не трогаем).
 	ThawTaskID      *uint `json:"thaw_task_id,omitempty"`
 	ThawUserID      *uint `json:"-"`

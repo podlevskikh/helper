@@ -278,7 +278,11 @@ func ClosePack(tx *gorm.DB, org, id uint, state string, canPlan bool) (*models.B
 			return nil, err
 		}
 	}
-	res := tx.Model(&models.Batch{}).Where("id = ? AND state = ?", b.ID, models.BatchInStock).Update("state", state)
+	upd := map[string]any{"state": state}
+	if state == models.BatchDiscarded {
+		upd["discarded_at"] = clock.Now()
+	}
+	res := tx.Model(&models.Batch{}).Where("id = ? AND state = ?", b.ID, models.BatchInStock).Updates(upd)
 	if res.Error != nil {
 		return nil, res.Error
 	}

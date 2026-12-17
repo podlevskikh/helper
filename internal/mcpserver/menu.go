@@ -400,8 +400,12 @@ func (s *srv) addMenuTools(reg *registry) {
 			}
 			if o != nil && o.Fit == nil {
 				if in.ConfirmToken == "" || in.OrphanChoice == "" {
-					return s.needsConfirmation(w, "swap_dish", args, map[string]any{"orphan_ready": o},
-						"The dish is already cooked and no other meal can take it. Ask the user which option to take and pass its kind as orphan_choice (with orphan_task_id for tomorrow or day_after).")
+					details := map[string]any{"orphan_ready": o}
+					if x := twiceOf(*t, in.From); x.cancels() { // приготовлено на несколько еды: и это сказать в том же вопросе
+						details["warnings"] = []any{twiceWarning(dishName(*t, in.From), x)}
+					}
+					return s.needsConfirmation(w, "swap_dish", args, details,
+						"The dish is already cooked and no other meal can take it. Ask the user which option to take and pass its kind as orphan_choice (with orphan_task_id for tomorrow or day_after); tell them about the warnings too.")
 				}
 				if !s.confirms.take(in.ConfirmToken, w.grantID, "swap_dish", args, time.Now()) {
 					return errResult(confirmationExpired)

@@ -29,6 +29,9 @@ const (
 	ExtraFreezer  = "freezer"
 	ExtraDiscard  = "discard"
 	ExtraNone     = "none" // «к столу»: лишнее не ставим (считается выброшенным)
+	// ExtraFridge — лишнее в холодильник без еды: так отвечает тот, кто не ведёт расписание (помощница), еду
+	// под эти порции план выберет сам при следующей сборке.
+	ExtraFridge = "fridge"
 )
 
 // YieldOption — вариант «Куда лишние порции?». Для tomorrow — еда.
@@ -109,6 +112,10 @@ type YieldIn struct {
 	TaskID   uint   // для tomorrow: еда из Options (0 — первая)
 	Fix      *bool  // «Поправить рецепт»; nil — по умолчанию (второе такое же расхождение подряд)
 	Pieces   *int   // штучное блюдо: сколько штук вышло (Servings тогда считаются из штук)
+	// Plan — отвечает тот, кто ведёт расписание (manage_schedule). Без него лишнее не ставится ни в какую еду:
+	// TaskID не читаем, tomorrow и вариант по умолчанию — заготовка без еды (холодильник в окне порции, иначе
+	// морозилка); выбросить можно.
+	Plan bool
 }
 
 // YieldResult — что сделали.
@@ -163,6 +170,22 @@ func mealParts(tx *gorm.DB, c *models.Cook) ([]models.Batch, error) {
 	return list, err
 }
 
+// moreOptionsFor — варианты «Куда лишние порции?» для того, кто отвечает: с расписанием — moreOptions, без него —
+// только заготовки без еды (холодильник, пока окно порции не прошло; морозилка) и выбросить.
+func moreOptionsFor(tx *gorm.DB, c *models.Cook, rec models.Recipe, plan bool) ([]YieldOption, error) {
+	if plan {
+		return moreOptions(tx, c, rec)
+	}
+	out := []YieldOption{}
+	if !adultEatBy(rec, clock.Day(c.Date.UTC())).Before(clock.OrgToday(tx, c.OrganizationID)) {
+		out = append(out, YieldOption{Kind: ExtraFridge})
+	}
+	if rec.FreezerOK && keepsDays(rec) >= 1 {
+		out = append(out, YieldOption{Kind: ExtraFreezer})
+	}
+	return append(out, YieldOption{Kind: ExtraDiscard}), nil
+}
+
 // moreOptions — куда лишние порции готовки c: ближайшая подходящая еда в окне (если готовка ещё может кормить еду),
 // морозилка (морозится и держит вкус), выбросить.
 func moreOptions(tx *gorm.DB, c *models.Cook, rec models.Recipe) ([]YieldOption, error) {
@@ -191,7 +214,7 @@ func moreOptions(tx *gorm.DB, c *models.Cook, rec models.Recipe) ([]YieldOption,
 }
 
 // YieldInfo — шторка «Сколько порций вышло?» готовки id.
-func YieldInfo(db *gorm.DB, org, id uint) (*YieldView, error) {
+func YieldInfo(db *gorm.DB, org, id uint, plan bool) (*YieldView, error) {
 	if !link(org) {
 		return nil, ErrLinkOff
 	}
@@ -206,7 +229,7 @@ func YieldInfo(db *gorm.DB, org, id uint) (*YieldView, error) {
 	v := &YieldView{CookID: c.ID, RecipeID: c.RecipeID, Recipe: rec.Name, Planned: c.Total, Yield: c.Yield, More: keepsDays(rec) >= 1,
 		Last: lastDiscrepancy(rec), RecipeServings: rec.Servings, Options: []YieldOption{}}
 	if v.More {
-		if v.Options, err = moreOptions(db, c, rec); err != nil {
+		if v.Options, err = moreOptionsFor(db, c, rec, plan); err != nil {
 			return nil, err
 		}
 		v.Preselected = v.Options[0].Kind
@@ -483,11 +506,17 @@ func more(tx *gorm.DB, c *models.Cook, rec models.Recipe, in YieldIn, res *Yield
 		res.To, res.Discarded = ExtraNone, res.Extra
 		return nil
 	}
-	opts, err := moreOptions(tx, c, rec)
+	opts, err := moreOptionsFor(tx, c, rec, in.Plan)
 	if err != nil {
 		return err
 	}
 	to := in.To
+	if !in.Plan {
+		in.TaskID = 0 // еду выбирает только план
+		if to == ExtraTomorrow {
+			to = ""
+		}
+	}
 	if to == "" {
 		to = opts[0].Kind
 	}
@@ -506,6 +535,9 @@ func more(tx *gorm.DB, c *models.Cook, rec models.Recipe, in YieldIn, res *Yield
 	case ExtraDiscard:
 		res.Discarded = res.Extra
 		return nil
+	case ExtraFridge:
+		_, err := fridgePackAs(tx, c, rec, res.Extra, actor, models.NoteMore)
+		return err
 	case ExtraFreezer:
 		b, err := AddStockPack(tx, c, res.Extra, actor)
 		if err != nil {

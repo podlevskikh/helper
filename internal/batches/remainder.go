@@ -208,12 +208,17 @@ func fridgePack(tx *gorm.DB, c *models.Cook, n models.Halves, actor *uint) (*mod
 	if err != nil {
 		return nil, err
 	}
+	return fridgePackAs(tx, c, rec, n, actor, models.NoteOrphan)
+}
+
+// fridgePackAs — fridgePack со строкой админу code (NoteOrphan — остаток, NoteMore — «Вышло больше»).
+func fridgePackAs(tx *gorm.DB, c *models.Cook, rec models.Recipe, n models.Halves, actor *uint, code string) (*models.Batch, error) {
 	best := adultEatBy(rec, clock.Day(c.Date.UTC()))
 	b := models.Batch{OrganizationID: c.OrganizationID, CookID: c.ID, RecipeID: c.RecipeID, Label: rec.Name, Lang: rec.Lang,
 		EatDate: c.Date, Servings: n, Place: models.PlaceFridge, State: models.BatchInStock, BestBefore: &best, CreatedByUserID: actor}
 	if err := tx.Create(&b).Error; err != nil {
 		return nil, err
 	}
-	return &b, note(tx, c.OrganizationID, models.NoteOrphan, map[string]any{"recipe": rec.Name, "servings": n,
+	return &b, note(tx, c.OrganizationID, code, map[string]any{"recipe": rec.Name, "servings": n,
 		"place": models.PlaceFridge, "best_before": best.Format(dateFormat)}, noteRef{batch: b.ID, cook: c.ID})
 }

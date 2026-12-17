@@ -203,6 +203,9 @@ func dropPartQuiet(tx *gorm.DB, b *models.Batch) error {
 // ErrNotDiscarded — вернуть можно только выброшенную порцию.
 var ErrNotDiscarded = errors.New("not_discarded")
 
+// ReopenWindow — сколько после «Выбросить» порцию ещё можно вернуть в запас.
+const ReopenWindow = 24 * time.Hour
+
 // ReopenPack — «Вернуть» после «Выбросить» (макет A5, детская порция): порция снова в запасе, если её не трогали.
 func ReopenPack(tx *gorm.DB, org, id uint) (*models.Batch, error) {
 	if !link(org) {
@@ -215,6 +218,10 @@ func ReopenPack(tx *gorm.DB, org, id uint) (*models.Batch, error) {
 	if b.State != models.BatchDiscarded || b.EatTaskID != 0 {
 		return nil, ErrNotDiscarded
 	}
-	b.State = models.BatchInStock
-	return &b, tx.Model(&models.Batch{}).Where("id = ? AND state = ?", b.ID, models.BatchDiscarded).Update("state", models.BatchInStock).Error
+	if b.DiscardedAt == nil || clock.Now().Sub(*b.DiscardedAt) > ReopenWindow {
+		return nil, ErrUndoUnsafe // выбросили давно (или до этой правки): не возвращаем
+	}
+	b.State, b.DiscardedAt = models.BatchInStock, nil
+	return &b, tx.Model(&models.Batch{}).Where("id = ? AND state = ?", b.ID, models.BatchDiscarded).
+		Updates(map[string]any{"state": models.BatchInStock, "discarded_at": nil}).Error
 }

@@ -51,7 +51,7 @@ func (h *AdminHandler) CookYield(c *gin.Context) {
 		readyError(c, err)
 		return
 	}
-	v, err := batches.YieldInfo(h.db, org, id)
+	v, err := batches.YieldInfo(h.db, org, id, middleware.Can(middleware.MustMembership(c), middleware.CapManageSchedule))
 	if err != nil {
 		readyError(c, err)
 		return
@@ -79,9 +79,9 @@ func (h *AdminHandler) SetCookYield(c *gin.Context) {
 	}
 	n, given := in.Resolve(0)
 	switch in.ExtraTo {
-	case "", batches.ExtraTomorrow, batches.ExtraFreezer, batches.ExtraDiscard:
+	case "", batches.ExtraTomorrow, batches.ExtraFridge, batches.ExtraFreezer, batches.ExtraDiscard:
 	default:
-		bad(c, "bad_extra_to", "extra_to must be tomorrow|freezer|discard")
+		bad(c, "bad_extra_to", "extra_to must be tomorrow|fridge|freezer|discard")
 		return
 	}
 	if !models.ValidPieces(in.Pieces) {
@@ -92,14 +92,14 @@ func (h *AdminHandler) SetCookYield(c *gin.Context) {
 		bad(c, "bad_yield", "servings_half or pieces is required")
 		return
 	}
-	uid := currentUserID(c)
+	uid, plan := currentUserID(c), middleware.Can(middleware.MustMembership(c), middleware.CapManageSchedule)
 	var res *batches.YieldResult
 	if err := h.batchTx(c, func(tx *gorm.DB) error {
 		if err := mayMarkCook(c, tx, org, id); err != nil {
 			return err
 		}
 		var err error
-		res, err = batches.SetYield(tx, org, id, batches.YieldIn{Servings: n, To: in.ExtraTo, TaskID: in.TaskID, Fix: in.FixRecipe, Pieces: in.Pieces}, &uid)
+		res, err = batches.SetYield(tx, org, id, batches.YieldIn{Servings: n, To: in.ExtraTo, TaskID: in.TaskID, Fix: in.FixRecipe, Pieces: in.Pieces, Plan: plan}, &uid)
 		return err
 	}); err != nil {
 		readyError(c, err)
@@ -192,15 +192,7 @@ func (h *AdminHandler) CookLeft(c *gin.Context) {
 		bad(c, "bad_pieces", "pieces must be 0..1000")
 		return
 	}
-	if in.Pieces != nil {
-		var err error
-		if n, err = batches.PiecesLeft(h.db, org, id, true, *in.Pieces); err != nil {
-			readyError(c, err)
-			return
-		}
-		given = true
-	}
-	if !given {
+	if !given && in.Pieces == nil {
 		bad(c, "bad_left", "servings_half is required")
 		return
 	}
@@ -211,6 +203,11 @@ func (h *AdminHandler) CookLeft(c *gin.Context) {
 			return err
 		}
 		var err error
+		if in.Pieces != nil { // штуки в порции — после проверки, что готовку ей видно
+			if n, err = batches.PiecesLeft(tx, org, id, true, *in.Pieces); err != nil {
+				return err
+			}
+		}
 		res, err = batches.CookLeft(tx, org, id, n, in.MarkID, &uid)
 		return err
 	}); err != nil {

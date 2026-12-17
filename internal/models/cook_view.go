@@ -126,7 +126,7 @@ func OutcomeOf(db *gorm.DB, c Cook) *CookOutcome {
 			out.Parts = append(out.Parts, p)
 		case b.IsPack():
 			p := OutcomePart{BatchID: b.ID, Kind: b.Place, Servings: b.Servings}
-			p.Extra = c.ExtraTo == "freezer" && b.Place == PlaceFreezer && b.Servings == c.Extra
+			p.Extra = c.ExtraTo == b.Place && b.Servings == c.Extra // «Вышло больше» в морозилку или в холодильник без еды
 			out.Parts = append(out.Parts, p)
 		default:
 			continue

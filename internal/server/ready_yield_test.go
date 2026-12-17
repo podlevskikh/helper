@@ -40,8 +40,8 @@ func TestReadyYield(t *testing.T) {
 		opts[0]["task_id"] != float64(tue.ID) || opts[1]["kind"] != "freezer" || opts[2]["kind"] != "discard" {
 		t.Fatalf("шторка: %v", v)
 	}
-	// Больше на 2: «Съесть завтра» — обед вт. Помощник отмечает сам.
-	r := s.api(s.h, "POST", path, map[string]any{"servings": 6})
+	// Больше на 2: «Съесть завтра» — обед вт (так решает ведущая; помощница — PL-B82).
+	r := s.api(s.o, "POST", path, map[string]any{"servings": 6})
 	if r["_code"] != 200 || r["extra"] != 2.0 || r["extra_to"] != "tomorrow" || r["yield"] != 6.0 || r["total"] != 6.0 {
 		t.Fatalf("вышло больше: %v", r)
 	}

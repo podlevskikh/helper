@@ -47,13 +47,16 @@ func (h *AdminHandler) GetStock(c *gin.Context) {
 		return
 	}
 	out := gin.H{"packs": list, "kid_stock_enabled": models.KidStockOn(h.db, org)}
-	if features.PrepLink(org) { // строки админу об изменениях готового (еда без лишнего)
-		notes, err := batches.Notes(h.db, org, 0)
-		if err != nil {
-			serverError(c, err)
-			return
+	if features.PrepLink(org) {
+		// строки админу об изменениях готового (еда без лишнего) — только тому, кто ведёт расписание
+		if middleware.Can(middleware.MustMembership(c), middleware.CapManageSchedule) {
+			notes, err := batches.Notes(h.db, org, 0)
+			if err != nil {
+				serverError(c, err)
+				return
+			}
+			out["notes"] = notes
 		}
-		out["notes"] = notes
 		cooks, err := batches.CookStocks(h.db, org) // готовки с остатком — вкладка «Холодильник» (NEW-03)
 		if err != nil {
 			serverError(c, err)
