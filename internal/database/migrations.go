@@ -8,6 +8,7 @@ import (
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/recipeterms"
 	"podlevskikh/awesomeProject/internal/shopping"
 )
 
@@ -117,6 +118,8 @@ func dataMigrations(st migrationsState) []dataMigration {
 		// оценкой 1–2 — убраны оценкой; у оценённых — время оценки (для «Поправить»). Замена в меню с завтрашнего дня —
 		// не здесь, а после старта ведущим сервером (recipestore.SweepRemoved): ей нужны замки дня, плана и покупок.
 		{id: "2026-12-removed-recipes", run: removedRecipes},
+		// Сроки хранения у рецептов всех домов (PRD сроков, 4.1, решение 12.12.2026): пустые — по справочнику, «примерно».
+		{id: "2026-12-recipe-storage-estimated", run: recipeterms.Fill},
 	}
 }
 

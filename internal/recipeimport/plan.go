@@ -22,13 +22,14 @@ const (
 // Plan — поля рецепта для автоплана недели (docs/work/meal-plan/PRD.md, 8.4 и 9.1).
 // nil — строки не было (замена дубля поле не трогает); 0 у чисел — «неизвестно», значение стирается.
 type Plan struct {
-	ActiveMin     *int    `json:"active_min,omitempty"`     // минуты у плиты и стола; пусто — неизвестно
-	MakeAhead     *bool   `json:"make_ahead,omitempty"`     // можно в день заготовки
-	FridgeDays    *int    `json:"fridge_days,omitempty"`    // сколько дней хранится в холодильнике
-	FreezerOK     *bool   `json:"freezer_ok,omitempty"`     // можно заморозить
-	FreezerMonths *int    `json:"freezer_months,omitempty"` // сколько месяцев в морозилке
-	KidOK         *bool   `json:"kid_ok,omitempty"`         // детскую часть можно отложить до соли
-	Audience      *string `json:"audience,omitempty"`       // family | child
+	ActiveMin     *int    `json:"active_min,omitempty"`            // минуты у плиты и стола; пусто — неизвестно
+	MakeAhead     *bool   `json:"make_ahead,omitempty"`            // можно в день заготовки
+	FridgeDays    *int    `json:"fridge_days,omitempty"`           // сколько дней хранится в холодильнике
+	FreezerOK     *bool   `json:"freezer_ok,omitempty"`            // можно заморозить
+	FreezerMonths *int    `json:"freezer_months,omitempty"`        // сколько месяцев в морозилке
+	VacuumMonths  *int    `json:"freezer_months_vacuum,omitempty"` // сколько месяцев в морозилке в вакууме
+	KidOK         *bool   `json:"kid_ok,omitempty"`                // детскую часть можно отложить до соли
+	Audience      *string `json:"audience,omitempty"`              // family | child
 }
 
 var (

@@ -118,6 +118,8 @@ var serverEvents = map[string]bool{
 	"mcp_tool_failed":  true, // tool — имя инструмента MCP, code — код отказа (server_error, version_conflict…)
 	"mcp_summary":      true, // calls, writes, failed — вызовы инструментов MCP человека в доме за час
 	"problem_reported": true, // отправили «Сообщить о проблеме» (kind problem | week7); без текста
+	// Сроки хранения рецепта (PRD сроков, 4.1): поправили в приложении — was estimated | unknown | manual.
+	"recipe_storage_edited": true,
 }
 
 func set(v ...string) map[string]bool {

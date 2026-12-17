@@ -180,7 +180,8 @@ LANGUAGE sql STABLE AS $f$
     SELECT e.name, 1 WHERE e.name IN ('translate_used', 'translate_original', 'support_opened', 'language_changed', 'time_off_set',
       'recipes_imported', 'mcp_connected', 'push_opened', 'recipe_photo_added', 'stock_pack_added', 'stock_pack_closed',
       'stock_pack_to_meal', 'prep_cook_added', 'prep_cook_done', 'pantry_from_trip', 'pantry_item_changed', 'pantry_swap_warned',
-      'week_plan_built', 'week_plan_approved', 'week_plan_action', 'evening_card_later', 'problem_reported')
+      'week_plan_built', 'week_plan_approved', 'week_plan_action', 'evening_card_later', 'problem_reported',
+      'recipe_storage_edited')
     UNION ALL
     -- Вызовы инструментов MCP (сводка раз в час): action = mcp_calls, total — сколько вызовов.
     SELECT 'mcp_calls', (e.props::jsonb ->> 'calls')::int WHERE e.name = 'mcp_summary'

@@ -164,7 +164,7 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	}
 	// Поля автоплана: проверить; «для кого» от старого приложения (family_member) — в audience.
 	plan := recipeimport.Plan{ActiveMin: recipe.ActiveMin, MakeAhead: &recipe.MakeAhead, FridgeDays: recipe.FridgeDays,
-		FreezerMonths: recipe.FreezerMonths, KidOK: &recipe.KidOK}
+		FreezerMonths: recipe.FreezerMonths, VacuumMonths: recipe.FreezerMonthsVacuum, KidOK: &recipe.KidOK}
 	if recipe.FreezerOK { // «нет» по умолчанию не спорит со сроком: срок без «можно» включает морозилку, как в правке
 		plan.FreezerOK = &recipe.FreezerOK
 	}
@@ -183,6 +183,9 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	if recipe.FamilyMember == "" {
 		recipestore.SyncFamilyMember(&recipe)
 	}
+	// Сроки хранения: пустые — по справочнику («примерно»); источник присылать нельзя.
+	recipe.StorageSource = ""
+	recipestore.SettleStorage(&recipe, nil, recipestore.DishTypeName(h.orgDB(c), recipe.DishTypeID))
 
 	// Create the recipe first
 	rating := recipe.Rating
@@ -251,6 +254,7 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 		FridgeDays    *int    `json:"fridge_days"`
 		FreezerOK     *bool   `json:"freezer_ok"`
 		FreezerMonths *int    `json:"freezer_months"`
+		VacuumMonths  *int    `json:"freezer_months_vacuum"`
 		KidOK         *bool   `json:"kid_ok"`
 		Audience      *string `json:"audience"`
 		// В доме / убран и оценка — тоже указатели: нет поля — не трогаем. is_active: false убирает рецепт (с заменой
@@ -333,7 +337,8 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 		fixed = recipestore.MarkFixed(before, &recipe)
 		// Поля автоплана решают, что попадёт в меню, — тоже только с CapManageRecipes.
 		plan := recipeimport.Plan{ActiveMin: input.ActiveMin, MakeAhead: input.MakeAhead, FridgeDays: input.FridgeDays,
-			FreezerOK: input.FreezerOK, FreezerMonths: input.FreezerMonths, KidOK: input.KidOK, Audience: input.Audience}
+			FreezerOK: input.FreezerOK, FreezerMonths: input.FreezerMonths, VacuumMonths: input.VacuumMonths, KidOK: input.KidOK,
+			Audience: input.Audience}
 		if e := recipestore.ApplyPlan(&recipe, plan); e != nil {
 			c.JSON(e.Status, gin.H{"error": e.Msg, "code": e.Code})
 			return
@@ -355,6 +360,10 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 	}
 
 	recipestore.SetTextLang(h.db, before, &recipe, m.UserID)
+	// Поправили сроки — они ручные; иначе пустые дополняем по справочнику (тип блюда мог смениться).
+	storageEdited := recipestore.StorageEdited(&before, &recipe)
+	recipestore.SettleStorage(&recipe, &before, recipestore.DishTypeName(h.orgDB(c), recipe.DishTypeID))
+
 	var editor models.User
 	if err := h.db.Select("id", "name").First(&editor, m.UserID).Error; err == nil {
 		recipe.UpdatedByID = &editor.ID
@@ -395,6 +404,15 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 	if err != nil {
 		serverError(c, err)
 		return
+	}
+
+	if storageEdited {
+		was := before.StorageSource
+		if was == "" {
+			was = "unknown"
+		}
+		trackEvent(h.db, eventWho{c: c, home: recipe.OrganizationID, role: memberRole(c), day: true}, "recipe_storage_edited",
+			map[string]any{"was": was})
 	}
 
 	// Update meal time associations
