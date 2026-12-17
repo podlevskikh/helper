@@ -33,7 +33,7 @@ var eventFields = map[string]map[string]string{
 	"onboarding_started": {},
 	"people_answered":    {"count": "n", "roles": "ks"},
 	"worries_answered":   {"main": "k", "count": "n"},
-	"day_saved":          {"tasks": "n", "method": "k"},
+	"day_saved":          {"tasks": "n", "method": "k", "lunch_out": "k", "prep_day": "k"},
 	"invite_sent":        {"role": "k"},
 	"push_offer":         {"place": "k", "answer": "k"},
 	"heard_from":         {"answer": "k"},
@@ -135,6 +135,8 @@ var eventValues = map[string]map[string]bool{
 	"people_answered.roles":         set("husband", "wife", "kids", "grandparent", "nanny", "housekeeper", "cook", "driver", "other"),
 	"worries_answered.main":         set("cook", "explain", "buy", "who", "done"),
 	"day_saved.method":              set("apple", "google", "email", "code", "password", "retry"),
+	"day_saved.lunch_out":           set("yes", "no"),
+	"day_saved.prep_day":            set("1", "2", "3", "4", "5", "6", "7", "none"),
 	"invite_sent.role":              set("admin", "manager", "helper"),
 	"push_offer.answer":             set("yes", "no", "never"),
 	"heard_from.answer":             set("friends", "instagram_facebook", "tiktok", "invited", "app_store", "web", "ai", "other", "skipped"), // skipped — закрыли крестиком (до 04.12.2026 это было other)
