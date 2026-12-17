@@ -41,14 +41,14 @@ type Cook struct {
 	// Сколько штук вышло (штучные блюда, recipes.pieces_per_serving); пусто — не считали.
 	Pieces *int `json:"pieces,omitempty"`
 	// Answered — готовку не отметили, но сказали «Да, разогреем».
-	Answered        bool       `gorm:"not null;default:false" json:"-"`
-	CookedAt        *time.Time `json:"cooked_at,omitempty"`
+	Answered bool       `gorm:"not null;default:false" json:"-"`
+	CookedAt *time.Time `json:"cooked_at,omitempty"`
 	// Последняя отметка «Осталось N» (NEW-03): id отметки клиента — повтор той же отметки ничего не меняет.
-	LeftMark string `gorm:"type:varchar(64);not null;default:''" json:"-"`
-	WeekPlanID      *uint      `gorm:"index" json:"week_plan_id,omitempty"` // план недели (09)
-	CreatedByUserID *uint      `json:"created_by_user_id,omitempty"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	LeftMark        string    `gorm:"type:varchar(64);not null;default:''" json:"-"`
+	WeekPlanID      *uint     `gorm:"index" json:"week_plan_id,omitempty"` // план недели (09)
+	CreatedByUserID *uint     `json:"created_by_user_id,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 }
 
 // CooksOf — готовки частей: cook_id → готовка.
