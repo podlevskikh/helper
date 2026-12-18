@@ -280,6 +280,10 @@ func prepStep(db *gorm.DB, org uint, today time.Time, b models.Batch, c models.C
 			})}}, nil
 		}
 	}
+	if b.IsPack() && b.ThawedAt == nil && thawDone(db, &b) != nil {
+		// «Достать заготовку» отметили — она в холодильнике, съесть за сутки (как пакет запаса, plan выше).
+		return []step{{b, c, onPart(markThawed)}}, nil
+	}
 	if w, err := wantThaw(db, &b); err != nil || w == nil {
 		return nil, err
 	}
