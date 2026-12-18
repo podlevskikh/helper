@@ -111,7 +111,7 @@ func (h *AdminHandler) SetCookYield(c *gin.Context) {
 		trackEvent(h.db, who, "cook_more_set", map[string]any{"to": res.To, "extra": int(res.Extra)})
 	}
 	if res.Discarded > 0 {
-		trackEvent(h.db, who, "ready_discarded", map[string]any{"reason": "more_discard", "servings": int(res.Discarded)})
+		trackEvent(h.db, who, "ready_discarded", map[string]any{"reason": "more_discard", "servings": res.Discarded.Servings()})
 	}
 	out := gin.H{"id": res.Cook.ID, "state": res.Cook.State, "total": res.Cook.Total, "yield": res.Cook.Yield,
 		"extra": res.Extra, "extra_to": res.To, "recipe_fixed": res.Fixed, "pieces": res.Cook.Pieces}

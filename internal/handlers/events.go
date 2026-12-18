@@ -123,7 +123,8 @@ var serverEvents = map[string]bool{
 	// «Еда без лишнего» (SVC-08): выбросили готовое. reason fridge_window — ночная проверка (NEW-02): у порций
 	// холодильника без еды вчера кончилось окно (servings, packs); freezer_stale — заготовки без еды дольше 4 недель
 	// (gauge: servings, packs); kid_window (детская порция после 2 дней) | more_discard («Вышло больше» → «Выбросить») |
-	// orphan_discard (замена готового → «Выбросить») | manual, servings — половинки порций. Выбор в шторке «останется
+	// orphan_discard (замена готового → «Выбросить») | manual. servings у всех причин — порции (½ = 0.5), как у
+	// ночной проверки, чтобы сумму за неделю можно было складывать. Выбор в шторке «останется
 	// без еды» — choice tomorrow | day_after | freezer | discard | fridge (старый клиент), via app | mcp;
 	// «Вышло больше» — to tomorrow | freezer | discard | none («к столу»), extra.
 	"ready_discarded":     true,

@@ -243,7 +243,7 @@ func (h *AdminHandler) ClosePack(c *gin.Context) {
 			reason = "kid_window" // детская порция после 2 дней (П-1): «Выбросить» в предложении
 		}
 		trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "ready_discarded",
-			map[string]any{"reason": reason, "servings": int(b.Servings), "place": b.Place})
+			map[string]any{"reason": reason, "servings": b.Servings.Servings(), "place": b.Place})
 	}
 	c.JSON(http.StatusOK, gin.H{"id": b.ID, "state": b.State})
 }

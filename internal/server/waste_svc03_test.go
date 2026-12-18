@@ -3,7 +3,6 @@ package server
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"testing"
 
 	"podlevskikh/awesomeProject/internal/models"
@@ -81,15 +80,8 @@ func TestWaste33_RiceMoreGoesNowhere(t *testing.T) {
 }
 
 // WASTE-33, метрика: «+2» — те же единицы, что у ночной проверки (fridge_window считает порции: 4 половинки → 2).
-// Иначе сумма выброшенного за неделю смешивает половинки и порции.
-//
-// Красный на 18.12.2026: ready.go пишет more_discard в половинках (4), ready_check — в порциях (2). Пропущен, чтобы не
-// ронять check.sh; запустить: WASTE_RED=1 go test ./internal/server -run TestWaste33_DiscardedUnits. Починили — убрать
-// пропуск.
+// Иначе сумма выброшенного за неделю смешивает половинки и порции. То же у «Выбросить» пачки руками (manual).
 func TestWaste33_DiscardedUnitsMatchNightlyCheck(t *testing.T) {
-	if os.Getenv("WASTE_RED") == "" {
-		t.Skip("known red (SVC-03): ready_discarded more_discard in halves, fridge_window in servings")
-	}
 	s := newTwice(t, "waste33u")
 	s.prepLink()
 	rice := s.keeps(s.recipe("Рис", "Рис — 80 г"), 3, 0, true)
@@ -98,6 +90,14 @@ func TestWaste33_DiscardedUnitsMatchNightlyCheck(t *testing.T) {
 	s.must("POST", fmt.Sprintf("/cooks/%d/yield", cook), map[string]any{"servings": 4})
 	if p := s.discarded()["more_discard"]; p == nil || p["servings"] != 2.0 {
 		t.Errorf("more_discard servings = %v, ждали 2 (порции, как fridge_window); props %v", p["servings"], p)
+	}
+	soup := s.keeps(s.recipe("Суп", "Овощи — 100 г"), 3, 3, true)
+	pack := s.addPack(soup, "fridge", map[string]any{"servings_half": 3})
+	if r := s.api(s.o, "POST", fmt.Sprintf("/stock/%d/close", pack), map[string]any{"state": "discarded"}); r["_code"] != 200 {
+		t.Fatalf("выбросить: %v", r)
+	}
+	if p := s.discarded()["manual"]; p == nil || p["servings"] != 1.5 {
+		t.Errorf("manual servings = %v, ждали 1.5 (порции); props %v", p["servings"], p)
 	}
 }
 
