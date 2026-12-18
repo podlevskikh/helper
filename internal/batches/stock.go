@@ -411,18 +411,11 @@ func kidOffer(db *gorm.DB, org uint, b *models.Batch, made time.Time) (*PackOpti
 		if passed(db, org, day, t.Time) || fits(db, org, b, t, day) != nil {
 			continue
 		}
-		s, err := packSlot(db, t, b.RecipeID, 0)
-		if err != nil {
+		if _, err := packSlot(db, t, b.RecipeID, 0); err != nil {
 			continue // там готовое
 		}
-		o := &PackOption{TaskID: t.ID, Date: day.Format(dateFormat), Time: t.Time, Meal: models.MealTitle(t.Title)}
-		if s.recipe != 0 && s.recipe != b.RecipeID {
-			var r models.Recipe
-			if db.Select("id", "name").First(&r, s.recipe).Error == nil {
-				o.Replaces = r.Name
-			}
-		}
-		return o, nil
+		// Детская порция во взрослую еду добавляется (макет A4, PutPack): «вместо» не говорим.
+		return &PackOption{TaskID: t.ID, Date: day.Format(dateFormat), Time: t.Time, Meal: models.MealTitle(t.Title)}, nil
 	}
 	return nil, nil
 }
@@ -600,6 +593,15 @@ func PutPack(tx *gorm.DB, org, id, taskID, replace uint) error {
 	s, err := packSlot(tx, eat, b.RecipeID, replace)
 	if err != nil {
 		return err
+	}
+	if b.BeforeSalt && replace == 0 && s.recipe != b.RecipeID && link(org) {
+		// Детская порция до соли во взрослой еде (макет A4: «Котлеты с пюре, пюре Алисы») — ещё одно блюдо, взрослое
+		// блюдо того же типа остаётся. В детскую еду — как раньше (там она и есть еда малыша).
+		if kid, err := forKid(tx, eat); err != nil {
+			return err
+		} else if !kid {
+			s = slot{}
+		}
 	}
 	if b.RecipeID == 0 && replace == 0 && s.row == nil && b.DishTypeID != nil { // NEW-06: покупное — в пустое блюдо своего типа
 		if s, err = emptyDishFor(tx, eat, *b.DishTypeID); err != nil {
