@@ -602,21 +602,8 @@ func PutPack(tx *gorm.DB, org, id, taskID, replace uint) error {
 		return err
 	}
 	if b.RecipeID == 0 && replace == 0 && s.row == nil && b.DishTypeID != nil { // NEW-06: покупное — в пустое блюдо своего типа
-		list, err := slots(tx, eat)
-		if err != nil {
+		if s, err = emptyDishFor(tx, eat, *b.DishTypeID); err != nil {
 			return err
-		}
-		for _, x := range list { // пустое блюдо: своего типа, иначе первое
-			if x.recipe != 0 || x.row == nil || x.row.BatchID != nil {
-				continue
-			}
-			if x.row.DishTypeID != nil && *x.row.DishTypeID == *b.DishTypeID {
-				s = x
-				break
-			}
-			if s.row == nil {
-				s = x
-			}
 		}
 	}
 	// Вместо блюда, которое здесь готовили на несколько раз: его части тоже возвращаются.
@@ -655,6 +642,38 @@ func PutPack(tx *gorm.DB, org, id, taskID, replace uint) error {
 		return err
 	}
 	return place(tx, eat, s, rec, b)
+}
+
+// emptyDishFor — пустое блюдо еды eat для покупного типа typ: своего типа, иначе без типа; блюдо другого типа (место
+// супа) не берём, и блюдо, которое уже кормит часть или пакет с его номером, — тоже (план считает его занятым). Нет
+// такого — slot{}: покупное встанет новым блюдом.
+func emptyDishFor(tx *gorm.DB, eat *models.ScheduleTask, typ uint) (slot, error) {
+	list, err := slots(tx, eat)
+	if err != nil {
+		return slot{}, err
+	}
+	var fed []int
+	if err := active(tx).Model(&models.Batch{}).Where("eat_task_id = ? AND position IS NOT NULL", eat.ID).
+		Pluck("position", &fed).Error; err != nil {
+		return slot{}, err
+	}
+	taken := map[int]bool{}
+	for _, p := range fed {
+		taken[p] = true
+	}
+	var out slot
+	for _, x := range list {
+		if x.recipe != 0 || x.row == nil || x.row.BatchID != nil || taken[x.row.Position] {
+			continue
+		}
+		if x.row.DishTypeID != nil && *x.row.DishTypeID == typ {
+			return x, nil
+		}
+		if x.row.DishTypeID == nil && out.row == nil {
+			out = x
+		}
+	}
+	return out, nil
 }
 
 // placeNamed ставит в еду пакет без рецепта: блюдо без рецепта со ссылкой на пакет — на место s (вместо блюда s.recipe)
