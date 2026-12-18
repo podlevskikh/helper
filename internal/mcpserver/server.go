@@ -204,7 +204,7 @@ func instructionsFor(rights []string) string {
 		out += "\n" + instructionsTasks
 	}
 	if hasAny(rights, menuRights) {
-		out += "\n" + instructionsMenu + "\n" + instructionsPlan + "\n" + instructionsStock
+		out += "\n" + instructionsMenu + "\n" + instructionsPlan + "\n" + instructionsStock + "\n" + instructionsCooks
 	}
 	if hasAny(rights, teamRights) {
 		out += "\n" + instructionsTeam
@@ -718,6 +718,7 @@ func (s *srv) addTools(server *mcp.Server, rights []string) (closed map[string][
 	s.addPantryTools(reg)
 	s.addPlanTools(reg)
 	s.addStockTools(reg)
+	s.addCookTools(reg)
 	s.addTeamTools(reg)
 	return reg.closed
 }

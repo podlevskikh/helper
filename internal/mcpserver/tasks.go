@@ -80,11 +80,17 @@ type prepView struct {
 }
 
 type prepCookOut struct {
+	CookID   uint          `json:"cook_id"` // для update_cook и update_prep
 	Recipe   string        `json:"recipe"`
 	Servings models.Halves `json:"servings"`
 	Packs    int           `json:"packs_to_stock"`
 	Meals    int           `json:"parts_to_meals"`
 	State    string        `json:"state"`
+	// Дома пачки: «Вышло N», куда лишние, можно ли «Вернуть» ответ, «Не сделано».
+	Yield   *models.Halves `json:"yield,omitempty"`
+	ExtraTo string         `json:"extra_to,omitempty"`
+	CanUndo bool           `json:"can_undo,omitempty"`
+	NotDone bool           `json:"not_done,omitempty"`
 }
 
 func prepOf(p *models.PrepView, names bool) *prepView {
@@ -96,7 +102,8 @@ func prepOf(p *models.PrepView, names bool) *prepView {
 		return v
 	}
 	for _, c := range p.Cooks {
-		o := prepCookOut{Recipe: c.RecipeName, Servings: c.Total, State: c.State}
+		o := prepCookOut{CookID: c.ID, Recipe: c.RecipeName, Servings: c.Total, State: c.State, Yield: c.Yield, ExtraTo: c.ExtraTo,
+			CanUndo: c.CanUndo, NotDone: c.NotDone}
 		for _, x := range c.Parts {
 			if x.Kind == "pack" {
 				o.Packs++
@@ -339,7 +346,7 @@ type findTasksInput struct {
 }
 
 type newTask struct {
-	Title     string `json:"title" jsonschema:"up to 120 characters"`
+	Title     string `json:"title,omitempty" jsonschema:"up to 120 characters; required, except for type prep (then the app's own title)"`
 	Date      string `json:"date" jsonschema:"YYYY-MM-DD, today or later"`
 	Time      string `json:"time,omitempty" jsonschema:"HH:MM; empty — any time"`
 	EndTime   string `json:"end_time,omitempty" jsonschema:"HH:MM, after time"`

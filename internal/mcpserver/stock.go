@@ -26,16 +26,26 @@ type addStockInput struct {
 	BeforeSalt bool    `json:"before_salt,omitempty" jsonschema:"set aside before salt: fits the toddler; such a pack keeps in the freezer up to 3 months"`
 	DishTypeID *uint   `json:"dish_type_id,omitempty" jsonschema:"for food without a recipe: the dish type (list_dish_types), so the app can put it into the menu"`
 	MealRole   string  `json:"meal_role,omitempty" jsonschema:"whole (a whole dish) or needs_side (needs a side dish)"`
+	TaskID     uint    `json:"task_id,omitempty" jsonschema:"put it straight into this meal (get_menu); needs version. Empty — the app finds the nearest fitting meal itself (answer: placed or no_place)"`
+	Version    string  `json:"version,omitempty" jsonschema:"with task_id: the meal's version from get_menu"`
+	Replace    uint    `json:"replace_recipe_id,omitempty" jsonschema:"with task_id: the dish of the meal it replaces; 0 — the app picks the dish of the same type or adds it"`
 }
 
 type updateStockInput struct {
 	ID           uint     `json:"id" jsonschema:"pack id from get_stock"`
-	Action       string   `json:"action" jsonschema:"to_meal (the whole pack goes into a meal), left (servings still in the pack; 0 means it is finished), eaten or discarded"`
+	Action       string   `json:"action" jsonschema:"to_meal (the whole pack goes into a meal), left (servings or pieces still in the pack; 0 means it is finished), eaten, discarded, reopen (take a discard back, within 24 hours) or set_type (dish type and role of food without a recipe)"`
 	TaskID       uint     `json:"task_id,omitempty" jsonschema:"for to_meal: the meal from get_menu"`
 	Version      string   `json:"version,omitempty" jsonschema:"for to_meal: the meal's version from get_menu"`
 	Replace      uint     `json:"replace_recipe_id,omitempty" jsonschema:"for to_meal: the dish of the meal the pack replaces; 0 — added to the meal"`
 	ConfirmToken string   `json:"confirm_token,omitempty" jsonschema:"for discarded: the token from the needs_confirmation answer"`
 	Servings     *float64 `json:"servings,omitempty" jsonschema:"for left: servings still in the pack, in halves (0 — finished)"`
+	Pieces       *int     `json:"pieces,omitempty" jsonschema:"for left of food counted in pieces: pieces still in the pack instead of servings"`
+	DishTypeID   *uint    `json:"dish_type_id,omitempty" jsonschema:"for set_type: the dish type (list_dish_types); a fridge pack then goes into the nearest fitting meal"`
+	MealRole     string   `json:"meal_role,omitempty" jsonschema:"for set_type: whole or needs_side"`
+}
+
+type packInput struct {
+	ID uint `json:"id" jsonschema:"pack id from get_stock"`
 }
 
 // stockMessages — отказы запаса словами для ИИ (коды — как у приложения).
@@ -94,8 +104,14 @@ func (s *srv) addStockTools(reg *registry) {
 					return bad("best_before: YYYY-MM-DD")
 				}
 			}
+			if in.TaskID != 0 {
+				if _, _, e := s.meal(w, in.TaskID, in.Version); e != nil {
+					return ref(e)
+				}
+			}
 			body := map[string]any{"recipe_id": in.RecipeID, "label": in.Label, "servings_half": int(n), "place": in.Place,
-				"best_before": in.BestBefore, "before_salt": in.BeforeSalt, "dish_type_id": in.DishTypeID, "meal_role": in.MealRole}
+				"best_before": in.BestBefore, "before_salt": in.BeforeSalt, "dish_type_id": in.DishTypeID, "meal_role": in.MealRole,
+				"task_id": in.TaskID, "replace_recipe_id": in.Replace}
 			var out map[string]any
 			if e := s.call(w, "POST", "/admin/api/stock", body, &out); e != nil {
 				return stockErr(e)
@@ -104,7 +120,7 @@ func (s *srv) addStockTools(reg *registry) {
 		})
 
 	tool(reg, stockRights, &mcp.Tool{Name: "update_stock_item", Annotations: writes("Use a pack from the stock", true),
-		Description: "Give a pack to a meal as a whole (to_meal: task_id and version from get_menu; replace_recipe_id — the dish it replaces), or close it: eaten, or discarded (can't be undone; returns needs_confirmation first); left: servings still in the pack (0 — finished)."},
+		Description: "Give a pack to a meal as a whole (to_meal: task_id and version from get_menu; replace_recipe_id — the dish it replaces), or close it: eaten, or discarded (returns needs_confirmation first; reopen takes it back within 24 hours); left: servings or pieces still in the pack (0 — finished); set_type: dish type and role of food without a recipe (needs_type in get_stock)."},
 		func(w *who, in updateStockInput) *mcp.CallToolResult {
 			switch in.Action {
 			case "eaten", "discarded":
@@ -128,16 +144,32 @@ func (s *srv) addStockTools(reg *registry) {
 				}
 				return jsonResult(out)
 			case "left":
-				if in.Servings == nil {
-					return bad("servings is required for left: what is still in the pack, 0 — finished")
-				}
-				n := models.HalvesOf(*in.Servings)
-				if float64(n) != *in.Servings*2 || n < 0 {
-					return bad("servings: from 0, in halves")
+				body := map[string]any{}
+				switch {
+				case in.Pieces != nil:
+					body["pieces"] = *in.Pieces
+				case in.Servings == nil:
+					return bad("servings (or pieces) is required for left: what is still in the pack, 0 — finished")
+				default:
+					n := models.HalvesOf(*in.Servings)
+					if float64(n) != *in.Servings*2 || n < 0 {
+						return bad("servings: from 0, in halves")
+					}
+					body["servings_half"] = int(n)
 				}
 				var out map[string]any
-				if e := s.call(w, "POST", fmt.Sprintf("/admin/api/stock/%d/left", in.ID), map[string]any{"servings_half": int(n)}, &out); e != nil {
+				if e := s.call(w, "POST", fmt.Sprintf("/admin/api/stock/%d/left", in.ID), body, &out); e != nil {
 					return stockErr(e)
+				}
+				return jsonResult(out)
+			case "reopen", "set_type":
+				method, path, body := "POST", fmt.Sprintf("/admin/api/stock/%d/reopen", in.ID), map[string]any(nil)
+				if in.Action == "set_type" {
+					method, path, body = "PUT", fmt.Sprintf("/admin/api/stock/%d/type", in.ID), map[string]any{"dish_type_id": in.DishTypeID, "meal_role": in.MealRole}
+				}
+				var out map[string]any
+				if e := s.call(w, method, path, body, &out); e != nil {
+					return cookErr(e)
 				}
 				return jsonResult(out)
 			case "to_meal":
@@ -157,6 +189,17 @@ func (s *srv) addStockTools(reg *registry) {
 				}
 				return jsonResult(map[string]any{"id": in.ID, "meal": s.mealOf(w, t.ID, d.Format(dateFmt))})
 			}
-			return bad("action: to_meal, left, eaten or discarded")
+			return bad("action: to_meal, left, eaten, discarded, reopen or set_type")
+		})
+
+	tool(reg, stockRights, &mcp.Tool{Name: "get_stock_item_meals", Annotations: readOnly("Meals for a pack"),
+		Description: "Meals a pack from get_stock can go into (nearest first, with the dish it would replace), e.g. for a pack lying in the freezer for weeks; then update_stock_item to_meal."},
+		func(w *who, in packInput) *mcp.CallToolResult {
+			var out map[string]any
+			if e := s.call(w, "GET", fmt.Sprintf("/admin/api/stock/%d/meals", in.ID), nil, &out); e != nil {
+				return stockErr(e)
+			}
+			out["id"] = in.ID
+			return jsonResult(out)
 		})
 }
