@@ -411,10 +411,11 @@ func kidOffer(db *gorm.DB, org uint, b *models.Batch, made time.Time) (*PackOpti
 		if passed(db, org, day, t.Time) || fits(db, org, b, t, day) != nil {
 			continue
 		}
-		if _, err := packSlot(db, t, b.RecipeID, 0); err != nil {
-			continue // там готовое
+		// Детская порция во взрослую еду добавляется своим блюдом (макет A4, kidToAdult): место по типу не ищем,
+		// «вместо» не говорим; еду, где взрослые едят это же блюдо, пропускаем.
+		if has(t, b.RecipeID) {
+			continue
 		}
-		// Детская порция во взрослую еду добавляется (макет A4, PutPack): «вместо» не говорим.
 		return &PackOption{TaskID: t.ID, Date: day.Format(dateFormat), Time: t.Time, Meal: models.MealTitle(t.Title)}, nil
 	}
 	return nil, nil
@@ -601,17 +602,16 @@ func putPack(tx *gorm.DB, org, id, taskID, replace uint, byHand bool) error {
 	if err := fits(tx, org, b, eat, day); err != nil {
 		return err
 	}
-	s, err := packSlot(tx, eat, b.RecipeID, replace)
-	if err != nil {
-		return err
-	}
-	if byHand && b.BeforeSalt && replace == 0 && s.recipe != b.RecipeID && link(org) {
-		// Детская порция до соли во взрослой еде (макет A4: «Котлеты с пюре, пюре Алисы») — ещё одно блюдо, взрослое
-		// блюдо того же типа остаётся. В детскую еду — как раньше (там она и есть еда малыша).
-		if kid, err := forKid(tx, eat); err != nil {
+	var s slot
+	add := false
+	if byHand && replace == 0 {
+		if add, err = kidToAdult(tx, org, b, eat); err != nil {
 			return err
-		} else if !kid {
-			s = slot{}
+		}
+	}
+	if !add {
+		if s, err = packSlot(tx, eat, b.RecipeID, replace); err != nil {
+			return err
 		}
 	}
 	if b.RecipeID == 0 && replace == 0 && s.row == nil && b.DishTypeID != nil { // NEW-06: покупное — в пустое блюдо своего типа
@@ -655,6 +655,24 @@ func putPack(tx *gorm.DB, org, id, taskID, replace uint, byHand bool) error {
 		return err
 	}
 	return place(tx, eat, s, rec, b)
+}
+
+// kidToAdult — детская порция до соли во взрослую еду (дом пачки, макет A4: «Котлеты с пюре, пюре Алисы»): она
+// добавляется своим блюдом, блюдо взрослых того же типа (своё или из готовки на два раза) остаётся. Тот же рецепт уже
+// стоит у взрослых — ErrBadDay: взрослым — с солью, а блюдо в еде одно на рецепт (снять порцию — снять и его).
+// false — не этот случай (в детскую еду, без пачки, не до соли): место как обычно.
+func kidToAdult(tx *gorm.DB, org uint, b *models.Batch, eat *models.ScheduleTask) (bool, error) {
+	if !b.BeforeSalt || b.RecipeID == 0 || !link(org) {
+		return false, nil
+	}
+	kid, err := forKid(tx, eat)
+	if err != nil || kid {
+		return false, err
+	}
+	if has(eat, b.RecipeID) {
+		return false, ErrBadDay
+	}
+	return true, nil
 }
 
 // emptyDishFor — пустое блюдо еды eat для покупного типа typ: своего типа, иначе без типа; блюдо другого типа (место
