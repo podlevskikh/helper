@@ -8,7 +8,10 @@
 // пустыми: подсказку ИИ подключим отдельным шагом.
 package storage
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+)
 
 // Class — класс блюда в справочнике.
 type Class struct {
@@ -205,14 +208,15 @@ var dishLinks = []string{" с ", " со ", " в ", " во ", " под ", " with 
 
 // Component — рецепт не блюдо, а заготовка для других: «Томатный соус», «Песто», «Маринад для курицы», «Домашний фарш»,
 // «Turkey mince». Блюдо со связкой («Тефтели в соусе», «Котлеты из фарша» — фарш не первое и не последнее слово) —
-// не заготовка. "" — блюдо.
+// не заготовка. Первым словом заготовка — только по-русски («Соус болоньезе»: главное слово впереди); в английском
+// главное слово последнее («Pesto Shrimp Pasta» — паста), первым — лишь одно слово или «Marinade for …». "" — блюдо.
 func Component(name string) string {
 	n := norm(name)
 	f := strings.Fields(strings.NewReplacer(",", " ", ".", " ", "(", " ", ")", " ", "«", " ", "»", " ", "\"", " ").Replace(n))
 	if len(f) == 0 {
 		return ""
 	}
-	if k, ok := componentWords[f[0]]; ok {
+	if k, ok := componentWords[f[0]]; ok && (cyrillic(f[0]) || len(f) == 1 || f[1] == "for") {
 		return k
 	}
 	for _, w := range dishLinks {
@@ -221,6 +225,16 @@ func Component(name string) string {
 		}
 	}
 	return componentWords[f[len(f)-1]]
+}
+
+// cyrillic — в слове есть русская буква.
+func cyrillic(w string) bool {
+	for _, r := range w {
+		if unicode.Is(unicode.Cyrillic, r) {
+			return true
+		}
+	}
+	return false
 }
 
 // componentUse — слова в составе или способе блюда, по которым видно, что ему нужна заготовка этого вида. Фарш — шаг

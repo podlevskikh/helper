@@ -116,6 +116,13 @@ func TestComponent(t *testing.T) {
 		{"Курица в маринаде", ""},
 		{"Котлеты из фарша", ""},
 		{"Борщ", ""},
+		// Ревью: слово заготовки первым в английском названии блюда — не заготовка (главное слово там последнее).
+		{"Pesto Shrimp Pasta with Burst Cherry Tomatoes", ""},
+		{"Pesto pasta", ""},
+		{"Pasta with pesto", ""},
+		{"Pesto", ComponentSauce},
+		{"Marinade for chicken", ComponentMarinade},
+		{"Соус болоньезе с базиликом", ComponentSauce},
 	}
 	for _, c := range cases {
 		if got := Component(c.name); got != c.want {
