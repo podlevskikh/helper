@@ -49,9 +49,12 @@ func TestReadyBoughtRecipeGone(t *testing.T) {
 	}
 	s.wantDishes("ср — курица", wed.ID, "Курица")
 
-	// Удалили рецепт в приложении — плашка уходит вместе с готовкой.
+	// Удалили рецепт в приложении — плашка уходит вместе с готовкой. Строка другого вида с параметрами не JSON (в любом
+	// доме) удаление не ломает.
 	c2 := s.cookOfTask(tue.ID, borsch)
 	other(c2)
+	s.db.Create(&models.ReadyNote{OrganizationID: s.o.Org, Code: models.NoteOrphan, Params: "not json {"})
+	s.db.Create(&models.ReadyNote{OrganizationID: s.o.Org, Code: "ready_bought", Params: "not json {"})
 	s.admin("DELETE", fmt.Sprintf("/recipes/%d", borsch), nil, 200)
 	if s.hasBought(c2) {
 		t.Error("плашка борща после удаления рецепта")

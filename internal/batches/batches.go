@@ -9,6 +9,7 @@
 package batches
 
 import (
+	"encoding/json"
 	"errors"
 	"sort"
 	"strconv"
@@ -1004,10 +1005,7 @@ func DropRecipe(tx *gorm.DB, recipe uint) error {
 	if err := tx.Where("recipe_id = ? AND best_before IS NULL", recipe).Delete(&models.Batch{}).Error; err != nil {
 		return err
 	}
-	// «… уже куплены. Приготовьте до …» (NEW-08): варить больше нечего — плашка уходит вместе с рецептом (рецепт — из
-	// параметров плашки: отменённую готовку к этому времени могли уже убрать).
-	if err := tx.Where("code = ? AND params::jsonb->>'recipe_id' = ?", NoteBought, strconv.FormatUint(uint64(recipe), 10)).
-		Delete(&models.ReadyNote{}).Error; err != nil {
+	if err := dropBoughtNotes(tx, recipe); err != nil {
 		return err
 	}
 	if err := tx.Where("recipe_id = ? AND NOT EXISTS (SELECT 1 FROM batches b WHERE b.cook_id = cooks.id)", recipe).
@@ -1015,6 +1013,30 @@ func DropRecipe(tx *gorm.DB, recipe uint) error {
 		return err
 	}
 	return tx.Model(&models.Batch{}).Where("prev_recipe_id = ?", recipe).Update("prev_recipe_id", nil).Error
+}
+
+// dropBoughtNotes — «… уже куплены. Приготовьте до …» (NEW-08) рецепта recipe: варить больше нечего, плашка уходит
+// вместе с рецептом. Рецепт — из параметров плашки (отменённую готовку к этому времени могли уже убрать); разбираем их
+// здесь, а не приведением в SQL: строка с испорченными параметрами не должна ломать удаление рецепта.
+func dropBoughtNotes(tx *gorm.DB, recipe uint) error {
+	var rows []models.ReadyNote
+	like := "%\"recipe_id\":" + strconv.FormatUint(uint64(recipe), 10) + "%" // грубо отбираем текстом, точно — ниже
+	if err := tx.Select("id", "params").Where("code = ? AND params LIKE ?", NoteBought, like).Find(&rows).Error; err != nil {
+		return err
+	}
+	var ids []uint
+	for _, n := range rows {
+		var p struct {
+			RecipeID uint `json:"recipe_id"`
+		}
+		if json.Unmarshal([]byte(n.Params), &p) == nil && p.RecipeID == recipe {
+			ids = append(ids, n.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	return tx.Delete(&models.ReadyNote{}, ids).Error
 }
 
 // CancelRoutine отменяет партии, в которых участвует еда регулярной задачи в подходящие дни (её удаляют, ставят на
