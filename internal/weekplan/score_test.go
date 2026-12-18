@@ -125,16 +125,22 @@ func TestBuild_LeftoverLunch(t *testing.T) {
 	}
 }
 
-// CR-01 (PL-10, WASTE-1): остаток ужина на обед — только у блюд, которые держат вкус до завтра (keeps_days ≥ 1).
-// Рис, паста, рыба (0) и рецепт без метки на завтрашний обед не уходят; суп и рагу (3) уходят.
+// CR-01 (PL-10, WASTE-1): с флагом пачки остаток ужина на обед — только у блюд, которые держат вкус до завтра
+// (keeps_days ≥ 1). Рис, паста, рыба (0) и рецепт без метки на завтрашний обед не уходят; суп и рагу (3) уходят.
+// Без флага — как в main (REG-00): keeps_days не смотрим.
 func TestBuild_LeftoverLunchNeedsKeeps(t *testing.T) {
 	const tLunch, tDinner uint = 16, 17
 	for _, c := range []struct {
 		name     string
+		flag     bool
 		keeps    int
 		leftover bool
-	}{{"rice/pasta/fish", 0, false}, {"next day", 1, true}, {"soup/stew", 3, true}} {
+	}{
+		{"rice/pasta/fish", true, 0, false}, {"next day", true, 1, true}, {"soup/stew", true, 3, true},
+		{"no flag, rice/pasta/fish", false, 0, true},
+	} {
 		in := week()
+		in.PrepLink = c.flag
 		in.Stock, in.PrepDays, in.History = nil, nil, nil
 		in.Slots = []wp.Slot{
 			{Key: key(rDinner, mon, 18, 30), Servings: 4, DishTypes: []uint{tDinner}, Meal: wp.Dinner, Feed: wp.FeedCook, CookID: lucia},
