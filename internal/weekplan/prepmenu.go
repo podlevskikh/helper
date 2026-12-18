@@ -14,8 +14,9 @@ import (
 //   - окно заходит в следующую неделю, а её меню не утверждено — предупреждение approve_for_fridge_food: блюда
 //     следующей недели в готовку впрок не попадут, пока меню не утвердят (проекция идёт только из утверждённого плана);
 //   - помощница не работает в этот день — задачи ей нет, админ видит prep_day_off (H9, как раньше).
-// Соус, маринад и фарш «только для рецептов меню» и «сырая рыба и курица — только маринад или заморозка» из данных не
-// выводятся (у рецепта нет состава-заготовки и признака «сырое»): не делаем, см. заметки агента.
+//   - соус, маринад и фарш (Recipe.Component) — только когда их ждёт рецепт меню в окне готовки (Recipe.Needs), никогда
+//     вдвое и не в запас сами по себе (componentOK);
+//   - сырая рыба и курица (Recipe.RawProtein) — только маринад или морозилка: в холодильник впрок не готовим (aheadOK).
 
 const (
 	// prepMaxPositions — позиций в готовке впрок с флагом (models.MaxPrepCooks): решение 16.12 «не больше 6».
@@ -68,7 +69,7 @@ func (b *builder) menuCooksFor(p *PrepDay) []*Cook {
 			continue
 		}
 		r := b.recipes[c.RecipeID]
-		if r.KeepsDays < prepKeepsDays || r.Audience == Child {
+		if r.KeepsDays < prepKeepsDays || r.Audience == Child || !b.componentOK(p, r) {
 			continue
 		}
 		ok := true
@@ -146,7 +147,7 @@ func (b *builder) prepDouble(p *PrepDay) {
 		c := b.cooks[id]
 		r := b.recipes[c.RecipeID]
 		s := b.byKey[c.Parts[0].Slot]
-		if s == nil || s.ForKid || !r.FreezerOK || r.Audience == Child || !freezerRoom(b.in, b.usedPacks(), r, false, 1) {
+		if s == nil || s.ForKid || !r.FreezerOK || r.Audience == Child || r.Component != "" || !freezerRoom(b.in, b.usedPacks(), r, false, 1) {
 			continue
 		}
 		m := r.FreezerMonths
@@ -172,4 +173,21 @@ func (b *builder) approveWarnings() []Reason {
 		}
 	}
 	return out
+}
+
+// componentOK — рецепт-заготовка (соус, маринад, фарш) идёт в готовку впрок p, только если его ждёт блюдо меню в окне
+// готовки: еда после конца готовки и не позже конца дня d+3. Обычное блюдо — всегда.
+func (b *builder) componentOK(p *PrepDay, r Recipe) bool {
+	if !b.in.PrepLink || r.Component == "" {
+		return true
+	}
+	for _, s := range b.slots {
+		if s.out.RecipeID == 0 || s.out.RecipeID == r.ID || s.Key.Date > p.Date+prepWindowDays || moment(s.Key.Date, s.Key.Time) < p.end() {
+			continue
+		}
+		if slices.Contains(b.recipes[s.out.RecipeID].Needs, r.ID) {
+			return true
+		}
+	}
+	return false
 }

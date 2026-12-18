@@ -184,3 +184,96 @@ func (c Class) Fill(t Terms) Terms {
 	}
 	return t
 }
+
+// Рецепты-заготовки (CR-16, PRD «еда без лишнего»): соус, маринад и фарш готовят впрок только к блюду меню.
+const (
+	ComponentSauce    = "sauce"
+	ComponentMarinade = "marinade"
+	ComponentMince    = "mince"
+)
+
+// componentWords — слово рецепта-заготовки; заготовка — когда оно первое или последнее слово названия.
+var componentWords = map[string]string{
+	"соус": ComponentSauce, "песто": ComponentSauce, "подлива": ComponentSauce, "sauce": ComponentSauce,
+	"pesto": ComponentSauce, "gravy": ComponentSauce,
+	"маринад": ComponentMarinade, "marinade": ComponentMarinade,
+	"фарш": ComponentMince, "mince": ComponentMince, "minced": ComponentMince,
+}
+
+// dishLinks — связки «блюдо с соусом»: «Паста с томатным соусом», «Chicken in teriyaki sauce» — блюдо, а не заготовка.
+var dishLinks = []string{" с ", " со ", " в ", " во ", " под ", " with ", " in ", " on ", " and ", " и "}
+
+// Component — рецепт не блюдо, а заготовка для других: «Томатный соус», «Песто», «Маринад для курицы», «Домашний фарш»,
+// «Turkey mince». Блюдо со связкой («Тефтели в соусе», «Котлеты из фарша» — фарш не первое и не последнее слово) —
+// не заготовка. "" — блюдо.
+func Component(name string) string {
+	n := norm(name)
+	f := strings.Fields(strings.NewReplacer(",", " ", ".", " ", "(", " ", ")", " ", "«", " ", "»", " ", "\"", " ").Replace(n))
+	if len(f) == 0 {
+		return ""
+	}
+	if k, ok := componentWords[f[0]]; ok {
+		return k
+	}
+	for _, w := range dishLinks {
+		if strings.Contains(n, w) {
+			return ""
+		}
+	}
+	return componentWords[f[len(f)-1]]
+}
+
+// componentUse — слова в составе или способе блюда, по которым видно, что ему нужна заготовка этого вида. Фарш — шаг
+// «через мясорубку»: дома мясо крутят сами, в составе — кусок мяса, а не готовый фарш.
+var componentUse = map[string][]string{
+	ComponentSauce:    {"соус", "песто", "подлив", "sauce", "pesto", "gravy"},
+	ComponentMarinade: {"маринад", "маринов", "маринуй", "замарин", "marinade", "marinate"},
+	ComponentMince:    {"фарш", "мясорубк", "mince", "minced", "grinder", "ground meat", "ground beef", "ground turkey", "ground chicken"},
+}
+
+// UsesComponent — в тексте блюда (состав и способ) есть заготовка вида kind.
+func UsesComponent(kind, text string) bool {
+	t := norm(text)
+	for _, w := range componentUse[kind] {
+		if strings.Contains(t, w) {
+			return true
+		}
+	}
+	return false
+}
+
+// Mentions — в тексте блюда есть название рецепта-заготовки целиком («томатный соус» в составе пасты).
+func Mentions(text, name string) bool {
+	n := strings.TrimSpace(norm(name))
+	return n != "" && strings.Contains(norm(text), n)
+}
+
+// chickenWords — курица в названии или главном продукте.
+var chickenWords = []string{"куриц", "курин", "цыпл", "окорочк", "chicken"}
+
+// RawProtein — главное в блюде — рыба или курица, которые готовят из сырого (CR-16: впрок их только маринуют или
+// морозят, в холодильник впрок не готовят). Суп, запеканка, фаршированное, паштет, соус — уже готовое блюдо: нет.
+// protein — метка рецепта (fish, seafood, chicken), если её поставили.
+func RawProtein(name, dishType, ingredients, protein string) bool {
+	c, ok := Guess(name, dishType, ingredients)
+	if ok && c.Key != CookedFish.Key && c.Key != CookedMeat.Key {
+		return false
+	}
+	switch protein {
+	case "fish", "seafood", "chicken":
+		return true
+	}
+	if !ok {
+		return false
+	}
+	if c.Key == CookedFish.Key {
+		return true
+	}
+	n := norm(name) + norm(firstLines(ingredients, 3))
+	for _, w := range chickenWords {
+		if strings.Contains(n, w) {
+			return true
+		}
+	}
+	return false
+}

@@ -564,6 +564,15 @@ func (g *gathered) recipes(db *gorm.DB, org uint) error {
 		}
 		g.in.Recipes = append(g.in.Recipes, w)
 	}
+	if g.in.PrepLink {
+		types := map[uint]string{}
+		var dts []models.DishType
+		db.Where("organization_id = ?", org).Find(&dts)
+		for _, t := range dts {
+			types[t.ID] = t.Name
+		}
+		prepTraits(list, types, g.in.Recipes) // CR-16: соус, маринад, фарш — к блюду меню; сырое — не в холодильник
+	}
 	return nil
 }
 

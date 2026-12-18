@@ -98,3 +98,70 @@ func TestKeeps(t *testing.T) {
 		}
 	}
 }
+
+func TestComponent(t *testing.T) {
+	cases := []struct{ name, want string }{
+		{"Томатный соус", ComponentSauce},
+		{"Соус болоньезе", ComponentSauce},
+		{"Песто", ComponentSauce},
+		{"Tomato sauce", ComponentSauce},
+		{"Маринад для курицы", ComponentMarinade},
+		{"Teriyaki marinade", ComponentMarinade},
+		{"Домашний фарш", ComponentMince},
+		{"Фарш из индейки", ComponentMince},
+		{"Turkey mince", ComponentMince},
+		{"Паста с томатным соусом", ""},
+		{"Spaghetti with tomato sauce", ""},
+		{"Тефтели в томатном соусе", ""},
+		{"Курица в маринаде", ""},
+		{"Котлеты из фарша", ""},
+		{"Борщ", ""},
+	}
+	for _, c := range cases {
+		if got := Component(c.name); got != c.want {
+			t.Errorf("Component(%q) = %q, хотели %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestUsesComponent(t *testing.T) {
+	cases := []struct {
+		kind, text string
+		want       bool
+	}{
+		{ComponentSauce, "Паста 300 г\nТоматный соус 200 мл", true},
+		{ComponentMarinade, "Замаринуйте курицу на ночь", true},
+		{ComponentMarinade, "Курицу обжарить", false},
+		{ComponentMarinade, "Мясо маринованное 500 г", true},
+		{ComponentMince, "Beef shoulder 500 g\nПропустите мясо через мясорубку", true},
+		{ComponentMince, "Говядина 500 г, нарезать кубиками", false},
+	}
+	for _, c := range cases {
+		if got := UsesComponent(c.kind, c.text); got != c.want {
+			t.Errorf("UsesComponent(%q, %q) = %v", c.kind, c.text, got)
+		}
+	}
+	if !Mentions("Паста 300 г\nТоматный соус 200 мл", "Томатный соус") || Mentions("Паста 300 г", "Песто") {
+		t.Error("Mentions")
+	}
+}
+
+func TestRawProtein(t *testing.T) {
+	cases := []struct {
+		name, ingredients, protein string
+		want                       bool
+	}{
+		{"Запечённый лосось", "", "", true},
+		{"Курица тушёная с овощами", "", "", true},
+		{"Ужин по-домашнему", "Куриное филе 500 г\nКартофель 4 шт", "", true},
+		{"Бефстроганов", "Говядина 500 г", "", false},
+		{"Куриный суп с лапшой", "", "chicken", false},
+		{"Котлеты", "", "chicken", true},
+		{"Запеканка с курицей", "", "", false},
+	}
+	for _, c := range cases {
+		if got := RawProtein(c.name, "", c.ingredients, c.protein); got != c.want {
+			t.Errorf("RawProtein(%q) = %v, хотели %v", c.name, got, c.want)
+		}
+	}
+}

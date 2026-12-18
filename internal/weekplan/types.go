@@ -217,7 +217,22 @@ type Recipe struct {
 	Heavy   bool   `json:"heavy,omitempty"`
 	// Fresh — скоропортящиеся продукты рецепта: ключ → сколько дней свежий после покупки (menu.ShelfDays, ≤ 5).
 	Fresh map[string]int `json:"fresh,omitempty"`
+	// Component — рецепт не блюдо, а заготовка для других (CR-16): соус, маринад, фарш (storage.Component по названию).
+	// В готовку впрок — только когда его ждёт рецепт меню в окне готовки (Needs), никогда сам по себе в запас.
+	Component string `json:"component,omitempty"`
+	// Needs — рецепты-заготовки (Component), которые нужны этому блюду: соус к пасте, маринад к курице, фарш к котлетам.
+	Needs []uint `json:"needs,omitempty"`
+	// RawProtein — главное в блюде — сырая рыба или курица (storage.RawProtein): в готовке впрок только маринад или
+	// морозилка, в холодильник впрок не готовим (CR-16).
+	RawProtein bool `json:"raw_protein,omitempty"`
 }
+
+// Рецепты-заготовки (Recipe.Component, CR-16).
+const (
+	ComponentSauce    = "sauce"
+	ComponentMarinade = "marinade"
+	ComponentMince    = "mince"
+)
 
 // Minutes — активные минуты готовки рецепта (неизвестно → подготовка + готовка).
 func (r Recipe) Minutes() int {

@@ -213,6 +213,9 @@ func (b *builder) lock(frozen *Plan) {
 			if s.Shown {
 				why = Reason{Code: ReasonInDay} // уже стоит в дне, а не закреплено человеком: причина честная
 			}
+			if b.joinShownRun(s, why) {
+				continue
+			}
 			c := b.newMealCook(s, s.Pin, Once, why)
 			b.pinned[c.ID] = true
 			s.locked, s.out.Fixed = true, true
@@ -616,7 +619,7 @@ func (b *builder) fillPrep(p *PrepDay, group []*slotState, last bool) {
 	if b.in.PrepLink { // CR-15: каждая часть по месту, где лежит до еды; детский буфер — в морозилку
 		buffer := last && head.ForKid && b.r.KidBuffer > 0
 		ok = func(r Recipe) bool {
-			if b.cooks[prepCookID(p, r.ID)] != nil || buffer && !b.aheadOK(r, Freezer) {
+			if b.cooks[prepCookID(p, r.ID)] != nil || buffer && !b.aheadOK(r, Freezer) || !b.componentOK(p, r) {
 				return false
 			}
 			for _, s := range group {
@@ -693,7 +696,8 @@ func kidFreezerUntil(d Date, r Recipe) Date {
 
 // aheadOK — рецепт можно приготовить в день готовки впрок, если часть лежит до еды в place (CR-15). Без флага
 // пачки — по make_ahead, как было. С флагом make_ahead не читаем: keeps_days = 0 — никогда (П-3), в холодильник —
-// keeps_days ≥ 2, в морозилку — freezer_ok, в тот же день — keeps_days ≥ 1.
+// keeps_days ≥ 2 и не сырая рыба или курица (CR-16: их впрок только маринуют или морозят), в морозилку — freezer_ok,
+// в тот же день — keeps_days ≥ 1.
 func (b *builder) aheadOK(r Recipe, place Place) bool {
 	if !b.in.PrepLink {
 		return r.MakeAhead
@@ -704,7 +708,7 @@ func (b *builder) aheadOK(r Recipe, place Place) bool {
 	case place == Freezer:
 		return r.FreezerOK
 	case place == Fridge:
-		return r.KeepsDays >= 2
+		return r.KeepsDays >= 2 && (!r.RawProtein || r.Component == ComponentMarinade)
 	}
 	return true
 }
@@ -852,7 +856,7 @@ func (b *builder) moveToPrep(c *Cook, over int) bool {
 			p = q
 		}
 	}
-	if p == nil || b.cooks[prepCookID(p, r.ID)] != nil || !b.prepFits(p, r) {
+	if p == nil || b.cooks[prepCookID(p, r.ID)] != nil || !b.prepFits(p, r) || !b.componentOK(p, r) {
 		return false
 	}
 	place := b.placeFrom(p, s, r)

@@ -24,7 +24,7 @@ func (b *builder) extendRun(s *slotState, c *Cook) {
 	var run []*slotState
 	for d := 1; d < runDays && d <= portionWindow(r, false); d++ {
 		t := b.sameMeal(s, s.Key.Date+Date(d))
-		if t == nil || t.locked || t.out.Source.Kind != "" || t.Feed != FeedCook || t.ForKid || t.Prefer != 0 ||
+		if t == nil || t.locked || t.out.Source.Kind != "" || t.Feed != FeedCook || t.ForKid || t.Prefer != 0 && t.Prefer != r.ID ||
 			!slices.Contains(t.DishTypes, r.DishTypeID) || mealsFed(c, t.Key) > 3 {
 			break
 		}
@@ -37,6 +37,30 @@ func (b *builder) extendRun(s *slotState, c *Cook) {
 	for _, t := range run { // «2-й день из 3» (leftover_day) ставят метки плана (CR-12)
 		b.set(t, Source{Kind: SourcePart, CookID: c.ID, Place: Fridge}, c.RecipeID)
 	}
+}
+
+// joinShownRun — блюдо «уже в дне» (Shown, не правка человека) на несколько дней стоит и в том же обеде накануне:
+// это одна кастрюля, а не новая готовка каждый день (CR-16: готовка впрок не состоялась, её суп вернулся в обеды —
+// одна готовка супа на несколько обедов, а не три). Слот становится частью готовки первого дня, пока серия не
+// длиннее П-6 и порция в окне П-1. Только с флагом пачки.
+func (b *builder) joinShownRun(s *slotState, why Reason) bool {
+	r := b.recipes[s.Pin]
+	if !b.in.PrepLink || !s.Shown || s.ForKid || s.Meal != Lunch || s.Feed != FeedCook || r.KeepsDays < runDays || r.Audience == Child {
+		return false
+	}
+	t := b.sameMeal(s, s.Key.Date-1)
+	if t == nil || !t.Shown || t.Pin != s.Pin || t.out.Source.CookID == "" {
+		return false
+	}
+	c := b.cooks[t.out.Source.CookID]
+	if c == nil || !b.pinned[c.ID] || c.Slot == nil || c.RecipeID != s.Pin || mealsFed(c, s.Key) > runDays ||
+		int(s.Key.Date-c.Slot.Date) > portionWindow(r, false) {
+		return false
+	}
+	c.Parts = append(c.Parts, Part{Slot: s.Key, Halves: s.Servings, Place: Fridge})
+	b.set(s, Source{Kind: SourcePart, CookID: c.ID, Place: Fridge}, c.RecipeID, why)
+	s.locked, s.out.Fixed = true, true
+	return true
 }
 
 // sameMeal — слот того же распорядка и места в еде в день d.
