@@ -270,7 +270,8 @@ func gather(db *gorm.DB, org uint, week time.Time, version int, pins map[weekpla
 				continue
 			}
 			if r.Kind == models.RoutinePrep {
-				if !skipPrep[wd] {
+				// NEW-07: в день с разовой постоянной нет (routines не заводит) — день готовки впрок даёт разовая.
+				if !skipPrep[wd] && !(g.in.PrepLink && hasOneOffPrep(ds.preps[wd])) {
 					g.in.PrepDays = append(g.in.PrepDays, prepDay(r, d, who, ds.preps[wd], isWorking))
 				}
 				continue
@@ -350,6 +351,16 @@ func prepDay(r models.Routine, d time.Time, who uint, made []models.ScheduleTask
 		dur = models.DefaultPrepMin
 	}
 	return weekplan.PrepDay{Date: wdate(d), Start: wclock(at), DurationMin: dur, PersonID: who, Working: isWorking(who, d)}
+}
+
+// hasOneOffPrep — среди задач готовки впрок дня есть разовая (без распорядка).
+func hasOneOffPrep(ts []models.ScheduleTask) bool {
+	for _, t := range ts {
+		if t.RoutineID == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // oneOffPrepDays — разовые готовки впрок недели (NEW-07): задача типа prep без распорядка. В день, где уже есть

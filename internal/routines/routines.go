@@ -379,6 +379,14 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 		return w
 	}
 
+	// NEW-07 (дома пачки): в день, где уже стоит разовая готовка впрок, постоянную не заводим — двух в дне не бывает.
+	oneOffPrep := false
+	if models.PrepLinkOn(orgID) {
+		var n int64
+		db.Model(&models.ScheduleTask{}).Where("schedule_id = ? AND task_type = ? AND routine_id IS NULL", schedule.ID, models.TaskPrep).Count(&n)
+		oneOffPrep = n > 0
+	}
+
 	var kids []uint
 	wait := PlanWait != nil && PlanWait(db, orgID, date)
 	created := false
@@ -386,7 +394,7 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 		created = fillEmptyDishes(db, schedule, date, due) // день изменился — вызывающий перечитает задачи
 	}
 	for _, r := range due {
-		if skipped[r.ID] {
+		if skipped[r.ID] || oneOffPrep && r.Kind == models.RoutinePrep {
 			continue
 		}
 		who, ok := r.AssignedToUserID, true
