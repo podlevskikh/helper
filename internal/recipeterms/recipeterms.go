@@ -83,7 +83,8 @@ func Fill(tx *gorm.DB) error {
 		keepNo := !r.FreezerOK && !r.UpdatedAt.Before(FreezerToggleSince)
 		Settle(&r, nil, rows[i].TypeName)
 		if keepNo && r.FreezerOK { // справочник включил бы морозилку — оставляем «не морозить» человека
-			r.FreezerOK, r.FreezerMonths, r.FreezerMonthsVacuum, r.StorageSource = false, nil, nil, Manual
+			was := rows[i].Recipe
+			r.FreezerOK, r.FreezerMonths, r.FreezerMonthsVacuum, r.StorageSource = false, was.FreezerMonths, was.FreezerMonthsVacuum, Manual
 		}
 		if r.StorageSource == "" {
 			continue // справочник блюда не знает
