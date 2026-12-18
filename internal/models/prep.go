@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+
+	"podlevskikh/awesomeProject/internal/features"
 )
 
 // День заготовки (PRD автоплана: словарь «День заготовки», С1, H1, H6, 10; задача 07). Задача дня вида TaskPrep; в ней
@@ -29,7 +31,7 @@ type PrepView struct {
 	// Σ активных минут готовок (Recipe.PlanActiveMin); Estimated — у кого-то минуты оценочные.
 	Minutes   int  `json:"minutes"`
 	Estimated bool `json:"estimated"`
-	// Не успеть: минут больше, чем длительность без уборки (H6).
+	// Не успеть: минут больше, чем длительность без уборки (H6); у готовки без времени в доме пачки — никогда.
 	Over  bool           `json:"over"`
 	Cooks []PrepCookView `json:"cooks"`
 	// MoveDate — куда «Перенести на завтра» (ближайший рабочий день исполнителя); только тому, кто ведёт расписание.
@@ -214,7 +216,8 @@ func PrepViewOf(db *gorm.DB, t ScheduleTask) (*PrepView, error) {
 		v.Minutes += mins
 		v.Estimated = v.Estimated || !known
 	}
-	v.Over = v.Minutes > v.DurationMin-PrepCleanupMin
+	// «В течение дня» (без времени, CR-17, дома пачки): длительность не показываем — и «Не успеть» не с чем сравнить.
+	v.Over = v.Minutes > v.DurationMin-PrepCleanupMin && !(t.Time == "" && features.PrepLink(t.OrganizationID))
 	// «Успеть до 13:00» (CR-17): часть идёт в еду этого же дня — к самой ранней такой еде. Дата — у готовок (день задачи).
 	day := cooks[0].Date.Format("2006-01-02")
 	for _, c := range v.Cooks {
