@@ -251,3 +251,42 @@ func (s *wp) rebuildApprove(week string, p map[string]any) map[string]any {
 	}
 	return s.approve(d)
 }
+
+// Проверка безопасности 115147de: закреплённое в черновике блюдо, рецепт которого потом ушёл из дома (в обход чистки,
+// как в week_plan_gone_test / plan_audit), не держится при «Обновить меню» и не попадает в дни после утверждения.
+func TestWeekPlanDraftBesidePinGone(t *testing.T) {
+	s := newWP(t, "cr20-pin-gone", false)
+	ap := s.approve(s.build("2026-11-23", 0))
+	d := s.draftBeside("2026-11-23", ap)
+	sl := slotOf(d, "2026-11-26")
+	to := s.other(fmt.Sprint(sl["recipe_name"]))
+	e := s.must("POST", fmt.Sprintf("/week-plans/%.0f/edit", d["id"]), map[string]any{"version": d["version"], "action": "replace",
+		"slot": sl["key"], "recipe_id": to})
+	if got := slotOf(e, "2026-11-26"); got["recipe_id"] != float64(to) || got["pinned"] != true {
+		t.Fatalf("замена в черновике: %v", got)
+	}
+	s.db.Model(&models.Recipe{}).Where("id = ?", to).Updates(map[string]any{"is_active": false, "removed_reason": "rating", "rating": 1})
+
+	r := s.build("2026-11-23", e["version"])
+	if hasRecipe(r, to) {
+		t.Fatalf("«Обновить меню»: убранный рецепт %d остался в черновике: %v", to, slotOf(r, "2026-11-26"))
+	}
+	if r["state"] == models.PlanDraft {
+		a := s.approve(r)
+		if hasRecipe(a, to) {
+			t.Fatalf("утверждение вернуло убранный рецепт %d: %v", to, slotOf(a, "2026-11-26"))
+		}
+	}
+}
+
+// hasRecipe — рецепт id в слотах или готовках плана.
+func hasRecipe(p map[string]any, id uint) bool {
+	for _, k := range []string{"slots", "cooks"} {
+		for _, x := range objs(p[k]) {
+			if x["recipe_id"] == float64(id) {
+				return true
+			}
+		}
+	}
+	return false
+}

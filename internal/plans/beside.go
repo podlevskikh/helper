@@ -35,8 +35,12 @@ func besideApproved(tx *gorm.DB, org uint, approved, draft *Plan, keepNew bool) 
 	pins := pinsOf(approved)
 	var changed []weekplan.SlotKey
 	hold := map[weekplan.SlotKey]uint{} // новые слоты с блюдом прежнего черновика: держим, не закрепляя
+	active := activeRecipes(tx, org)
 	if draft != nil {
 		for k, r := range pinsOf(draft) {
+			if !active[r] {
+				continue // рецепт ушёл из дома после закрепления: слот как в утверждённом (или похожее блюдо, goneKeys)
+			}
 			if sp := approved.slotPlan(k); sp == nil || sp.RecipeID != r {
 				changed = append(changed, k)
 			}
@@ -51,7 +55,6 @@ func besideApproved(tx *gorm.DB, org uint, approved, draft *Plan, keepNew bool) 
 			}
 		}
 	}
-	active := activeRecipes(tx, org)
 	gone := base.goneKeys(active, tomorrow(tx, org))
 	for _, k := range gone {
 		delete(pins, k)
@@ -88,8 +91,9 @@ func besideApproved(tx *gorm.DB, org uint, approved, draft *Plan, keepNew bool) 
 	return g, core, pins, nil
 }
 
-// SameFrom — у планов с дня from те же еды, блюда, порции, источники и готовки (CR-20: черновик ничего не меняет).
-// Прошедшие дни не в счёт: их план уже не трогает. Причины и минуты не в счёт.
+// SameFrom — у планов с дня from те же еды, блюда, порции, источники и готовки, включая того, кто готовит (CR-20:
+// черновик ничего не меняет). Прошедшие дни не в счёт: их план уже не трогает. Причины и минуты не в счёт; закрепление
+// того же блюда (Pinned) и вопросы (Pending) — не в ядре и не в счёт.
 func SameFrom(a, b weekplan.Plan, from weekplan.Date) bool {
 	return slices.Equal(planSig(a, from), planSig(b, from))
 }
@@ -106,7 +110,7 @@ func planSig(p weekplan.Plan, from weekplan.Date) []string {
 		if c.Date < from || c.Fixed {
 			continue
 		}
-		c.Reasons, c.ActiveMin, c.PersonID = nil, 0, 0
+		c.Reasons, c.ActiveMin = nil, 0
 		b, _ := json.Marshal(c)
 		out = append(out, "c "+string(b))
 	}
