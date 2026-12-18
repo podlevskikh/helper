@@ -161,8 +161,7 @@ func prepRecipes(p wp.Plan, id uint) (cooks, packs int) {
 	return cooks, packs
 }
 
-// CR-16 (PL-W38, PL-W39, PL-W48): соус, маринад и фарш — только к блюду меню; сырая рыба и курица — не в холодильник
-// впрок; готовка впрок не состоялась — одна готовка супа на несколько обедов.
+// CR-16 (PL-W38, PL-W39): соус, маринад и фарш — только к блюду меню; сырая рыба и курица — не в холодильник впрок.
 func TestCR16_PrepRules(t *testing.T) {
 	const sauce = 9
 	sauceWeek := func(needed bool) wp.Input {
@@ -266,7 +265,7 @@ func lunchCooks(p wp.Plan) map[string]int {
 	return out
 }
 
-// CR-16 (PL-W39): готовка впрок не состоялась — её суп на пн–ср варят один раз, а не три.
+// CR-16 (PL-W48): готовка впрок не состоялась — её суп на пн–ср варят один раз, а не три.
 func TestCR16_PrepMissedOneSoup(t *testing.T) {
 	in := freezerWeek()
 	in.PrepDays = []wp.PrepDay{{Date: mon, Start: wp.At(8, 0), DurationMin: 120, PersonID: lucia, Working: true}}
