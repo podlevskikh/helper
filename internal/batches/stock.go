@@ -569,6 +569,17 @@ func packSlot(tx *gorm.DB, t *models.ScheduleTask, recipe, replace uint) (slot, 
 
 // PutPack — «В еду…» и «Из запаса»: пакет id целиком в еду taskID вместо блюда replace (0 — подберём место).
 func PutPack(tx *gorm.DB, org, id, taskID, replace uint) error {
+	return putPack(tx, org, id, taskID, replace, false)
+}
+
+// PutPackByHand — то же, когда еду выбрал человек («В еду…», «Из запаса», «+ Пакет» сразу в еду): детская порция до
+// соли во взрослую еду без «вместо» добавляется ещё одним блюдом (макет A4). План (sync) ставит пакет на свой слот —
+// ему PutPack.
+func PutPackByHand(tx *gorm.DB, org, id, taskID, replace uint) error {
+	return putPack(tx, org, id, taskID, replace, true)
+}
+
+func putPack(tx *gorm.DB, org, id, taskID, replace uint, byHand bool) error {
 	b, err := lockPack(tx, org, id)
 	if err != nil {
 		return err
@@ -594,7 +605,7 @@ func PutPack(tx *gorm.DB, org, id, taskID, replace uint) error {
 	if err != nil {
 		return err
 	}
-	if b.BeforeSalt && replace == 0 && s.recipe != b.RecipeID && link(org) {
+	if byHand && b.BeforeSalt && replace == 0 && s.recipe != b.RecipeID && link(org) {
 		// Детская порция до соли во взрослой еде (макет A4: «Котлеты с пюре, пюре Алисы») — ещё одно блюдо, взрослое
 		// блюдо того же типа остаётся. В детскую еду — как раньше (там она и есть еда малыша).
 		if kid, err := forKid(tx, eat); err != nil {

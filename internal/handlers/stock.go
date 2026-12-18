@@ -127,7 +127,7 @@ func (h *AdminHandler) AddPack(c *gin.Context) {
 		}
 		switch {
 		case in.TaskID != 0: // сразу выбрали еду
-			return batches.PutPack(tx, org, b.ID, in.TaskID, in.Replace)
+			return batches.PutPackByHand(tx, org, b.ID, in.TaskID, in.Replace)
 		case link && canPlan: // помощник меню не меняет: место найдёт план или админ
 			placed, err = batches.PlaceNew(tx, org, b.ID)
 		}
@@ -278,7 +278,7 @@ func (h *AdminHandler) PutPack(c *gin.Context) {
 		return
 	}
 	if err := h.batchTx(c, func(tx *gorm.DB) error {
-		return batches.PutPack(tx, org, middleware.ID(c, "id"), in.TaskID, in.Replace)
+		return batches.PutPackByHand(tx, org, middleware.ID(c, "id"), in.TaskID, in.Replace)
 	}); err != nil {
 		stockError(c, err)
 		return
