@@ -375,23 +375,31 @@ func (g *gathered) oneOffPrepDays(week, end time.Time, ds *days, skipPrep map[we
 		if have[wd] || skipPrep[wd] {
 			continue
 		}
-		for _, t := range ds.preps[wd] {
-			if t.RoutineID != nil || t.Completed {
-				continue
-			}
-			who := uint(0)
-			if t.AssignedToUserID != nil {
-				who = *t.AssignedToUserID
-			}
-			g.in.PrepDays = append(g.in.PrepDays, weekplan.PrepDay{Date: wd, Start: wclock(t.Time), DurationMin: models.PrepDuration(t),
-				PersonID: who, Working: who == 0 || isWorking(who, d)})
+		if p, ok := oneOffPrepDay(d, ds.preps[wd], isWorking); ok {
+			g.in.PrepDays = append(g.in.PrepDays, p)
 			have[wd] = true
-			break
 		}
 	}
 }
 
-// prevPrepDays — дни готовки впрок за 3 дня до недели (CR-16): их окно доходит до её пн–ср.
+// oneOffPrepDay — день готовки впрок из первой несделанной разовой задачи дня d: её время, длительность и исполнитель.
+func oneOffPrepDay(d time.Time, preps []models.ScheduleTask, isWorking func(uint, time.Time) bool) (weekplan.PrepDay, bool) {
+	for _, t := range preps {
+		if t.RoutineID != nil || t.Completed {
+			continue
+		}
+		who := uint(0)
+		if t.AssignedToUserID != nil {
+			who = *t.AssignedToUserID
+		}
+		return weekplan.PrepDay{Date: wdate(d), Start: wclock(t.Time), DurationMin: models.PrepDuration(t),
+			PersonID: who, Working: who == 0 || isWorking(who, d)}, true
+	}
+	return weekplan.PrepDay{}, false
+}
+
+// prevPrepDays — дни готовки впрок за 3 дня до недели (CR-16): их окно доходит до её пн–ср. Зовётся только в домах
+// пачки. День с разовой готовкой впрок (NEW-07) — по разовой: постоянной в нём нет, готовки сверка кладёт в разовую.
 func (g *gathered) prevPrepDays(db *gorm.DB, org uint, week time.Time, list []models.Routine, skipped map[string]bool,
 	skipPrep map[weekplan.Date]bool, isWorking func(uint, time.Time) bool) error {
 	from := week.AddDate(0, 0, -3)
@@ -401,6 +409,12 @@ func (g *gathered) prevPrepDays(db *gorm.DB, org uint, week time.Time, list []mo
 	}
 	for d := from; d.Before(week); d = d.AddDate(0, 0, 1) {
 		wd := wdate(d)
+		if hasOneOffPrep(ds.preps[wd]) {
+			if p, ok := oneOffPrepDay(d, ds.preps[wd], isWorking); ok && !skipPrep[wd] {
+				g.in.PrepDays = append(g.in.PrepDays, p)
+			}
+			continue
+		}
 		for _, r := range list {
 			if r.Kind != models.RoutinePrep || skipPrep[wd] || !routines.DueByRule(r, d) || skipped[fmt.Sprint(r.ID, "|", d.Format(dateFormat))] {
 				continue

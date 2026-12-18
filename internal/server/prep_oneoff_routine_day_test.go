@@ -61,3 +61,26 @@ func TestPrepOneOffDayGetsNoRoutinePrep(t *testing.T) {
 		t.Errorf("дни готовки впрок плана: %q, ждали разовую в сб", sig)
 	}
 }
+
+// CR-16 + NEW-07: готовка впрок в конце прошлой недели кормит пн–ср этой. Если в сб разовая (10:00, 2 ч), а распорядок
+// тоже на субботы (12:30, 4 ч), план следующей недели считает субботу по разовой: готовки сверка кладёт в неё (H6).
+func TestPrepOneOffPrevWeekDay(t *testing.T) {
+	s := &wp{twice: newTwice(t, "prepone7p")}
+	s.prepLink()
+	s.must("PUT", "/kitchen-rules", map[string]any{"autoplan": true})
+	if r := s.api(s.o, "POST", "/custom-tasks", map[string]any{"date": "2026-11-21", "time": "10:00", "task_type": "prep",
+		"duration_min": 120}); r["_code"] != 201 {
+		t.Fatalf("разовая: %v", r)
+	}
+	s.twice.routine(s.o, map[string]any{"kind": "prep", "title": "Заготовка", "repeat_kind": "weekdays", "weekdays": []int{6},
+		"start_date": "2026-11-16", "time_mode": "exact", "times": []string{"12:30"}, "duration_min": 240,
+		"assigned_to_user_id": s.h.UserID})
+	s.build("2026-11-23", 0)
+	rows := s.plansOf("2026-11-23")
+	if len(rows) == 0 {
+		t.Fatal("плана нет")
+	}
+	if sig := rows[len(rows)-1].PrepDays; !strings.Contains(sig, "2026-11-21 10:00 120") || strings.Contains(sig, "2026-11-21 12:30") {
+		t.Errorf("дни готовки впрок плана: %q, ждали разовую в сб прошлой недели", sig)
+	}
+}
