@@ -240,6 +240,7 @@ func (b *builder) run() {
 	b.stepLeftovers() // обед — остаток вчерашнего ужина: после бюджета, чтобы ужин с остатком бюджет ещё мог поменять
 	b.stepUnmet()
 	if b.in.PrepLink {
+		b.stepSides()   // NEW-06: к готовой еде «нужен гарнир» — свежий гарнир
 		b.stepPotRest() // NEW-09: остаток большой кастрюли — заготовками, если П-3 разрешает
 		b.repair()      // NEW-02: ничего лишнего, даже если шаг или прошлый план нарушили П-3
 	}
@@ -1044,7 +1045,8 @@ func (b *builder) plan() Plan {
 	p := Plan{Week: b.in.Week, Seed: b.in.Seed, Slots: []SlotPlan{}, Cooks: []Cook{}, Minutes: []DayMinutes{}}
 	b.labels() // CR-12
 	for _, s := range b.slots {
-		if s.Prefer != 0 && s.out.RecipeID != 0 && s.out.RecipeID != s.Prefer && !s.out.Fixed {
+		// Покупное без рецепта (NEW-06) на месте блюда дня — тоже смена блюда.
+		if s.Prefer != 0 && (s.out.RecipeID != 0 || s.out.Source.Kind == SourcePack) && s.out.RecipeID != s.Prefer && !s.out.Fixed {
 			s.out.Reasons = slices.DeleteFunc(s.out.Reasons, func(r Reason) bool { return r.Code == ReasonDishChanged })
 			s.out.Reasons = append(s.out.Reasons, Reason{Code: ReasonDishChanged,
 				Params: map[string]any{"from_recipe": s.Prefer, "to_recipe": s.out.RecipeID}})

@@ -347,10 +347,14 @@ func diff(db *gorm.DB, org uint, p *Plan, ds *days, date time.Time) []action {
 			out = append(out, action{kind: "servings", slot: sp.Key, meal: m, sv: sv})
 		}
 		owed := got == sp.RecipeID && p.prepOwed(db, org, sp, m, past(sp.Key))
-		if got == sp.RecipeID && (sp.RecipeID == 0 || recipes[sp.RecipeID]) && !owed {
+		// NEW-06: покупное без рецепта по плану в этом блюде, а блюдо пустое — его ещё надо поставить.
+		bought := free && boughtPack(sp) && !past(sp.Key) && !m.hasBatch(sp.Source.PackID)
+		if got == sp.RecipeID && (sp.RecipeID == 0 || recipes[sp.RecipeID]) && !owed && !bought {
 			settled[sp.Key.String()] = true
 		}
 		switch {
+		case bought:
+			out = append(out, action{kind: "fill", slot: sp.Key, meal: m})
 		case owed && recipes[sp.RecipeID] && !p.hasReason(RebuildProjectFail, sp.Key):
 			out = append(out, action{kind: "prep", slot: sp.Key, meal: m})
 		case got == sp.RecipeID:
@@ -360,8 +364,8 @@ func diff(db *gorm.DB, org uint, p *Plan, ds *days, date time.Time) []action {
 			out = append(out, action{kind: "fill", slot: sp.Key, meal: m})
 		case free:
 			// План здесь не готовит (без готовки, нет источника) — блюдо ждёт, предупреждение в плане.
-		case !p.Pinned[sp.Key] && sp.RecipeID != 0 && changedFrom(sp) == got && dish.BatchID == nil &&
-			m.eats[sp.Key.Position] == nil && !m.task.Completed && !past(sp.Key) && recipes[sp.RecipeID]:
+		case !p.Pinned[sp.Key] && (sp.RecipeID != 0 && recipes[sp.RecipeID] || boughtPack(sp)) && changedFrom(sp) == got &&
+			dish.BatchID == nil && m.eats[sp.Key.Position] == nil && !m.task.Completed && !past(sp.Key):
 			// CR-02: план недели (до утверждения) сменил блюдо, которое уже стояло в дне, — ставим в день план, а не
 			// закрепляем старое как правку человека.
 			out = append(out, action{kind: "swap", slot: sp.Key, meal: m, got: got})
@@ -1039,7 +1043,52 @@ func fill(tx *gorm.DB, org uint, p *Plan, m *dayMeal, k weekplan.SlotKey, date t
 		}
 		return placeParts(tx, org, p, c, own)
 	case weekplan.SourcePack:
-		return batches.PutPack(tx, org, sp.Source.PackID, m.task.ID, 0)
+		if err := batches.PutPack(tx, org, sp.Source.PackID, m.task.ID, 0); err != nil {
+			return err
+		}
+		return addSide(tx, p, m, k)
+	}
+	return nil
+}
+
+// boughtPack — слот плана — покупное без рецепта из запаса (NEW-06).
+func boughtPack(sp weekplan.SlotPlan) bool {
+	return sp.RecipeID == 0 && sp.Source.Kind == weekplan.SourcePack && sp.Source.PackID != 0
+}
+
+// addSide — свежий гарнир плана к готовому в еде m (NEW-06, «Нужен гарнир»): блюдо в конце еды, продукты — в покупки
+// (покупки собираются по блюдам дней). Гарнир уже стоит в еде — ничего.
+func addSide(tx *gorm.DB, p *Plan, m *dayMeal, k weekplan.SlotKey) error {
+	c := p.cook(weekplan.SideCookID(k))
+	if c == nil {
+		return nil
+	}
+	var n int64
+	if err := tx.Model(&models.TaskDish{}).Where("task_id = ? AND recipe_id = ?", m.task.ID, c.RecipeID).Count(&n).Error; err != nil || n > 0 {
+		return err
+	}
+	var rec models.Recipe
+	if err := tx.Select("id", "dish_type_id").First(&rec, c.RecipeID).Error; err != nil {
+		return nil // рецепт гарнира удалили: в еде только готовое
+	}
+	var last models.TaskDish
+	if err := tx.Where("task_id = ?", m.task.ID).Order("position DESC").Limit(1).Find(&last).Error; err != nil {
+		return err
+	}
+	before := mealNames(tx, m.task.ID)
+	id := c.RecipeID
+	row := models.TaskDish{TaskID: m.task.ID, Position: last.Position + 1, RecipeID: &id, DishTypeID: rec.DishTypeID}
+	if err := tx.Create(&row).Error; err != nil {
+		return err
+	}
+	m.dishes[row.Position] = &row
+	if err := tx.Exec("INSERT INTO meal_recipes (schedule_task_id, recipe_id) VALUES (?, ?) ON CONFLICT DO NOTHING", m.task.ID, id).Error; err != nil {
+		return err
+	}
+	var r models.Routine
+	if m.task.RoutineID != nil && tx.Select("id", "description").First(&r, *m.task.RoutineID).Error == nil && r.Description == "" {
+		return tx.Model(&models.ScheduleTask{}).Where("id = ? AND description = ?", m.task.ID, before).
+			Update("description", mealNames(tx, m.task.ID)).Error
 	}
 	return nil
 }

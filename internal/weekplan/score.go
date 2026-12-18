@@ -163,6 +163,9 @@ func (b *builder) newInWeek(skip []*slotState) map[uint]bool {
 // penalties — штрафы рецепта для одной еды: разнообразие, «Не ела» (для пакетов; рецепты отсеивает фильтр), новые сверх
 // двух, метки. Не зависят от дня готовки.
 func (b *builder) penalties(s *slotState, recipe uint, skip ...*slotState) []Reason {
+	if recipe == 0 && b.in.PrepLink {
+		return nil // покупное без рецепта (NEW-06): повтор и метки не считаются
+	}
 	var out []Reason
 	r := b.recipes[recipe]
 	if d, _ := b.gap(s, recipe, skip); d < lovedGap {

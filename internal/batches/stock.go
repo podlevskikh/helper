@@ -601,6 +601,24 @@ func PutPack(tx *gorm.DB, org, id, taskID, replace uint) error {
 	if err != nil {
 		return err
 	}
+	if b.RecipeID == 0 && replace == 0 && s.row == nil && b.DishTypeID != nil { // NEW-06: покупное — в пустое блюдо своего типа
+		list, err := slots(tx, eat)
+		if err != nil {
+			return err
+		}
+		for _, x := range list { // пустое блюдо: своего типа, иначе первое
+			if x.recipe != 0 || x.row == nil || x.row.BatchID != nil {
+				continue
+			}
+			if x.row.DishTypeID != nil && *x.row.DishTypeID == *b.DishTypeID {
+				s = x
+				break
+			}
+			if s.row == nil {
+				s = x
+			}
+		}
+	}
 	// Вместо блюда, которое здесь готовили на несколько раз: его части тоже возвращаются.
 	if s.recipe != 0 {
 		parts, err := cookParts(tx, eat.ID, s.recipe)

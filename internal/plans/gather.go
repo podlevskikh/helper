@@ -10,6 +10,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"podlevskikh/awesomeProject/internal/batches"
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/features"
@@ -151,6 +152,16 @@ func loadDays(db *gorm.DB, org uint, from, to time.Time) (*days, error) {
 	return out, nil
 }
 
+// hasBatch — пакет id уже кормит какое-то блюдо еды.
+func (m *dayMeal) hasBatch(id uint) bool {
+	for _, b := range m.eats {
+		if b != nil && b.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
 // positionOf — номер блюда, которое кормит часть или пакет: свой номер, иначе блюдо с тем же рецептом или ссылкой.
 func (m *dayMeal) positionOf(b *models.Batch) int {
 	if b.Position != nil {
@@ -186,6 +197,8 @@ type gathered struct {
 	dbCooks map[string]models.Cook
 	// at — время слота так, как его пишет задача дня.
 	at times
+	// needsSide — рецепты, заготовкам которых нужен гарнир (NEW-06, дома пачки).
+	needsSide map[uint]bool
 }
 
 // seed — хеш (дом, неделя, версия) в пределах int64.
@@ -574,7 +587,8 @@ func (g *gathered) recipes(db *gorm.DB, org uint) error {
 		for _, t := range dts {
 			types[t.ID] = t.Name
 		}
-		prepTraits(list, types, g.in.Recipes) // CR-16: соус, маринад, фарш — к блюду меню; сырое — не в холодильник
+		// CR-16: соус, маринад, фарш — к блюду меню; сырое — не в холодильник. NEW-06: гарниры и роль заготовок.
+		g.needsSide = prepTraits(list, types, g.in.Recipes)
 	}
 	return nil
 }
@@ -583,7 +597,12 @@ func (g *gathered) recipes(db *gorm.DB, org uint) error {
 // разложенные по дням не меняются (H8), их части держат свои слоты.
 func (g *gathered) stockAndCooks(db *gorm.DB, org uint, week, end time.Time) error {
 	var packs []models.Batch
-	if err := db.Where("organization_id = ? AND best_before IS NOT NULL AND recipe_id <> 0 AND state IN ?", org,
+	// NEW-06 (дома пачки): покупное без рецепта, но с типом блюда (пельмени) план тоже ставит в еду.
+	withRecipe := "recipe_id <> 0"
+	if g.in.PrepLink {
+		withRecipe = "(recipe_id <> 0 OR dish_type_id IS NOT NULL)"
+	}
+	if err := db.Where("organization_id = ? AND best_before IS NOT NULL AND "+withRecipe+" AND state IN ?", org,
 		[]string{models.BatchInStock, models.BatchPlanned}).Order("id").Find(&packs).Error; err != nil {
 		return err
 	}
@@ -627,6 +646,13 @@ func (g *gathered) stockAndCooks(db *gorm.DB, org uint, week, end time.Time) err
 		}
 		pk := weekplan.Pack{ID: p.ID, RecipeID: p.RecipeID, DishTypeID: typeOf[p.RecipeID], Halves: weekplan.Halves(p.Servings),
 			Place: weekplan.Place(p.Place), BestBefore: wdate(p.BestBefore.UTC()), BeforeSalt: p.BeforeSalt}
+		if g.in.PrepLink {
+			if p.RecipeID == 0 && p.DishTypeID != nil {
+				pk.DishTypeID = *p.DishTypeID
+			}
+			// «Что это в еде» человека; не сказали — у заготовки из рецепта по рецепту (NEW-06).
+			pk.NeedsSide = p.MealRole == batches.RoleNeedsSide || p.MealRole == "" && g.needsSide[p.RecipeID]
+		}
 		made := p.CreatedAt
 		if d, ok := cookDate[p.CookID]; ok {
 			made = d

@@ -38,7 +38,8 @@ func servingsFit(p Pack, s *slotState) bool {
 func (b *builder) stepPacksAnywhere() {
 	var packs []*packState
 	for _, p := range b.packs {
-		if !p.used && p.ReservedFor == nil && (p.Place == Freezer || p.Place == Fridge) && p.RecipeID != 0 {
+		// Покупное без рецепта (NEW-06, STOCK-1: пельмени) — тоже, если у него есть тип блюда.
+		if !p.used && p.ReservedFor == nil && (p.Place == Freezer || p.Place == Fridge) && (p.RecipeID != 0 || p.DishTypeID != 0) {
 			packs = append(packs, p)
 		}
 	}
@@ -72,7 +73,7 @@ func (b *builder) stepPacksAnywhere() {
 			if s.Meal == Dinner && !s.ForKid && !b.dinnerFree(s) {
 				continue
 			}
-			if d, _ := b.gap(s, p.RecipeID, nil); !late && d < packGapDays {
+			if d, _ := b.gap(s, p.RecipeID, nil); !late && p.RecipeID != 0 && d < packGapDays { // без рецепта блюдо не сравнить
 				continue
 			}
 			cands = append(cands, s)

@@ -225,6 +225,9 @@ type Recipe struct {
 	// RawProtein — главное в блюде — сырая рыба или курица (storage.RawProtein): в готовке впрок только маринад или
 	// морозилка, в холодильник впрок не готовим (CR-16).
 	RawProtein bool `json:"raw_protein,omitempty"`
+	// Side — рецепт — гарнир (тип блюда «Гарнир», отварная крупа, основа без белка): его план добавляет свежим к
+	// готовой еде, которой нужен гарнир (NEW-06, Pack.NeedsSide).
+	Side bool `json:"side,omitempty"`
 	// Yield — сколько выходит по рецепту, в половинках (recipes.servings × 2); 0 — неизвестно. Блюдо на несколько дней:
 	// кастрюля больше серии — остаток заготовками (NEW-09, NEW-04).
 	Yield Halves `json:"yield,omitempty"`
@@ -278,6 +281,9 @@ type Pack struct {
 	TakenOut time.Time `json:"taken_out,omitzero"`
 	// ReservedFor — пакет уже отдан еде (зафиксировано, H8).
 	ReservedFor *SlotKey `json:"reserved_for,omitempty"`
+	// NeedsSide — «Нужен гарнир» (NEW-06, batches.meal_role = needs_side; у заготовки из рецепта — по рецепту): там, где
+	// план ставит её в еду, он добавляет свежий гарнир (side_added), его продукты идут в покупки.
+	NeedsSide bool `json:"needs_side,omitempty"`
 }
 
 // OnHand — продукт «дома» (PRD 6.8): купленное по списку, внесённое руками или «Использовать на этой неделе».

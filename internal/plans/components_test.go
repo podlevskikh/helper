@@ -52,3 +52,29 @@ func TestPrepTraits(t *testing.T) {
 		}
 	}
 }
+
+// NEW-06: гарнир — по типу блюда, отварной крупе или основе без белка; заготовке из рецепта нужен гарнир, когда в ней
+// белок без основы (котлеты), а не суп и не боул. Меток нет — целое блюдо.
+func TestSideRoles(t *testing.T) {
+	cases := []struct {
+		r          models.Recipe
+		typ        string
+		side, need bool
+	}{
+		{models.Recipe{Name: "Гречка"}, "Гарнир", true, false},
+		{models.Recipe{Name: "Отварной рис"}, "Ужин", true, false},
+		{models.Recipe{Name: "Пюре", Protein: "none", Base: "potato"}, "Ужин", true, false},
+		{models.Recipe{Name: "Котлеты", Protein: "beef", Base: "none", Format: "pan"}, "Ужин", false, true},
+		{models.Recipe{Name: "Суп с фрикадельками", Protein: "beef", Base: "none", Format: "soup"}, "Ужин", false, false},
+		{models.Recipe{Name: "Плов", Protein: "beef", Base: "rice"}, "Ужин", false, false},
+		{models.Recipe{Name: "Тефтели"}, "Ужин", false, false},
+	}
+	for _, c := range cases {
+		if got := isSide(c.r, c.typ); got != c.side {
+			t.Errorf("isSide(%s) = %v", c.r.Name, got)
+		}
+		if got := needsSide(c.r); got != c.need {
+			t.Errorf("needsSide(%s) = %v", c.r.Name, got)
+		}
+	}
+}
