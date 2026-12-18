@@ -225,6 +225,9 @@ type Recipe struct {
 	// RawProtein — главное в блюде — сырая рыба или курица (storage.RawProtein): в готовке впрок только маринад или
 	// морозилка, в холодильник впрок не готовим (CR-16).
 	RawProtein bool `json:"raw_protein,omitempty"`
+	// Yield — сколько выходит по рецепту, в половинках (recipes.servings × 2); 0 — неизвестно. Блюдо на несколько дней:
+	// кастрюля больше серии — остаток заготовками (NEW-09, NEW-04).
+	Yield Halves `json:"yield,omitempty"`
 }
 
 // Рецепты-заготовки (Recipe.Component, CR-16).

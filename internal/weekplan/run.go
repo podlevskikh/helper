@@ -13,6 +13,8 @@ const (
 	ReasonLeftoverDay = "leftover_day"
 	// runDays — дней подряд у блюда на несколько дней (П-6).
 	runDays = 3
+	// ReasonPotRest — кастрюля по рецепту больше серии: остаток — заготовки в морозилку {packs} (NEW-09, NEW-04).
+	ReasonPotRest = "pot_rest"
 )
 
 // extendRun — готовка c обеда s кормит тот же обед следующих дней, пока он свободен и принимает блюдо.
@@ -71,4 +73,58 @@ func (b *builder) sameMeal(s *slotState, d Date) *slotState {
 		}
 	}
 	return nil
+}
+
+// stepPotRest — блюдо на несколько дней готовят на свою серию; если по рецепту выходит больше (Recipe.Yield), остаток
+// целыми порциями одной еды серии уходит заготовками в морозилку — пока П-3 даёт каждой место за 4 недели
+// (freezerRoom). Остаток меньше еды или без места — готовим ровно на серию. Только с флагом пачки.
+func (b *builder) stepPotRest() {
+	planned := map[uint]int{} // взрослых заготовок рецепта уже в плане
+	cooks := b.sortedCooks()
+	for _, c := range cooks {
+		for _, pk := range c.Packs {
+			if !pk.BeforeSalt {
+				planned[c.RecipeID]++
+			}
+		}
+	}
+	for _, c := range cooks {
+		r := b.recipes[c.RecipeID]
+		if c.Fixed || b.keep[c.ID] || r.Yield <= 0 || r.KeepsDays < prepKeepsDays || !r.FreezerOK || r.Audience == Child ||
+			r.Component != "" {
+			continue
+		}
+		var days []Date
+		meal, total := Halves(0), Halves(0)
+		for _, part := range c.Parts {
+			total += part.Halves
+			if s := b.byKey[part.Slot]; s == nil || s.ForKid {
+				continue
+			}
+			if !slices.Contains(days, part.Slot.Date) {
+				days = append(days, part.Slot.Date)
+			}
+			if meal == 0 || part.Halves < meal {
+				meal = part.Halves
+			}
+		}
+		for _, pk := range c.Packs {
+			total += pk.Halves
+		}
+		if len(days) < 2 || meal <= 0 || r.Yield-total < meal {
+			continue
+		}
+		m := r.FreezerMonths
+		if m <= 0 {
+			m = 1
+		}
+		added := 0
+		for n := int((r.Yield - total) / meal); added < n && freezerRoom(b.in, b.usedPacks(), r, false, planned[r.ID]+1); added++ {
+			c.Packs = append(c.Packs, NewPack{Halves: meal, Place: Freezer, BestBefore: c.Date.AddMonths(m)})
+			planned[r.ID]++
+		}
+		if added > 0 {
+			c.Reasons = append(c.Reasons, Reason{Code: ReasonPotRest, Params: map[string]any{"packs": added}})
+		}
+	}
 }

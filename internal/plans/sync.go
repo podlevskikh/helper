@@ -1063,7 +1063,14 @@ func placeParts(tx *gorm.DB, org uint, p *Plan, c *weekplan.Cook, own *dayMeal) 
 	if len(eats) == 0 {
 		return nil
 	}
-	if err := batches.Set(tx, org, own.task.ID, c.RecipeID, eats, nil); err != nil {
+	// Остаток большой кастрюли (NEW-09) — заготовки в морозилку из этой же готовки (NEW-04); нет — заготовки не трогаем.
+	var packs []models.Halves
+	for _, pk := range c.Packs {
+		if pk.Place == weekplan.Freezer && !pk.BeforeSalt {
+			packs = append(packs, models.Halves(pk.Halves))
+		}
+	}
+	if err := batches.SetPacks(tx, org, own.task.ID, c.RecipeID, eats, packs, nil); err != nil {
 		return err
 	}
 	return tx.Model(&models.Cook{}).Where("task_id = ? AND recipe_id = ? AND state = ? AND week_plan_id IS NULL",

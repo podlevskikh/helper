@@ -94,8 +94,33 @@ func (b *builder) refused(recipe uint, d Date) bool {
 // gap — ближайшее другое использование рецепта (история и план той же аудитории, кроме самого слота и слотов той же
 // готовки): дни до него и было ли оно раньше даты слота.
 func (b *builder) gap(s *slotState, recipe uint, skip []*slotState) (days int, past bool) {
+	return b.gapOf(s, recipe, skip, false)
+}
+
+// lovedGapOf — gap для «любимое не чаще раза в 7–10 дней»: с флагом пачки дни подряд — одна серия (NEW-09: блюдо на
+// несколько дней — это один раз), считается её первый день — день, когда его сварили.
+func (b *builder) lovedGapOf(s *slotState, recipe uint, skip []*slotState) int {
+	d, _ := b.gapOf(s, recipe, skip, b.in.PrepLink)
+	return d
+}
+
+func (b *builder) gapOf(s *slotState, recipe uint, skip []*slotState, series bool) (days int, past bool) {
+	dates := map[Date]bool{}
+	for _, h := range b.history {
+		if h.RecipeID == recipe && h.ForKid == s.ForKid {
+			dates[h.Date] = true
+		}
+	}
+	for _, o := range b.slots {
+		if o != s && o.ForKid == s.ForKid && o.out.RecipeID == recipe && !slices.Contains(skip, o) {
+			dates[o.Key.Date] = true
+		}
+	}
 	days = never
-	use := func(d Date) {
+	for d := range dates {
+		if series && dates[d-1] {
+			continue // не первый день серии
+		}
 		x := int(d - s.Key.Date)
 		ax := x
 		if ax < 0 {
@@ -103,16 +128,6 @@ func (b *builder) gap(s *slotState, recipe uint, skip []*slotState) (days int, p
 		}
 		if ax < days || ax == days && x < 0 {
 			days, past = ax, x < 0
-		}
-	}
-	for _, h := range b.history {
-		if h.RecipeID == recipe && h.ForKid == s.ForKid {
-			use(h.Date)
-		}
-	}
-	for _, o := range b.slots {
-		if o != s && o.ForKid == s.ForKid && o.out.RecipeID == recipe && !slices.Contains(skip, o) {
-			use(o.Key.Date)
 		}
 	}
 	return days, past
@@ -152,7 +167,7 @@ func (b *builder) penalties(s *slotState, recipe uint, skip ...*slotState) []Rea
 	r := b.recipes[recipe]
 	if d, _ := b.gap(s, recipe, skip); d < lovedGap {
 		p := map[string]any{"recipe_id": recipe, "days": d}
-		if loved(r) {
+		if loved(r) && b.lovedGapOf(s, recipe, skip) < lovedGap {
 			p["loved"] = true
 		}
 		out = append(out, Reason{Code: ReasonRepeatClose, Params: p})
@@ -247,7 +262,7 @@ func (b *builder) rate(day Date, s *slotState, r Recipe, also []*slotState, own 
 		plus = append(plus, why...)
 	}
 	d, past := b.gap(s, r.ID, also)
-	if loved(r) && d >= lovedGap {
+	if loved(r) && b.lovedGapOf(s, r.ID, also) >= lovedGap {
 		score -= 1
 		if r.Rating >= 4.5 {
 			score--

@@ -562,6 +562,9 @@ func (g *gathered) recipes(db *gorm.DB, org uint) error {
 				}
 			}
 		}
+		if g.in.PrepLink && r.Servings > 0 {
+			w.Yield = weekplan.Halves(2 * r.Servings) // NEW-09: остаток большой кастрюли — заготовками
+		}
 		g.in.Recipes = append(g.in.Recipes, w)
 	}
 	if g.in.PrepLink {
