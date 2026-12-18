@@ -10,6 +10,7 @@ import (
 	"podlevskikh/awesomeProject/internal/batches"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/recipelog"
 )
 
 // Еда без лишнего, часть A (готовое; только дома пачки): «Вышло меньше / больше» (CR-08), «Осталось» (CR-09, NEW-03).
@@ -290,15 +291,20 @@ func (h *AdminHandler) UnmarkCookNotDone(c *gin.Context) {
 	}, "unmark")
 }
 
-// ChooseCookNotDone — POST /admin/api/cooks/:id/not-done/choice {choice: redo|other, task_id?} (manage_schedule):
-// «Сварить в ср на 2 обеда» или «Подобрать другое».
+// ChooseCookNotDone — POST /admin/api/cooks/:id/not-done/choice {choice: redo|other|ok, task_id?} (manage_schedule):
+// «Сварить в ср на 2 обеда» или «Подобрать другое». После «Подобрать другое» с купленными продуктами (плашка A3,
+// строка ready_bought) тот же выбор отвечает плашке: redo — «Сварить в сб», ok — «Понятно».
 func (h *AdminHandler) ChooseCookNotDone(c *gin.Context) {
 	var in struct {
 		Choice string `json:"choice"`
 		TaskID uint   `json:"task_id"`
 	}
 	if err := c.ShouldBindJSON(&in); err != nil {
-		bad(c, "bad_choice", "choice must be redo|other")
+		bad(c, "bad_choice", "choice must be redo|other|ok")
+		return
+	}
+	if org, id := h.orgID(c), middleware.ID(c, "id"); in.Choice == "ok" || in.Choice == "redo" && batches.HasBought(h.db, org, id) {
+		h.boughtChoice(c, in.Choice, in.TaskID)
 		return
 	}
 	h.notDone(c, func(tx *gorm.DB, org, id uint) (any, error) {
@@ -332,5 +338,53 @@ func (h *AdminHandler) notDone(c *gin.Context, f func(tx *gorm.DB, org, id uint)
 		return
 	}
 	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "cook_not_done", map[string]any{"how": how})
+	c.JSON(http.StatusOK, out)
+}
+
+// boughtChoice — ответ на плашку «… уже куплены. Приготовьте до …» (A3): redo ставит блюдо в еду, как «Заменить
+// блюдо» (замена дня, партии, покупки; купленное не докупается), ok — «Понятно». Плашка уходит.
+func (h *AdminHandler) boughtChoice(c *gin.Context, choice string, taskID uint) {
+	org, id := h.orgID(c), middleware.ID(c, "id")
+	if !batches.HasCook(h.db, org, id) && !batches.HasBought(h.db, org, id) { // с плашкой готовка уже отменена
+		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+		return
+	}
+	var out any = gin.H{"cook_id": id, "ok": true}
+	if err := h.batchTx(c, func(tx *gorm.DB) error {
+		if err := mayMarkCook(c, tx, org, id); err != nil {
+			return err
+		}
+		if choice == "ok" {
+			return batches.BoughtOK(tx, org, id)
+		}
+		if err := recipelog.TagAs(tx, recipeActor(c, recipelog.CauseMenu), recipelog.ReasonSwap); err != nil {
+			return err
+		}
+		p, err := batches.BoughtRedo(tx, org, id, taskID)
+		if err != nil {
+			return err
+		}
+		if p.From != 0 {
+			err = h.swapTx(c, tx, p.Task, p.From, p.Recipe)
+		} else {
+			err = batches.AddDish(tx, p.Task, p.Recipe)
+		}
+		if err != nil {
+			return err
+		}
+		out = p.View
+		return batches.BoughtOK(tx, org, id)
+	}); err != nil {
+		switch {
+		case errors.Is(err, batches.ErrNotMarked):
+			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": err.Error()})
+		case errors.Is(err, batches.ErrBadChoice), errors.Is(err, batches.ErrNoDepends):
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": err.Error()})
+		default:
+			readyError(c, err)
+		}
+		return
+	}
+	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "cook_not_done", map[string]any{"how": "bought_" + choice})
 	c.JSON(http.StatusOK, out)
 }

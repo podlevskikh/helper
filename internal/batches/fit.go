@@ -32,14 +32,15 @@ type Fit struct {
 
 // fitQuery — что ищем.
 type fitQuery struct {
-	rec   models.Recipe
-	kid   bool
-	first time.Time     // первый день (нуль — сегодня)
-	last  time.Time     // последний день окна (включительно)
-	skip  map[uint]bool // еды, где эта готовка уже стоит
-	from  time.Time     // не раньше этого момента (+ FitAheadHours); нуль — сейчас
-	max   int           // сколько вариантов нужно (0 — один)
-	pack  *models.Batch // порция-пакет: проверить и правила хранения (fits)
+	rec    models.Recipe
+	kid    bool
+	first  time.Time     // первый день (нуль — сегодня)
+	last   time.Time     // последний день окна (включительно)
+	skip   map[uint]bool // еды, где эта готовка уже стоит
+	from   time.Time     // не раньше этого момента (+ FitAheadHours); нуль — сейчас
+	max    int           // сколько вариантов нужно (0 — один)
+	pack   *models.Batch // порция-пакет: проверить и правила хранения (fits)
+	noSame bool          // не предлагать еды, где это блюдо уже стоит
 }
 
 // fitMeals — подходящие еды по П-2, ближайшие первыми.
@@ -98,6 +99,9 @@ func fitMeals(tx *gorm.DB, org uint, q fitQuery) ([]Fit, error) {
 		s, err := packSlot(tx, t, q.rec.ID, 0)
 		if err != nil {
 			continue // там готовое
+		}
+		if q.noSame && q.rec.ID != 0 && has(t, q.rec.ID) {
+			continue
 		}
 		f := Fit{TaskID: t.ID, Date: day.Format(dateFormat), Time: t.Time, Meal: models.MealTitle(t.Title), Kid: kid}
 		if q.rec.ID == 0 && q.rec.DishTypeID != nil { // покупное (NEW-06): встанет вместо блюда того же типа

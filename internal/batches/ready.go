@@ -179,9 +179,18 @@ func Notes(db *gorm.DB, org uint, since uint) ([]NoteView, error) {
 		return nil, err
 	}
 	out := make([]NoteView, 0, len(rows))
+	today := ""
 	for _, r := range rows {
 		v := NoteView{ID: r.ID, Code: r.Code, Params: map[string]any{}, BatchID: r.BatchID, CookID: r.CookID, TaskID: r.TaskID, CreatedAt: r.CreatedAt}
 		_ = json.Unmarshal([]byte(r.Params), &v.Params)
+		if r.Code == NoteBought { // «приготовьте до …»: после этого дня плашка ни к чему
+			if today == "" {
+				today = clock.OrgToday(db, org).Format(dateFormat)
+			}
+			if until, _ := v.Params["until"].(string); until < today {
+				continue
+			}
+		}
 		out = append(out, v)
 	}
 	return out, nil

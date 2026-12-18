@@ -29,6 +29,7 @@ type NotDoneMeal struct {
 	Time     string        `json:"time,omitempty"`
 	Meal     string        `json:"meal"`
 	Servings models.Halves `json:"servings"`
+	Replaces string        `json:"replaces,omitempty"` // «Сварить в …» плашки «уже куплены»: вместо какого блюда
 }
 
 // NotDoneView — что сломалось и что можно сделать.
@@ -39,6 +40,8 @@ type NotDoneView struct {
 	Packs  models.Halves `json:"packs,omitempty"`
 	// «Сварить в ср на 2 обеда»: первая ждущая еда и сколько всего; нет — ждущих еды нет.
 	Redo *NotDoneMeal `json:"redo,omitempty"`
+	// «Подобрать другое», а продукты уже куплены (A3): плашка «… уже куплены. Приготовьте до …» (строка ready_bought).
+	Bought *BoughtView `json:"bought,omitempty"`
 }
 
 // dependents — части готовки c в будущих неотмеченных едах (кроме своей) и задуманные заготовки.
@@ -182,10 +185,17 @@ func ChooseNotDone(tx *gorm.DB, org, id uint, choice string, taskID uint) (*NotD
 	v := notDoneView(c, meals, packs)
 	switch choice {
 	case "other":
+		dates := []string{clock.Day(c.Date.UTC()).Format(dateFormat)}
+		for _, m := range meals {
+			dates = append(dates, m.Date)
+		}
 		for i := range parts {
 			if err := dropPart(tx, &parts[i]); err != nil {
 				return nil, err
 			}
+		}
+		if v.Bought, err = boughtFor(tx, c, dates); err != nil { // после: в едах снова прежнее блюдо
+			return nil, err
 		}
 	case "redo":
 		if len(parts) == 0 {
@@ -228,6 +238,17 @@ func ChooseNotDone(tx *gorm.DB, org, id uint, choice string, taskID uint) (*NotD
 	if err := tx.Where("batch_id IN (?) AND code IN ?", tx.Model(&models.Batch{}).Select("id").Where("cook_id = ?", c.ID),
 		[]string{models.NoteShort, models.NoteGone}).Delete(&models.ReadyNote{}).Error; err != nil { // «не хватило» — не про «не сделано»
 		return nil, err
+	}
+	if b := v.Bought; b != nil {
+		p := map[string]any{"recipe": b.Recipe, "recipe_id": b.RecipeID, "products": b.Products, "until": b.Until}
+		ref := noteRef{cook: c.ID}
+		if b.Redo != nil {
+			p["redo"] = b.Redo
+			ref.task = b.Redo.TaskID
+		}
+		if err := note(tx, org, NoteBought, p, ref); err != nil {
+			return nil, err
+		}
 	}
 	return v, saveCook(tx, c.ID, map[string]any{"state": models.CookCancelled})
 }

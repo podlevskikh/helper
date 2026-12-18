@@ -131,7 +131,8 @@ var serverEvents = map[string]bool{
 	"cook_more_set":       true,
 	// «Вернуть» (макет X1–X4, A5): what yield (ответ «Вышло N») | discard («Выбросить» порции).
 	"ready_undo": true,
-	// «Не сделано» у готовки (NEW-08): how mark | unmark | redo | other.
+	// «Не сделано» у готовки (NEW-08): how mark | unmark | redo | other; плашка «уже куплены» (A3) — bought_redo
+	// («Сварить в …») | bought_ok («Понятно»). Из ИИ-приложения — те же значения, client: mcp.
 	"cook_not_done": true,
 }
 
