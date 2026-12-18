@@ -1,7 +1,6 @@
 package weekplan_test
 
 import (
-	"os"
 	"testing"
 	"time"
 
@@ -181,13 +180,8 @@ func TestClock_PrepWindowD3OverSundayAndDST(t *testing.T) {
 
 // H3 через переход на зимнее время: «малышу — не дольше 24 ч после „Достать“». Пакет достали в сб 30.10.2027 12:00
 // (EEST), обед малыша вс 31.10 11:30 (EET): по стенке 23,5 ч, на деле 24,5 ч — ставить нельзя.
-//
-// Красный на 18.12.2026: thawedInTime сравнивает минуты «по стенке» (momentOf), а не прошедшее время. Пропущен, чтобы
-// не ронять check.sh; запустить: WASTE_RED=1 go test ./internal/weekplan -run TestClock_KidThaw24hAcrossFallBack.
+// Считаем прошедшее время, как models.PackExpired.
 func TestClock_KidThaw24hAcrossFallBack(t *testing.T) {
-	if os.Getenv("WASTE_RED") == "" {
-		t.Skip("known red (SVC-03): thaw limit counts wall-clock minutes, 1 h too long on the fall-back night")
-	}
 	nicosia := mustLoc(t, "Europe/Nicosia")
 	wk := wp.DateOf(2027, time.October, 25)
 	in := shiftTo(week(), wk)

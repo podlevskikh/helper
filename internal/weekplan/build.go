@@ -342,9 +342,18 @@ func (b *builder) packFits(s *slotState, p Pack) bool {
 	return true
 }
 
-// thawedInTime — пакет не размораживается или до еды малыша не больше 24 ч после «Достать» (H3).
+// thawedInTime — пакет не размораживается или до еды малыша не больше 24 ч после «Достать» (H3). Время прошедшее, а
+// не «по стенке», как у models.PackExpired: в ночь перевода часов на зимнее время 23,5 ч по стенке — это 24,5 ч.
 func thawedInTime(p Pack, k SlotKey, loc *time.Location) bool {
-	return p.TakenOut.IsZero() || moment(k.Date, k.Time) <= momentOf(p.TakenOut, loc)+thawLimit
+	if p.TakenOut.IsZero() {
+		return true
+	}
+	if loc == nil {
+		loc = time.UTC
+	}
+	d := k.Date.Time()
+	meal := time.Date(d.Year(), d.Month(), d.Day(), int(k.Time)/60, int(k.Time)%60, 0, 0, loc)
+	return !meal.After(p.TakenOut.Add(thawLimit * time.Minute))
 }
 
 // prepFor — ближайший предыдущий день заготовки, пакет которого успеет к еде (H1): конец сессии не позже «Достать».
