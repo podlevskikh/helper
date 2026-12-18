@@ -44,7 +44,7 @@ type slotKey struct {
 type editPlanInput struct {
 	PlanID   uint     `json:"plan_id" jsonschema:"id of the draft or the approved plan from get_week_plan"`
 	Version  int      `json:"version" jsonschema:"its version from get_week_plan"`
-	Action   string   `json:"action" jsonschema:"replace (another recipe in the slot), pin (keep the slot's dish when rebuilding), unpin, prep_move or prep_rebuild (answer to pending prep_missed: move the prep day to move_to, or rebuild the plan without it)"`
+	Action   string   `json:"action" jsonschema:"replace (another recipe in the slot), pin (keep the slot's dish when rebuilding), unpin, prep_move or prep_rebuild (answer to pending prep_missed: move the prep day to move_to, or rebuild the plan without it), discard (a draft next to the approved plan of the same week: drop the draft, the approved plan stays as it is)"`
 	Slot     *slotKey `json:"slot,omitempty" jsonschema:"for replace, pin, unpin: the slot's key from get_week_plan"`
 	RecipeID uint     `json:"recipe_id,omitempty" jsonschema:"for replace: a recipe of the home of a fitting dish type (find_recipes)"`
 	// Ответ на «День заготовки не состоялся» (pending prep_missed).
@@ -198,7 +198,7 @@ func (s *srv) addPlanTools(reg *registry) {
 		})
 
 	tool(reg, planRights, &mcp.Tool{Name: "build_week_plan", Annotations: writes("Build the week plan", true),
-		Description: "Build or rebuild the draft plan of a week (this week up to 4 weeks ahead). Dishes already shown in the days, pinned and cooked stay. Rebuilding a week with an approved plan returns needs_confirmation first. The draft changes nothing in the days until approve_week_plan."},
+		Description: "Build or rebuild the draft plan of a week (this week up to 4 weeks ahead). Dishes already shown in the days, pinned and cooked stay. Rebuilding a week with an approved plan returns needs_confirmation first; such a draft keeps the approved dishes and fills only new meals, meals at a new time or with other servings, and recipes no longer in the home. If nothing would change from today, no draft is made and the approved plan comes back (state approved). The draft changes nothing in the days until approve_week_plan."},
 		func(w *who, in buildPlanInput) *mcp.CallToolResult {
 			week, e := weekArg(in.Week)
 			if e == nil && week == "" {
@@ -233,7 +233,7 @@ func (s *srv) addPlanTools(reg *registry) {
 		})
 
 	tool(reg, planRights, &mcp.Tool{Name: "edit_week_plan", Annotations: writes("Change the week plan", true),
-		Description: "Change one slot of a plan: replace its recipe (the slot gets pinned; only the cooking it belongs to is rebuilt), pin or unpin it; or answer a pending prep_missed question (prep_move / prep_rebuild). Replacing the dish of a meal already in the day changes the day at once. Changing the approved plan returns needs_confirmation first."},
+		Description: "Change one slot of a plan: replace its recipe (the slot gets pinned; only the cooking it belongs to is rebuilt), pin or unpin it; or answer a pending prep_missed question (prep_move / prep_rebuild). Replacing the dish of a meal already in the day changes the day at once. Changing the approved plan returns needs_confirmation first. discard drops a draft that sits next to the approved plan of the same week (\"keep as it was\"): the approved plan and the days stay as they are; it returns needs_confirmation first."},
 		func(w *who, in editPlanInput) *mcp.CallToolResult {
 			p, r := s.planRow(w, in.PlanID)
 			if r != nil {
@@ -263,8 +263,29 @@ func (s *srv) addPlanTools(reg *registry) {
 				approved = approved || cov != nil
 				path = fmt.Sprintf("/admin/api/week-plans/%d/prep-missed", p.Row.ID)
 				body = map[string]any{"routine_id": in.RoutineID, "date": in.Date, "action": map[string]string{"prep_move": plans.PrepMove, "prep_rebuild": plans.PrepRebuild}[in.Action]}
+			case "discard":
+				// CR-20: «Оставить как было» — черновик рядом с утверждённым планом уходит, утверждённый как был.
+				if p.Row.State != models.PlanDraft {
+					return planErr(&toolError{Code: "bad_state"})
+				}
+				args := []any{in.PlanID, in.Version, in.Action}
+				if in.ConfirmToken == "" {
+					return s.needsConfirmation(w, "edit_week_plan", args, map[string]any{"plan": planSummary(p), "action": in.Action,
+						"will": "drop this draft; the approved plan of the week and the days stay as they are"}, "The draft will be dropped.")
+				}
+				if !s.confirms.take(in.ConfirmToken, w.grantID, "edit_week_plan", args, time.Now()) {
+					return errResult(confirmationExpired)
+				}
+				if b := s.limited(w, limitPlans); b != nil {
+					return b
+				}
+				var out map[string]any
+				if e := s.call(w, "POST", fmt.Sprintf("/admin/api/week-plans/%d/discard", p.Row.ID), map[string]any{"version": in.Version}, &out); e != nil {
+					return planErr(e)
+				}
+				return s.planResult(w, out, map[string]any{"discarded_draft": p.Row.ID})
 			default:
-				return bad("action: replace, pin, unpin, prep_move or prep_rebuild")
+				return bad("action: replace, pin, unpin, prep_move, prep_rebuild or discard")
 			}
 			if approved {
 				args := []any{in.PlanID, in.Version, in.Action, in.Slot, in.RecipeID, in.RoutineID, in.Date}

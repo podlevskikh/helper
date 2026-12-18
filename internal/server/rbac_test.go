@@ -133,6 +133,7 @@ var routePolicy = map[string]policy{
 	"GET /admin/api/week-plans": org(all), "POST /admin/api/week-plans/build": org(team),
 	"POST /admin/api/week-plans/:id/approve": org(team), "POST /admin/api/week-plans/:id/edit": org(team),
 	"POST /admin/api/week-plans/:id/prep-missed": org(team),
+	"POST /admin/api/week-plans/:id/discard":     org(team), // «Оставить как было» (CR-20)
 	"GET /admin/api/kitchen-rules":               org(all), "PUT /admin/api/kitchen-rules": org(team),
 	"POST /admin/api/tasks/:id/refused": org(all), "DELETE /admin/api/tasks/:id/refused": org(all),
 	"GET /admin/api/pantry": org(all), "POST /admin/api/pantry": org(all), "PUT /admin/api/pantry/:id": org(all),

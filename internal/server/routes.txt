@@ -178,6 +178,7 @@ POST /admin/api/tasks/:id/swap
 POST /admin/api/tasks/:id/swap/undo
 POST /admin/api/tasks/:id/zones
 POST /admin/api/week-plans/:id/approve
+POST /admin/api/week-plans/:id/discard
 POST /admin/api/week-plans/:id/edit
 POST /admin/api/week-plans/:id/prep-missed
 POST /admin/api/week-plans/build

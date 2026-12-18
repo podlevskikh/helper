@@ -48,6 +48,13 @@ func syncDraft(db *gorm.DB, org, id uint, force bool) error {
 		if err != nil || p.Row.State != models.PlanDraft {
 			return err
 		}
+		approved, err := find(tx, org, p.Row.Week, models.PlanApproved)
+		if err != nil {
+			return err
+		}
+		if approved != nil {
+			return syncBeside(tx, org, approved, p)
+		}
 		pins := pinsOf(p)
 		g, err := gather(tx, org, p.Row.Week, p.Row.Version+1, pins, nil)
 		if err != nil {
@@ -77,6 +84,41 @@ func syncDraft(db *gorm.DB, org, id uint, force bool) error {
 		p.atOf = g.at
 		return nil
 	})
+}
+
+// syncBeside — черновик рядом с утверждённым планом (CR-20): собирается заново от утверждённого (его блюда, новая
+// еда, закреплённое в черновике); ничего не меняет с сегодняшнего дня — уходит; вышло то же, что было, — не пишем
+// (версия не растёт, правка владелицы в эту минуту не получит 409).
+func syncBeside(tx *gorm.DB, org uint, approved, p *Plan) error {
+	g, core, pins, err := besideApproved(tx, org, approved, p, true)
+	if errors.Is(err, ErrInvalid) {
+		log.Printf("plans: sync draft %d of org %d: %v", p.Row.ID, org, err)
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if SameFrom(approved.Core, core, wdate(clock.OrgToday(tx, org))) {
+		return dropDraft(tx, p.Row.ID)
+	}
+	same := SameFrom(p.Core, core, 0) && len(pins) == len(pinsOf(p)) && p.Row.PrepDays == prepSig(g.in)
+	for k, r := range pins {
+		same = same && p.Pinned[k] && p.slotPlan(k) != nil && p.slotPlan(k).RecipeID == r
+	}
+	if same {
+		return nil
+	}
+	p.Row.PrepDays = prepSig(g.in)
+	p.Core = core
+	p.Pinned = map[weekplan.SlotKey]bool{}
+	for k := range pins {
+		p.Pinned[k] = true
+	}
+	if err := p.write(tx, 0, g.at); err != nil {
+		return err
+	}
+	p.atOf = g.at
+	return nil
 }
 
 // sameSlots — в черновике те же слоты, что даёт распорядок сейчас.

@@ -467,6 +467,8 @@ func NewRouter(d Deps) *gin.Engine {
 			api.POST("/week-plans/:id/approve", middleware.Require(middleware.CapManageRoutines), adminHandler.ApproveWeekPlan)
 			api.POST("/week-plans/:id/edit", middleware.Require(middleware.CapManageRoutines), adminHandler.EditWeekPlan)
 			api.POST("/week-plans/:id/prep-missed", middleware.Require(middleware.CapManageRoutines), adminHandler.ResolvePrepMissed)
+			// «Оставить как было» (CR-20): убрать черновик рядом с утверждённым планом.
+			api.POST("/week-plans/:id/discard", middleware.Require(middleware.CapManageRoutines), adminHandler.DiscardWeekPlan)
 			api.GET("/kitchen-rules", middleware.Require(middleware.CapViewSchedule), adminHandler.GetKitchenRules)
 			api.PUT("/kitchen-rules", middleware.Require(middleware.CapManageRoutines), adminHandler.PutKitchenRules)
 			api.POST("/tasks/:id/refused", middleware.Require(middleware.CapManageStock), adminHandler.SetRefused)

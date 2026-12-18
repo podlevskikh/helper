@@ -13,7 +13,7 @@ import (
 func TestWeekPlanEditInDay(t *testing.T) {
 	s := newWP(t, "wp-inday", false)
 	p := s.approve(s.build("2026-11-16", 0))
-	d := s.build("2026-11-16", p["version"]) // черновик поверх утверждённого («Пересобрать»)
+	d := s.draftBeside("2026-11-16", p) // черновик поверх утверждённого («Обновить меню», с новой едой: CR-20)
 	if d["state"] != "draft" {
 		t.Fatalf("черновик: %v", d["state"])
 	}

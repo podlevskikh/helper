@@ -675,7 +675,7 @@ func TestRecipeMenuUseSkipsCooked(t *testing.T) {
 func (s *wp) leftInPlans() (draft, approved map[string]any, gone []uint) {
 	s.t.Helper()
 	approved = s.approve(s.build("2026-11-23", 0))
-	draft = s.build("2026-11-23", approved["version"])
+	draft = s.draftBeside("2026-11-23", approved)
 	withNow(s.t, "2026-11-20T07:00:00Z")
 	task, was := s.dinnerOn("2026-11-24")
 	s.swap(task, s.recipeID(was), s.other(was))

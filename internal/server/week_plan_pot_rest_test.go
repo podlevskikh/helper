@@ -37,7 +37,7 @@ func TestWeekPlanPotRestKeptOnRebuild(t *testing.T) {
 	}
 	for _, servings := range []int{8, 6} {
 		s.db.Model(&models.Recipe{}).Where("id = ?", stew).Update("servings", servings)
-		p = s.approve(s.build("2026-11-23", p["version"]))
+		p = s.rebuildApprove("2026-11-23", p) // CR-20: ничего не поменялось — черновика нет
 		if n := s.potPacks(); n != 2 {
 			t.Errorf("рецепт на %d порций после утверждения: заготовок %d, ждали 2 (готовка утверждена)", servings, n)
 		}

@@ -29,6 +29,8 @@ var (
 
 // Build собирает (или пересобирает) черновик недели: всё, кроме зафиксированного (H8), закреплённого человеком и уже
 // показанного в днях (RT-68). expect — версия плана, который видел клиент (черновик, а нет его — утверждённый).
+// У недели есть утверждённый план — черновик от него (CR-20, beside.go); с сегодняшнего дня ничего не меняется —
+// черновика нет, ответ — утверждённый план.
 func Build(db *gorm.DB, org uint, week time.Time, expect int) (*Plan, error) {
 	return build(db, org, week, expect, false)
 }
@@ -73,6 +75,39 @@ func build(db *gorm.DB, org uint, week time.Time, expect int, onlyNew bool) (*Pl
 		}
 		if expect != 0 && (base == nil || base.Row.Version != expect) {
 			return ErrVersion
+		}
+		if approved != nil {
+			// CR-20: рядом с утверждённым планом — его блюда как есть, заново только то, что правда поменялось.
+			g, core, pins, err := besideApproved(tx, org, approved, draft, false)
+			if err != nil {
+				return err
+			}
+			if SameFrom(approved.Core, core, wdate(today)) {
+				if draft != nil {
+					if err := dropDraft(tx, draft.Row.ID); err != nil {
+						return err
+					}
+				}
+				out = approved // менять нечего: черновика нет, ответ — утверждённый план
+				return nil
+			}
+			p := draft
+			if p == nil {
+				p = &Plan{Row: models.WeekPlan{OrganizationID: org, Week: week, State: models.PlanDraft}}
+			}
+			p.Row.PrepDays = prepSig(g.in)
+			p.Core, p.Rebuild, p.Pending = core, nil, nil
+			p.Pinned = map[weekplan.SlotKey]bool{}
+			for k := range pins {
+				p.Pinned[k] = true
+			}
+			p.Row.BuiltAt = clock.Now()
+			if err := p.write(tx, 0, g.at); err != nil {
+				return err
+			}
+			p.atOf = g.at
+			out = p
+			return nil
 		}
 		pins := pinsOf(base)
 		if base != nil {

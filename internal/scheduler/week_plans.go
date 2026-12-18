@@ -161,7 +161,12 @@ func (s *Scheduler) weekPlan(org uint, week time.Time, r plans.Rules, loc *time.
 		return
 	}
 	if approved != nil {
-		return // владелица утвердила (или утвердилось раньше): план не трогаем
+		// Владелица утвердила (или утвердилось раньше): план не трогаем. Черновик рядом, который с сегодняшнего дня
+		// ничего не меняет (новая еда прошла), уходит сам (CR-20).
+		if draft != nil {
+			plans.TidyDraft(s.db, org, week)
+		}
+		return
 	}
 	if draft == nil {
 		p, err := plans.BuildNew(s.db, org, week)

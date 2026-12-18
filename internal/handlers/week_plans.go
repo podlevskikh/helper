@@ -274,6 +274,28 @@ func (h *AdminHandler) swapInDay(c *gin.Context, planID uint, day plans.InDay, e
 	return true, true
 }
 
+// DiscardWeekPlan — POST /admin/api/week-plans/:id/discard {version}: «Оставить как было» (CR-20). Черновик рядом с
+// утверждённым планом уходит, ответ — утверждённый план как был. Черновик недели без утверждённого — bad_state.
+func (h *AdminHandler) DiscardWeekPlan(c *gin.Context) {
+	p, ok := h.loadPlan(c)
+	if !ok {
+		return
+	}
+	var in struct {
+		Version int `json:"version"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		bad(c, "bad_json", err.Error())
+		return
+	}
+	kept, err := plans.Discard(h.db, h.orgID(c), p.Row.ID, in.Version)
+	if err != nil {
+		planError(c, err, p)
+		return
+	}
+	h.sendPlan(c, kept)
+}
+
 // ResolvePrepMissed — POST /admin/api/week-plans/:id/prep-missed {routine_id, date, action: move|rebuild}: ответ на
 // «День заготовки не состоялся» (С5). Без ответа через 2 часа решается само (plans.Tick).
 func (h *AdminHandler) ResolvePrepMissed(c *gin.Context) {

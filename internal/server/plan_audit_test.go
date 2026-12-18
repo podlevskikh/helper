@@ -19,7 +19,7 @@ func TestPlanAudit(t *testing.T) {
 	s := newWP(t, "plan-audit", false)
 	org := s.o.Org
 	approved := s.approve(s.build("2026-11-23", 0))
-	draft := s.build("2026-11-23", approved["version"])
+	draft := s.draftBeside("2026-11-23", approved)
 
 	n, problems, err := plans.Audit(s.db, org)
 	if err != nil {

@@ -163,12 +163,13 @@ var eventValues = map[string]map[string]bool{
 	"support_opened.place":          set("settings", "auth", "mcp"),
 	"week_plan_action.action": set("replace", "pin", "unpin", "prep_move", "prep_rebuild",
 		"rules_saved", "autoplan_on", "autoplan_off", "kid_simple",
-		"quick_swap", "review_open", "approve_all", "to_shopping"), // проверка меню, задача 16
+		"quick_swap", "review_open", "approve_all", "to_shopping", // проверка меню, задача 16
+		"keep_approved"), // «Оставить как было» у черновика рядом с утверждённым (CR-20)
 	"week7.answer": set("much", "little", "not_yet"),
 	// «Как мы подбираем меню» (16.12.2026): карточка над «Неделей» или строка в «Кухне».
 	"pick_explainer_opened.from": set("week_card", "kitchen"),
 	// Не получилось (12.12.2026): список — FailAction в core/features/analytics/failures.ts приложения.
-	"action_failed.action": set("plan_build", "plan_approve", "plan_swap", "plan_replace", "plan_pin", "plan_prep_missed",
+	"action_failed.action": set("plan_build", "plan_approve", "plan_swap", "plan_replace", "plan_pin", "plan_prep_missed", "plan_discard",
 		"kitchen_rules", "task_mark", "task_save", "dish_swap", "servings", "batch", "kid_refused",
 		"recipe_save", "recipe_rate", "recipe_remove", "recipe_fix", "recipe_import", "photo_upload",
 		"stock_add", "stock_close", "stock_to_meal", "pantry_change", "pantry_take", "prep_cook", "shop_menu", "shop_item",
