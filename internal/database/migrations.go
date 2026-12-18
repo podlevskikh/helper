@@ -122,6 +122,14 @@ func dataMigrations(st migrationsState) []dataMigration {
 		{id: "2026-12-recipe-storage-estimated", run: recipeterms.Fill},
 		// Сколько дней блюдо держит вкус (NEW-01): пустое у рецептов всех домов — по классу блюда, «примерно».
 		{id: "2026-12-recipe-keeps", run: recipeterms.FillKeeps},
+		// Её дом (SVC-05): разметка повара поверх оценки по классу — keeps_days с источником manual, штуки у штучных.
+		// Только её рецепты по id; поставленное человеком не трогаем (migrate_recipe_keeps_home.go).
+		{id: "2026-12-recipe-keeps-home", run: func(tx *gorm.DB) error {
+			return markHomeKeeps(tx, ownerHomeOrgID, ownerHomeMarks)
+		}},
+		{id: "2026-12-recipe-pieces", run: func(tx *gorm.DB) error {
+			return markHomePieces(tx, ownerHomeOrgID, ownerHomeMarks)
+		}},
 		// «Готовка впрок» вместо стандартных «День заготовки» и «Заготовка» (SVC-06): свои названия не трогаем.
 		{id: "2026-12-routine-prep-title", run: prepTitles},
 	}
