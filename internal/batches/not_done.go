@@ -185,16 +185,24 @@ func ChooseNotDone(tx *gorm.DB, org, id uint, choice string, taskID uint) (*NotD
 	v := notDoneView(c, meals, packs)
 	switch choice {
 	case "other":
-		dates := []string{clock.Day(c.Date.UTC()).Format(dateFormat)}
+		own := boughtKey{date: clock.Day(c.Date.UTC()).Format(dateFormat)}
+		var t models.ScheduleTask
+		if err := tx.Select("id", "title").Limit(1).Find(&t, c.TaskID).Error; err != nil {
+			return nil, err
+		}
+		if t.ID != 0 {
+			own.meal = models.MealTitle(t.Title)
+		}
+		keys := []boughtKey{own}
 		for _, m := range meals {
-			dates = append(dates, m.Date)
+			keys = append(keys, boughtKey{m.Date, m.Meal})
 		}
 		for i := range parts {
 			if err := dropPart(tx, &parts[i]); err != nil {
 				return nil, err
 			}
 		}
-		if v.Bought, err = boughtFor(tx, c, dates); err != nil { // после: в едах снова прежнее блюдо
+		if v.Bought, err = boughtFor(tx, c, keys); err != nil { // после: в едах снова прежнее блюдо
 			return nil, err
 		}
 	case "redo":

@@ -350,6 +350,7 @@ func (h *AdminHandler) boughtChoice(c *gin.Context, choice string, taskID uint) 
 		return
 	}
 	var out any = gin.H{"cook_id": id, "ok": true}
+	gone := false // «Сварить в …» некуда: может быть, рецепт удалили — тогда плашка уходит
 	if err := h.batchTx(c, func(tx *gorm.DB) error {
 		if err := mayMarkCook(c, tx, org, id); err != nil {
 			return err
@@ -362,6 +363,7 @@ func (h *AdminHandler) boughtChoice(c *gin.Context, choice string, taskID uint) 
 		}
 		p, err := batches.BoughtRedo(tx, org, id, taskID)
 		if err != nil {
+			gone = errors.Is(err, batches.ErrNoDepends)
 			return err
 		}
 		if p.From != 0 {
@@ -379,6 +381,12 @@ func (h *AdminHandler) boughtChoice(c *gin.Context, choice string, taskID uint) 
 		case errors.Is(err, batches.ErrNotMarked):
 			c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": err.Error()})
 		case errors.Is(err, batches.ErrBadChoice), errors.Is(err, batches.ErrNoDepends):
+			if gone {
+				if err := batches.DropGoneBought(h.db, org, id); err != nil {
+					readyError(c, err)
+					return
+				}
+			}
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": err.Error()})
 		default:
 			readyError(c, err)

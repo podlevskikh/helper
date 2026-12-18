@@ -45,15 +45,37 @@ type boughtItem struct {
 	PantryRow   bool
 }
 
-// boughtFor — скоропорт, купленный под блюдо готовки c в дни dates; nil — ничего такого нет (или всё уже пропало).
-func boughtFor(tx *gorm.DB, c *models.Cook, dates []string) (*BoughtView, error) {
-	if c.RecipeID == 0 || len(dates) == 0 {
+// boughtKey — еда, под которую собирали блюдо: день и название еды (как shopping_menu_dishes.meal); meal пусто — любая
+// еда этого дня (задачу готовки уже не найти).
+type boughtKey struct{ date, meal string }
+
+// boughtFor — скоропорт, купленный под блюдо готовки c в едах keys; nil — ничего такого нет (или всё уже пропало).
+// То же блюдо в другой, не отменённой еде того же дня — её покупки не наши.
+func boughtFor(tx *gorm.DB, c *models.Cook, keys []boughtKey) (*BoughtView, error) {
+	if c.RecipeID == 0 || len(keys) == 0 {
 		return nil, nil
 	}
 	org := c.OrganizationID
+	var pairs [][]any
+	var days []string
+	for _, k := range keys {
+		if k.meal == "" {
+			days = append(days, k.date)
+		} else {
+			pairs = append(pairs, []any{k.date, k.meal})
+		}
+	}
+	q := tx.Model(&models.ShoppingMenuDish{}).Where("organization_id = ? AND recipe_id = ?", org, c.RecipeID)
+	switch {
+	case len(pairs) > 0 && len(days) > 0:
+		q = q.Where("((date, meal) IN ? OR date IN ?)", pairs, days)
+	case len(pairs) > 0:
+		q = q.Where("(date, meal) IN ?", pairs)
+	default:
+		q = q.Where("date IN ?", days)
+	}
 	var dishIDs []uint
-	if err := tx.Model(&models.ShoppingMenuDish{}).Where("organization_id = ? AND recipe_id = ? AND date IN ?", org, c.RecipeID, dates).
-		Pluck("id", &dishIDs).Error; err != nil || len(dishIDs) == 0 {
+	if err := q.Pluck("id", &dishIDs).Error; err != nil || len(dishIDs) == 0 {
 		return nil, err
 	}
 	var rows []boughtItem
@@ -204,15 +226,18 @@ func BoughtRedo(tx *gorm.DB, org, id, taskID uint) (*BoughtPlan, error) {
 	if err != nil {
 		return nil, err
 	}
-	var c models.Cook // готовка уже отменена («Подобрать другое»)
-	if err := tx.Where("organization_id = ? AND task_id <> 0", org).First(&c, id).Error; err != nil {
+	c, rec, err := boughtCook(tx, org, id)
+	if err != nil {
 		return nil, err
+	}
+	if c == nil || rec.ID == 0 { // рецепт удалили: варить нечего (плашку убирает DropGoneBought)
+		return nil, ErrNoDepends
 	}
 	until, err := time.Parse(dateFormat, v.Until)
 	if err != nil {
 		return nil, err
 	}
-	fits, err := boughtFits(tx, &c, until, 50)
+	fits, err := boughtFits(tx, c, until, 50)
 	if err != nil {
 		return nil, err
 	}
@@ -240,10 +265,6 @@ func BoughtRedo(tx *gorm.DB, org, id, taskID uint) (*BoughtPlan, error) {
 	if t == nil {
 		return nil, ErrBadChoice
 	}
-	rec, err := recipeOf(tx, &c)
-	if err != nil {
-		return nil, err
-	}
 	s, err := packSlot(tx, t, rec.ID, 0)
 	if err != nil {
 		return nil, ErrBadChoice
@@ -251,4 +272,25 @@ func BoughtRedo(tx *gorm.DB, org, id, taskID uint) (*BoughtPlan, error) {
 	meal := NotDoneMeal{TaskID: f.TaskID, Date: f.Date, Time: f.Time, Meal: f.Meal, Servings: slotServings(t, s), Replaces: f.Replaces}
 	return &BoughtPlan{Task: t, From: s.recipe, Recipe: rec,
 		View: &NotDoneView{CookID: c.ID, Recipe: c.RecipeName, Meals: []NotDoneMeal{}, Redo: &meal}}, nil
+}
+
+// boughtCook — отменённая готовка id с плашкой «уже куплены» и её рецепт; nil или rec.ID == 0 — готовку или рецепт
+// удалили.
+func boughtCook(tx *gorm.DB, org, id uint) (*models.Cook, models.Recipe, error) {
+	var c models.Cook // готовка уже отменена («Подобрать другое»)
+	if err := tx.Where("organization_id = ? AND task_id <> 0", org).Limit(1).Find(&c, id).Error; err != nil || c.ID == 0 {
+		return nil, models.Recipe{}, err
+	}
+	rec, err := recipeOf(tx, &c)
+	return &c, rec, err
+}
+
+// DropGoneBought — «Сварить в …» ответили no_dependents, потому что готовку или рецепт удалили: плашка «уже куплены»
+// уходит (варить нечего). Отдельно от отменённой транзакции ответа. Рецепт на месте — ничего.
+func DropGoneBought(db *gorm.DB, org, id uint) error {
+	c, rec, err := boughtCook(db, org, id)
+	if err != nil || c != nil && rec.ID != 0 {
+		return err
+	}
+	return db.Where("organization_id = ? AND cook_id = ? AND code = ?", org, id, NoteBought).Delete(&models.ReadyNote{}).Error
 }

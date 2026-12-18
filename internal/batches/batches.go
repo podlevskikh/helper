@@ -11,6 +11,7 @@ package batches
 import (
 	"errors"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -1001,6 +1002,12 @@ func DropRecipe(tx *gorm.DB, recipe uint) error {
 		}
 	}
 	if err := tx.Where("recipe_id = ? AND best_before IS NULL", recipe).Delete(&models.Batch{}).Error; err != nil {
+		return err
+	}
+	// «… уже куплены. Приготовьте до …» (NEW-08): варить больше нечего — плашка уходит вместе с рецептом (рецепт — из
+	// параметров плашки: отменённую готовку к этому времени могли уже убрать).
+	if err := tx.Where("code = ? AND params::jsonb->>'recipe_id' = ?", NoteBought, strconv.FormatUint(uint64(recipe), 10)).
+		Delete(&models.ReadyNote{}).Error; err != nil {
 		return err
 	}
 	if err := tx.Where("recipe_id = ? AND NOT EXISTS (SELECT 1 FROM batches b WHERE b.cook_id = cooks.id)", recipe).
