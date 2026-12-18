@@ -31,7 +31,7 @@ func reg00Inputs() []wp.Input {
 	return ins
 }
 
-// REG-00: без флага пачки «еда без лишнего» план тот же, что до неё (хеши планов сняты кодом main 1cdab970,
+// REG-00: без флага пачки «еда без лишнего» план тот же, что до неё (хеши планов сняты кодом 5d31e58e,
 // testdata/reg00_hashes.txt). Новое поле в плане — только с omitempty, иначе этот тест упадёт у всех домов.
 func TestReg00_NoFlagBuildsAsBefore(t *testing.T) {
 	raw, err := os.ReadFile("testdata/reg00_hashes.txt")

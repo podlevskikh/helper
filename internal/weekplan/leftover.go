@@ -38,9 +38,8 @@ func (b *builder) stepLeftovers() {
 }
 
 // dinnerBefore — готовка взрослого ужина накануне, которая может дать обед: свежая (не закреплённая и не
-// приготовленная), рецепт лежит в холодильнике день, всего не больше 3 еды (H7). С флагом пачки рецепт ещё и держит
-// вкус до завтра (keeps_days ≥ 1, CR-01: рис, паста и рыба на обед не уходят; без метки — нельзя); без флага — как
-// раньше (REG-00).
+// приготовленная), рецепт лежит в холодильнике день и держит вкус до завтра (keeps_days ≥ 1, CR-01: рис, паста и рыба
+// на обед не уходят; без метки — нельзя), всего не больше 3 еды (H7).
 func (b *builder) dinnerBefore(s *slotState) *Cook {
 	var best *Cook
 	for _, e := range b.sortedCooks() {
@@ -49,11 +48,11 @@ func (b *builder) dinnerBefore(s *slotState) *Cook {
 		}
 		own := b.byKey[*e.Slot]
 		r := b.recipes[e.RecipeID]
-		fridge, keeps := min(r.FridgeDays, b.r.FridgeDays), true
+		fridge := min(r.FridgeDays, b.r.FridgeDays)
 		if b.in.PrepLink {
-			fridge, keeps = portionWindow(r, s.ForKid), r.KeepsDays >= 1 // окно П-1 (дома пачки), CR-01
+			fridge = portionWindow(r, s.ForKid) // окно П-1 (дома пачки)
 		}
-		if own == nil || !leftoverFits(s.Slot, own.Slot) || r.Audience == Child || fridge < 1 || !keeps ||
+		if own == nil || !leftoverFits(s.Slot, own.Slot) || r.Audience == Child || fridge < 1 || r.KeepsDays < 1 ||
 			mealsFed(e, s.Key) > 3 {
 			continue
 		}
