@@ -317,7 +317,8 @@ func TestAnalyticsIDsDeviceOptOut(t *testing.T) {
 		{"name": "usage_summary", "days": 1, "recipe_opened": 3, "recipe_from_task": 2, "items_added": 5, "menu_opened": 4000,
 			"rated_in_day": 2, "rated_on_card": 1, "early_check_tapped": 2, "items_from_recipe": 3, "recipe_photo_viewed": 4, "dept_changed": 2, "shopping_by_dept": 1,
 			"parts_same_day": 2, "parts_kid": 1, "week_opened": 3, "kid_refused": 1, // ANL-18, ANL-19, ANL-20, ANL-21, ANL-23, ANL-25, ANL-29
-			"rated_in_evening": 3, "recipe_removed": 1, "recipe_restored": 1, "recipe_auto_removed": 2, "fix_opened": 2, "fix_saved": 1}, // recipe-cleanup
+			"rated_in_evening": 3, "recipe_removed": 1, "recipe_restored": 1, "recipe_auto_removed": 2, "fix_opened": 2, "fix_saved": 1, // recipe-cleanup
+			"past_kept": 2, "past_cleared": 1}, // SHOP-60
 		{"name": "week_plan_action", "action": "replace"}, // ANL-29
 		{"name": "evening_card_later", "extra": 1},        // recipe-cleanup: без полей
 		{"name": "support_opened", "place": "settings"},
@@ -336,7 +337,7 @@ func TestAnalyticsIDsDeviceOptOut(t *testing.T) {
 		p["items_from_recipe"] != 3.0 || p["recipe_photo_viewed"] != 4.0 || p["dept_changed"] != 2.0 || p["shopping_by_dept"] != 1.0 ||
 		p["parts_same_day"] != 2.0 || p["parts_kid"] != 1.0 || p["week_opened"] != 3.0 || p["kid_refused"] != 1.0 ||
 		p["rated_in_evening"] != 3.0 || p["recipe_removed"] != 1.0 || p["recipe_restored"] != 1.0 || p["recipe_auto_removed"] != 2.0 ||
-		p["fix_opened"] != 2.0 || p["fix_saved"] != 1.0 {
+		p["fix_opened"] != 2.0 || p["fix_saved"] != 1.0 || p["past_kept"] != 2.0 || p["past_cleared"] != 1.0 {
 		t.Errorf("usage_summary: %s", row.Props)
 	}
 	for _, name := range []string{"support_opened", "week_plan_action", "evening_card_later", "pick_explainer_opened"} {

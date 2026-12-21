@@ -65,7 +65,9 @@ var eventFields = map[string]map[string]string{
 		// Открыли «Запас» и «Есть дома» (12.12.2026): действия там считает сервер, а сколько смотрят — только так.
 		"stock_opened": "n", "pantry_opened": "n",
 		// Автоперевод (14.12.2026): экранов переведено само; перевод не удался; переводчика для пары языков нет.
-		"translated_auto": "n", "translate_failed": "n", "translate_unavailable": "n"},
+		"translated_auto": "n", "translate_failed": "n", "translate_unavailable": "n",
+		// Блок «Блюда уже прошли» в покупках (21.12.2026, SHOP-60): «Ещё нужно» у пункта и «Убрать все».
+		"past_kept": "n", "past_cleared": "n"},
 	// Не получилось (12.12.2026, ANL-33): действие, вид сбоя, короткий код сервера (code — ключ без списка).
 	// Приложение шлёт не больше 10 одинаковых в день с устройства.
 	"action_failed": {"action": "k", "status": "k", "code": "k"},
