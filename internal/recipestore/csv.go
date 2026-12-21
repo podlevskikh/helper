@@ -27,7 +27,9 @@ type CSVResult struct {
 	BadRows  []CSVRow `json:"bad_rows"`
 	Existing []CSVRow `json:"existing_rows"`
 	// Сохранённые рецепты с продуктами, которые сервер не узнал («chiken»): проверить и поправить.
-	Check     []CSVCheck `json:"check_rows"`
+	Check []CSVCheck `json:"check_rows"`
+	// Сохранённые рецепты, где названия продуктов расходятся с домом. Отдельно от check_rows: старый экран их не знает.
+	Names     []CSVNames `json:"name_rows"`
 	UndoUntil *time.Time `json:"undo_until"`
 }
 
@@ -39,6 +41,23 @@ type CSVCheck struct {
 	Products []string `json:"products"`
 	// Fixes — подсказки модели: продукт → как, скорее всего, правильно (если ИИ-чистка включена).
 	Fixes map[string]string `json:"fixes,omitempty"`
+}
+
+// CSVNames — сохранённый рецепт, где названия продуктов расходятся с домом: похожий продукт в доме уже есть под
+// другим названием (similar_product) или название не латиницей в английском доме (not_english).
+type CSVNames struct {
+	Row        int          `json:"row"`
+	ID         uint         `json:"id"`
+	Name       string       `json:"name"`
+	Similar    []CSVSimilar `json:"similar"`
+	NotEnglish []string     `json:"not_english"`
+}
+
+// CSVSimilar — «Salmon»: в доме есть «Salmon fillet» (12 рецептов).
+type CSVSimilar struct {
+	Name    string `json:"name"`
+	Product string `json:"product"`
+	Recipes int    `json:"recipes"`
 }
 
 // ImportCSV — загрузить таблицу: подошедшие строки сохраняем сразу, остальные пропускаем (решение владелицы 30.11.2026).
@@ -61,7 +80,7 @@ func ImportCSV(db *gorm.DB, orgID uint, who Actor, data []byte) (*CSVResult, *Er
 		}
 	}
 	hintChecks(db, ptrs) // до транзакции: модель может думать секунды
-	res := &CSVResult{Recipes: []IDName{}, BadRows: []CSVRow{}, Existing: []CSVRow{}, Check: []CSVCheck{}}
+	res := &CSVResult{Recipes: []IDName{}, BadRows: []CSVRow{}, Existing: []CSVRow{}, Check: []CSVCheck{}, Names: []CSVNames{}}
 	var failed *Error
 	txErr := db.Transaction(func(tx *gorm.DB) error {
 		if err := recipelog.Tag(tx, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeAdd); err != nil {
@@ -104,10 +123,13 @@ func ImportCSV(db *gorm.DB, orgID uint, who Actor, data []byte) (*CSVResult, *Er
 			}
 			byName[k] = r
 			res.Recipes = append(res.Recipes, IDName{r.ID, r.Name})
-			for _, w := range it.Warnings {
-				if w.Code == recipeimport.WarnCheck {
-					res.Check = append(res.Check, CSVCheck{row.Row, r.ID, r.Name, w.Names, w.Fixes})
-				}
+			h.products.Check(&it)
+			check, names := csvChecks(row.Row, r, it.Warnings)
+			if len(check.Products) > 0 {
+				res.Check = append(res.Check, check)
+			}
+			if len(names.Similar)+len(names.NotEnglish) > 0 {
+				res.Names = append(res.Names, names)
 			}
 		}
 		if imp.ID == 0 {
@@ -126,4 +148,21 @@ func ImportCSV(db *gorm.DB, orgID uint, who Actor, data []byte) (*CSVResult, *Er
 	}
 	routines.FillRecipes(db, orgID)
 	return res, nil
+}
+
+// csvChecks — что проверить в сохранённом рецепте: неузнанные продукты; названия, расходящиеся с домом.
+func csvChecks(row int, r models.Recipe, warnings []recipeimport.Issue) (CSVCheck, CSVNames) {
+	c := CSVCheck{Row: row, ID: r.ID, Name: r.Name}
+	n := CSVNames{Row: row, ID: r.ID, Name: r.Name, Similar: []CSVSimilar{}, NotEnglish: []string{}}
+	for _, w := range warnings {
+		switch w.Code {
+		case recipeimport.WarnCheck:
+			c.Products, c.Fixes = w.Names, w.Fixes
+		case recipeimport.WarnSimilar:
+			n.Similar = append(n.Similar, CSVSimilar{w.Value, w.Product, w.Recipes})
+		case recipeimport.WarnNotEnglish:
+			n.NotEnglish = append(n.NotEnglish, w.Names...)
+		}
+	}
+	return c, n
 }

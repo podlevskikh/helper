@@ -48,6 +48,9 @@ type Issue struct {
 	First int      `json:"first,omitempty"` // номер первого такого же рецепта в загрузке
 	// Fixes — подсказки модели к check_product: «chiken» → «Chicken» (только если ИИ-чистка включена).
 	Fixes map[string]string `json:"fixes,omitempty"`
+	// similar_product: самое частое похожее название продукта в доме и в скольких рецептах дома оно есть.
+	Product string `json:"product,omitempty"`
+	Recipes int    `json:"recipes,omitempty"`
 }
 
 // Коды ошибок (рецепт не сохраняется) и предупреждений (сохраняется).

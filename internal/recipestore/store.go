@@ -123,17 +123,20 @@ type house struct {
 	items   []PreviewItem
 	types   map[string]models.DishType // по нормализованному названию
 	typeIDs map[uint]models.DishType
+	// Продукты рецептов дома: предупреждения similar_product и not_english (recipeimport.HomeProducts).
+	products *recipeimport.HomeProducts
 }
 
 // loadHome — типы блюд дома и рецепты по нормализованному названию.
 func loadHome(db *gorm.DB, orgID uint) (*house, map[string]models.Recipe, *Error) {
-	h := &house{types: map[string]models.DishType{}, typeIDs: map[uint]models.DishType{}}
+	h := &house{types: map[string]models.DishType{}, typeIDs: map[uint]models.DishType{}, products: recipeimport.NewHomeProducts()}
 	byName := map[string]models.Recipe{}
 	var recipes []models.Recipe
-	if err := db.Where("organization_id = ?", orgID).Select("id", "name").Order("id").Find(&recipes).Error; err != nil {
+	if err := db.Where("organization_id = ?", orgID).Select("id", "name", "ingredients").Order("id").Find(&recipes).Error; err != nil {
 		return nil, nil, dbFail(err)
 	}
 	for _, r := range recipes {
+		h.products.AddRecipe(r.Ingredients)
 		k := recipeimport.NormalizeName(r.Name)
 		if _, ok := byName[k]; !ok {
 			byName[k] = r
@@ -245,6 +248,9 @@ func load(db *gorm.DB, orgID uint, in ImportInput) (*house, *Error) {
 		def = &IDName{t.ID, t.Name}
 	}
 
+	for i := range items {
+		h.products.Check(&items[i])
+	}
 	for _, it := range items {
 		p := PreviewItem{Item: it, Status: "new"}
 		if r, ok := byName[recipeimport.NormalizeName(it.Name)]; ok && it.Name != "" {
