@@ -1057,6 +1057,13 @@ try:
     st = [(i.get("status"), i.get("new_dish_type")) for i in (js or {}).get("items") or []]
     check("RIMP-01 предпросмотр: дубль, новый с новым типом, ошибка",
           s == 200 and st == [("duplicate", ""), ("new", "Smoke тип"), ("error", "")], f"({s} {st})")
+    call("POST", "/admin/api/recipes", {"name": "Smoke лосось", "ingredients": "Salmon fillet — 100 g", "family_member": "all",
+                                        "is_active": True, "servings": 1}, tokA, orgA)
+    s, js, _ = call("POST", "/admin/api/recipe-imports", {"text": "## Smoke похожий\nIngredients:\nSalmon — 100 g\n",
+                                                          "dry_run": True}, tokA, orgA)
+    ws = [w for i in (js or {}).get("items") or [] for w in i.get("warnings") or [] if w.get("code") == "similar_product"]
+    check("RIMP-20 предпросмотр: в доме уже есть похожий продукт",
+          s == 200 and len(ws) == 1 and ws[0].get("value") == "Salmon" and ws[0].get("product") == "Salmon fillet", f"({s} {ws})")
     s, js, _ = call("POST", "/admin/api/recipe-imports", {"text": text, "decisions": [
         {"index": 1, "action": "skip"}, {"index": 2, "action": "create"}, {"index": 3, "action": "create"}]}, tokA, orgA)
     check("RIMP-01 сохранить: 1 добавлен, 2 пропущены",
