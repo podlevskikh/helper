@@ -142,7 +142,7 @@ func TestMCPWeekPlan(t *testing.T) {
 	if len(wp) == 0 || wp[0] != "2026-11-19" {
 		t.Errorf("get_menu_products: ждут план %v", wp)
 	}
-	if r := s.call(s.all, "add_menu_to_shopping", map[string]any{"days": 7, "request_id": "wp31-menu"}); fmt.Sprint(r["waiting_plan"]) != "[2026-11-19 2026-11-20 2026-11-21 2026-11-22]" {
+	if r := s.addMenu(s.all, map[string]any{"days": 7, "request_id": "wp31-menu"}); fmt.Sprint(r["waiting_plan"]) != "[2026-11-19 2026-11-20 2026-11-21 2026-11-22]" {
 		t.Errorf("add_menu_to_shopping: %v", r)
 	}
 
@@ -192,6 +192,10 @@ func TestMCPWeekPlan(t *testing.T) {
 	}
 	if a, _ := second["plan"].(map[string]any); a["state"] != "approved" || second["shopping_list"] == nil {
 		t.Fatalf("утверждён: %v", second)
+	}
+	// MCP-66: после утверждения — предложить, но не добавлять без «да» (решение владелицы 21.12.2026).
+	if !strings.Contains(fmt.Sprint(second["shopping_list"]), "never add them without the user's yes") {
+		t.Errorf("подсказка про покупки: %v", second["shopping_list"])
 	}
 	if after := s.shoppingRows(); after != before {
 		t.Errorf("WP-31: утверждение написало в покупки: %d → %d", before, after)

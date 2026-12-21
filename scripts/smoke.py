@@ -981,6 +981,9 @@ try:
           and [d.get("name") for d in (js or {}).get("no_products", [])] == ["Smoke Овсянка"], f"({js})")
     s, js, _ = call("POST", "/helper/api/shopping/menu", {"days": 4, "op_id": str(uuid.uuid4())}, tokO, orgO)
     check("SHOP-35 пустое добавление не помечает дни", s == 200 and (js or {}).get("added_days") == [], f"({s} {js})")
+    s, js, _ = call("GET", menuO, token=tokO, org=orgO)
+    check("SHOP-58 «Взять из меню»: changed_days и covered", s == 200 and (js or {}).get("changed_days") == []
+          and (js or {}).get("covered") == [] and (js or {}).get("changed_products") == 0, f"({s} {js})")
 
     section("Покупки")
     shop = "/helper/api/shopping"
@@ -1006,6 +1009,13 @@ try:
     check("SHOP-DEPT-02 выбрали отдел", s == 200 and (js or {}).get("category") == "grocery", f"({s} {js})")
     s, js, _ = call("PATCH", f"{shop}/items/{bid}", {"category": "other"}, tokH, orgA)
     check("SHOP-DEPT-02 «Другое» не выбрать", s == 400 and (js or {}).get("code") == "bad_category", f"({s} {js})")
+    # Прошедшие дни (решение 21.12.2026): блок «Блюда уже прошли» — отдельным полем; «Ещё нужно» и «Убрать все».
+    s, js, _ = call("GET", shop, token=tokH, org=orgA)
+    check("SHOP-55 блок «Блюда уже прошли» отдельно", s == 200 and (js or {}).get("past") == [], f"({s} {js})")
+    s, js, _ = call("POST", f"{shop}/items/{bid}/keep", None, tokH, orgA)
+    check("SHOP-57 «Ещё нужно» у пункта не из блока — как есть", s == 200 and (js or {}).get("item") == "Хлеб", f"({s} {js})")
+    s, js, _ = call("POST", f"{shop}/past/clear", {"op_id": op()}, tokH, orgA)
+    check("SHOP-57 «Убрать все» в пустом блоке", s == 200 and (js or {}).get("removed") == 0, f"({s} {js})")
     tick = {"op_id": op(), "done": True, "at": datetime.now(timezone.utc).isoformat()}
     s, _, _ = call("POST", f"{shop}/items/{mid}/tick", tick, tokA, orgA)
     expect("SHOP-24 отметка", s, 200)

@@ -155,6 +155,7 @@ var routePolicy = map[string]policy{
 	"GET /helper/api/shopping": org(all), "POST /helper/api/shopping/items": org(all),
 	"PATCH /helper/api/shopping/items/:id": org(all), "DELETE /helper/api/shopping/items/:id": org(all),
 	"POST /helper/api/shopping/items/:id/tick": org(all), "POST /helper/api/shopping/finish": org(all),
+	"POST /helper/api/shopping/items/:id/keep": org(all), "POST /helper/api/shopping/past/clear": org(all),
 	"GET /helper/api/shopping/history": org(all), "GET /helper/api/shopping/history/:id": org(all),
 	"GET /helper/api/shopping/menu": org(all), "POST /helper/api/shopping/menu": org(all), "POST /helper/api/shopping/pantry": org(all),
 	"GET /helper/api/shopping-lists": org(all), "POST /helper/api/shopping-lists": org(all),

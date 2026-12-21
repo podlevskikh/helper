@@ -461,9 +461,10 @@ func TestShoppingMenu(t *testing.T) {
 	if got := names(p["add"]); got != "Свёкла 150 г; Говядина 200 г" {
 		t.Errorf("добавим: %q", got)
 	}
-	more := objs(p["more"])
-	if len(more) != 1 || more[0]["item"] != "Гречка" || fmt.Sprint(objs(more[0]["parts"])[0]["amount"], objs(more[0]["prev_parts"])[0]["amount"]) != "700 400" {
-		t.Errorf("нужно больше: %v", p["more"])
+	// Гречка вписана руками (400 г) и покрывает меню (300 г): большее, а не сумма (решение 21.12.2026).
+	cov := objs(p["covered"])
+	if len(objs(p["more"])) != 0 || len(cov) != 1 || fmt.Sprint(cov[0]["item"], cov[0]["manual"], cov[0]["menu"]) != "Гречка400 г300 г" {
+		t.Errorf("нужно больше %v, покрыто вручную %v", p["more"], p["covered"])
 	}
 	if fmt.Sprint(p["bought"]) != "[Молоко]" || fmt.Sprint(p["pantry"]) != "[Соль Salt]" {
 		t.Errorf("куплено %v, есть дома %v", p["bought"], p["pantry"])
@@ -492,7 +493,7 @@ func TestShoppingMenu(t *testing.T) {
 	if got := s.collect(s.o, 3); got != fmt.Sprintf("[%s]", s.date(2)) {
 		t.Errorf("новый день: %s", got)
 	}
-	s.want("повторный сбор не удваивает", "Свёкла 150 г; Говядина 200 г; Гречка 700 г")
+	s.want("повторный сбор не удваивает", "Свёкла 150 г; Говядина 200 г; Гречка 400 г")
 	v := s.ok(s.o, "GET", "", nil, 200)
 	if fmt.Sprint(v["pantry"]) != "[Соль Salt]" {
 		t.Errorf("проверьте: %v", v["pantry"])

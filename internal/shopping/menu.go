@@ -66,15 +66,28 @@ type Change struct {
 	PrevParts []quantity.Part
 }
 
+// Covered — пункт, вписанный руками, покрывает меню: в списке большее из двух («Kiwi: 8, для меню нужно 4»).
+type Covered struct {
+	Item   string `json:"item"`
+	Manual string `json:"manual"` // сколько вписано руками
+	Menu   string `json:"menu"`   // сколько нужно блюдам, уже в списке и добавляемым
+}
+
 // Plan — что попадёт (или попало) в список.
 type Plan struct {
 	From, To string
 	Days     []DayInfo
 	NewDays  []string
-	Add      []Change
-	More     []Change
-	Bought   []string
-	Pantry   []string
+	// ChangedDays — уже добавленные дни, где меню выросло (новое, вернувшееся блюдо, больше порций): их продукты
+	// добираются той же кнопкой. Они есть и в NewDays (так было до 21.12). Grown — сколько продуктов это добавит или
+	// увеличит.
+	ChangedDays []string
+	Grown       int
+	Covered     []Covered
+	Add         []Change
+	More        []Change
+	Bought      []string
+	Pantry      []string
 	// NoProducts — блюда ещё не добавленных дней без продуктов в рецепте; Empty — почему добавить нечего.
 	NoProducts []DishRef
 	Empty      string
@@ -230,14 +243,24 @@ func SyncTx(tx *gorm.DB, org uint, actor *uint) error {
 	return Do(tx, org, actor, func(s *Session) error { return s.Sync() })
 }
 
-// SyncNow — то же при чтении: ловит всё, что меняет меню без нас (выходной, пересборка дня, «Ритм дома»).
-// Есть расхождение — сначала досбираем дни: их могли стереть, чтобы собрать заново.
+// SyncNow — то же при чтении: ловит всё, что меняет меню без нас (выходной, пересборка дня, «Ритм дома»), и прошедшие
+// дни (settlePast). Есть расхождение с меню — сначала досбираем дни: их могли стереть, чтобы собрать заново.
 func SyncNow(db *gorm.DB, org uint) error {
 	ch, err := diff(db, org)
-	if err != nil || len(shrinkOnly(ch)) == 0 {
+	if err != nil {
 		return err
 	}
-	routines.EnsureDays(db, org, MaxDays)
+	past, err := pastPending(db, org)
+	if err != nil {
+		return err
+	}
+	shrink := len(shrinkOnly(ch)) > 0
+	if !shrink && !past {
+		return nil
+	}
+	if shrink {
+		routines.EnsureDays(db, org, MaxDays)
+	}
 	return Do(db, org, nil, func(s *Session) error { return s.Sync() })
 }
 
@@ -277,8 +300,11 @@ func growth(ch []change, to string) []change {
 	return out
 }
 
-// Sync приводит собранное к меню — только в сторону «меньше» (shrinkOnly).
+// Sync приводит собранное к меню — только в сторону «меньше» (shrinkOnly) — и отпускает доли прошедших дней.
 func (s *Session) Sync() error {
+	if err := s.settlePast(); err != nil {
+		return err
+	}
 	ch, err := diff(s.tx, s.Org)
 	if err != nil {
 		return err
@@ -512,7 +538,11 @@ func (s *Session) attachTouched(needs []*models.ShoppingNeed, collect string, to
 	for pos, n := range needs {
 		key := menu.Key(n.Name)
 		it := s.same(key)
-		if it == nil {
+		if it != nil && it.PastAt != nil { // в блоке «Блюда уже прошли», а продукт снова нужен меню — снова в «Купить»
+			at := s.Now
+			it.PastAt, it.SortAt, it.Position, it.Collect = nil, &at, pos+1, collect
+			out.added = append(out.added, it)
+		} else if it == nil {
 			var err error
 			if it, err = s.autoRemoved(key); err != nil {
 				return out, err
@@ -606,7 +636,13 @@ func (s *Session) recompute(it *models.ShoppingListItem, plus []quantity.Part) e
 			q = quantity.Format(quantity.Sum(quantity.Parse(it.Quantity), add))
 		}
 	} else if manual := quantity.Parse(it.ManualQty); len(needs) > 0 {
-		q = quantity.Format(quantity.Sum(manual, menu.Total(it.Item, parts)))
+		// Ручное покрывает меню (решение 21.12.2026): большее из двух, а не сумма; несравнимое складывается.
+		need := menu.Total(it.Item, parts)
+		out, hit := quantity.Cover(manual, need)
+		if hit && s.covered != nil {
+			s.covered[it.ID] = Covered{Item: it.Item, Manual: it.ManualQty, Menu: quantity.Format(need)}
+		}
+		q = quantity.Format(out)
 	} else {
 		q = it.ManualQty
 	}
@@ -748,6 +784,7 @@ func (s *Session) Collect(n int, collect string) (*Plan, error) {
 	for _, it := range s.items {
 		pre[it.ID], known[it.ID] = it.Quantity, true
 	}
+	s.covered = map[uint]Covered{}
 	if grow := growth(ch, p.To); len(grow) > 0 {
 		if err := s.apply(grow); err != nil {
 			return nil, err
@@ -756,9 +793,18 @@ func (s *Session) Collect(n int, collect string) (*Plan, error) {
 			if !contains(p.NewDays, c.cur.key.date) {
 				p.NewDays = append(p.NewDays, c.cur.key.date)
 			}
+			if !contains(p.ChangedDays, c.cur.key.date) {
+				p.ChangedDays = append(p.ChangedDays, c.cur.key.date)
+			}
 		}
 		sort.Strings(p.NewDays)
+		sort.Strings(p.ChangedDays)
 		p.Empty = ""
+		for _, it := range s.items {
+			if !it.Purchased && (!known[it.ID] || !quantity.Equal(quantity.Parse(pre[it.ID]), quantity.Parse(it.Quantity))) {
+				p.Grown++
+			}
+		}
 	}
 	var needs []*models.ShoppingNeed
 	stock, err := s.boughtToday()
@@ -812,7 +858,7 @@ func (s *Session) Collect(n int, collect string) (*Plan, error) {
 	for _, it := range s.items {
 		if !known[it.ID] && !added[it.ID] && !it.Purchased && it.RemovedAt == nil {
 			res.added = append(res.added, it) // дописал рост порций
-		} else if _, ok := res.before[it.ID]; !ok && known[it.ID] {
+		} else if _, ok := res.before[it.ID]; !ok && known[it.ID] && !added[it.ID] {
 			res.before[it.ID] = pre[it.ID]
 		}
 	}
@@ -831,6 +877,13 @@ func (s *Session) Collect(n int, collect string) (*Plan, error) {
 			p.Bought = append(p.Bought, name)
 		}
 	}
+	for id, c := range s.covered {
+		if it := s.active(id); it != nil && !it.Purchased {
+			p.Covered = append(p.Covered, c)
+		}
+	}
+	sort.Slice(p.Covered, func(i, j int) bool { return strings.ToLower(p.Covered[i].Item) < strings.ToLower(p.Covered[j].Item) })
+	s.covered = nil
 	return p, nil
 }
 
@@ -924,6 +977,20 @@ func (s *Session) CollectOnce(opID string, n int) ([]string, error) {
 	}
 	raw, _ := json.Marshal(p.NewDays)
 	return p.NewDays, s.saveOp(opID, "menu", nil, string(raw))
+}
+
+// Collected — сбор с этим op_id уже был (повтор запроса): какие дни он добавил.
+func Collected(db *gorm.DB, org, actor uint, opID string) ([]string, bool, error) {
+	var op models.ShoppingOp
+	err := db.Where("organization_id = ? AND user_id = ? AND op_id = ? AND kind = ?", org, actor, opID, "menu").First(&op).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	var days []string
+	return days, true, json.Unmarshal([]byte(op.Result), &days)
 }
 
 // errPreview откатывает пробный сбор.

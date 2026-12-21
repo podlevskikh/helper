@@ -359,7 +359,11 @@ func (h *HelperHandler) CloseShoppingList(c *gin.Context) {
 	left := 0
 	if !h.shopDo(c, func(s *shopping.Session) (err error) {
 		done, err = s.FinishAll()
-		left = len(s.Items())
+		for _, it := range s.Items() {
+			if it.PastAt == nil { // блок «Блюда уже прошли» — не «осталось»
+				left++
+			}
+		}
 		return err
 	}) {
 		return

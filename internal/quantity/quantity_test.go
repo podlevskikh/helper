@@ -85,3 +85,28 @@ func TestLead(t *testing.T) {
 		}
 	}
 }
+
+// SHOP-59: ручное покрывает меню — большее в сравнимых единицах, несравнимое складывается.
+func TestCover(t *testing.T) {
+	for _, c := range []struct {
+		manual, need, want string
+		hit                bool
+	}{
+		{"8", "4 шт", "8", true},
+		{"2", "4 шт", "4 шт", true},
+		{"500 г", "9 шт", "500 г + 9 шт", false},
+		{"5 г", "10 г", "10 г", true},
+		{"1 л", "600 мл", "1 л", true},
+		{"300 мл", "1,5 л", "1,5 л", true},
+		{"1 кг", "1500 г", "1,5 кг", true},
+		{"", "200 г", "200 г", false},
+		{"1 пучок", "10 г", "1 пучок + 10 г", false},
+		{"1 шт + 200 г", "300 г", "1 шт + 300 г", true},
+		{"1", "2 + 3 шт", "5 шт", true},
+	} {
+		got, hit := Cover(Parse(c.manual), Parse(c.need))
+		if Format(got) != c.want || hit != c.hit {
+			t.Errorf("Cover(%q, %q) = %q %v, ждали %q %v", c.manual, c.need, Format(got), hit, c.want, c.hit)
+		}
+	}
+}

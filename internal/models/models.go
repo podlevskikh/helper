@@ -286,6 +286,11 @@ type ShoppingListItem struct {
 	RemovedAt       *time.Time `gorm:"index" json:"-"`
 	RemovedByUserID *uint      `json:"-"`
 	RemovedAuto     bool       `gorm:"default:false" json:"-"`
+	// RemovedReason — почему убран, когда это не просто «смахнули»: "past" — блюда пункта прошли (сам через двое суток
+	// или «Убрать все» из блока «Блюда уже прошли»).
+	RemovedReason string `gorm:"type:varchar(16)" json:"-"`
+	// PastAt — все блюда пункта прошли, а его не купили: пункт в блоке «Блюда уже прошли», а не в «Купить».
+	PastAt *time.Time `json:"-"`
 	// SortAt — место в списке (новое сверху, один сбор вместе); Collect — op_id сбора из меню.
 	SortAt  *time.Time `json:"-"`
 	Collect string     `gorm:"type:varchar(64)" json:"-"`

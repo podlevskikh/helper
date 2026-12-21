@@ -26,7 +26,8 @@ const (
 	askAboveDel  = 5   // убрать больше — сначала показать, что
 )
 
-const instructionsShopping = `Shopping: one shared list of the home. Read it with get_shopping_list before changing: edit and remove need the item's id and version. Items already in someone's cart can't be changed. Every item has a store department (produce, bakery, meat, dairy, grocery, frozen, household; other — not recognized); fix a wrong one with edit_shopping_item. Only people in the shop mark items as bought.`
+const instructionsShopping = `Shopping: one shared list of the home. Read it with get_shopping_list before changing: edit and remove need the item's id and version. Items already in someone's cart can't be changed. Every item has a store department (produce, bakery, meat, dairy, grocery, frozen, household; other — not recognized); fix a wrong one with edit_shopping_item. Only people in the shop mark items as bought.
+Products of the menu get into the list only when the user wants them: add_menu_to_shopping first shows what it will add and needs the user's yes. Products for days that have passed stop counting by themselves; an item whose dishes all passed moves to dishes_passed and leaves the list two days later. A quantity written by hand covers the menu: the list takes the bigger of the two, not the sum.`
 
 type shopItem struct {
 	ID       uint     `json:"id"`
@@ -37,6 +38,8 @@ type shopItem struct {
 	For      []string `json:"for,omitempty"` // блюда — только вместе с правом на меню
 	InCart   bool     `json:"in_cart"`
 	Version  string   `json:"version"`
+	// LeavesAt — пункт блока «Блюда уже прошли» уйдёт сам (dishes_passed).
+	LeavesAt string `json:"leaves_at,omitempty"`
 }
 
 // itemVersion — правили пункт после чтения или нет.
@@ -50,6 +53,9 @@ func shopItemView(v shopping.ItemView, it models.ShoppingListItem, dishes bool) 
 		for _, d := range v.Dishes {
 			out.For = append(out.For, d.Recipe+" · "+d.Date)
 		}
+	}
+	if v.PastUntil != nil {
+		out.LeavesAt = v.PastUntil.UTC().Format(time.RFC3339)
 	}
 	return out
 }
@@ -140,8 +146,9 @@ type removeItemsInput struct {
 }
 
 type addMenuInput struct {
-	Days      int    `json:"days" jsonschema:"how many days from today, 1 to 7"`
-	RequestID string `json:"request_id" jsonschema:"a new random id for every new request; repeat the same id only when repeating the same request"`
+	Days         int    `json:"days" jsonschema:"how many days from today, 1 to 7"`
+	RequestID    string `json:"request_id" jsonschema:"a new random id for every new request; repeat the same id only when repeating the same request"`
+	ConfirmToken string `json:"confirm_token,omitempty" jsonschema:"from needs_confirmation, after the user agreed"`
 }
 
 func badDays(n int) *mcp.CallToolResult {
@@ -168,10 +175,10 @@ var confirmationExpired = toolError{Code: "confirmation_expired", Message: "The 
 
 func (s *srv) addShoppingTools(reg *registry) {
 	tool(reg, shoppingRights, &mcp.Tool{Name: "get_shopping_list", Annotations: readOnly("Shopping list"),
-		Description: "The home's shopping list: what to buy and how much, what is already in a cart, and what is usually at home (not in the list). Use ids and versions from here to edit or remove."},
+		Description: "The home's shopping list: what to buy and how much, what is already in a cart, and what is usually at home (not in the list). dishes_passed — items not bought whose dishes have all passed: they are not to buy, and leave by themselves at leaves_at (remove_shopping_items removes them now; to keep one, add it again with add_shopping_items). Use ids and versions from here to edit or remove."},
 		func(w *who, _ noInput) *mcp.CallToolResult {
 			s.freshShopping(w)
-			items, err := shopping.Live(s.db, w.orgID, w.userID)
+			items, past, err := shopping.LiveAndPast(s.db, w.orgID, w.userID)
 			if err != nil {
 				return shopErr(err)
 			}
@@ -183,11 +190,15 @@ func (s *srv) addShoppingTools(reg *registry) {
 			for _, it := range items {
 				out = append(out, s.shopItemView(w, it))
 			}
-			return jsonResult(map[string]any{"items": out, "usually_at_home": pantry})
+			passed := make([]shopItem, 0, len(past))
+			for _, it := range past {
+				passed = append(passed, s.shopItemView(w, it))
+			}
+			return jsonResult(map[string]any{"items": out, "dishes_passed": passed, "usually_at_home": pantry})
 		})
 
 	tool(reg, shoppingRights, &mcp.Tool{Name: "get_menu_products", Annotations: readOnly("Products for the menu"),
-		Description: "What add_menu_to_shopping would add for the menu of the next days, WITHOUT changing anything: new products, bigger quantities, what was bought today and what is usually at home. Products are counted on the day they are cooked (a prep day included; parts and packs from the stock add nothing). A day with waiting_plan has no dishes yet: it waits for the week plan."},
+		Description: "What add_menu_to_shopping would add for the menu of the next days, WITHOUT changing anything: new products, bigger quantities, what was bought today and what is usually at home. Days already in the list are counted again only for what changed there (changed_days: new or returned dishes, more servings) — add_menu_to_shopping adds that too. covered — products written into the list by hand that already cover the menu: the list keeps the bigger quantity, not the sum. Products are counted on the day they are cooked (a prep day included; parts and packs from the stock add nothing). A day with waiting_plan has no dishes yet: it waits for the week plan."},
 		func(w *who, in menuDaysInput) *mcp.CallToolResult {
 			if bad := badDays(in.Days); bad != nil {
 				return bad
@@ -197,30 +208,7 @@ func (s *srv) addShoppingTools(reg *registry) {
 			if err != nil {
 				return shopErr(err)
 			}
-			days := []map[string]any{}
-			for _, d := range p.Days {
-				v := map[string]any{"date": d.Date, "already_in_list": d.Added}
-				if w.seesMenu() {
-					v["dishes"] = d.Dishes
-					v["meals"] = d.Meals // по еде и дню заготовки: продукты считаются в день, когда готовят
-				}
-				if d.Waiting {
-					v["waiting_plan"] = true // блюд нет: день ждёт план недели
-				}
-				days = append(days, v)
-			}
-			add, more := []map[string]any{}, []map[string]any{}
-			for _, x := range p.Add {
-				add = append(add, map[string]any{"item": x.Item, "quantity": x.Quantity})
-			}
-			for _, x := range p.More {
-				more = append(more, map[string]any{"item": x.Item, "from": quantity.Format(x.PrevParts), "to": quantity.Format(x.Parts)})
-			}
-			res := map[string]any{"days": days, "new_days": p.NewDays, "add": add, "more": more, "bought_today": p.Bought, "usually_at_home": p.Pantry}
-			if p.Empty != "" {
-				res["empty"] = p.Empty // почему нечего добавить: no_meals, no_recipes, no_products, waiting_plan
-			}
-			return jsonResult(res)
+			return jsonResult(s.menuProducts(w, p))
 		})
 
 	tool(reg, shoppingRights, &mcp.Tool{Name: "add_shopping_items", Annotations: writes("Add to the shopping list", false),
@@ -336,7 +324,7 @@ func (s *srv) addShoppingTools(reg *registry) {
 		})
 
 	tool(reg, shoppingRights, &mcp.Tool{Name: "add_menu_to_shopping", Annotations: writes("Add the menu to the shopping list", false),
-		Description: "Add products for the menu of the next days to the shopping list. Days that were already added are skipped. Show the user get_menu_products first."},
+		Description: "Add products for the menu of the next days to the shopping list: days not in the list yet, and what changed in days already there (new or returned dishes, more servings). Never on your own: the first call changes nothing and returns needs_confirmation with what will be added (as get_menu_products); show it to the user and, only after they agree, call again with the same days and confirm_token."},
 		func(w *who, in addMenuInput) *mcp.CallToolResult {
 			if bad := badRequestID(in.RequestID); bad != nil {
 				return bad
@@ -344,32 +332,102 @@ func (s *srv) addShoppingTools(reg *registry) {
 			if bad := badDays(in.Days); bad != nil {
 				return bad
 			}
+			op := opID(w, in.RequestID, "menu", in.Days)
+			if days, ok, err := shopping.Collected(s.db, w.orgID, w.userID, op); err != nil {
+				return shopErr(err)
+			} else if ok { // повтор того же запроса
+				return s.menuAdded(w, in.Days, days)
+			}
 			s.freshShopping(w)
+			// Решение владелицы 21.12.2026: продукты меню — только после «да» человека.
+			if in.ConfirmToken == "" {
+				p, err := shopping.Preview(s.db, w.orgID, &w.userID, in.Days)
+				if err != nil {
+					return shopErr(err)
+				}
+				res := s.menuProducts(w, p)
+				if len(p.NewDays) == 0 && len(p.Add) == 0 && len(p.More) == 0 {
+					res["added_days"] = []string{}
+					res["message"] = "Nothing to add: these days are already in the shopping list and nothing changed there."
+					s.waitingNote(w, in.Days, res)
+					return jsonResult(res)
+				}
+				return s.needsConfirmation(w, "add_menu_to_shopping", in.Days, res,
+					fmt.Sprintf("%d products will be added and %d will grow in the shopping list.", len(p.Add), len(p.More)))
+			}
+			if !s.confirms.take(in.ConfirmToken, w.grantID, "add_menu_to_shopping", in.Days, time.Now()) {
+				return errResult(confirmationExpired)
+			}
 			var days []string
 			err := shopping.Do(s.db, w.orgID, &w.userID, func(sh *shopping.Session) (err error) {
-				days, err = sh.CollectOnce(opID(w, in.RequestID, "menu", in.Days), in.Days)
+				days, err = sh.CollectOnce(op, in.Days)
 				return err
 			})
 			if err != nil {
 				return shopErr(err)
 			}
-			if days == nil {
-				days = []string{}
-			}
-			res := map[string]any{"added_days": days}
-			// Дни, которые ждут план недели: блюд нет, добавлять нечего — добавят после утверждения плана.
-			waiting := []string{}
-			for i, today := 0, s.today(w); i < in.Days; i++ {
-				if d := today.AddDate(0, 0, i); plans.Waiting(s.db, w.orgID, d) {
-					waiting = append(waiting, d.Format(dateFmt))
-				}
-			}
-			if len(waiting) > 0 {
-				res["waiting_plan"] = waiting
-				res["message"] = "Some days wait for the week plan and have no dishes yet: add their products after the plan is approved."
-			}
-			return jsonResult(res)
+			return s.menuAdded(w, in.Days, days)
 		})
+}
+
+// menuAdded — ответ add_menu_to_shopping после сбора (и на его повтор).
+func (s *srv) menuAdded(w *who, n int, days []string) *mcp.CallToolResult {
+	res := map[string]any{"added_days": orEmpty(days)}
+	s.waitingNote(w, n, res)
+	return jsonResult(res)
+}
+
+// waitingNote — дни, которые ждут план недели: блюд нет, добавлять нечего — добавят после утверждения плана.
+func (s *srv) waitingNote(w *who, n int, res map[string]any) {
+	waiting := []string{}
+	for i, today := 0, s.today(w); i < n; i++ {
+		if d := today.AddDate(0, 0, i); plans.Waiting(s.db, w.orgID, d) {
+			waiting = append(waiting, d.Format(dateFmt))
+		}
+	}
+	if len(waiting) > 0 {
+		res["waiting_plan"] = waiting
+		res["message"] = "Some days wait for the week plan and have no dishes yet: add their products after the plan is approved."
+	}
+}
+
+// menuProducts — что меню добавит в список, словами для ИИ (get_menu_products и первый шаг add_menu_to_shopping).
+func (s *srv) menuProducts(w *who, p *shopping.Plan) map[string]any {
+	days := []map[string]any{}
+	for _, d := range p.Days {
+		v := map[string]any{"date": d.Date, "already_in_list": d.Added}
+		if w.seesMenu() {
+			v["dishes"] = d.Dishes
+			v["meals"] = d.Meals // по еде и дню заготовки: продукты считаются в день, когда готовят
+		}
+		if d.Waiting {
+			v["waiting_plan"] = true // блюд нет: день ждёт план недели
+		}
+		days = append(days, v)
+	}
+	add, more, covered := []map[string]any{}, []map[string]any{}, []map[string]any{}
+	for _, x := range p.Add {
+		add = append(add, map[string]any{"item": x.Item, "quantity": x.Quantity})
+	}
+	for _, x := range p.More {
+		more = append(more, map[string]any{"item": x.Item, "from": quantity.Format(x.PrevParts), "to": quantity.Format(x.Parts)})
+	}
+	for _, x := range p.Covered {
+		covered = append(covered, map[string]any{"item": x.Item, "by_hand": x.Manual, "menu_needs": x.Menu})
+	}
+	res := map[string]any{"days": days, "new_days": orEmpty(p.NewDays), "changed_days": orEmpty(p.ChangedDays), "add": add, "more": more,
+		"covered": covered, "bought_today": orEmpty(p.Bought), "usually_at_home": orEmpty(p.Pantry)}
+	if p.Empty != "" {
+		res["empty"] = p.Empty // почему нечего добавить: no_meals, no_recipes, no_products, waiting_plan
+	}
+	return res
+}
+
+func orEmpty(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }
 
 // checkItem — пункт есть, его не правили после чтения и он ни у кого не в корзине.

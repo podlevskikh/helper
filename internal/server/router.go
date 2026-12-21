@@ -614,6 +614,8 @@ func NewRouter(d Deps) *gin.Engine {
 			api.PATCH("/shopping/items/:id", manageShop, helperHandler.EditShoppingItem)
 			api.DELETE("/shopping/items/:id", manageShop, helperHandler.DeleteShoppingItem)
 			api.POST("/shopping/items/:id/tick", manageShop, helperHandler.TickShoppingItem)
+			api.POST("/shopping/items/:id/keep", manageShop, helperHandler.KeepShoppingItem)
+			api.POST("/shopping/past/clear", manageShop, helperHandler.ClearShoppingPast)
 			api.POST("/shopping/finish", manageShop, helperHandler.FinishShopping)
 			api.GET("/shopping/history", viewShop, helperHandler.GetShoppingHistory)
 			api.GET("/shopping/history/:id", viewShop, helperHandler.GetShoppingTrip)

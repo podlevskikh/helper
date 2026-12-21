@@ -48,6 +48,8 @@ type Session struct {
 	items []*models.ShoppingListItem // активные: и некупленные, и в корзинах
 	depts map[string]string          // отделы, выбранные домом (ключ продукта → отдел); nil — ещё не читали
 	langs map[uint]*string           // язык рецепта блюда меню (dish_id → lang), чтобы не читать дважды
+	// covered — пункты, где ручное количество покрыло меню при пересчёте (собирает Collect; nil — не собираем).
+	covered map[uint]Covered
 }
 
 // authorLang — язык того, кто пишет название (models/lang.go); сервер сам — неизвестен.
@@ -148,7 +150,7 @@ func (s *Session) load() error {
 		has[id] = true
 	}
 	for _, it := range s.items {
-		if !it.Manual && !it.Edited && !has[it.ID] {
+		if !it.Manual && !it.Edited && it.PastAt == nil && !has[it.ID] { // у пункта блока «Блюда уже прошли» долей нет нарочно
 			it.Manual, it.ManualQty = true, it.Quantity
 		}
 	}
@@ -227,7 +229,17 @@ func (s *Session) setQuantity(it *models.ShoppingListItem, q string) error {
 
 // remove — пункт уходит из списка. auto — убрала подстройка под меню.
 func (s *Session) remove(it *models.ShoppingListItem, auto bool) error {
-	it.ListID, it.RemovedAt, it.RemovedByUserID, it.RemovedAuto = nil, &s.Now, s.Actor, auto
+	return s.removeWhy(it, auto, "")
+}
+
+// removeWhy — то же с причиной (ReasonPast). Убрал сервер сам — автора нет.
+func (s *Session) removeWhy(it *models.ShoppingListItem, auto bool, reason string) error {
+	by := s.Actor
+	if auto && reason != "" {
+		by = nil
+	}
+	it.ListID, it.RemovedAt, it.RemovedByUserID, it.RemovedAuto, it.RemovedReason = nil, &s.Now, by, auto, reason
+	it.PastAt = nil
 	it.Purchased, it.PurchasedAt, it.PurchasedByUserID = false, nil, nil
 	s.drop(it)
 	return s.save(it)
@@ -235,7 +247,7 @@ func (s *Session) remove(it *models.ShoppingListItem, auto bool) error {
 
 // revive — убранный пункт снова в списке.
 func (s *Session) revive(it *models.ShoppingListItem) {
-	it.ListID, it.RemovedAt, it.RemovedByUserID, it.RemovedAuto = &s.Live.ID, nil, nil, false
+	it.ListID, it.RemovedAt, it.RemovedByUserID, it.RemovedAuto, it.RemovedReason, it.PastAt = &s.Live.ID, nil, nil, false, "", nil
 	it.Category = s.category(it.Item) // вернулся после смены словаря или выбора отдела — отдел нынешний
 	s.items = append(s.items, it)
 }
@@ -275,6 +287,20 @@ func (s *Session) Add(opID, name, qty string, merge bool) (it models.ShoppingLis
 		return it, false, ErrEmpty
 	}
 	p := s.same(menu.Key(name))
+	if p != nil && p.PastAt != nil { // в блоке «Блюда уже прошли»: вписали снова — нужен, с этим количеством
+		if err := s.unpast(p, qty); err != nil {
+			return it, false, err
+		}
+		if err := s.save(p); err != nil {
+			return it, false, err
+		}
+		if opID != "" {
+			if err := s.saveOp(opID, "add", &p.ID, ""); err != nil {
+				return it, false, err
+			}
+		}
+		return *p, true, nil
+	}
 	if p != nil && !merge {
 		return it, false, &ExistsError{Item: *p}
 	}
@@ -317,6 +343,11 @@ func (s *Session) Edit(id uint, name, qty *string) (models.ShoppingListItem, err
 	if it == nil {
 		return models.ShoppingListItem{}, ErrNotFound
 	}
+	if it.PastAt != nil { // правят пункт блока «Блюда уже прошли» — значит, он нужен
+		if err := s.unpast(it, it.Quantity); err != nil {
+			return models.ShoppingListItem{}, err
+		}
+	}
 	if name != nil {
 		n := oneLine(*name, maxItem)
 		if menu.Key(n) == "" {
@@ -358,6 +389,9 @@ func (s *Session) Delete(id uint) error {
 	if it.Purchased && it.PurchasedByUserID != nil && !sameUser(it.PurchasedByUserID, s.Actor) {
 		return &TakenError{UserID: it.PurchasedByUserID}
 	}
+	if it.PastAt != nil { // блюда прошли — это не «дома есть»
+		return s.removeWhy(it, false, ReasonPast)
+	}
 	if it.FromMenu && !it.Purchased {
 		if err := s.forgotten(it); err != nil {
 			return err
@@ -366,7 +400,8 @@ func (s *Session) Delete(id uint) error {
 	return s.remove(it, false)
 }
 
-// Items — активные пункты в том порядке, как показывать: новое сверху, один сбор вместе; в корзине — внизу.
+// Items — активные пункты (и блок «Блюда уже прошли») в том порядке, как показывать: новое сверху, один сбор вместе;
+// в корзине — внизу.
 func (s *Session) Items() []models.ShoppingListItem { return sorted(s.items) }
 
 func sorted(items []*models.ShoppingListItem) []models.ShoppingListItem {

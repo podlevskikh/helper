@@ -314,3 +314,67 @@ func Equal(a, b []Part) bool {
 	}
 	return true
 }
+
+// coverKey — единица, в которой ручное количество сравнивают с меню: г и кг, мл и л — вместе; число без единицы — штуки
+// («Kiwi 8» и «4 шт»). Слово без числа («пучок») не сравнивается.
+func coverKey(p Part) (string, bool) {
+	if p.Amount <= 0 {
+		return "", false
+	}
+	u, _ := base(p.Unit)
+	if u == None {
+		u = Pcs
+	}
+	return foldUnit(u), true
+}
+
+// Cover — вписанное руками покрывает нужное меню (решение владелицы 21.12.2026): в сравнимых единицах берётся
+// большее, а не сумма; несравнимое («500 г» и «9 шт») складывается, как Sum. hit — было что сравнить.
+func Cover(manual, need []Part) (out []Part, hit bool) {
+	out = Sum(manual)
+	at := map[string]int{}
+	for i, p := range out {
+		if k, ok := coverKey(p); ok {
+			if _, dup := at[k]; !dup {
+				at[k] = i
+			}
+		}
+	}
+	// Меню своё сначала складываем по ключу сравнения: «2» и «3 шт» — это 5 штук.
+	folded := []Part{}
+	byKey := map[string]int{}
+	for _, p := range need {
+		k, ok := coverKey(p)
+		if j, seen := byKey[k]; ok && seen {
+			folded[j] = Part{Amount: tidy(Base(folded[j]).Amount + Base(p).Amount), Unit: Base(folded[j]).Unit}
+			if folded[j].Unit == None {
+				folded[j].Unit = Pcs
+			}
+			continue
+		}
+		if ok {
+			byKey[k] = len(folded)
+		}
+		folded = append(folded, p)
+	}
+	var rest []Part
+	for _, p := range folded {
+		k, ok := coverKey(p)
+		i, found := at[k]
+		if !ok || !found {
+			rest = append(rest, p)
+			continue
+		}
+		hit = true
+		if Base(p).Amount > Base(out[i]).Amount+1e-9 {
+			out[i] = p
+			if u, _ := base(p.Unit); u == G || u == Ml { // «1500 г» → «1,5 кг», как у Sum
+				out[i] = Large(Base(p))
+			}
+		}
+	}
+	if len(rest) > 0 {
+		out = Sum(out, rest)
+	}
+	return out, hit
+}

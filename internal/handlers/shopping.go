@@ -225,6 +225,38 @@ func (h *HelperHandler) TickShoppingItem(c *gin.Context) {
 	}
 }
 
+// POST /shopping/items/:id/keep — «Ещё нужно»: пункт блока «Блюда уже прошли» снова в списке, ручным.
+func (h *HelperHandler) KeepShoppingItem(c *gin.Context) {
+	id, ok := pathID(c, "id")
+	if !ok {
+		return
+	}
+	var it models.ShoppingListItem
+	if h.shopDo(c, func(s *shopping.Session) (err error) {
+		it, err = s.Keep(id)
+		return err
+	}) {
+		c.JSON(http.StatusOK, shopping.View(h.db, it))
+	}
+}
+
+// POST /shopping/past/clear {op_id} — «Убрать все» в блоке «Блюда уже прошли».
+func (h *HelperHandler) ClearShoppingPast(c *gin.Context) {
+	var body struct {
+		OpID string `json:"op_id"`
+	}
+	if !bindOp(c, &body, func() string { return body.OpID }) {
+		return
+	}
+	var r shopping.Cleared
+	if h.shopDo(c, func(s *shopping.Session) (err error) {
+		r, err = s.ClearPast(body.OpID)
+		return err
+	}) {
+		c.JSON(http.StatusOK, r)
+	}
+}
+
 // POST /shopping/finish {op_id}
 func (h *HelperHandler) FinishShopping(c *gin.Context) {
 	var body struct {
@@ -347,9 +379,16 @@ func (h *HelperHandler) GetMenuPlan(c *gin.Context) {
 	if noProducts == nil {
 		noProducts = []shopping.DishRef{}
 	}
+	covered := p.Covered
+	if covered == nil {
+		covered = []shopping.Covered{}
+	}
 	// empty — почему добавить нечего: no_meals / no_recipes / no_products, "" — есть что добавить или всё уже добавлено.
+	// changed_days — уже добавленные дни, где меню выросло (они есть и в new_days); changed_products — сколько продуктов
+	// это добавит или увеличит; covered — вписанное руками покрывает меню (в списке большее, а не сумма).
 	c.JSON(http.StatusOK, gin.H{"from": p.From, "to": p.To, "days": days, "new_days": texts(p.NewDays), "add": add, "more": more,
-		"bought": texts(p.Bought), "pantry": texts(p.Pantry), "no_products": noProducts, "empty": p.Empty})
+		"bought": texts(p.Bought), "pantry": texts(p.Pantry), "no_products": noProducts, "empty": p.Empty,
+		"changed_days": texts(p.ChangedDays), "changed_products": p.Grown, "covered": covered})
 }
 
 // POST /shopping/menu {days, op_id}

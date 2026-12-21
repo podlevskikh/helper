@@ -445,7 +445,7 @@ func TestMCPMenu(t *testing.T) {
 	}
 	// Покупки подстроились: собрали меню, заменили блюдо — продукт сменился.
 	_, shop, _ := x.consentVia(chatgptRedirect, x.o, x.o.Org, "", []string{"shopping"})
-	x.toolJSON(shop, "add_menu_to_shopping", map[string]any{"days": 3, "request_id": "m"})
+	x.addMenu(shop, map[string]any{"days": 3, "request_id": "m"})
 	if _, ok := x.shopRows(shop)["Котлеты-продукт"]; !ok {
 		t.Fatalf("покупки: %v", x.shopRows(shop))
 	}
@@ -456,7 +456,7 @@ func TestMCPMenu(t *testing.T) {
 	if got := kasha(); got != before {
 		t.Fatalf("покупки добавились сами: %s → %s", before, got)
 	}
-	x.toolJSON(shop, "add_menu_to_shopping", map[string]any{"days": 3, "request_id": "m2"})
+	x.addMenu(shop, map[string]any{"days": 3, "request_id": "m2"})
 	if got := kasha(); got == before || got == "<nil>" {
 		t.Fatalf("новое блюдо не взялось из меню: %s → %s", before, got)
 	}

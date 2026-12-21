@@ -17,11 +17,12 @@ import (
 var planRights = menuRights // «Рецепты и меню» (kitchen)
 
 const instructionsPlan = `Week plan (when autoplan is on in get_kitchen_rules): the app builds the menu of a week itself — who eats what, what is cooked on prep days, what comes from the stock. Days of a week without an approved plan wait for it (waiting_plan). get_week_plan shows the draft and the approved plan: slots (a meal's dish and its source: cook — cooked for this meal, part — part of another cooking, pack — from the stock, nocook, none), cookings with their parts and packs, minutes per day and warnings. Reasons and warnings are codes with parameters: explain them in the user's words.
-build_week_plan builds or rebuilds a draft; edit_week_plan replaces or pins a dish of a slot (replacing a dish of a meal already in the day changes that day too); approve_week_plan puts the plan into the days after the user agrees. Approving never adds products to the shopping list: offer get_menu_products and add_menu_to_shopping.
+build_week_plan builds or rebuilds a draft; edit_week_plan replaces or pins a dish of a slot (replacing a dish of a meal already in the day changes that day too); approve_week_plan puts the plan into the days after the user agrees. Approving never adds products to the shopping list: offer get_menu_products, and never add them without the user's yes.
 Rules (get_kitchen_rules, set_kitchen_rules): daily cooking budget, fresh dinners per week, repeats, kid packs buffer, when the plan is built and approved.`
 
 // planShopping — что сказать про список покупок после утверждения (SHOP-48: сам он не растёт).
-const planShopping = "not changed: approving never adds products. Products for these days: get_menu_products, then add_menu_to_shopping after the user agrees."
+// Решение владелицы 21.12.2026: продукты не попадают в список сразу после утверждения — человек добавляет их сам.
+const planShopping = "not changed: approving never adds products. Offer the products for these days (get_menu_products), but never add them without the user's yes: add_menu_to_shopping first shows what it will add and asks for confirmation."
 
 type weekInput struct {
 	Week string `json:"week,omitempty" jsonschema:"any date of the week, YYYY-MM-DD; empty — next week"`

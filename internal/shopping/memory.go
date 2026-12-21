@@ -185,6 +185,12 @@ func (s *Session) TakePantry(name string) (models.ShoppingListItem, error) {
 	}
 	if len(take) == 0 {
 		if it := s.same(key); it != nil {
+			if it.PastAt != nil { // в блоке «Блюда уже прошли» — снова нужен
+				if err := s.unpast(it, it.Quantity); err != nil {
+					return models.ShoppingListItem{}, err
+				}
+				return *it, s.save(it)
+			}
 			return *it, nil
 		}
 		it, _, err := s.Add("", name, "", true)

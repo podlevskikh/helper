@@ -25,6 +25,28 @@ func (e *env) toolJSON(token, name string, args map[string]any) (m map[string]an
 	return m, ""
 }
 
+// addMenu — add_menu_to_shopping как ИИ после «да» человека: первый вызов спрашивает, второй с confirm_token добавляет.
+// Нечего добавить или повтор того же запроса — ответ первого вызова.
+func (e *env) addMenu(token string, args map[string]any) map[string]any {
+	e.t.Helper()
+	first, c := e.toolJSON(token, "add_menu_to_shopping", args)
+	if c != "" {
+		e.t.Fatalf("add_menu_to_shopping %v: %s", args, c)
+	}
+	if first["status"] != "needs_confirmation" {
+		return first
+	}
+	b := map[string]any{"confirm_token": first["confirm_token"]}
+	for k, v := range args {
+		b[k] = v
+	}
+	m, c := e.toolJSON(token, "add_menu_to_shopping", b)
+	if c != "" {
+		e.t.Fatalf("add_menu_to_shopping с подтверждением: %s", c)
+	}
+	return m
+}
+
 type shopRow struct {
 	id      float64
 	version string
@@ -199,7 +221,7 @@ func TestMCPShopping(t *testing.T) {
 		t.Fatalf("что добавится: %s %v", c, m)
 	}
 	am := map[string]any{"days": 2, "request_id": "menu"}
-	m, _ = e.toolJSON(tok, "add_menu_to_shopping", am)
+	m = e.addMenu(tok, am)
 	n := len(e.shopRows(tok))
 	if len(m["added_days"].([]any)) == 0 || n < 2 {
 		t.Fatalf("добавили меню: %v", m)

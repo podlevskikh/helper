@@ -36,6 +36,9 @@ type ItemView struct {
 	PurchasedByName   string          `json:"purchased_by_name"`
 	PurchasedByUserID *uint           `json:"purchased_by_user_id"`
 	Lang              string          `json:"lang,omitempty"` // язык названия (models/lang.go); нет — неизвестен
+	// Только у пунктов блока «Блюда уже прошли» (ListView.Past): когда попал в блок и когда уйдёт сам.
+	PastAt    *time.Time `json:"past_at,omitempty"`
+	PastUntil *time.Time `json:"past_until,omitempty"`
 }
 
 type ChangeView struct {
@@ -52,7 +55,9 @@ type TripView struct {
 }
 
 type ListView struct {
-	Items   []ItemView   `json:"items"`
+	Items []ItemView `json:"items"`
+	// Past — блок «Блюда уже прошли»: не куплены, а все их блюда прошли. Не входят в items, «Купить · N» и поход.
+	Past    []ItemView   `json:"past"`
 	Changes []ChangeView `json:"changes"`
 	Trip    *TripView    `json:"trip"`
 	Pantry  []string     `json:"pantry"`
@@ -131,6 +136,10 @@ func view(it models.ShoppingListItem, names map[uint]string) ItemView {
 		ByName: nameIn(names, it.AddedByUserID), ByUserID: it.AddedByUserID, CreatedAt: it.CreatedAt, Purchased: it.Purchased,
 		PurchasedAt: it.PurchasedAt, PurchasedByName: nameIn(names, it.PurchasedByUserID), PurchasedByUserID: it.PurchasedByUserID,
 		Lang: models.LangStr(it.Lang)}
+	if it.PastAt != nil {
+		until := it.PastAt.Add(PastKeep)
+		v.PastAt, v.PastUntil = it.PastAt, &until
+	}
 	seen := map[DishView]bool{}
 	for _, src := range menu.DecodeSources(it.Sources) {
 		d := DishView{Recipe: src.Recipe, Date: src.Date}
@@ -164,29 +173,46 @@ func LiveID(db *gorm.DB, org uint, actor uint) (uint, error) {
 	return id, err
 }
 
-// Live — активные пункты по порядку.
+// Live — активные пункты по порядку, без блока «Блюда уже прошли».
 func Live(db *gorm.DB, org uint, actor uint) ([]models.ShoppingListItem, error) {
+	items, _, err := LiveAndPast(db, org, actor)
+	return items, err
+}
+
+// LiveAndPast — активные пункты и отдельно блок «Блюда уже прошли», одним чтением.
+func LiveAndPast(db *gorm.DB, org uint, actor uint) (items, past []models.ShoppingListItem, err error) {
 	id, err := LiveID(db, org, actor)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var rows []*models.ShoppingListItem
 	if err := db.Where("list_id = ?", id).Find(&rows).Error; err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return sorted(rows), nil
+	items, past = []models.ShoppingListItem{}, []models.ShoppingListItem{}
+	for _, it := range sorted(rows) {
+		if it.PastAt != nil {
+			past = append(past, it)
+		} else {
+			items = append(items, it)
+		}
+	}
+	return items, past, nil
 }
 
 // Get — живой список глазами человека me. Читает одним снимком: список и «Изменения» не расходятся.
 func Get(db *gorm.DB, org, me uint) (ListView, error) {
-	v := ListView{Items: []ItemView{}, Changes: []ChangeView{}, Me: me}
-	items, err := Live(db, org, me)
+	v := ListView{Items: []ItemView{}, Past: []ItemView{}, Changes: []ChangeView{}, Me: me}
+	items, past, err := LiveAndPast(db, org, me)
 	if err != nil {
 		return v, err
 	}
-	names := namesFor(db, org, items)
+	names := namesFor(db, org, append(append([]models.ShoppingListItem{}, items...), past...))
 	for _, it := range items {
 		v.Items = append(v.Items, view(it, names))
+	}
+	for _, it := range past {
+		v.Past = append(v.Past, view(it, names))
 	}
 	if v.Pantry, err = Pantry(db, org, items); err != nil {
 		return v, err
@@ -212,8 +238,9 @@ func changes(db *gorm.DB, org, me uint, since time.Time, items []models.Shopping
 		return nil, err
 	}
 	var gone []models.ShoppingListItem
-	if err := db.Where(`organization_id = ? AND removed_at > ? AND created_at <= ? AND (removed_by_user_id IS NULL OR removed_by_user_id <> ?)`,
-		org, since, since, me).Find(&gone).Error; err != nil {
+	// Блок «Блюда уже прошли» в походе не виден: и его уборка — не «Изменения».
+	if err := db.Where(`organization_id = ? AND removed_at > ? AND created_at <= ? AND (removed_by_user_id IS NULL OR removed_by_user_id <> ?)
+		AND (removed_reason IS NULL OR removed_reason <> ?)`, org, since, since, me, ReasonPast).Find(&gone).Error; err != nil {
 		return nil, err
 	}
 	people := []*uint{}

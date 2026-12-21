@@ -26,7 +26,7 @@ import (
 
 var menuRights = []string{oauth.RightKitchen}
 
-const instructionsMenu = `Menu: the app picks dishes itself (or follows the approved week plan); you can replace a dish for a day (swap_dish) or set the dishes of meals by hand (set_menu) for the next 7 days. Use recipes of the home (find_recipes). A dish's source tells where it comes from: cook (cooked for this meal), part (cooked earlier for several meals), pack (from the stock). The shopping list adjusts itself.`
+const instructionsMenu = `Menu: the app picks dishes itself (or follows the approved week plan); you can replace a dish for a day (swap_dish) or set the dishes of meals by hand (set_menu) for the next 7 days. Use recipes of the home (find_recipes). A dish's source tells where it comes from: cook (cooked for this meal), part (cooked earlier for several meals), pack (from the stock). The shopping list only shrinks by itself (a removed dish, fewer servings); products of new dishes and bigger servings are added only by add_menu_to_shopping, after the user agrees — a change that needs them returns shopping.`
 
 const (
 	maxMenuMeals = 21
@@ -247,21 +247,41 @@ func (s *srv) meal(w *who, id uint, version string) (*models.ScheduleTask, time.
 	return t, d, nil
 }
 
-// mealAfter — еда после правки и что стало с планом недели (закреплён слот или нужна пересборка).
+// mealAfter — еда после правки, что стало с планом недели (закреплён слот или нужна пересборка) и чего не хватает в
+// списке покупок для изменённых блюд.
 func (s *srv) mealAfter(w *who, id uint, d time.Time) *mcp.CallToolResult {
 	note := s.planNote(w, d, id)
 	v := s.mealOf(w, id, d.Format(dateFmt))
 	if v == nil {
 		return dbError()
 	}
-	if note == nil {
+	shop := s.shoppingHint(w)
+	if note == nil && shop == "" {
 		return jsonResult(v)
 	}
 	b, _ := json.Marshal(v)
 	var out map[string]any
 	_ = json.Unmarshal(b, &out)
-	out["week_plan"] = note
+	if note != nil {
+		out["week_plan"] = note
+	}
+	if shop != "" {
+		out["shopping"] = shop
+	}
 	return jsonResult(out)
+}
+
+// shoppingHint — меню изменилось в днях, уже добавленных в список покупок, и там есть что добрать (решение 21.12.2026):
+// сама подстройка только убирает (SHOP-48), добирает add_menu_to_shopping. "" — нечего или нет права на покупки.
+func (s *srv) shoppingHint(w *who) string {
+	if !hasAny(w.rights, shoppingRights) {
+		return ""
+	}
+	p, err := shopping.Preview(s.db, w.orgID, &w.userID, shopping.MaxDays)
+	if err != nil || p.Grown == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d products for the changed dishes are not in the shopping list yet; offer add_menu_to_shopping (it adds only after the user agrees).", p.Grown)
 }
 
 // mealOf — еда, как её показывает get_menu (nil — не прочиталась).
@@ -616,6 +636,9 @@ func (s *srv) setMenu(w *who, in setMenuInput) *mcp.CallToolResult {
 	}
 	if len(notes) > 0 {
 		res["week_plans"] = notes
+	}
+	if shop := s.shoppingHint(w); shop != "" {
+		res["shopping"] = shop
 	}
 	return jsonResult(res)
 }

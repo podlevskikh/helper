@@ -73,6 +73,9 @@ func (s *Session) Tick(opID string, id uint, done bool, at time.Time, force bool
 		}
 		p.Purchased, p.PurchasedAt, p.PurchasedByUserID = false, nil, nil
 	}
+	if done {
+		p.PastAt = nil // купили пункт блока «Блюда уже прошли» (отметка без связи или старая сборка)
+	}
 	if err := s.save(p); err != nil {
 		return it, err
 	}
@@ -165,6 +168,7 @@ func (s *Session) finish(who *uint, at time.Time) (Finished, error) {
 	var mine, left []*models.ShoppingListItem
 	for _, it := range s.items {
 		switch {
+		case it.PastAt != nil: // блок «Блюда уже прошли» — не «не куплено»
 		case !it.Purchased:
 			left = append(left, it)
 		case sameUser(it.PurchasedByUserID, who) || (who == nil && it.PurchasedByUserID == nil):
