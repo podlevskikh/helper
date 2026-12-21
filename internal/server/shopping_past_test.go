@@ -265,7 +265,8 @@ func TestShoppingChangedDays(t *testing.T) {
 }
 
 // SHOP-59: ручное количество покрывает меню — берём большее, а не сумму (г и кг, мл и л, штуки и число без
-// единицы); несравнимое складывается; правленое руками — по-старому. covered — что покрыто вручную.
+// единицы); несравнимое складывается; правленое руками — по-старому. covered — что покрыто вручную целиком:
+// Mustard 5 г при меню 10 г туда не попадает, он только в «Нужно больше».
 func TestShoppingManualCovers(t *testing.T) {
 	s := newShop(t, "cover")
 	snack := s.recipe("Kid snack", "Kiwi — 1 шт\nDried plums — 3 шт\nMustard — 5 г\nMilk — 300 мл\nRice — 100 г")
@@ -283,7 +284,7 @@ func TestShoppingManualCovers(t *testing.T) {
 	for _, c := range objs(p["covered"]) {
 		cov = append(cov, fmt.Sprint(c["item"], ": ", c["manual"], " / ", c["menu"]))
 	}
-	if got := strings.Join(cov, "; "); got != "Kiwi: 8 / 2 шт; Milk: 1 л / 600 мл; Mustard: 5 г / 10 г" {
+	if got := strings.Join(cov, "; "); got != "Kiwi: 8 / 2 шт; Milk: 1 л / 600 мл" {
 		t.Errorf("covered: %q", got)
 	}
 	s.collect(s.o, 3)

@@ -639,7 +639,8 @@ func (s *Session) recompute(it *models.ShoppingListItem, plus []quantity.Part) e
 		// Ручное покрывает меню (решение 21.12.2026): большее из двух, а не сумма; несравнимое складывается.
 		need := menu.Total(it.Item, parts)
 		out, hit := quantity.Cover(manual, need)
-		if hit && s.covered != nil {
+		// «Уже в списке вручную» — только когда ручного хватает на всё меню; иначе пункт и так в «Нужно больше» (решение 21.12.2026).
+		if hit && s.covered != nil && quantity.Format(out) == quantity.Format(quantity.Sum(manual)) {
 			s.covered[it.ID] = Covered{Item: it.Item, Manual: it.ManualQty, Menu: quantity.Format(need)}
 		}
 		q = quantity.Format(out)
