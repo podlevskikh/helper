@@ -240,7 +240,12 @@ func TestRecordedDaysOfLeftMember(t *testing.T) {
 func TestAccountDeletionKeepsFormerDays(t *testing.T) {
 	x := newStaffDays(t, time.Now().UTC().Format("2006-01-02")+"T10:00:00Z")
 	x.db.Model(&models.Membership{}).Where("user_id = ?", x.h.UserID).UpdateColumns(map[string]any{"created_at": time.Now().AddDate(0, 0, -10), "history_from": nil})
-	x.override(map[string]any{"kind": "day_off", "start_date": time.Now().UTC().AddDate(0, 0, -1).Format("2006-01-02"), "note": "секрет", "paid": true})
+	// Отгул — в рабочий день: воскресенье у помощника и так выходной (days_off "7").
+	off := time.Now().UTC().AddDate(0, 0, -1)
+	if off.Weekday() == time.Sunday {
+		off = off.AddDate(0, 0, -1)
+	}
+	x.override(map[string]any{"kind": "day_off", "start_date": off.Format("2006-01-02"), "note": "секрет", "paid": true})
 	before := len(x.recorded())
 	if err := x.db.Transaction(func(tx *gorm.DB) error { return handlers.DeleteAccount(tx, x.h.UserID) }); err != nil {
 		t.Fatal(err)
