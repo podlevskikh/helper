@@ -22,7 +22,15 @@ const (
 type confirmation struct {
 	grant uint
 	what  string
+	scope string // hashOf(tool, Scope) для scoped: что можно проверить, не тратя код
 	at    time.Time
+}
+
+// scoped — параметры, где Scope — то, что прислал ИИ (дни), а Seen — отпечаток показанного человеку.
+// Код с другим Scope — истёк (не те параметры); с тем же Scope, но другим Seen — показанное устарело.
+type scoped struct {
+	Scope any
+	Seen  string
 }
 
 type confirms struct {
@@ -63,8 +71,20 @@ func (c *confirms) issue(grant uint, tool string, args any, now time.Time) strin
 	if mine >= confirmsMax {
 		delete(c.m, oldest)
 	}
-	c.m[code] = confirmation{grant: grant, what: hashOf(tool, args), at: now}
+	x := confirmation{grant: grant, what: hashOf(tool, args), at: now}
+	if a, ok := args.(scoped); ok {
+		x.scope = hashOf(tool, a.Scope)
+	}
+	c.m[code] = x
 	return code
+}
+
+// valid — код живой, этого подключения и выдан на tool с тем же scope (см. scoped); код не тратится.
+func (c *confirms) valid(code string, grant uint, tool string, scope any, now time.Time) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	x, ok := c.m[code]
+	return ok && x.grant == grant && now.Sub(x.at) <= confirmTTL && x.scope != "" && x.scope == hashOf(tool, scope)
 }
 
 // take — код подошёл; второй раз он уже не подойдёт.

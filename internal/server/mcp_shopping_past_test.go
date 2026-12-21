@@ -53,6 +53,43 @@ func TestMCPMenuToShoppingConfirm(t *testing.T) {
 	}
 }
 
+// MCP-69: подтверждение привязано к тому, что увидел человек. Меню поменялось, пока код живой, —
+// вызов с кодом ничего не добавляет и показывает новый список с новым кодом; старый код больше не годится.
+func TestMCPMenuToShoppingConfirmStale(t *testing.T) {
+	s := newShop(t, "mcpstale")
+	t.Setenv("MCP_RIGHTS", allRights)
+	e := s.env
+	_, tok, _ := e.consent(s.o, s.o.Org, "", []string{"shopping"})
+	soup := s.recipe("Soup", "Carrot — 100 г")
+	tea := s.recipe("Tea", "Lemon — 1 шт")
+	s.meal(1, "Обед", soup, 2)
+
+	args := map[string]any{"days": 2, "request_id": "stale"}
+	first, c := e.toolJSON(tok, "add_menu_to_shopping", args)
+	if c != "" || first["status"] != "needs_confirmation" || fmt.Sprint(first["add"]) != "[map[item:Carrot quantity:200 г]]" {
+		t.Fatalf("первый вызов: %s %v", c, first)
+	}
+	s.meal(1, "Ужин", tea, 2) // меню поменялось, пока человек думал
+	yes := map[string]any{"days": 2, "request_id": "stale", "confirm_token": first["confirm_token"]}
+	again, c := e.toolJSON(tok, "add_menu_to_shopping", yes)
+	if c != "" || again["status"] != "needs_confirmation" || !strings.Contains(fmt.Sprint(again["message"]), "menu changed since the preview") {
+		t.Fatalf("меню поменялось: %s %v", c, again)
+	}
+	if fmt.Sprint(again["add"]) != "[map[item:Carrot quantity:200 г] map[item:Lemon quantity:2 шт]]" || again["confirm_token"] == first["confirm_token"] {
+		t.Errorf("новый список и новый код: %v", again)
+	}
+	s.want("ничего не добавили", "")
+	if _, c := e.toolJSON(tok, "add_menu_to_shopping", yes); c != "confirmation_expired" {
+		t.Errorf("старый код второй раз: %s", c)
+	}
+	yes["confirm_token"] = again["confirm_token"]
+	m, c := e.toolJSON(tok, "add_menu_to_shopping", yes)
+	if c != "" || m["status"] != nil || fmt.Sprint(m["added_days"]) != fmt.Sprintf("[%s]", s.date(1)) {
+		t.Fatalf("«да» на новый список: %s %v", c, m)
+	}
+	s.want("добавили то, что показали", "Carrot 200 г; Lemon 2 шт")
+}
+
 // MCP-67: swap_dish, set_servings, set_menu, undo_swap говорят, чего не хватает в списке для изменённых блюд
 // (shopping), но сами ничего не добавляют; без права на покупки — молчат. get_menu_products — changed_days.
 func TestMCPMenuShoppingHint(t *testing.T) {

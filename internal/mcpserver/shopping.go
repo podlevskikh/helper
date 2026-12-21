@@ -352,22 +352,46 @@ func (s *srv) addShoppingTools(reg *registry) {
 					s.waitingNote(w, in.Days, res)
 					return jsonResult(res)
 				}
-				return s.needsConfirmation(w, "add_menu_to_shopping", in.Days, res,
+				return s.needsConfirmation(w, "add_menu_to_shopping", scoped{in.Days, previewHash(res)}, res,
 					fmt.Sprintf("%d products will be added and %d will grow in the shopping list.", len(p.Add), len(p.More)))
 			}
-			if !s.confirms.take(in.ConfirmToken, w.grantID, "add_menu_to_shopping", in.Days, time.Now()) {
+			if !s.confirms.valid(in.ConfirmToken, w.grantID, "add_menu_to_shopping", in.Days, time.Now()) {
 				return errResult(confirmationExpired)
 			}
+			// Код привязан к тому, что человек увидел: перед добавлением план считается заново (в той же блокировке),
+			// и если меню успело поменяться, ничего не добавляем и показываем новый список (проверка безопасности 21.12).
 			var days []string
+			var now *shopping.Plan
 			err := shopping.Do(s.db, w.orgID, &w.userID, func(sh *shopping.Session) (err error) {
-				days, err = sh.CollectOnce(op, in.Days)
+				days, now, err = sh.CollectSeen(op, in.Days, func(p *shopping.Plan) bool {
+					return s.confirms.take(in.ConfirmToken, w.grantID, "add_menu_to_shopping",
+						scoped{in.Days, previewHash(s.menuProducts(w, p))}, time.Now())
+				})
 				return err
 			})
+			if errors.Is(err, shopping.ErrPlanChanged) {
+				res := s.menuProducts(w, now)
+				if len(now.NewDays) == 0 && len(now.Add) == 0 && len(now.More) == 0 {
+					res["added_days"] = []string{}
+					res["message"] = "The menu changed since the preview: now there is nothing to add. Nothing has changed in the list; tell the user."
+					s.waitingNote(w, in.Days, res)
+					return jsonResult(res)
+				}
+				return s.needsConfirmation(w, "add_menu_to_shopping", scoped{in.Days, previewHash(res)}, res,
+					fmt.Sprintf("The menu changed since the preview: now %d products will be added and %d will grow in the shopping list.",
+						len(now.Add), len(now.More)))
+			}
 			if err != nil {
 				return shopErr(err)
 			}
 			return s.menuAdded(w, in.Days, days)
 		})
+}
+
+// previewHash — отпечаток того, что человек увидел перед «да»: дни, новые и изменённые дни, что добавится,
+// что вырастет и что покрыто ручным. Токен add_menu_to_shopping годится только для того же отпечатка.
+func previewHash(res map[string]any) string {
+	return hashOf(res["days"], res["new_days"], res["changed_days"], res["add"], res["more"], res["covered"])
 }
 
 // menuAdded — ответ add_menu_to_shopping после сбора (и на его повтор).
