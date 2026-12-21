@@ -41,8 +41,8 @@ func (e *env) addMenu(token string, args map[string]any) map[string]any {
 		b[k] = v
 	}
 	m, c := e.toolJSON(token, "add_menu_to_shopping", b)
-	if c != "" {
-		e.t.Fatalf("add_menu_to_shopping с подтверждением: %s", c)
+	if c != "" || m["status"] != nil {
+		e.t.Fatalf("add_menu_to_shopping с подтверждением: %s %v", c, m)
 	}
 	return m
 }

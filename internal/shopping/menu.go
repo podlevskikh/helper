@@ -962,21 +962,35 @@ func contains(list []string, s string) bool {
 
 // CollectOnce — сбор по запросу приложения: повтор op_id возвращает то же.
 func (s *Session) CollectOnce(opID string, n int) ([]string, error) {
+	days, _, err := s.CollectSeen(opID, n, nil)
+	return days, err
+}
+
+// ErrPlanChanged — план сбора уже не тот, что видел человек: ничего не добавлено.
+var ErrPlanChanged = errors.New("shopping: the menu plan changed since it was shown")
+
+// CollectSeen — CollectOnce, но только если seen подтверждает получившийся план (nil — без проверки).
+// Не подтвердил — ErrPlanChanged и новый план; Do откатывает собранное. Проверка в той же блокировке,
+// что и запись, поэтому между «сравнили» и «добавили» меню не поменяется.
+func (s *Session) CollectSeen(opID string, n int, seen func(*Plan) bool) ([]string, *Plan, error) {
 	if op, ok, err := s.op(opID); err != nil {
-		return nil, err
+		return nil, nil, err
 	} else if ok {
 		var days []string
 		if op.Kind != "menu" {
-			return nil, ErrOpReused
+			return nil, nil, ErrOpReused
 		}
-		return days, json.Unmarshal([]byte(op.Result), &days)
+		return days, nil, json.Unmarshal([]byte(op.Result), &days)
 	}
 	p, err := s.Collect(n, opID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	if seen != nil && !seen(p) {
+		return nil, p, ErrPlanChanged
 	}
 	raw, _ := json.Marshal(p.NewDays)
-	return p.NewDays, s.saveOp(opID, "menu", nil, string(raw))
+	return p.NewDays, p, s.saveOp(opID, "menu", nil, string(raw))
 }
 
 // Collected — сбор с этим op_id уже был (повтор запроса): какие дни он добавил.
