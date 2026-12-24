@@ -767,7 +767,8 @@
     track('app');
     // Метка: пришли по QR с листа или листовки — её и несём (utm_content=tool), иначе tool/web.
     var q = new URLSearchParams(location.search), tag = [];
-    if (q.get('utm_source')) {
+    if (/^[2-9bcdfghjkmnpqrstvwxz]{7}$/.test(q.get('c') || '')) tag.push('c=' + q.get('c')); // короткий код ссылки
+    else if (q.get('utm_source')) {
       ['utm_source', 'utm_medium', 'utm_campaign'].forEach(function (k) { if (q.get(k)) tag.push(k + '=' + encodeURIComponent(q.get(k))); });
       tag.push('utm_content=tool');
     } else tag = ['utm_source=tool', 'utm_medium=web'];

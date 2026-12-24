@@ -31,9 +31,10 @@ MARKS = "\u0900-\u097F\u0D80-\u0DFF\u064B-\u065F\u0670\u200C\u200D"
 WORD = rf"[\w{MARKS}]+"
 
 # Метки рекламы (utm_*) из адреса страницы — в ссылки на приложение (/app/?lang=…), чтобы не терялись на первом
-# клике. Без cookie и без сторонних скриптов: только переписывает href. Общий для лендинга (build.py) и гайдов.
+# клике. Короткий код ссылки (?c=…, internal/handlers/attribution.go) — вместо них. Без cookie и без сторонних скриптов: только переписывает href. Общий для лендинга (build.py) и гайдов.
 UTM_SCRIPT = (
-    "<script>(function(){var q=new URLSearchParams(location.search),p=[];"
+    "<script>(function(){var q=new URLSearchParams(location.search),p=[],c=q.get('c');"
+    "if(/^[2-9bcdfghjkmnpqrstvwxz]{7}$/.test(c||''))p.push('c='+c);else "
     "['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].forEach(function(k){var v=q.get(k);"
     "if(v)p.push(k+'='+encodeURIComponent(v))});if(!p.length)return;"
     "document.querySelectorAll('a[href^=\"/app/?\"]').forEach(function(a){a.setAttribute('href',a.getAttribute('href')+'&'+p.join('&'))})"

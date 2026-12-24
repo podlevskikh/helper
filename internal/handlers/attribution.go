@@ -26,6 +26,13 @@ const attributionWindow = 24 * time.Hour
 
 const utmMaxLen = 64
 
+// linkCodeRe — короткий код ссылки (?c=…): семь случайных знаков. Что означает код, в репозитории не пишем
+// (он публичный): в событие и в аккаунт уходит сам код, расшифровка — у владелицы.
+var linkCodeRe = regexp.MustCompile(`^[2-9bcdfghjkmnpqrstvwxz]{7}$`)
+
+// linkSource — источник захода по коду; сам код — в content.
+const linkSource = "link"
+
 var utmUnsafe = regexp.MustCompile(`[^a-z0-9_.\-]+`)
 
 // cleanUTM — значение метки строчными, только [a-z0-9_.-] (остальное — «_»), до 64 символов. Пусто — метки нет.
@@ -143,6 +150,11 @@ func landingViewProps(c *gin.Context, lang, page string) (map[string]any, bool) 
 		return nil, false
 	}
 	props := map[string]any{"page": page, "lang": lang}
+	// Код важнее utm_*: соцсеть может дописать к ссылке свои метки.
+	if code := c.Query("c"); linkCodeRe.MatchString(code) {
+		props["source"], props["content"] = linkSource, code
+		return props, true
+	}
 	for _, k := range []string{"source", "medium", "campaign", "content"} {
 		if v := cleanUTM(c.Query("utm_" + k)); v != "" {
 			props[k] = v
