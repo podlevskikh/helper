@@ -143,6 +143,9 @@ func (h *AdminHandler) BuildWeekPlan(c *gin.Context) {
 		return
 	}
 	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "week_plan_built", map[string]any{"how": "manual"})
+	if n := p.EmptyWare(); n > 0 {
+		trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "slot_empty_ware", map[string]any{"count": n})
+	}
 	h.sendPlan(c, p)
 }
 

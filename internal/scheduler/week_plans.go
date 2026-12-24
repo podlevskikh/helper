@@ -182,6 +182,9 @@ func (s *Scheduler) weekPlan(org uint, week time.Time, r plans.Rules, loc *time.
 			notify.PlanReady(s.db, org, week, Summary(p))
 		}
 		s.track(org, "week_plan_built", map[string]any{"how": "auto"})
+		if n := p.EmptyWare(); n > 0 {
+			s.track(org, "slot_empty_ware", map[string]any{"count": n})
+		}
 		draft = p
 	}
 	// NEW-09: накануне обычной закупки, если она раньше правил; срок считается от сборки черновика и раньше не прыгает.

@@ -16,6 +16,7 @@ import (
 	"podlevskikh/awesomeProject/internal/batches"
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/features"
+	"podlevskikh/awesomeProject/internal/kitchen"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/recipelog"
@@ -595,6 +596,7 @@ func plannedOn(db *gorm.DB, org uint, p *Plan, date time.Time) map[uint]plannedM
 type activeRecipe struct {
 	dishType uint
 	kidOK    bool
+	noWare   bool // посуды для него нет: стоящее не трогаем, на пустое место не зовём
 }
 
 // activeRecipeTypes — рецепты дома, которые можно ставить, с типом блюда.
@@ -603,18 +605,22 @@ func activeRecipeTypes(db *gorm.DB, org uint) map[uint]activeRecipe {
 		ID         uint
 		DishTypeID uint
 		KidOK      bool
+		Needs      kitchen.Needs
 	}
-	db.Model(&models.Recipe{}).Select("id, dish_type_id, kid_ok").Where("organization_id = ? AND is_active = ?", org, true).Scan(&rows)
+	ware := models.LoadKitchen(db, org)
+	db.Model(&models.Recipe{}).Select("id, dish_type_id, kid_ok, needs").Where("organization_id = ? AND is_active = ?", org, true).Scan(&rows)
 	out := make(map[uint]activeRecipe, len(rows))
 	for _, r := range rows {
-		out[r.ID] = activeRecipe{dishType: r.DishTypeID, kidOK: models.Recipe{KidOK: r.KidOK}.FeedsKid()}
+		out[r.ID] = activeRecipe{dishType: r.DishTypeID, kidOK: models.Recipe{KidOK: r.KidOK}.FeedsKid(),
+			noWare: !ware.Cookable(r.Needs)}
 	}
 	return out
 }
 
+// anyOfTypes — есть что поставить на пустое место: рецепт этих типов, для которого хватает посуды.
 func anyOfTypes(recipes map[uint]activeRecipe, types []uint, kid bool) bool {
 	for _, r := range recipes {
-		if slices.Contains(types, r.dishType) && (!kid || r.kidOK) {
+		if !r.noWare && slices.Contains(types, r.dishType) && (!kid || r.kidOK) {
 			return true
 		}
 	}

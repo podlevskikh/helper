@@ -69,7 +69,7 @@ func (b *builder) menuCooksFor(p *PrepDay) []*Cook {
 			continue
 		}
 		r := b.recipes[c.RecipeID]
-		if r.KeepsDays < prepKeepsDays || r.Audience == Child || !b.componentOK(p, r) {
+		if r.NoWare || r.KeepsDays < prepKeepsDays || r.Audience == Child || !b.componentOK(p, r) {
 			continue
 		}
 		ok := true

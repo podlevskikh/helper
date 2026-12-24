@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"slices"
 	"time"
@@ -114,13 +115,16 @@ func (h *AdminHandler) PutKitchenEquipment(c *gin.Context) {
 		serverError(c, err)
 		return
 	}
+	// Посуда сохранена, транзакция закрыта. Черновики недель: блюда не под кухню меняем, пустые из-за посуды места
+	// дозаполняем. Ошибка здесь ответ не ломает: посуда уже записана, а черновик соберётся заново по расписанию.
+	if _, err := plans.SwapNoWare(h.rdb(c, recipelog.CauseRecipeEdit), org); err != nil {
+		log.Printf("kitchen equipment: swap drafts, org %d: %v", org, err)
+	}
 	if opened { // рецепты снова в подборе: пустые места будущих дней дозаполняем, как при новом рецепте
 		routines.FillRecipes(h.rdb(c, recipelog.CauseRecipeEdit), org)
 	}
 
-	// МЕСТО ДЛЯ B4 И B5: посуда сохранена, транзакция закрыта, есть before и after.
-	//   B4 — заменить в черновиках незакреплённые блюда не под кухню (функция в plans), до recheck.
-	//   B5 — recheck: задуманные готовки, которых касается перемена посуды (§14.15), вместо пустого списка.
+	// МЕСТО ДЛЯ B5: recheck — задуманные готовки, которых касается перемена посуды (§14.15), вместо пустого списка.
 	recheck := []any{}
 
 	v, err := h.equipmentView(c, row, after)
