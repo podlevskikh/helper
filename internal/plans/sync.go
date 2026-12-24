@@ -99,15 +99,21 @@ func SyncWeek(db *gorm.DB, org uint, week time.Time) error {
 	week = Monday(week)
 	var errs []error
 	for i := 0; i < 7; i++ {
-		if err := Sync(db, org, week.AddDate(0, 0, i)); err != nil {
+		if err := syncDate(db, org, week.AddDate(0, 0, i)); err != nil {
 			errs = append(errs, err)
 		}
 	}
+	settleBases(db, org, week, week.AddDate(0, 0, 6))
 	return errors.Join(errs...)
 }
 
 // SyncDates — сверка дней (после событий: правка рутины, решение на день, замена блюда).
 func SyncDates(db *gorm.DB, org uint, dates ...time.Time) {
+	syncDates(db, org, dates)
+	settleBases(db, org, dates...)
+}
+
+func syncDates(db *gorm.DB, org uint, dates []time.Time) {
 	seen := map[string]bool{}
 	for _, d := range dates {
 		k := d.Format(dateFormat)
@@ -115,7 +121,7 @@ func SyncDates(db *gorm.DB, org uint, dates ...time.Time) {
 			continue
 		}
 		seen[k] = true
-		if err := Sync(db, org, d); err != nil {
+		if err := syncDate(db, org, d); err != nil {
 			log.Printf("plans: sync %s for org %d: %v", k, org, err)
 		}
 	}
@@ -127,17 +133,28 @@ func SyncFrom(db *gorm.DB, org uint) {
 	var weeks []time.Time
 	db.Model(&models.WeekPlan{}).Where("organization_id = ? AND state = ? AND week BETWEEN ? AND ?", org, models.PlanApproved,
 		Monday(today), Horizon(today)).Order("week").Pluck("week", &weeks)
+	var dates []time.Time
 	for _, w := range weeks {
 		for i := 0; i < 7; i++ {
 			if d := clock.Day(w.UTC()).AddDate(0, 0, i); !d.Before(today) {
-				SyncDates(db, org, d)
+				dates = append(dates, d)
 			}
 		}
 	}
+	syncDates(db, org, dates)
+	settleBases(db, org, dates...)
 }
 
 // Sync — сверка утверждённого плана с днём date. Сначала без замков: нечего делать — выходим (зовётся часто).
 func Sync(db *gorm.DB, org uint, date time.Time) error {
+	err := syncDate(db, org, date)
+	if err == nil {
+		settleBases(db, org, clock.Day(date))
+	}
+	return err
+}
+
+func syncDate(db *gorm.DB, org uint, date time.Time) error {
 	date = clock.Day(date)
 	err := syncDay(db, org, date)
 	if err == nil {
@@ -609,8 +626,8 @@ func activeRecipeTypes(db *gorm.DB, org uint) map[uint]activeRecipe {
 		ID         uint
 		DishTypeID uint
 		KidOK      bool
-		Needs      kitchen.Needs
-		Batch      *kitchen.Batch
+		Needs      kitchen.Needs  `gorm:"type:text"` // без тега gorm поле не разбирает
+		Batch      *kitchen.Batch `gorm:"type:text"`
 	}
 	ware := models.LoadKitchen(db, org)
 	db.Model(&models.Recipe{}).Select("id, dish_type_id, kid_ok, needs, batch").Where("organization_id = ? AND is_active = ?", org, true).Scan(&rows)
@@ -986,6 +1003,12 @@ func setDish(tx *gorm.DB, m *dayMeal, pos int, rec uint) error {
 		return res.Error
 	}
 	d.RecipeID = &rec
+	if m.task.BaseOff { // «Вернуть в запас» было про прежнее блюдо
+		if err := batches.NewDish(tx, m.task.ID); err != nil {
+			return err
+		}
+		m.task.BaseOff = false
+	}
 	if err := tx.Exec("INSERT INTO meal_recipes (schedule_task_id, recipe_id) VALUES (?, ?) ON CONFLICT DO NOTHING", m.task.ID, rec).Error; err != nil {
 		return err
 	}

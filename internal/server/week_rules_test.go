@@ -194,6 +194,7 @@ func TestWeekPreps(t *testing.T) {
 		PackServings: &pack, ActiveMin: num(70), Vessels: []kitchen.Vessel{{Code: kitchen.Pot, LPerServing: &perServing}}})
 	setKitchen(t, s.db, s.o.Org, `{"pots": 1, "max_pot_l": 1.5}`) // входит 1 порция
 	s.prepRoutine(2)
+	s.db.Model(&models.Routine{}).Where("organization_id = ? AND kind = ?", s.o.Org, models.RoutinePrep).Update("duration_min", 150) // минуты — по партии (С13)
 
 	d := s.build(wareNext, 0)
 	days := objs(d["preps"])

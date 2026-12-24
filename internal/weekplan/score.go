@@ -249,6 +249,13 @@ func weekday(d Date) bool {
 // которую выбор заменяет (её продукты снова свободны). why — причины для показа: плюсы, потом штрафы.
 func (b *builder) rate(day Date, s *slotState, r Recipe, also []*slotState, own string) (int, []Reason) {
 	pen := b.penalties(s, r.ID, also...)
+	fromStock := 0
+	if day == s.Key.Date { // впрок блюдо из основы готовят целиком
+		if got, _ := b.withBase(s, r, also, own); got != nil {
+			fromStock = b.baseBonus(day, r)
+			r = r.assembled()
+		}
+	}
 	for _, o := range also {
 		// Слоты той же готовки — та же новинка: лимит новых считает только своя еда.
 		pen = append(pen, slices.DeleteFunc(b.penalties(o, r.ID, append(slices.Clone(also), s)...),
@@ -262,7 +269,7 @@ func (b *builder) rate(day Date, s *slotState, r Recipe, also []*slotState, own 
 	score := cost(pen) + b.dayLoad(day, s, r, own) - b.feedsNext(day, s, r)
 	var plus []Reason
 	bonus, home := b.onHandBonus(day, r, own)
-	score -= min(bonus, onHandCap)
+	score -= min(bonus+fromStock, onHandCap)
 	plus = append(plus, home...)
 	if fresh, why := b.sharedFresh(day, r, own); fresh > 0 {
 		score -= fresh
@@ -366,7 +373,7 @@ func (b *builder) sharedFresh(day Date, r Recipe, own string) (int, []Reason) {
 			if c.ID == own || c.RecipeID == r.ID || c.Date < day-freshWindow || c.Date > day+freshWindow {
 				continue
 			}
-			if _, ok := b.recipes[c.RecipeID].Fresh[k]; ok {
+			if _, ok := b.cooked(c).Fresh[k]; ok {
 				n += freshShare
 				why = append(why, Reason{Code: ReasonSharesFresh, Params: map[string]any{"product": k}})
 				break

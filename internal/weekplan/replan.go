@@ -39,6 +39,11 @@ func Replan(prev Plan, in Input, changed ...SlotKey) Plan {
 			frozen.Cooks = append(frozen.Cooks, c)
 		}
 	}
+	if d := newDealer(in); d != nil {
+		frozen.Cooks = d.liveBases(frozen.Cooks)
+	} else {
+		frozen.Cooks = withoutBases(in, frozen.Cooks)
+	}
 	b := newBuilder(in, &frozen)
 	b.run()
 	return b.plan()

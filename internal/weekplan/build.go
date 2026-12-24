@@ -46,6 +46,7 @@ type builder struct {
 	pinned  map[string]bool // готовки закреплённых слотов: рецепт и место не меняются
 	history []Served
 	onHand  []onHandItem // продукты «дома» (6.8), по ключу
+	bases   *dealer      // раздача основ; nil — в доме их нет
 	repairs []Reason     // починки «ничего лишнего» (NEW-02): предупреждения плана
 }
 
@@ -104,7 +105,9 @@ func newBuilder(in Input, frozen *Plan) *builder {
 	})
 	b.history = slices.Clone(in.History)
 	b.onHand = onHandItems(in.OnHand, Date(b.now/1440))
+	b.bases = newDealer(in)
 	b.lock(frozen)
+	b.applyBases()
 	return b
 }
 
@@ -247,6 +250,7 @@ func (b *builder) run() {
 	if b.in.PrepLink {
 		b.stepPrepFromMenu() // CR-16: еда на несколько дней из меню — в готовку впрок
 	}
+	b.applyBases()
 	b.stepBudget()    // шаги 4 и 6
 	b.stepLeftovers() // обед — остаток вчерашнего ужина: после бюджета, чтобы ужин с остатком бюджет ещё мог поменять
 	b.stepUnmet()
@@ -254,6 +258,7 @@ func (b *builder) run() {
 		b.stepSides()   // NEW-06: к готовой еде «нужен гарнир» — свежий гарнир
 		b.stepPotRest() // NEW-09: остаток большой кастрюли — заготовками, если П-3 разрешает
 		b.repair()      // NEW-02: ничего лишнего, даже если шаг или прошлый план нарушили П-3
+		b.settleBases() // после починок: от частей готовки зависит, сколько ей нужно основы
 	}
 }
 
@@ -397,6 +402,7 @@ func (b *builder) stepAnchors() {
 		if p, ok := b.recipes[s.Prefer]; ok && p.Active && (p.NoWare || p.IsBase) && b.fits(s, p) {
 			cands = append(cands, p) // блюдо уже показано в дне: ни посуда, ни то, что это основа, его не убирает
 		}
+		cands = b.baseCands(s, cands, "", func(Recipe) bool { return true }, b.dependents(s)...)
 		r, why := b.pick(s, cands, b.dependents(s)...)
 		if i := slices.IndexFunc(cands, func(c Recipe) bool { return c.ID == s.Prefer }); s.Prefer != 0 && i >= 0 {
 			r, why = &cands[i], []Reason{{Code: ReasonInDay}} // CR-02: блюдо дня остаётся, пока ничего лучше нет
@@ -410,6 +416,7 @@ func (b *builder) stepAnchors() {
 			extra = append([]Reason{{Code: ReasonKidStockOff}}, extra...)
 		}
 		c := b.newMealCook(s, r.ID, Regular, extra...)
+		b.applyBases()
 		if !s.kidOff {
 			b.extendRun(s, c)
 		}
@@ -539,8 +546,9 @@ func (b *builder) stepFromMeal() {
 			if !b.fitsKidPart(s, b.recipes[c.RecipeID]) && !b.pinned[c.ID] && !anchor.locked {
 				b.swapForKid(s, anchor, c)
 			}
-			if b.fitsKidPart(s, b.recipes[c.RecipeID]) {
-				c.Parts = append(c.Parts, Part{Slot: s.Key, Halves: s.Servings, Place: Now, BeforeSalt: s.ForKid})
+			kid := Part{Slot: s.Key, Halves: s.Servings, Place: Now, BeforeSalt: s.ForKid}
+			if b.fitsKidPart(s, b.recipes[c.RecipeID]) && (!b.recipes[c.RecipeID].NoWare || b.keepsBase(c, kid)) {
+				c.Parts = append(c.Parts, kid)
 				b.set(s, Source{Kind: SourcePart, CookID: c.ID, Place: Now, BeforeSalt: s.ForKid}, c.RecipeID,
 					Reason{Code: ReasonKidFromMeal, Params: map[string]any{"cook_id": c.ID}})
 				continue
@@ -591,14 +599,16 @@ func (b *builder) swapForKid(kid, anchor *slotState, c *Cook) {
 	if len(c.Parts) != 1 {
 		return
 	}
-	r, why := b.pick(anchor, b.candidates(anchor, func(r Recipe) bool { return b.fitsKidPart(kid, r) }), kid)
+	ok := func(r Recipe) bool { return b.fitsKidPart(kid, r) }
+	r, why := b.pick(anchor, b.baseCands(anchor, b.candidates(anchor, ok), c.ID, ok, kid), kid)
 	if r == nil {
 		return
 	}
 	from := c.RecipeID
-	c.RecipeID, c.ActiveMin = r.ID, r.Minutes()
+	c.RecipeID, c.ActiveMin, c.Base = r.ID, r.Minutes(), nil
 	anchor.out.RecipeID = r.ID
 	anchor.out.Reasons = append(repicked(anchor.out.Reasons, why), Reason{Code: ReasonAnchorForKid, Params: map[string]any{"from_recipe": from}})
+	b.applyBases()
 }
 
 // --- шаг 5: содержимое дня заготовки ---
@@ -657,10 +667,17 @@ func (b *builder) fillPrep(p *PrepDay, group []*slotState, last bool) {
 	}
 	var chosen []Recipe
 	var why [][]Reason
+	most := Halves(0) // столько порций у рецепта точно не больше: по ним считаем минуты партии
+	for _, s := range group {
+		most += s.Servings
+	}
+	if last && head.ForKid {
+		most += Halves(max(0, b.r.KidBuffer)) * head.Servings
+	}
 	for len(chosen) < 2 {
 		var fit []Recipe
 		for _, r := range b.candidates(head, ok) {
-			if !slices.ContainsFunc(chosen, func(c Recipe) bool { return c.ID == r.ID }) && b.prepFits(p, r, chosen...) {
+			if !slices.ContainsFunc(chosen, func(c Recipe) bool { return c.ID == r.ID }) && b.prepFits(p, r, most, chosen...) {
 				fit = append(fit, r)
 			}
 		}
@@ -676,7 +693,7 @@ func (b *builder) fillPrep(p *PrepDay, group []*slotState, last bool) {
 	cooks := make([]*Cook, len(chosen))
 	for i, r := range chosen {
 		c := &Cook{ID: prepCookID(p, r.ID), RecipeID: r.ID, Mode: Ahead, Date: p.Date, Start: p.Start,
-			ActiveMin: r.Minutes(), PersonID: p.PersonID, Reasons: why[i]}
+			ActiveMin: b.prepMin(r, most), PersonID: p.PersonID, Reasons: why[i]}
 		if len(chosen) == 1 && head.ForKid {
 			c.Reasons = append(c.Reasons, Reason{Code: ReasonSingleKidRecipe})
 		}
@@ -758,13 +775,14 @@ func (b *builder) placeFrom(p *PrepDay, s *slotState, r Recipe) Place {
 
 // prepFits — H6: минуты ≤ длительность − уборка, не больше N готовок, не больше одной «hands-on».
 // Минуты считаем и с флагом (решение 24.12.2026, заменяет П-8 для готовки впрок): она помещается в своё время.
-func (b *builder) prepFits(p *PrepDay, r Recipe, extra ...Recipe) bool {
-	mins, n, hands := r.Minutes(), 1, 0
+// total — сколько порций готовим (у каждого из extra столько же): по нему — минуты партии.
+func (b *builder) prepFits(p *PrepDay, r Recipe, total Halves, extra ...Recipe) bool {
+	mins, n, hands := b.prepMin(r, total), 1, 0
 	if r.has(TagHandsOn) {
 		hands++
 	}
 	for _, x := range extra {
-		mins += x.Minutes()
+		mins += b.prepMin(x, total)
 		n++
 		if x.has(TagHandsOn) {
 			hands++
@@ -783,6 +801,40 @@ func (b *builder) prepFits(p *PrepDay, r Recipe, extra ...Recipe) bool {
 		return false
 	}
 	return mins <= p.DurationMin-b.r.PrepCleanupMin
+}
+
+// prepMin — минуты готовки впрок; без флага пачки — как у рецепта, на любое количество.
+func (b *builder) prepMin(r Recipe, total Halves) int {
+	if !b.in.PrepLink {
+		return r.Minutes()
+	}
+	return r.AheadMin(total)
+}
+
+// addPack — ещё заготовка в готовку c; false — из-за неё готовка впрок не уложится в своё время.
+func (b *builder) addPack(c *Cook, pk NewPack) bool {
+	if c.Slot == nil {
+		mins := b.prepMin(b.recipes[c.RecipeID], cookTotal(c)+pk.Halves)
+		if mins > c.ActiveMin {
+			used, limit := 0, 0
+			for _, x := range b.cooks {
+				if x.Slot == nil && x.Date == c.Date && x.Start == c.Start {
+					used += x.ActiveMin
+				}
+			}
+			for _, p := range b.preps {
+				if p.Date == c.Date && p.Start == c.Start {
+					limit = p.DurationMin - b.r.PrepCleanupMin
+				}
+			}
+			if used-c.ActiveMin+mins > limit {
+				return false
+			}
+			c.ActiveMin = mins
+		}
+	}
+	c.Packs = append(c.Packs, pk)
+	return true
 }
 
 // --- шаг 4: бюджет по дням (и шаг 6: свежие ужины) ---
@@ -819,6 +871,7 @@ func (b *builder) stepBudget() {
 				continue
 			}
 			if b.reduce(d, over) {
+				b.applyBases()
 				changed = true
 			}
 		}
@@ -828,7 +881,7 @@ func (b *builder) stepBudget() {
 	}
 }
 
-// reduce — одно действие для дня: (а) в день заготовки, (б) на два раза, (в) рецепт быстрее. Каждое только уменьшает минуты дня.
+// reduce — одно действие для дня: сначала (с флагом пачки) сварить основу раньше, чтобы блюдо только собрать; (а) в день заготовки, (б) на два раза, (в) рецепт быстрее. Каждое только уменьшает минуты дня.
 func (b *builder) reduce(d dayPerson, over int) bool {
 	var cands []*Cook
 	for _, c := range b.cooks {
@@ -842,6 +895,21 @@ func (b *builder) reduce(d dayPerson, over int) bool {
 		}
 		return cands[i].ID < cands[j].ID
 	})
+	if b.bases != nil {
+		// Рецепт основа не меняет, поэтому годится и закреплённому блюду.
+		var all []*Cook
+		for _, c := range b.sortedCooks() {
+			if c.Slot != nil && c.Date == d.date && c.PersonID == d.person && !b.keep[c.ID] {
+				all = append(all, c)
+			}
+		}
+		slices.SortStableFunc(all, func(x, y *Cook) int { return y.ActiveMin - x.ActiveMin })
+		for _, c := range all {
+			if b.cookBase(c, over) {
+				return true
+			}
+		}
+	}
 	for i, act := range []func(*Cook, int) bool{b.moveToPrep, b.makeTwice, b.faster} {
 		for _, c := range cands {
 			if i > 0 && b.holdsHardOnHand(c) {
@@ -873,7 +941,7 @@ func (b *builder) movable(c *Cook) (*slotState, bool) {
 func (b *builder) moveToPrep(c *Cook, over int) bool {
 	s, ok := b.movable(c)
 	r := b.recipes[c.RecipeID]
-	if !ok || r.NoWare || !b.in.PrepLink && !r.MakeAhead {
+	if !ok || r.NoWare || c.Base != nil || !b.in.PrepLink && !r.MakeAhead {
 		return false
 	}
 	var p *PrepDay
@@ -882,7 +950,7 @@ func (b *builder) moveToPrep(c *Cook, over int) bool {
 			p = q
 		}
 	}
-	if p == nil || b.cooks[prepCookID(p, r.ID)] != nil || !b.prepFits(p, r) || !b.componentOK(p, r) {
+	if p == nil || b.cooks[prepCookID(p, r.ID)] != nil || !b.prepFits(p, r, s.Servings) || !b.componentOK(p, r) {
 		return false
 	}
 	place := b.placeFrom(p, s, r)
@@ -890,7 +958,7 @@ func (b *builder) moveToPrep(c *Cook, over int) bool {
 		return false
 	}
 	delete(b.cooks, c.ID)
-	n := &Cook{ID: prepCookID(p, r.ID), RecipeID: r.ID, Mode: Ahead, Date: p.Date, Start: p.Start, ActiveMin: r.Minutes(),
+	n := &Cook{ID: prepCookID(p, r.ID), RecipeID: r.ID, Mode: Ahead, Date: p.Date, Start: p.Start, ActiveMin: b.prepMin(r, s.Servings),
 		PersonID: p.PersonID, Parts: []Part{{Slot: s.Key, Halves: s.Servings, Place: place}}}
 	b.cooks[n.ID] = n
 	s.out.Source = Source{Kind: SourcePart, CookID: n.ID, Place: place}
@@ -933,6 +1001,9 @@ func (b *builder) makeTwice(c *Cook, over int) bool {
 		if mealsFed(e, s.Key) > 3 { // H7
 			continue
 		}
+		if !b.keepsBase(e, Part{Slot: s.Key, Halves: s.Servings, Place: place}) {
+			continue // заготовок на двоих не хватит: день стал бы длиннее, а не короче
+		}
 		if best == nil || moment(e.Slot.Date, e.Slot.Time) > moment(best.Slot.Date, best.Slot.Time) ||
 			moment(e.Slot.Date, e.Slot.Time) == moment(best.Slot.Date, best.Slot.Time) && e.ID < best.ID {
 			best, bestPlace = e, place
@@ -974,11 +1045,17 @@ func (b *builder) faster(c *Cook, over int) bool {
 			also = append(also, s)
 		}
 	}
-	cands := b.candidates(own, func(r Recipe) bool {
-		if r.ID == c.RecipeID || r.Minutes() >= c.ActiveMin {
+	mins := func(r Recipe) int { // из основы, если её хватит, — минуты сборки
+		if got, _ := b.withBase(own, r, also, c.ID); got != nil {
+			return r.BaseMin
+		}
+		return r.Minutes()
+	}
+	okFor := func(r Recipe) bool {
+		if r.ID == c.RecipeID || mins(r) >= c.ActiveMin {
 			return false
 		}
-		if b.in.PrepLink && r.Minutes() == 0 {
+		if b.in.PrepLink && mins(r) == 0 {
 			return false // время неизвестно — это не «быстрее»
 		}
 		for _, s := range also {
@@ -987,7 +1064,8 @@ func (b *builder) faster(c *Cook, over int) bool {
 			}
 		}
 		return true
-	})
+	}
+	cands := b.baseCands(own, b.candidates(own, okFor), c.ID, okFor, also...)
 	if len(cands) == 0 {
 		return false
 	}
@@ -995,11 +1073,12 @@ func (b *builder) faster(c *Cook, over int) bool {
 	type rank struct{ cost, unknown, min int }
 	rk := func(r Recipe) rank {
 		u := 0
-		if r.ActiveMin == nil {
+		m := mins(r)
+		if r.ActiveMin == nil && m == r.Minutes() {
 			u = 1
 		}
 		score, _ := b.rate(c.Date, own, r, also, c.ID)
-		return rank{score, u, r.Minutes()}
+		return rank{score, u, m}
 	}
 	less := func(x, y rank) bool {
 		if x.cost != y.cost {
@@ -1029,7 +1108,7 @@ func (b *builder) faster(c *Cook, over int) bool {
 	}
 	r, why := b.pick(own, top, also...)
 	from := c.RecipeID
-	c.RecipeID, c.ActiveMin = r.ID, r.Minutes()
+	c.RecipeID, c.ActiveMin, c.Base = r.ID, r.Minutes(), nil
 	for _, s := range slots {
 		s.out.RecipeID = r.ID
 	}
@@ -1116,6 +1195,9 @@ func (b *builder) finishCook(c *Cook) {
 		c.Total += x.Halves
 	}
 	if c.Slot == nil {
+		if r := b.recipes[c.RecipeID]; b.in.PrepLink && r.BatchMin > 0 && r.BatchHalves > 0 {
+			c.ActiveMin = r.AheadMin(c.Total)
+		}
 		for _, p := range b.preps {
 			if p.Date == c.Date && p.Start == c.Start {
 				c.ReadyBy = p.Start + Clock(p.DurationMin)
@@ -1183,11 +1265,7 @@ func (b *builder) warnings(mins []DayMinutes) []Reason {
 			}
 		}
 	}
-	for _, m := range mins {
-		if m.CookMin > m.BudgetMin {
-			out = append(out, Reason{Code: WarnOverBudget, Params: map[string]any{"date": m.Date.String(), "person_id": m.PersonID, "min": m.CookMin, "budget_min": m.BudgetMin}})
-		}
-	}
+	out = append(out, overBudget(mins)...)
 	dinners := map[SlotKey]bool{}
 	for _, s := range b.slots {
 		if s.Meal == Dinner && !s.ForKid && moment(s.Key.Date, s.Key.Time) > b.now {
@@ -1201,11 +1279,25 @@ func (b *builder) warnings(mins []DayMinutes) []Reason {
 	return append(out, b.repairs...)
 }
 
+func overBudget(mins []DayMinutes) []Reason {
+	var out []Reason
+	for _, m := range mins {
+		if m.CookMin > m.BudgetMin {
+			out = append(out, Reason{Code: WarnOverBudget, Params: map[string]any{"date": m.Date.String(), "person_id": m.PersonID, "min": m.CookMin, "budget_min": m.BudgetMin}})
+		}
+	}
+	return out
+}
+
 func cloneCook(c Cook) Cook {
 	c.Parts, c.Packs, c.Reasons = slices.Clone(c.Parts), slices.Clone(c.Packs), slices.Clone(c.Reasons)
 	if c.Slot != nil {
 		k := *c.Slot
 		c.Slot = &k
+	}
+	if c.Base != nil {
+		x := *c.Base
+		c.Base = &x
 	}
 	return c
 }

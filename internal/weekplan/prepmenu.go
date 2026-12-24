@@ -69,7 +69,7 @@ func (b *builder) menuCooksFor(p *PrepDay) []*Cook {
 			continue
 		}
 		r := b.recipes[c.RecipeID]
-		if r.NoWare || r.KeepsDays < prepKeepsDays || r.Audience == Child || !b.componentOK(p, r) {
+		if r.NoWare || c.Base != nil || r.KeepsDays < prepKeepsDays || r.Audience == Child || !b.componentOK(p, r) {
 			continue
 		}
 		ok := true
@@ -95,10 +95,11 @@ func (b *builder) menuCooksFor(p *PrepDay) []*Cook {
 // toPrep — готовка c переезжает в готовку впрок p целиком: порции в тех же едах, из холодильника или «сразу».
 func (b *builder) toPrep(p *PrepDay, c *Cook) bool {
 	r := b.recipes[c.RecipeID]
-	if b.cooks[prepCookID(p, r.ID)] != nil || !b.prepFits(p, r) {
+	total := cookTotal(c)
+	if b.cooks[prepCookID(p, r.ID)] != nil || !b.prepFits(p, r, total) {
 		return false
 	}
-	n := &Cook{ID: prepCookID(p, r.ID), RecipeID: r.ID, Mode: Ahead, Date: p.Date, Start: p.Start, ActiveMin: r.Minutes(),
+	n := &Cook{ID: prepCookID(p, r.ID), RecipeID: r.ID, Mode: Ahead, Date: p.Date, Start: p.Start, ActiveMin: b.prepMin(r, total),
 		PersonID: p.PersonID, Reasons: c.Reasons}
 	for _, part := range c.Parts {
 		s := b.byKey[part.Slot]
@@ -119,12 +120,12 @@ func (b *builder) prepDouble(p *PrepDay) {
 	next := b.in.Week + 7
 	have := 0
 	for _, pk := range b.packs {
-		if !pk.used && pk.ReservedFor == nil && pk.Place == Freezer && !pk.BeforeSalt && pk.BestBefore >= next {
+		if !pk.used && pk.ReservedFor == nil && pk.Place == Freezer && !pk.BeforeSalt && pk.BestBefore >= next && !b.recipes[pk.RecipeID].IsBase {
 			have++
 		}
 	}
 	for _, c := range b.cooks {
-		if c.Slot == nil {
+		if c.Slot == nil && !b.recipes[c.RecipeID].IsBase { // основа — не готовая еда
 			for _, pk := range c.Packs {
 				if !pk.BeforeSalt {
 					have++
@@ -154,7 +155,9 @@ func (b *builder) prepDouble(p *PrepDay) {
 		if m <= 0 {
 			m = 1
 		}
-		c.Packs = append(c.Packs, NewPack{Halves: c.Parts[0].Halves, Place: Freezer, BestBefore: p.Date.AddMonths(m)})
+		if !b.addPack(c, NewPack{Halves: c.Parts[0].Halves, Place: Freezer, BestBefore: p.Date.AddMonths(m)}) {
+			continue
+		}
 		c.Reasons = append(c.Reasons, Reason{Code: ReasonPrepDouble, Params: map[string]any{"packs": 1}})
 		return
 	}

@@ -55,6 +55,7 @@ func Validate(in Input, p Plan) error {
 	v.prepDays()
 	v.fixed()
 	v.onHand()
+	v.bases()
 	if in.PrepLink {
 		for _, x := range NoLostFood(in, p) { // NEW-02: ничего лишнего (П-3), с флагом пачки
 			v.fail("P3", "%s", x)
@@ -297,6 +298,9 @@ func (v *validator) prepDays() {
 			if moment(p.Slot.Date, p.Slot.Time) < day.end() {
 				v.fail("H1", "cook %s: part %s before the session ends", c.ID, p.Slot)
 			}
+		}
+		if c.Fixed && len(c.Parts) == 0 && v.recipes[c.RecipeID].IsBase {
+			continue // основа уже стоит в днях: места в готовке впрок она себе не просит
 		}
 		k := [2]int64{int64(day.Date), int64(day.Start)}
 		if loads[k] == nil {

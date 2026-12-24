@@ -22,8 +22,8 @@ func (b *builder) stepLeftovers() {
 	sort.Slice(lunches, func(i, j int) bool { return lunches[i].Key.less(lunches[j].Key) })
 	for _, s := range lunches {
 		c := b.cooks[s.out.Source.CookID]
-		if c == nil || len(c.Parts) != 1 || b.keep[c.ID] || b.pinned[c.ID] || spendsOnHand(s.out.Reasons) {
-			continue // обед тратит продукт «дома» — его не заменяем остатком
+		if c == nil || len(c.Parts) != 1 || b.keep[c.ID] || b.pinned[c.ID] || c.Base != nil || spendsOnHand(s.out.Reasons) {
+			continue // обед тратит продукт или основу из запаса — его не заменяем остатком
 		}
 		e := b.dinnerBefore(s)
 		if e == nil {
@@ -54,6 +54,9 @@ func (b *builder) dinnerBefore(s *slotState) *Cook {
 		}
 		if own == nil || !leftoverFits(s.Slot, own.Slot) || r.NoWare || r.IsBase || r.Audience == Child || fridge < 1 || r.KeepsDays < 1 ||
 			mealsFed(e, s.Key) > 3 {
+			continue
+		}
+		if !b.keepsBase(e, Part{Slot: s.Key, Halves: s.Servings, Place: Fridge}) {
 			continue
 		}
 		if best == nil || e.Slot.less(*best.Slot) {

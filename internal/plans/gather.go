@@ -199,6 +199,11 @@ type gathered struct {
 	at times
 	// needsSide — рецепты, заготовкам которых нужен гарнир (NEW-06, дома пачки).
 	needsSide map[uint]bool
+	// bases — основы дома со сроками с учётом вакууматора; linked — у дома есть блюда из основ (дома пачки, bases.go).
+	bases  map[uint]models.Recipe
+	linked bool
+	// busy — что в дни готовки впрок этой недели уже ставят планы других недель.
+	busy map[dayRecipeKey]bool
 }
 
 // seed — хеш (дом, неделя, версия) в пределах int64.
@@ -216,7 +221,7 @@ func gather(db *gorm.DB, org uint, week time.Time, version int, pins map[weekpla
 	rules := LoadRules(db, org)
 	loc := clock.OrgLocation(db, org)
 	g := &gathered{rules: rules, slots: map[weekplan.SlotKey]models.Routine{}, shown: map[weekplan.SlotKey]uint{},
-		dbCooks: map[string]models.Cook{}, at: times{}}
+		dbCooks: map[string]models.Cook{}, at: times{}, bases: map[uint]models.Recipe{}, busy: map[dayRecipeKey]bool{}}
 	g.in = weekplan.Input{Week: wdate(week), Rules: rules.core(models.KidStockOn(db, org), features.PrepLink(org)), Now: clock.Now(), Location: loc,
 		Seed: seed(org, week, version), PrepLink: features.PrepLink(org)}
 	ds, err := loadDays(db, org, week, end)
@@ -325,7 +330,13 @@ func gather(db *gorm.DB, org uint, week time.Time, version int, pins map[weekpla
 	if err := g.recipes(db, org); err != nil {
 		return nil, err
 	}
-	if err := g.stockAndCooks(db, org, week, end); err != nil {
+	if g.linked {
+		g.madeDishes()
+		if err := g.noBase(db, org); err != nil {
+			return nil, err
+		}
+	}
+	if err := g.stockAndCooks(db, org, week, end, skipPrep); err != nil {
 		return nil, err
 	}
 	g.history(db, org, week)
@@ -442,11 +453,12 @@ func (g *gathered) busyPrepDays(db *gorm.DB, org uint, week time.Time) {
 	var rows []struct {
 		Date      time.Time
 		Start     string
+		RecipeID  uint
 		ActiveMin int
 		Week      time.Time
 		State     string
 	}
-	db.Raw(`SELECT c.date, c.start, c.active_min, w.week, w.state FROM week_plan_cooks c JOIN week_plans w ON w.id = c.week_plan_id
+	db.Raw(`SELECT c.date, c.start, c.recipe_id, c.active_min, w.week, w.state FROM week_plan_cooks c JOIN week_plans w ON w.id = c.week_plan_id
 		WHERE w.organization_id = ? AND w.week <> ? AND w.state IN ? AND c.slot_routine_id IS NULL AND c.fixed = false AND c.date IN ?`,
 		org, week, []string{models.PlanDraft, models.PlanApproved}, dates).Scan(&rows)
 	approved := map[time.Time]bool{}
@@ -462,6 +474,7 @@ func (g *gathered) busyPrepDays(db *gorm.DB, org uint, week time.Time) {
 		for i := range g.in.PrepDays {
 			if p := &g.in.PrepDays[i]; p.Date == wdate(r.Date.UTC()) && p.Start == wclock(r.Start) {
 				p.Busy++
+				g.busy[dayRecipeKey{p.Date, r.RecipeID}] = true
 				p.DurationMin -= r.ActiveMin
 			}
 		}
@@ -627,6 +640,7 @@ func (g *gathered) recipes(db *gorm.DB, org uint) error {
 		}
 		// CR-16: соус, маринад, фарш — к блюду меню; сырое — не в холодильник. NEW-06: гарниры и роль заготовок.
 		g.needsSide = prepTraits(list, types, g.in.Recipes)
+		g.links(list, ware)
 	}
 	return nil
 }
@@ -644,7 +658,7 @@ func freezerUsed(db *gorm.DB, org uint) (int, error) {
 
 // stockAndCooks — пакеты запаса (с резервом за едой) и готовки базы, которые касаются недели: приготовленные и уже
 // разложенные по дням не меняются (H8), их части держат свои слоты.
-func (g *gathered) stockAndCooks(db *gorm.DB, org uint, week, end time.Time) error {
+func (g *gathered) stockAndCooks(db *gorm.DB, org uint, week, end time.Time, skipPrep map[weekplan.Date]bool) error {
 	var packs []models.Batch
 	// NEW-06 (дома пачки): покупное без рецепта, но с типом блюда (пельмени) план тоже ставит в еду.
 	withRecipe := "recipe_id <> 0"
@@ -684,6 +698,11 @@ func (g *gathered) stockAndCooks(db *gorm.DB, org uint, week, end time.Time) err
 				[]string{models.PlanDraft, models.PlanApproved}, week, Monday(today), today).Distinct("s.pack_id").Pluck("s.pack_id", &ids)
 		for _, id := range ids {
 			elsewhere[id] = true
+		}
+	}
+	if g.linked {
+		if err := g.basePacks(db, org, week, elsewhere, skipPrep); err != nil {
+			return err
 		}
 	}
 	for _, p := range packs {
@@ -744,6 +763,9 @@ func (g *gathered) stockAndCooks(db *gorm.DB, org uint, week, end time.Time) err
 		}
 		g.in.Cooks = append(g.in.Cooks, wc)
 		g.dbCooks[wc.ID] = c
+	}
+	if g.linked {
+		g.withHolds()
 	}
 	return nil
 }
@@ -810,7 +832,11 @@ func (g *gathered) dbCook(db *gorm.DB, c models.Cook) (weekplan.Cook, bool) {
 	}
 	w := weekplan.Cook{ID: dbCookID(c.ID), RecipeID: c.RecipeID, Mode: weekplan.Regular, Date: wdate(c.Date.UTC()),
 		ReadyBy: wclock(c.ReadyBy), Total: weekplan.Halves(c.Total), ActiveMin: g.minutes(c.RecipeID)}
-	touches := false
+	// Основа в готовке впрок — заготовки без еды: план знает о ней, иначе поставил бы вторую партию. Если её же ставит
+	// план другой недели, минуты уже вычтены (busyPrepDays).
+	_, base := g.bases[c.RecipeID]
+	base = base && g.linked && c.Prep
+	touches := base && g.hasPrep(w.Date) && !g.busy[dayRecipeKey{w.Date, c.RecipeID}]
 	if c.Prep {
 		w.Mode = weekplan.Ahead
 		for _, p := range g.in.PrepDays {
@@ -842,9 +868,14 @@ func (g *gathered) dbCook(db *gorm.DB, c models.Cook) (weekplan.Cook, bool) {
 	for i := range parts {
 		p := &parts[i]
 		if p.EatTaskID == 0 {
-			if p.BestBefore != nil {
+			best := p.BestBefore
+			if base && best == nil {
+				limit := models.PackLimitIn(true, p.Place, clock.Day(c.Date.UTC()), g.bases[c.RecipeID], p.BeforeSalt)
+				best = &limit
+			}
+			if best != nil {
 				w.Packs = append(w.Packs, weekplan.NewPack{Halves: weekplan.Halves(p.Servings), Place: weekplan.Place(p.Place),
-					BestBefore: wdate(p.BestBefore.UTC()), BeforeSalt: p.BeforeSalt})
+					BestBefore: wdate(best.UTC()), BeforeSalt: p.BeforeSalt})
 			}
 			continue
 		}
@@ -875,6 +906,13 @@ func (g *gathered) dbCook(db *gorm.DB, c models.Cook) (weekplan.Cook, bool) {
 		sum += p.Halves
 	}
 	w.Total = sum
+	if c.Prep && g.in.PrepLink {
+		for _, r := range g.in.Recipes {
+			if r.ID == c.RecipeID {
+				w.ActiveMin = r.AheadMin(w.Total)
+			}
+		}
+	}
 	return w, true
 }
 

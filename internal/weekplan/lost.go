@@ -94,6 +94,7 @@ func NoLostFood(in Input, p Plan) []Violation {
 				out = append(out, Violation{Rule: LostPortion, CookID: c.ID, Detail: fmt.Sprintf("%d halves in %s without a meal", pk.Halves, pk.Place)})
 			case !r.FreezerOK:
 				out = append(out, Violation{Rule: PackNotAllowed, CookID: c.ID, Detail: fmt.Sprintf("recipe %d does not freeze", r.ID)})
+			case r.IsBase: // основа ждёт не места в меню, а блюд, которые из неё собирают
 			default:
 				k := packKey{c.RecipeID, pk.BeforeSalt}
 				if fresh[k] == 0 {
@@ -177,7 +178,7 @@ func (b *builder) repair() {
 				kid = 1
 			}
 			k := [2]uint{c.RecipeID, kid}
-			if pk.Place == Freezer && r.FreezerOK && freezerRoom(b.in, b.usedPacks(), r, pk.BeforeSalt, fresh[k]+1) {
+			if pk.Place == Freezer && r.FreezerOK && (r.IsBase || freezerRoom(b.in, b.usedPacks(), r, pk.BeforeSalt, fresh[k]+1)) {
 				fresh[k]++
 				packs = append(packs, pk)
 				continue

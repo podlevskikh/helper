@@ -158,7 +158,7 @@ func (b *builder) onHandCovered(it onHandItem, own string, recipe uint) int {
 		if id == own || c.Fixed {
 			continue
 		}
-		if usesProduct(b.recipes[c.RecipeID], it.key) && (it.UseBy == 0 || c.Date <= it.UseBy) {
+		if usesProduct(b.cooked(c), it.key) && (it.UseBy == 0 || c.Date <= it.UseBy) {
 			if c.RecipeID == recipe {
 				return 2
 			}

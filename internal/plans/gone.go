@@ -83,7 +83,7 @@ func (p *Plan) goneCook(active map[uint]bool, from time.Time) bool {
 // уже берёт еду из другого места, или готовка базы (уже в днях) кормит слот, а план держит прежнюю. Их пересобирают вместе с любой правкой плана, иначе правка падала бы (прод
 // 12.12.2026: после переноса убранных рецептов любая правка недели — 500).
 func (p *Plan) drift(in weekplan.Input) []weekplan.SlotKey {
-	out := dayEdited(p.Core, in)[1:]
+	out := append(dayEdited(p.Core, in)[1:], p.strayBases(in)...)
 	inCooks := map[string]bool{}
 	for _, c := range in.Cooks {
 		inCooks[c.ID] = true
