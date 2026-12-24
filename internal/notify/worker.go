@@ -184,7 +184,7 @@ func (w *Worker) SendDue() {
 		// Накопленное за тихие часы — одним пушем.
 		var deferred, single []models.Notification
 		for _, n := range ready {
-			if n.Deferred {
+			if n.Deferred && Kind(n.Kind) != KindSupportReply { // ответ поддержки не прячем в сводку
 				deferred = append(deferred, n)
 			} else {
 				single = append(single, n)
@@ -208,7 +208,7 @@ func (w *Worker) SendDue() {
 				mark(w.DB, idsOf(unit), models.NotificationSkipped, "retired kind")
 				continue
 			}
-			if home != "" {
+			if home != "" && Kind(unit[0].Kind) != KindSupportReply {
 				msg.Title = home + " · " + msg.Title
 			}
 			queued := false
@@ -344,7 +344,7 @@ func (w *Worker) message(unit []models.Notification, locale string, orgID uint) 
 		url = n.URL
 	}
 	data := map[string]any{"kind": string(kind), "notification_id": n.ID}
-	if orgID != 0 {
+	if orgID != 0 && kind != KindSupportReply { // чат — у человека, дом в приложении не переключаем
 		data["org_id"] = orgID
 	}
 	if url != "" {

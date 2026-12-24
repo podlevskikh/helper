@@ -149,6 +149,14 @@ func Initialize(databaseURL string) error {
 		&models.NotificationPref{},
 		&models.Notification{},
 		&models.PushTicket{},
+		// Чат поддержки (internal/support)
+		&models.SupportThread{},
+		&models.SupportAgent{},
+		&models.SupportMessage{},
+		&models.SupportPhoto{},
+		&models.SupportRef{},
+		&models.SupportJob{},
+		&models.SupportAICall{},
 	)
 
 	if err != nil {

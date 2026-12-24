@@ -225,6 +225,11 @@ func (w *Watcher) measure(ctx context.Context) reading {
 	}
 	if w.bucket != nil {
 		objs, err := w.bucket.List(ctx, "org/")
+		if err == nil { // фото чата поддержки
+			var chat []photostore.Object
+			chat, err = w.bucket.List(ctx, "support/")
+			objs = append(objs, chat...)
+		}
 		if err != nil {
 			log.Printf("costwatch: бакет: не удалось (%s)", safeErr(err, ""))
 		} else {

@@ -72,6 +72,8 @@ var routePolicy = map[string]policy{
 	"POST /oauth/token": pub(), "POST /oauth/revoke": pub(), "GET /oauth/requests/:id": authOnly(), "POST /oauth/requests/:id/decision": authOnly(), "POST /oauth/requests/:id/release": authOnly(),
 	"GET /me/connections": authOnly(), "DELETE /me/connections/:id": authOnly(), "PUT /me/connections/:id/rights": authOnly(),
 	"POST /mcp": authOnly(), "GET /mcp": authOnly(), "DELETE /mcp": authOnly(), "POST /me/client-errors": authOnly(), "POST /me/feedback": authOnly(),
+	"GET /me/support": authOnly(), "GET /me/support/thread": authOnly(), "POST /me/support/messages": authOnly(), "POST /me/support/photos": authOnly(), "POST /me/support/seen": authOnly(),
+	"POST /telegram/support/:secret": pub(), // право — секрет в адресе и в заголовке
 	// дом
 	"POST /orgs": authOnly(), "PATCH /orgs/:orgId": org(settings),
 	"POST /orgs/:orgId/invites": org(team), "GET /orgs/:orgId/members": org(schedule),

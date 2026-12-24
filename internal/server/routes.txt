@@ -98,6 +98,8 @@ GET /invites/:token
 GET /llms.txt
 GET /mcp
 GET /me/connections
+GET /me/support
+GET /me/support/thread
 GET /me/web-push
 GET /oauth/authorize
 GET /oauth/requests/:id
@@ -238,6 +240,9 @@ POST /mcp
 POST /me/client-errors
 POST /me/devices
 POST /me/feedback
+POST /me/support/messages
+POST /me/support/photos
+POST /me/support/seen
 POST /notify/done
 POST /oauth/register
 POST /oauth/requests/:id/decision
@@ -253,6 +258,7 @@ POST /orgs/:orgId/notification-prefs/test
 POST /orgs/:orgId/plan
 POST /orgs/:orgId/task-categories
 POST /orgs/:orgId/transfer-ownership
+POST /telegram/support/:secret
 POST /tool/event
 POST /tool/subscribe
 POST /tool/unsubscribe

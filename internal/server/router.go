@@ -17,6 +17,7 @@ import (
 	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/scheduler"
 	"podlevskikh/awesomeProject/internal/social"
+	"podlevskikh/awesomeProject/internal/support"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
@@ -37,6 +38,8 @@ type Deps struct {
 	// Photos — бакет фото рецептов (cmd/server: photostore.FromEnv); nil — фото выключены. Из окружения сам роутер
 	// бакет не берёт: тест с ключами настоящего бакета в окружении удалял бы его файлы.
 	Photos photostore.Store
+	// Support — чат поддержки; nil — выключен.
+	Support *support.Service
 }
 
 // NewRouter собирает все маршруты приложения.
@@ -60,6 +63,10 @@ func NewRouter(d Deps) *gin.Engine {
 	registerHealth(router, db)
 	// До CORS: Apple возвращает форму с чужого адреса (Origin: https://appleid.apple.com), и CORS ответил бы 403.
 	photos := d.Photos // бакет подключает только cmd/server; тесты без него — фото выключены
+	chat := d.Support
+	if chat == nil {
+		chat = support.New(db, support.Config{}, nil)
+	}
 	authHandler := handlers.NewAuthHandler(db)
 	authHandler.Photos = photos
 	if authHandler.Social = d.Social; authHandler.Social == nil {
@@ -255,8 +262,18 @@ func NewRouter(d Deps) *gin.Engine {
 			middleware.RateLimit(middleware.RateLimitOptions{Max: 5, Per: time.Hour, ByUser: true, RefundUnavailable: true}),
 			middleware.RateLimit(middleware.RateLimitOptions{Max: 20, Per: time.Hour, RefundUnavailable: true}),
 			middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: time.Hour, Global: true, RefundUnavailable: true}),
-			handlers.SendFeedback(db))
+			handlers.SendFeedback(db, chat))
+		// Чат поддержки «Написать нам» (internal/support): только своя переписка, по номеру из входа.
+		sup := handlers.NewSupportHandler(db, chat)
+		meGroup.GET("/support", sup.Status)
+		meGroup.GET("/support/thread", sup.Thread)
+		meGroup.POST("/support/messages", middleware.RateLimit(middleware.RateLimitOptions{Max: 30, Per: time.Hour, ByUser: true, RefundUnavailable: true}), sup.Send)
+		meGroup.POST("/support/photos", middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: time.Hour, ByUser: true, RefundUnavailable: true}), sup.StartPhoto)
+		meGroup.POST("/support/seen", sup.Seen)
 	}
+	// Вебхук бота поддержки: входа нет, право — два секрета (в адресе и в заголовке). Предел — на неверные секреты.
+	router.POST("/telegram/support/:secret", middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 15 * time.Minute, OnlyFailures: true}),
+		handlers.SupportWebhook(chat))
 
 	// Открытый ключ для запечатанных секретов (scripts/seal-mail.sh)
 	router.GET("/system/sealing-key", func(c *gin.Context) {
