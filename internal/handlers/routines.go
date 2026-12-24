@@ -936,7 +936,7 @@ func (h *AdminHandler) GetRoutinesDayOff(c *gin.Context) {
 		}
 		if decided && dec.Action != models.DecisionTime { // поменяли только время: в выходной — как без решения
 			it.Action, it.UserID = dec.Action, dec.UserID
-			if dec.TargetDate != nil {
+			if dec.TargetDate != nil && dec.Action == models.DecisionMove {
 				it.TargetDate = dec.TargetDate.Format("2006-01-02")
 			}
 		}

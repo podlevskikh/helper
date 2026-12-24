@@ -9,7 +9,9 @@ import (
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/menu"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/shopping"
 )
 
 // День заготовки (задача 07; PRD автоплана С1, H1, H3, H4, 6.6 «Вышло меньше»). Готовки дня заготовки наполняют руками:
@@ -551,6 +553,10 @@ func followCooks(tx *gorm.DB, prep *models.ScheduleTask, cooks []models.Cook, da
 		c := &cooks[i]
 		var rec models.Recipe
 		if err := tx.Where("organization_id = ?", org).Limit(1).Find(&rec, c.RecipeID).Error; err != nil {
+			return err
+		}
+		// Собранные покупки едут с готовкой: в новом дне их могли ещё не собирать.
+		if err := shopping.Follow(tx, org, c.RecipeID, menu.MealLabel(prep.Title), c.Date, date); err != nil {
 			return err
 		}
 		c.TaskID, c.Date = prep.ID, date
