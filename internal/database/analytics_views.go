@@ -175,7 +175,9 @@ LANGUAGE sql STABLE AS $f$
     SELECT j.key AS action, j.value::int AS n FROM jsonb_each_text(e.props::jsonb) j
       WHERE e.name = 'usage_summary' AND j.key IN ('recipe_opened', 'recipe_from_task', 'menu_opened', 'shopping_opened', 'items_added', 'early_check_tapped', 'items_from_recipe', 'recipe_photo_viewed', 'dept_changed', 'shopping_by_dept', 'parts_same_day', 'parts_kid', 'week_opened', 'kid_refused',
         'rated_in_day', 'rated_on_card', 'rated_in_evening', 'recipe_removed', 'recipe_restored', 'recipe_auto_removed', 'fix_opened', 'fix_saved',
-        'stock_opened', 'pantry_opened', 'translated_auto', 'translate_failed', 'translate_unavailable', 'past_kept', 'past_cleared')
+        'stock_opened', 'pantry_opened', 'translated_auto', 'translate_failed', 'translate_unavailable', 'past_kept', 'past_cleared',
+        'meal_opened_one', 'meal_opened_many', 'recipe_steps_seen', 'recipe_note_opened', 'meal_replace',
+        'more_opened', 'more_edit_day', 'more_remove_day', 'more_edit_routine', 'more_edit_recipe', 'more_remove_recipe', 'rated_day_bottom', 'rated_yesterday', 'rated_past_day', 'rating_undone')
     UNION ALL
     SELECT e.name, 1 WHERE e.name IN ('translate_used', 'translate_original', 'support_opened', 'language_changed', 'time_off_set',
       'recipes_imported', 'mcp_connected', 'push_opened', 'recipe_photo_added', 'stock_pack_added', 'stock_pack_closed',

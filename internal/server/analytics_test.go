@@ -318,7 +318,9 @@ func TestAnalyticsIDsDeviceOptOut(t *testing.T) {
 			"rated_in_day": 2, "rated_on_card": 1, "early_check_tapped": 2, "items_from_recipe": 3, "recipe_photo_viewed": 4, "dept_changed": 2, "shopping_by_dept": 1,
 			"parts_same_day": 2, "parts_kid": 1, "week_opened": 3, "kid_refused": 1, // ANL-18, ANL-19, ANL-20, ANL-21, ANL-23, ANL-25, ANL-29
 			"rated_in_evening": 3, "recipe_removed": 1, "recipe_restored": 1, "recipe_auto_removed": 2, "fix_opened": 2, "fix_saved": 1, // recipe-cleanup
-			"past_kept": 2, "past_cleared": 1}, // SHOP-60
+			"past_kept": 2, "past_cleared": 1, // SHOP-60
+			// ANL-41
+			"meal_opened_one": 1, "meal_opened_many": 2, "recipe_steps_seen": 3, "recipe_note_opened": 4, "meal_replace": 5, "more_opened": 6, "more_edit_day": 7, "more_remove_day": 8, "more_edit_routine": 9, "more_edit_recipe": 10, "more_remove_recipe": 11, "rated_day_bottom": 12, "rated_yesterday": 13, "rated_past_day": 14, "rating_undone": 15},
 		{"name": "week_plan_action", "action": "replace"}, // ANL-29
 		{"name": "evening_card_later", "extra": 1},        // recipe-cleanup: без полей
 		{"name": "support_opened", "place": "settings"},
@@ -339,6 +341,11 @@ func TestAnalyticsIDsDeviceOptOut(t *testing.T) {
 		p["rated_in_evening"] != 3.0 || p["recipe_removed"] != 1.0 || p["recipe_restored"] != 1.0 || p["recipe_auto_removed"] != 2.0 ||
 		p["fix_opened"] != 2.0 || p["fix_saved"] != 1.0 || p["past_kept"] != 2.0 || p["past_cleared"] != 1.0 {
 		t.Errorf("usage_summary: %s", row.Props)
+	}
+	for i, k := range []string{"meal_opened_one", "meal_opened_many", "recipe_steps_seen", "recipe_note_opened", "meal_replace", "more_opened", "more_edit_day", "more_remove_day", "more_edit_routine", "more_edit_recipe", "more_remove_recipe", "rated_day_bottom", "rated_yesterday", "rated_past_day", "rating_undone"} { // ANL-41
+		if p[k] != float64(i+1) {
+			t.Errorf("usage_summary.%s = %v, ждали %d", k, p[k], i+1)
+		}
 	}
 	for _, name := range []string{"support_opened", "week_plan_action", "evening_card_later", "pick_explainer_opened"} {
 		if count(e.db, &models.AppEvent{}, "name = ? AND user_id = ?", name, o.UserID) != 1 {
