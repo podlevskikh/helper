@@ -47,6 +47,7 @@ GET /admin/api/mealtimes/:id
 GET /admin/api/pantry
 GET /admin/api/recipe-changes
 GET /admin/api/recipe-imports
+GET /admin/api/recipe-links
 GET /admin/api/recipes
 GET /admin/api/recipes/:id
 GET /admin/api/recipes/:id/fit
@@ -160,6 +161,8 @@ POST /admin/api/pantry
 POST /admin/api/prep-cooks/:id/done
 POST /admin/api/recipe-imports
 POST /admin/api/recipe-imports/csv
+POST /admin/api/recipe-links
+POST /admin/api/recipe-links/save
 POST /admin/api/recipes
 POST /admin/api/recipes/:id/fix-done
 POST /admin/api/recipes/:id/photos
