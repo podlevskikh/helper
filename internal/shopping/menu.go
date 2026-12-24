@@ -151,6 +151,7 @@ type current struct {
 	key      dishKey
 	recipe   models.Recipe
 	servings models.Halves
+	base     bool // все эти порции собирают из отложенной основы
 	passed   bool
 }
 
@@ -172,11 +173,14 @@ func currentMenu(db *gorm.DB, org uint, from, to time.Time) ([]*current, []menu.
 			for _, dish := range m.Dishes() {
 				k := dishKey{d.Date, m.Meal, dish.Recipe.ID}
 				if c := at[k]; c != nil { // то же блюдо двум людям в один приём
+					if dish.Servings > 0 { // основа только у одного — продукты берём на всех
+						c.base = dish.Base && (c.base || c.servings == 0)
+					}
 					c.servings += dish.Servings
 					c.passed = c.passed && m.Passed
 					continue
 				}
-				c := &current{key: k, recipe: dish.Recipe, servings: dish.Servings, passed: m.Passed}
+				c := &current{key: k, recipe: dish.Recipe, servings: dish.Servings, base: dish.Base, passed: m.Passed}
 				at[k] = c
 				out = append(out, c)
 			}
@@ -200,6 +204,12 @@ type change struct {
 	rec      *models.ShoppingMenuDish // собранное блюдо (nil — новое)
 	cur      *current                 // блюдо в меню (nil — убрали)
 	servings models.Halves
+	base     bool // из отложенной основы: заменённые ею продукты не покупаем
+}
+
+// lostBase — блюдо собирали в список с основой, а теперь её нет: его продукты снова нужны.
+func (c change) lostBase() bool {
+	return c.rec != nil && c.cur != nil && c.rec.BaseReady && !c.base && c.servings > 0
 }
 
 func diff(db *gorm.DB, org uint) ([]change, error) {
@@ -237,8 +247,8 @@ func diff(db *gorm.DB, org uint) ([]change, error) {
 			continue
 		}
 		seen[c.key] = true
-		if (r.Removed || r.Servings != c.servings) && !c.passed {
-			out = append(out, change{rec: r, cur: c, servings: c.servings})
+		if (r.Removed || r.Servings != c.servings || c.servings > 0 && r.BaseReady != c.base) && !c.passed {
+			out = append(out, change{rec: r, cur: c, servings: c.servings, base: c.base})
 		}
 	}
 	gone := []*models.ShoppingMenuDish{}
@@ -255,7 +265,7 @@ func diff(db *gorm.DB, org uint) ([]change, error) {
 			}
 			for j, r := range gone {
 				if r != nil && r.RecipeID == c.key.recipe && (!sameDay || r.Date == c.key.date) {
-					out = append(out, change{rec: r, cur: c, servings: c.servings})
+					out = append(out, change{rec: r, cur: c, servings: c.servings, base: c.base})
 					fresh[i], gone[j] = nil, nil
 					break
 				}
@@ -269,7 +279,7 @@ func diff(db *gorm.DB, org uint) ([]change, error) {
 	}
 	for _, c := range fresh {
 		if c != nil {
-			out = append(out, change{cur: c, servings: c.servings})
+			out = append(out, change{cur: c, servings: c.servings, base: c.base})
 		}
 	}
 	return out, nil
@@ -315,7 +325,8 @@ func SyncNow(db *gorm.DB, org uint) error {
 // shrinkOnly — сама подстройка списка ничего не добавляет (решение владелицы 05.12.2026: «в список попадает
 // только то, что я сама взяла из меню»). Убрали блюдо или порций стало меньше — некупленное уходит; новое блюдо
 // в уже собранном дне, вернувшееся блюдо и рост порций ждут «Взять из меню». Перенос блюда в другой приём —
-// не покупка: собранное переезжает, но порций не больше прежнего.
+// не покупка: собранное переезжает, но порций не больше прежнего. Основа блюда появилась — продукты, которые она
+// заменяет, уходят; пропала — это рост: ждёт «Взять из меню».
 func shrinkOnly(ch []change) []change {
 	out := ch[:0]
 	for _, c := range ch {
@@ -325,11 +336,12 @@ func shrinkOnly(ch []change) []change {
 		case c.cur == nil: // блюдо ушло
 		case c.rec.Removed: // блюдо вернулось
 			continue
-		case c.servings > c.rec.Servings:
-			if keyOf(c.rec) == c.cur.key {
-				continue // порций стало больше
+		default: // порций не больше прежнего; пропала основа — её продукты ждут, как рост
+			c.base = c.base || c.lostBase()
+			c.servings = min(c.servings, c.rec.Servings)
+			if keyOf(c.rec) == c.cur.key && c.servings == c.rec.Servings && (c.servings == 0 || c.base == c.rec.BaseReady) {
+				continue
 			}
-			c.servings = c.rec.Servings // перенос без роста
 		}
 		out = append(out, c)
 	}
@@ -387,7 +399,7 @@ func (s *Session) apply(ch []change) error {
 			} else {
 				if c.cur != nil {
 					c.rec.Date, c.rec.Meal, c.rec.Recipe = c.cur.key.date, c.cur.key.meal, c.cur.recipe.Name
-					c.rec.Removed, c.rec.Servings = false, c.servings
+					c.rec.Removed, c.rec.Servings, c.rec.BaseReady = false, c.servings, c.base && c.servings > 0
 				} else {
 					c.rec.Removed = true
 				}
@@ -395,7 +407,11 @@ func (s *Session) apply(ch []change) error {
 					return err
 				}
 				collect = c.rec.Collect
-				if loose, err = s.scale(c.rec, c.servings, touched); err != nil {
+				skip := map[string]bool{}
+				if c.base && c.cur != nil {
+					skip = menu.ReplacedKeys(c.cur.recipe)
+				}
+				if loose, err = s.scale(c.rec, c.servings, skip, touched); err != nil {
 					return err
 				}
 			}
@@ -413,8 +429,9 @@ func (s *Session) collectOf(date string) string {
 	return d.Collect
 }
 
-// scale — продукты блюда на новое число порций (0 — блюдо убрали). Возвращает то, чего теперь не хватает в списке.
-func (s *Session) scale(d *models.ShoppingMenuDish, servings models.Halves, touched map[uint]bool) ([]*models.ShoppingNeed, error) {
+// scale — продукты блюда на новое число порций (0 — блюдо убрали); skip — продукты, которых не нужно: их заменяет
+// отложенная основа. Возвращает то, чего теперь не хватает в списке.
+func (s *Session) scale(d *models.ShoppingMenuDish, all models.Halves, skip map[string]bool, touched map[uint]bool) ([]*models.ShoppingNeed, error) {
 	var rows []*models.ShoppingNeed
 	if err := s.tx.Where("dish_id = ?", d.ID).Order("id").Find(&rows).Error; err != nil {
 		return nil, err
@@ -454,6 +471,10 @@ func (s *Session) scale(d *models.ShoppingMenuDish, servings models.Halves, touc
 			continue
 		}
 		first := groups[k].rows[0]
+		servings := all
+		if skip[menu.Key(first.Name)] {
+			servings = 0
+		}
 		want := first.Per*servings.Servings() - settled
 		needed := want > 1e-9
 		if first.Per == 0 {
@@ -533,19 +554,29 @@ func (s *Session) newDish(c *current, collect string) (*models.ShoppingMenuDish,
 		return nil, nil, err
 	}
 	d := &models.ShoppingMenuDish{OrganizationID: s.Org, Date: c.key.date, Meal: c.key.meal, RecipeID: c.key.recipe,
-		Recipe: c.recipe.Name, Servings: c.servings, Collect: collect, AddedByUserID: s.Actor, CreatedAt: s.Now}
+		Recipe: c.recipe.Name, Servings: c.servings, BaseReady: c.base, Collect: collect, AddedByUserID: s.Actor, CreatedAt: s.Now}
 	if err := s.tx.Create(d).Error; err != nil {
 		return nil, nil, err
 	}
 	out := []*models.ShoppingNeed{}
+	skip := map[string]bool{}
+	if c.base { // помним и заменённые продукты: пропадёт основа — их снова предложит «Взять из меню»
+		skip = menu.ReplacedKeys(c.recipe)
+	}
 	// Готовое (на два раза, порций 0): помним блюдо, чтобы день считался собранным, но продуктов не берём.
 	for _, n := range menu.DishNeeds(c.recipe) {
 		row := &models.ShoppingNeed{OrganizationID: s.Org, DishID: d.ID, Name: oneLine(n.Name, maxItem), Per: n.Amount,
 			Amount: n.Amount * c.servings.Servings(), Unit: n.Unit, Raw: n.Raw, Pantry: atHome(mem, n)}
+		replaced := skip[menu.Key(row.Name)]
+		if replaced {
+			row.Amount = 0
+		}
 		if err := s.tx.Create(row).Error; err != nil {
 			return nil, nil, err
 		}
-		out = append(out, row)
+		if !replaced {
+			out = append(out, row)
+		}
 	}
 	if c.servings == 0 {
 		out = nil

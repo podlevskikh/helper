@@ -36,9 +36,12 @@ func (d Date) String() string { return d.Time().Format(time.DateOnly) }
 // Weekday — день недели.
 func (d Date) Weekday() time.Weekday { return d.Time().Weekday() }
 
-// AddMonths — тот же день через n месяцев (как time.AddDate).
+// AddMonths — тот же день через n месяцев; нет такого дня — последний день месяца: 29.12 и 2 месяца — 28.02, а не 01.03.
 func (d Date) AddMonths(n int) Date {
 	t := d.Time().AddDate(0, n, 0)
+	if t.Day() != d.Time().Day() {
+		t = t.AddDate(0, 0, -t.Day())
+	}
 	return DateOf(t.Year(), t.Month(), t.Day())
 }
 
@@ -234,6 +237,9 @@ type Recipe struct {
 	// NoWare — в доме нет посуды или техники, без которой блюдо с нуля не приготовить (kitchen.Cookable). Рецепт остаётся
 	// в доме (Active), но сам план его не ставит: закреплённое, стоящее в дне и готовое из запаса не меняются.
 	NoWare bool `json:"no_ware,omitempty"`
+	// IsBase — рецепт готовят как основу для других блюд (models.Recipe.IsBase). Сам план блюдом его не ставит: ни
+	// готовкой, ни пакетом из запаса. Закреплённое и стоящее в дне остаётся — это выбор человека.
+	IsBase bool `json:"is_base,omitempty"`
 	// BaseWareOK — у рецепта есть основа (recipes.made_from), и собрать блюдо из готовой основы посуды хватает (С1).
 	// Пока основу еде не выделили, решает только NoWare.
 	BaseWareOK bool `json:"base_ware_ok,omitempty"`

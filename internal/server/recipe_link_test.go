@@ -486,7 +486,7 @@ func TestRecipeLinkEvents(t *testing.T) {
 	for where, want := range map[string]int64{
 		`name = 'recipe_link_parsed' AND props::jsonb ->> 'kind' = 'shots' AND props::jsonb ->> 'result' = 'ok'`:              1,
 		`name = 'recipe_link_parsed' AND props::jsonb ->> 'kind' = 'video' AND props::jsonb ->> 'result' = 'need_screenshot'`: 1,
-		`name = 'recipes_imported' AND props::jsonb ->> 'kind' = 'link'`:                                                     1,
+		`name = 'recipes_imported' AND props::jsonb ->> 'kind' = 'link'`:                                                      1,
 	} {
 		if n := count(where); n != want {
 			t.Errorf("%s: %d, нужно %d", where, n, want)

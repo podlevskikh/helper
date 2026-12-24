@@ -20,7 +20,7 @@ const (
 // extendRun — готовка c обеда s кормит тот же обед следующих дней, пока он свободен и принимает блюдо.
 func (b *builder) extendRun(s *slotState, c *Cook) {
 	r := b.recipes[c.RecipeID]
-	if !b.in.PrepLink || s.ForKid || s.Meal != Lunch || r.KeepsDays < runDays || r.Audience == Child || r.NoWare {
+	if !b.in.PrepLink || s.ForKid || s.Meal != Lunch || r.KeepsDays < runDays || r.Audience == Child || r.NoWare || r.IsBase {
 		return
 	}
 	var run []*slotState

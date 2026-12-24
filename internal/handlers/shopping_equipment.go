@@ -45,12 +45,12 @@ func (h *HelperHandler) AnswerShoppingEquipment(c *gin.Context) {
 
 	org, uid := h.orgID(c), currentUserID(c)
 	var before, after kitchen.Kitchen
-	added := false
+	added, answered := false, false
 	err := h.db.Transaction(func(tx *gorm.DB) error {
 		var size int
 		// Живой список остаётся под блокировкой до конца транзакции: посуда — после него (порядок — plans/rules.go).
 		if err := shopping.Do(tx, org, &uid, func(s *shopping.Session) (err error) {
-			size, err = s.AnswerEquipment(body.OpID, id, *body.Add)
+			size, answered, err = s.AnswerEquipment(body.OpID, id, *body.Add)
 			return err
 		}); err != nil || size == 0 {
 			return err
@@ -67,6 +67,13 @@ func (h *HelperHandler) AnswerShoppingEquipment(c *gin.Context) {
 	})
 	if !h.shopOK(c, err) {
 		return
+	}
+	if answered {
+		answer := "no"
+		if *body.Add {
+			answer = "add"
+		}
+		homeEvent(c, h.db, org, "kitchen_ware_bought", map[string]any{"answer": answer})
 	}
 	if added {
 		if _, err := refitMenus(recipelog.DB(h.db, recipeActor(c, recipelog.CauseRecipeEdit)), org, before, after); err != nil {

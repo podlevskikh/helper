@@ -79,8 +79,10 @@ type mealView struct {
 	// EmptyReason — почему место пустое: no_kitchen_match — подходящие рецепты есть, посуды для них нет.
 	EmptyReason string     `json:"empty_reason,omitempty"`
 	Dishes      []dishView `json:"dishes"`
-	Done        bool       `json:"done"`
-	Version     string     `json:"version"`
+	// Bases — готовые основы, отложенные для блюд этой еды: такое блюдо собирают из них.
+	Bases   []models.MealBase `json:"bases,omitempty"`
+	Done    bool              `json:"done"`
+	Version string            `json:"version"`
 }
 
 func mealVersion(t models.ScheduleTask) string {
@@ -98,7 +100,7 @@ func mealVersion(t models.ScheduleTask) string {
 
 func viewMeal(t models.ScheduleTask, date string) mealView {
 	v := mealView{TaskID: t.ID, Date: date, Meal: menu.MealLabel(t.Title), Time: t.Time, Servings: t.Servings, Usual: t.UsualServings, ForKid: t.ForKid,
-		ReadyBy: t.ReadyBy, EmptyReason: t.EmptyReason, Done: t.Completed, Dishes: []dishView{}, Version: mealVersion(t)}
+		ReadyBy: t.ReadyBy, EmptyReason: t.EmptyReason, Bases: t.Bases, Done: t.Completed, Dishes: []dishView{}, Version: mealVersion(t)}
 	if v.Servings <= 0 {
 		v.Servings = t.UsualServings
 	}
@@ -355,7 +357,7 @@ func recipeVersion(r models.Recipe) string {
 
 func (s *srv) addMenuTools(reg *registry) {
 	tool(reg, menuRights, &mcp.Tool{Name: "get_menu", Annotations: readOnly("Menu"),
-		Description: "Meals of the next days with dishes and servings: each dish's source (cook, part, pack) and before_salt, the meal's ready_by, waiting_plan for meals that wait for the week plan, missing — groups of equipment a dish needs and the kitchen doesn't have, empty_reason no_kitchen_match — a place is empty because the kitchen has nothing to cook the fitting recipes with, and cooking_minutes per day from the approved plan. Use task_id and version from here to change them."},
+		Description: "Meals of the next days with dishes and servings: each dish's source (cook, part, pack) and before_salt, the meal's ready_by, waiting_plan for meals that wait for the week plan, missing — groups of equipment a dish needs and the kitchen doesn't have, empty_reason no_kitchen_match — a place is empty because the kitchen has nothing to cook the fitting recipes with, bases — finished bases set aside for a dish (see get_guide, topic bases), and cooking_minutes per day from the approved plan. Use task_id and version from here to change them."},
 		func(w *who, in menuInput) *mcp.CallToolResult {
 			from, e := s.day(w, in.From, false)
 			if e != nil {
@@ -944,7 +946,7 @@ func (s *srv) deleteRecipe(w *who, in deleteRecipeInput) *mcp.CallToolResult {
 		}
 		var packs int64
 		s.db.Model(&models.Batch{}).Where("organization_id = ? AND recipe_id = ? AND best_before IS NOT NULL AND state IN ?", w.orgID, r.ID,
-			[]string{models.BatchInStock, models.BatchPlanned, models.BatchCooked}).Count(&packs)
+			[]string{models.BatchInStock, models.BatchPlanned, models.BatchCooked, models.BatchBase}).Count(&packs)
 		if packs > 0 {
 			summary["packs_kept"] = packs
 			msg += " Its packs stay in the stock under the same name."

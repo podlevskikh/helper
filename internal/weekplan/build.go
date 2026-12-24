@@ -77,6 +77,7 @@ func newBuilder(in Input, frozen *Plan) *builder {
 		}
 		b.recipes[r.ID] = r
 		switch {
+		case r.IsBase:
 		case r.Active && r.NoWare:
 			b.hidden = append(b.hidden, r)
 		case r.Active:
@@ -323,6 +324,9 @@ func (b *builder) pickPack(s *slotState) (*packState, []Reason) {
 // packFits — пакет годится еде целиком: тип, количество, срок (H5), малышу — до соли (H4), размороженный — не дольше
 // 24 ч после «Достать» (H3). Холодильник «до завтра» малышу можно (ответ специалиста 10.12.2026): срок — в BestBefore.
 func (b *builder) packFits(s *slotState, p Pack) bool {
+	if b.recipes[p.RecipeID].IsBase { // основу сами блюдом не ставим
+		return false
+	}
 	if !slices.Contains(s.DishTypes, p.DishTypeID) || p.Halves < s.Servings || s.Key.Date > p.BestBefore {
 		return false
 	}
@@ -390,8 +394,8 @@ func (b *builder) stepAnchors() {
 			continue
 		}
 		cands := b.candidates(s, func(Recipe) bool { return true })
-		if p, ok := b.recipes[s.Prefer]; ok && p.Active && p.NoWare && b.fits(s, p) {
-			cands = append(cands, p) // блюдо уже показано в дне: посуда его не убирает
+		if p, ok := b.recipes[s.Prefer]; ok && p.Active && (p.NoWare || p.IsBase) && b.fits(s, p) {
+			cands = append(cands, p) // блюдо уже показано в дне: ни посуда, ни то, что это основа, его не убирает
 		}
 		r, why := b.pick(s, cands, b.dependents(s)...)
 		if i := slices.IndexFunc(cands, func(c Recipe) bool { return c.ID == s.Prefer }); s.Prefer != 0 && i >= 0 {

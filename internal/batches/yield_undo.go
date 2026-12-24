@@ -142,7 +142,8 @@ func revertYield(tx *gorm.DB, c *models.Cook) (*models.Cook, error) {
 				return nil, err
 			}
 		}
-		if err := tx.Model(&models.Batch{}).Where("id = ?", id).Update("state", models.BatchCancelled).Error; err != nil {
+		if err := tx.Model(&models.Batch{}).Where("id = ?", id).Updates(map[string]any{"state": models.BatchCancelled,
+			"base_task_id": nil, "base_recipe_id": nil}).Error; err != nil {
 			return nil, err
 		}
 	}

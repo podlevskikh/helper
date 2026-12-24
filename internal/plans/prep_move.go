@@ -1,6 +1,7 @@
 package plans
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"log"
@@ -59,7 +60,15 @@ type PrepMoved struct {
 	Time   string `json:"time"`
 	// CanUndo — прежний день и время ещё открыты: «Вернуть» — тот же перенос обратно.
 	CanUndo bool `json:"can_undo"`
+	// Changed — что поменяли: ChangedDay, ChangedTime или "" (уже стояла там: повтор запроса). Для события.
+	Changed string `json:"-"`
 }
+
+// Значения PrepMoved.Changed: другой день (и если время тоже другое) или только время.
+const (
+	ChangedDay  = "day"
+	ChangedTime = "time"
+)
 
 // ChangedMeal — еда, которую кормила отменённая готовка.
 type ChangedMeal struct {
@@ -73,6 +82,8 @@ type PrepCancelled struct {
 	Meals []ChangedMeal `json:"meals_changed"`
 	// Growth — продукты вернувшихся блюд ждут «Взять из меню»: сам список не растёт.
 	Growth bool `json:"shopping_growth"`
+	// Repeated — отменили раньше, этот запрос ничего не менял.
+	Repeated bool `json:"-"`
 }
 
 // mealAt — еда, которую ждёт готовка: день и «ЧЧ:ММ».
@@ -386,7 +397,10 @@ func MovePrep(db *gorm.DB, org, id uint, date time.Time, at *string, actor uint)
 		if err := shopping.SyncTx(tx, org, &actor); err != nil {
 			return err
 		}
-		moved = true
+		moved, out.Changed = true, ChangedTime
+		if !date.Equal(from) {
+			out.Changed = ChangedDay
+		}
 		// «Вернуть» — тот же перенос обратно: предлагаем, только если прежний день и время ещё открыты (С8).
 		if m, err = newMover(tx, org, p); err != nil {
 			return err
@@ -437,6 +451,17 @@ func CancelPrep(db *gorm.DB, org, id uint, actor uint) (*PrepCancelled, error) {
 			}
 			eats = append(eats, ids...)
 		}
+		ids := make([]uint, len(cooks))
+		for i, c := range cooks {
+			ids[i] = c.ID
+		}
+		based, err := batches.BaseMeals(tx, org, ids) // блюда из основы этой готовки
+		if err != nil {
+			return err
+		}
+		for _, x := range based {
+			eats = append(eats, x.TaskID)
+		}
 		if dates, err = datesOf(tx, eats); err != nil {
 			return err
 		}
@@ -454,12 +479,6 @@ func CancelPrep(db *gorm.DB, org, id uint, actor uint) (*PrepCancelled, error) {
 				out.Meals = append(out.Meals, ChangedMeal{b.EatTaskID, b.EatDate.UTC().Format(dateFormat)})
 			}
 		}
-		slices.SortFunc(out.Meals, func(a, b ChangedMeal) int {
-			if a.Date != b.Date {
-				return strings.Compare(a.Date, b.Date)
-			}
-			return int(a.TaskID) - int(b.TaskID)
-		})
 		date, origin := p.Date, p.Origin
 		if err := routines.CancelPrepTask(tx, p, actor); err != nil {
 			return err
@@ -480,6 +499,18 @@ func CancelPrep(db *gorm.DB, org, id uint, actor uint) (*PrepCancelled, error) {
 		if err := batches.SyncTx(tx, org); err != nil {
 			return err
 		}
+		// Блюда, которым другой основы не нашлось: теперь их готовят целиком.
+		still := models.BaseDishes(tx, eats)
+		now := prepMover{loc: clock.OrgLocation(tx, org), now: clock.Now()}
+		for _, x := range based {
+			if !seen[x.TaskID] && !still[x.TaskID][x.RecipeID] && now.upcoming(mealAt{x.Date, x.Time}) {
+				seen[x.TaskID] = true
+				out.Meals = append(out.Meals, ChangedMeal{x.TaskID, x.Date.Format(dateFormat)})
+			}
+		}
+		slices.SortFunc(out.Meals, func(a, b ChangedMeal) int {
+			return cmp.Or(strings.Compare(a.Date, b.Date), cmp.Compare(a.TaskID, b.TaskID))
+		})
 		return shopping.SyncTx(tx, org, &actor)
 	})
 	if errors.Is(err, gorm.ErrRecordNotFound) { // повтор: уже отменили
@@ -488,7 +519,7 @@ func CancelPrep(db *gorm.DB, org, id uint, actor uint) (*PrepCancelled, error) {
 			return nil, err2
 		}
 		if was {
-			return &PrepCancelled{Date: day.Format(dateFormat), Meals: []ChangedMeal{}}, nil
+			return &PrepCancelled{Date: day.Format(dateFormat), Meals: []ChangedMeal{}, Repeated: true}, nil
 		}
 	}
 	if err != nil {

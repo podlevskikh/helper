@@ -45,6 +45,9 @@ type fitQuery struct {
 
 // fitMeals — подходящие еды по П-2, ближайшие первыми.
 func fitMeals(tx *gorm.DB, org uint, q fitQuery) ([]Fit, error) {
+	if q.rec.IsBase() { // соус сам в меню не встаёт: из него собирают другое блюдо
+		return nil, nil
+	}
 	if q.max == 0 {
 		q.max = 1
 	}

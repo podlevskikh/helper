@@ -3,6 +3,7 @@ package handlers
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -253,6 +254,11 @@ func (h *AdminHandler) EditWeekPlan(c *gin.Context) {
 	}
 	if err != nil {
 		_ = c.Error(err)
+	}
+	if in.Action == "replace" && !slices.ContainsFunc(p.Core.Slots, func(sp weekplan.SlotPlan) bool {
+		return sp.Key == in.Slot && sp.RecipeID == in.RecipeID // уже стояло — только закрепили
+	}) {
+		warePlaced(c, h.db, h.orgID(c), placedWeek, 0, in.RecipeID)
 	}
 	h.sendPlan(c, out)
 }

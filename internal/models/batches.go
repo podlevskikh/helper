@@ -222,7 +222,7 @@ func BatchViews(db *gorm.DB, taskIDs []uint) map[uint][]BatchView {
 	for _, b := range list {
 		eat, cook := byID[b.EatTaskID], cooks[b.CookID]
 		ct := byID[cook.TaskID]
-		v := BatchView{ID: b.ID, CookID: b.CookID, RecipeID: b.RecipeID, Place: b.Place, State: b.State, BeforeSalt: b.BeforeSalt,
+		v := BatchView{ID: b.ID, CookID: b.CookID, RecipeID: b.RecipeID, Place: b.Place, State: PartStateOf(b).State, BeforeSalt: b.BeforeSalt,
 			CookTaskID: cook.TaskID, CookDate: cook.Date.Format("2006-01-02"), CookTime: ct.Time, CookMeal: MealTitle(ct.Title),
 			EatTaskID: b.EatTaskID, EatDate: b.EatDate.Format("2006-01-02"), EatTime: eat.Time, EatMeal: MealTitle(eat.Title),
 			CookServings: servingsIn(ct, own[cook.TaskID], b.RecipeID),
@@ -266,6 +266,7 @@ func FillBatches(db *gorm.DB, tasks []ScheduleTask) {
 		}
 	}
 	FillCooks(db, tasks)
+	FillBases(db, tasks)
 	views := BatchViews(db, meals)
 	for i := range tasks {
 		if v := views[tasks[i].ID]; len(v) > 0 && tasks[i].TaskType == "meal" {

@@ -37,7 +37,7 @@ func PackLeft(tx *gorm.DB, org, id uint, n models.Halves, canPlan bool) (*LeftRe
 		return nil, err
 	}
 	switch b.State {
-	case models.BatchInStock, models.BatchPlanned, models.BatchCooked:
+	case models.BatchInStock, models.BatchPlanned, models.BatchCooked, models.BatchBase:
 	default:
 		return nil, models.ErrPackTaken
 	}
@@ -52,6 +52,20 @@ func PackLeft(tx *gorm.DB, org, id uint, n models.Halves, canPlan bool) (*LeftRe
 		return nil, models.ErrExpired // просроченную — «Выбросили», а не «Съели»
 	}
 	drop := b.EatTaskID != 0 && (n == 0 || n < needOf(tx, org, b))
+	if b.State == models.BatchBase { // отложена для блюда: хватит ли ему того, что осталось
+		ok, err := baseEnough(tx, b, n)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			if !canPlan {
+				return nil, ErrPackInMeal
+			}
+			if err := freeBase(tx, b); err != nil {
+				return nil, err
+			}
+		}
+	}
 	if drop && !canPlan {
 		return nil, ErrPackInMeal
 	}

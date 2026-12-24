@@ -17,6 +17,9 @@ const (
 // (NULL, null), пустой список — проверен, ничего особенного ([]).
 type Needs [][]string
 
+// GormDataType — тип колонки: без него gorm при чтении в свою структуру (не модель) пишет в лог «failed to parse field».
+func (Needs) GormDataType() string { return "text" }
+
 func (n *Needs) Scan(v any) error {
 	*n = nil
 	_, err := scanJSON("needs", v, n)

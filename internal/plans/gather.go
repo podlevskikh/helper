@@ -572,7 +572,7 @@ func (g *gathered) recipes(db *gorm.DB, org uint) error {
 		w := weekplan.Recipe{ID: r.ID, Active: r.IsActive, ActiveMin: r.ActiveMin, PrepMin: r.PrepTime, CookMin: r.CookTime,
 			MakeAhead: r.MakeAhead, FreezerOK: r.FreezerOK, KidOK: r.FeedsKid(), Audience: weekplan.Audience(r.Audience),
 			Rating: r.Rating, Protein: r.Protein, Base: r.Base, Format: r.Format, Cuisine: r.Cuisine, Heavy: r.Heavy}
-		w.NoWare = !ware.Cookable(r.Needs)
+		w.NoWare, w.IsBase = !ware.Cookable(r.Needs), r.IsBase()
 		w.BaseWareOK = r.MadeFrom != nil && ware.Cookable(r.MadeFrom.Needs)
 		if r.DishTypeID != nil {
 			w.DishTypeID = *r.DishTypeID

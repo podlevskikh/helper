@@ -68,10 +68,11 @@ func Suggest(name, instructions string) Needs {
 	if raw {
 		out = append(out, []string{MeatGrinder, FoodProcessor})
 	}
-	if found[Blender] {
+	// Чип «Блендер» один на все три (доска 8): обычный, погружной или комбайн.
+	if found[Blender] || found[HandBlender] {
 		out = append(out, []string{Blender, HandBlender, FoodProcessor})
 	} else {
-		pick(HandBlender, FoodProcessor)
+		pick(FoodProcessor)
 	}
 	pick(Mixer)
 	pick(WaffleMaker)

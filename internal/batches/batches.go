@@ -274,6 +274,9 @@ func ReplaceDish(tx *gorm.DB, task *models.ScheduleTask, from uint, to models.Re
 		Update("recipe_id", to.ID).Error; err != nil {
 		return err
 	}
+	if err := NewDish(tx, task.ID); err != nil {
+		return err
+	}
 	list := []models.Recipe{}
 	for _, r := range task.Recipes {
 		switch {
@@ -292,6 +295,9 @@ func AddDish(tx *gorm.DB, task *models.ScheduleTask, rec models.Recipe) error {
 		return err
 	}
 	if err := addDish(tx, task.ID, rec.ID); err != nil {
+		return err
+	}
+	if err := NewDish(tx, task.ID); err != nil {
 		return err
 	}
 	return setDishes(tx, task, append(append([]models.Recipe{}, task.Recipes...), rec))
@@ -832,11 +838,14 @@ func place(tx *gorm.DB, eat *models.ScheduleTask, s slot, rec models.Recipe, b *
 	return tx.Model(&models.Batch{}).Where("id = ?", b.ID).Update("position", row.Position).Error
 }
 
-// Cancel — отменить партию: на втором дне снова прежнее блюдо.
+// Cancel — отменить партию: на втором дне снова прежнее блюдо. Отложенная для блюда основа — «Вернуть в запас».
 func Cancel(tx *gorm.DB, org, id uint) (*models.Batch, error) {
 	var b models.Batch
-	if err := tx.Where("organization_id = ? AND state IN ?", org, []string{models.BatchPlanned, models.BatchCooked}).First(&b, id).Error; err != nil {
+	if err := tx.Where("organization_id = ? AND state IN ?", org, []string{models.BatchPlanned, models.BatchCooked, models.BatchBase}).First(&b, id).Error; err != nil {
 		return nil, err
+	}
+	if b.BaseTaskID != nil {
+		return &b, returnBase(tx, &b)
 	}
 	return &b, cancel(tx, &b)
 }
@@ -895,6 +904,12 @@ func cancelHow(tx *gorm.DB, b *models.Batch, keep, byTime bool) error {
 	b.State = models.BatchCancelled
 	if err := save(tx, b); err != nil {
 		return err
+	}
+	if b.BaseTaskID != nil { // была отложена для блюда как основа: хватит ли ему остальных, решит сверка
+		b.BaseTaskID, b.BaseRecipeID = nil, nil
+		if err := tx.Model(&models.Batch{}).Where("id = ?", b.ID).Updates(map[string]any{"base_task_id": nil, "base_recipe_id": nil}).Error; err != nil {
+			return err
+		}
 	}
 	// Других частей не осталось — отменена и готовка: блюдо готовят на один раз, как обычно.
 	return tx.Model(&models.Cook{}).Where("id = ? AND state <> ? AND NOT EXISTS (SELECT 1 FROM batches x WHERE x.cook_id = cooks.id AND x.state <> ?)",

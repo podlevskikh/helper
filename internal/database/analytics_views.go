@@ -177,13 +177,15 @@ LANGUAGE sql STABLE AS $f$
         'rated_in_day', 'rated_on_card', 'rated_in_evening', 'recipe_removed', 'recipe_restored', 'recipe_auto_removed', 'fix_opened', 'fix_saved',
         'stock_opened', 'pantry_opened', 'translated_auto', 'translate_failed', 'translate_unavailable', 'past_kept', 'past_cleared',
         'meal_opened_one', 'meal_opened_many', 'recipe_steps_seen', 'recipe_note_opened', 'meal_replace',
-        'more_opened', 'more_edit_day', 'more_remove_day', 'more_edit_routine', 'more_edit_recipe', 'more_remove_recipe', 'rated_day_bottom', 'rated_yesterday', 'rated_past_day', 'rating_undone')
+        'more_opened', 'more_edit_day', 'more_remove_day', 'more_edit_routine', 'more_edit_recipe', 'more_remove_recipe', 'rated_day_bottom', 'rated_yesterday', 'rated_past_day', 'rating_undone',
+        'recipe_from_prep', 'prep_from_week', 'prep_fit_warned', 'recipes_no_ware')
     UNION ALL
     SELECT e.name, 1 WHERE e.name IN ('translate_used', 'translate_original', 'support_opened', 'language_changed', 'time_off_set',
       'recipes_imported', 'mcp_connected', 'push_opened', 'recipe_photo_added', 'stock_pack_added', 'stock_pack_closed',
       'stock_pack_to_meal', 'prep_cook_added', 'prep_cook_done', 'pantry_from_trip', 'pantry_item_changed', 'pantry_swap_warned',
       'week_plan_built', 'week_plan_approved', 'week_plan_action', 'evening_card_later', 'problem_reported',
-      'recipe_storage_edited')
+      'recipe_storage_edited', 'prep_cook_changed', 'prep_day_changed', 'prep_fit_choice', 'prep_recount',
+      'kitchen_ware_saved', 'kitchen_ware_ask', 'kitchen_ware_bought', 'recipe_needs_set', 'missing_ware_placed', 'slot_empty_ware', 'base_meal_done')
     UNION ALL
     -- Вызовы инструментов MCP (сводка раз в час): action = mcp_calls, total — сколько вызовов.
     SELECT 'mcp_calls', (e.props::jsonb ->> 'calls')::int WHERE e.name = 'mcp_summary'

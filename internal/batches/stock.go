@@ -136,7 +136,9 @@ type PackView struct {
 	EatDate   string `json:"eat_date,omitempty"`
 	EatTime   string `json:"eat_time,omitempty"`
 	EatMeal   string `json:"eat_meal,omitempty"`
-	Lang      string `json:"lang,omitempty"` // язык подписи пакета (models/lang.go); нет — неизвестен
+	// Заготовка отложена для блюда этой еды как основа: рецепт блюда. Сама она в еде не стоит.
+	ForRecipeID uint   `json:"for_recipe_id,omitempty"`
+	Lang        string `json:"lang,omitempty"` // язык подписи пакета (models/lang.go); нет — неизвестен
 	// Детская порция не съедена к 18:00 второго дня (П-1, дома пачки): to_adult — во взрослую еду OfferMeal,
 	// discard — взрослой еды в окне нет, только «Выбросить».
 	// Готовая еда (NEW-06): тип блюда и роль; NeedsType — покупное без типа: план его в меню не поставит, админу
@@ -152,8 +154,8 @@ type PackView struct {
 // «съесть до» ↑, положили ↑, id ↑.
 func Stock(db *gorm.DB, org uint) ([]PackView, error) {
 	var list []models.Batch
-	if err := db.Where("organization_id = ? AND best_before IS NOT NULL AND (state = ? OR (state IN ? AND eat_task_id IS NOT NULL))",
-		org, models.BatchInStock, []string{models.BatchPlanned, models.BatchCooked}).Find(&list).Error; err != nil {
+	if err := db.Where("organization_id = ? AND best_before IS NOT NULL AND (state IN ? OR (state IN ? AND eat_task_id IS NOT NULL))",
+		org, []string{models.BatchInStock, models.BatchBase}, []string{models.BatchPlanned, models.BatchCooked}).Find(&list).Error; err != nil {
 		return nil, err
 	}
 	cooks, err := models.CooksOf(db, list)
@@ -165,6 +167,9 @@ func Stock(db *gorm.DB, org uint) ([]PackView, error) {
 		recipes = append(recipes, b.RecipeID)
 		if b.EatTaskID != 0 {
 			tasks = append(tasks, b.EatTaskID)
+		}
+		if b.BaseTaskID != nil {
+			tasks = append(tasks, *b.BaseTaskID)
 		}
 	}
 	live := map[uint]bool{}
@@ -178,7 +183,7 @@ func Stock(db *gorm.DB, org uint) ([]PackView, error) {
 	meals := map[uint]models.ScheduleTask{}
 	if len(tasks) > 0 {
 		var ts []models.ScheduleTask
-		if err := db.Select("id", "title", "time").Where("id IN ?", tasks).Find(&ts).Error; err != nil {
+		if err := db.Select("id", "schedule_id", "title", "time").Where("id IN ?", tasks).Find(&ts).Error; err != nil {
 			return nil, err
 		}
 		for _, t := range ts {
@@ -195,6 +200,16 @@ func Stock(db *gorm.DB, org uint) ([]PackView, error) {
 			NeedsType: link(org) && b.RecipeID == 0 && b.DishTypeID == nil && b.State == models.BatchInStock}
 		if t, ok := meals[b.EatTaskID]; ok {
 			v.EatTaskID, v.EatDate, v.EatTime, v.EatMeal = t.ID, b.EatDate.Format(dateFormat), t.Time, models.MealTitle(t.Title)
+		}
+		if k, ok := baseOf(&b); ok && b.State == models.BatchBase { // прежнее приложение покажет «отдано еде»
+			v.State, v.ForRecipeID = models.BatchCooked, k.recipe
+			if t, ok := meals[k.task]; ok {
+				day, err := dateOf(db, t.ScheduleID)
+				if err != nil {
+					return nil, err
+				}
+				v.EatTaskID, v.EatDate, v.EatTime, v.EatMeal = t.ID, day.Format(dateFormat), t.Time, models.MealTitle(t.Title)
+			}
 		}
 		if made := cooks[b.CookID].Date; link(org) && b.State == models.BatchInStock && b.BeforeSalt && b.Place == models.PlaceFridge &&
 			b.ThawedAt == nil && b.RecipeID != 0 && !now.Before(models.KidOfferAt(made, loc)) {
@@ -264,7 +279,7 @@ func ClosePack(tx *gorm.DB, org, id uint, state string, canPlan bool) (*models.B
 		return nil, ErrBadState
 	}
 	switch {
-	case b.State == models.BatchCooked || b.State == models.BatchPlanned:
+	case b.State == models.BatchCooked || b.State == models.BatchPlanned || b.State == models.BatchBase:
 		if !canPlan {
 			return nil, ErrPackInMeal
 		}
@@ -274,7 +289,13 @@ func ClosePack(tx *gorm.DB, org, id uint, state string, canPlan bool) (*models.B
 	if state == models.BatchEaten && models.PackExpired(*b, clock.Now(), clock.OrgLocation(tx, org)) {
 		return nil, models.ErrExpired
 	}
-	if b.State != models.BatchInStock {
+	switch b.State {
+	case models.BatchInStock:
+	case models.BatchBase: // отложена для блюда: оно остаётся, основу ему подберёт сверка
+		if err := freeBase(tx, b); err != nil {
+			return nil, err
+		}
+	default:
 		if err := release(tx, b); err != nil {
 			return nil, err
 		}
@@ -382,7 +403,7 @@ const (
 // её можно поставить в окне взрослых; nil — некуда (тогда «Выбросить»). Только дома пачки.
 func kidOffer(db *gorm.DB, org uint, b *models.Batch, made time.Time) (*PackOption, error) {
 	var rec models.Recipe
-	if err := db.Where("organization_id = ?", org).Limit(1).Find(&rec, b.RecipeID).Error; err != nil || rec.ID == 0 {
+	if err := db.Where("organization_id = ?", org).Limit(1).Find(&rec, b.RecipeID).Error; err != nil || rec.ID == 0 || rec.IsBase() {
 		return nil, err
 	}
 	today := clock.OrgToday(db, org)
@@ -585,6 +606,11 @@ func putPack(tx *gorm.DB, org, id, taskID, replace uint, byHand bool) error {
 	b, err := lockPack(tx, org, id)
 	if err != nil {
 		return err
+	}
+	if byHand && b.State == models.BatchBase { // человек решил иначе: блюдо, за которым она отложена, получит другие
+		if err := freeBase(tx, b); err != nil {
+			return err
+		}
 	}
 	if b.State != models.BatchInStock {
 		return models.ErrPackTaken

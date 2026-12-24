@@ -128,6 +128,11 @@ func ResolveOrphan(tx *gorm.DB, org uint, o *Orphan, choice string, taskID uint)
 	if err := tx.Where("organization_id = ?", org).First(&b, o.BatchID).Error; err != nil {
 		return choice, err
 	}
+	if b.State == models.BatchBase && choice != OrphanFridge { // сверка уже отложила её для блюда, а человек решил иначе
+		if err := freeBase(tx, &b); err != nil {
+			return choice, err
+		}
+	}
 	if b.State != models.BatchInStock {
 		return choice, nil // часть не стала порцией (не приготовлена) — делать нечего
 	}
@@ -218,6 +223,10 @@ func UndoOrphan(tx *gorm.DB, org, id, taskID, recipe uint) error {
 			return err
 		}
 		if err := release(tx, b); err != nil {
+			return err
+		}
+	case models.BatchBase:
+		if err := freeBase(tx, b); err != nil {
 			return err
 		}
 	case models.BatchInStock:

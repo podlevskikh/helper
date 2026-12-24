@@ -2,6 +2,7 @@ package menu
 
 import (
 	"encoding/json"
+	"slices"
 	"time"
 
 	"gorm.io/gorm"
@@ -39,6 +40,7 @@ type DayMeal struct {
 	// На два раза: что здесь готовое и на сколько порций больше готовить для другого дня.
 	ready map[uint]bool
 	extra map[uint]models.Halves
+	base  map[uint]bool // для какого блюда отложена основа
 }
 
 // servingsOf — сколько порций готовить этого блюда: готовое не готовим, на два раза — вместе со второй частью.
@@ -98,13 +100,56 @@ type Need struct {
 type Dish struct {
 	Recipe   models.Recipe
 	Servings models.Halves
+	// Base — блюдо собирают из отложенной основы: продукты, которые она заменяет, не нужны.
+	Base bool
+}
+
+// Needs — продукты блюда на порцию, без тех, что заменяет отложенная основа.
+func (d Dish) Needs() []Need {
+	all := DishNeeds(d.Recipe)
+	if !d.Base {
+		return all
+	}
+	skip := ReplacedKeys(d.Recipe)
+	return slices.DeleteFunc(all, func(n Need) bool { return skip[Key(n.Name)] })
+}
+
+func init() { models.ReplacedNames = ReplacedNames }
+
+// ReplacedNames — продукты из состава блюда r, которые заменяет его основа, — названиями как в составе. Имя из связи,
+// которого в составе больше нет, пропускаем.
+func ReplacedNames(r models.Recipe) []string {
+	out := []string{}
+	if r.MadeFrom == nil {
+		return out
+	}
+	want := map[string]bool{}
+	for _, n := range r.MadeFrom.Replaces {
+		want[Key(n)] = true
+	}
+	for _, ing := range Parse(r.Ingredients) {
+		if k := Key(ing.Name); k != "" && want[k] && !slices.Contains(out, ing.Name) {
+			out = append(out, ing.Name)
+		}
+	}
+	return out
+}
+
+// ReplacedKeys — ключи этих продуктов: и как в составе, и как в покупках.
+func ReplacedKeys(r models.Recipe) map[string]bool {
+	out := map[string]bool{}
+	for _, n := range ReplacedNames(r) {
+		out[Key(n)], out[Key(ShopName(n).Shop)] = true, true
+	}
+	return out
 }
 
 // Dishes — блюда приёма пищи.
 func (m DayMeal) Dishes() []Dish {
 	out := make([]Dish, 0, len(m.recipes))
 	for _, r := range m.recipes {
-		out = append(out, Dish{Recipe: r, Servings: m.servingsOf(r.ID)})
+		n := m.servingsOf(r.ID)
+		out = append(out, Dish{Recipe: r, Servings: n, Base: n > 0 && m.base[r.ID] && r.MadeFrom != nil})
 	}
 	return out
 }
@@ -114,7 +159,7 @@ func (m DayMeal) Dishes() []Dish {
 func TaskDishes(db *gorm.DB, t models.ScheduleTask) []Dish {
 	ready, extra := batchInfo(db, []uint{t.ID})
 	m := DayMeal{Servings: Servings(t), recipes: TaskRecipes(t), perRecipe: models.DishServings(db, []uint{t.ID})[t.ID],
-		ready: ready[t.ID], extra: extra[t.ID]}
+		ready: ready[t.ID], extra: extra[t.ID], base: models.BaseDishes(db, []uint{t.ID})[t.ID]}
 	return m.Dishes()
 }
 
@@ -183,6 +228,7 @@ func Menu(db *gorm.DB, orgID uint, from, to time.Time, now time.Time) ([]Day, er
 	}
 	overrides := models.DishServings(db, taskIDs)
 	ready, extra := batchInfo(db, taskIDs)
+	bases := models.BaseDishes(db, taskIDs)
 	today := now.Format("2006-01-02")
 	hm := now.Format("15:04")
 	byDate := map[string][]DayMeal{}
@@ -193,7 +239,7 @@ func Menu(db *gorm.DB, orgID uint, from, to time.Time, now time.Time) ([]Day, er
 		}
 		recipes := TaskRecipes(t)
 		m := DayMeal{TaskID: t.ID, Time: t.Time, Meal: MealLabel(t.Title), Servings: Servings(t), recipes: recipes,
-			Recipes: []DayRecipe{}, perRecipe: overrides[t.ID], ready: ready[t.ID], extra: extra[t.ID]}
+			Recipes: []DayRecipe{}, perRecipe: overrides[t.ID], ready: ready[t.ID], extra: extra[t.ID], base: bases[t.ID]}
 		if t.TaskType == models.TaskPrep {
 			if len(prepRecipes[t.ID]) == 0 {
 				continue // готовок нет — покупать нечего

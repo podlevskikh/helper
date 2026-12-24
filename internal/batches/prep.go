@@ -2,6 +2,7 @@ package batches
 
 import (
 	"errors"
+	"slices"
 	"sort"
 	"time"
 
@@ -422,6 +423,7 @@ func lose(tx *gorm.DB, list []models.Batch, yield models.Halves) ([]models.Batch
 		kept = append(kept, meals[i])
 	}
 	left := yield - sum
+	slices.SortStableFunc(packs, func(a, b models.Batch) int { return isBase(b) - isBase(a) }) // отложенные для блюда теряем последними
 	for i := range packs {
 		b := &packs[i]
 		if left <= 0 {
@@ -562,9 +564,8 @@ func followCooks(tx *gorm.DB, prep *models.ScheduleTask, cooks []models.Cook, da
 		for j := range list {
 			b := &list[j]
 			if b.EatTaskID == 0 {
-				// МЕСТО ДЛЯ B9 (контракт §6): заготовка основы может быть занята блюдом (BaseTaskID). Здесь бронь
-				// сдвигается вместе с готовкой, а если блюдо теперь раньше конца готовки — снимается. Сам перенос за
-				// такое блюдо закрыт причиной after_meal (plans.prepMeals его уже видит).
+				// Заготовка без еды. Бронь основы (BaseTaskID) едет с ней: годится ли блюду новый день, решает syncBases в
+				// SyncTx следом (блюдо раньше конца готовки или срок вышел — бронь снимается).
 				if err := tx.Model(&models.Batch{}).Where("id = ?", b.ID).Update("eat_date", date).Error; err != nil {
 					return err
 				}
@@ -630,8 +631,9 @@ func CancelPrepCooks(tx *gorm.DB, org uint, cooks []models.Cook) ([]models.Batch
 		}
 		for j := range list {
 			b := &list[j]
-			// МЕСТО ДЛЯ B9 (контракт §6): у заготовки основы с BaseTaskID бронь снимается до отмены, и её блюдо снова
-			// готовят целиком; эти еды — тоже в lost (meals_changed).
+			if err := freeBase(tx, b); err != nil { // блюдо из этой основы снова готовят целиком
+				return nil, err
+			}
 			gone := false
 			if b.EatTaskID != 0 {
 				eat, err := loadMeal(tx, org, b.EatTaskID)

@@ -44,8 +44,8 @@ func changeError(c *gin.Context, err error) {
 	}
 }
 
-// changePrepCook — правка готовки :id и в ответ её день целиком.
-func (h *AdminHandler) changePrepCook(c *gin.Context, change func(tx *gorm.DB, org, id uint, actor *uint) error) {
+// changePrepCook — правка готовки :id и в ответ её день целиком. saved — правка записана.
+func (h *AdminHandler) changePrepCook(c *gin.Context, change func(tx *gorm.DB, org, id uint, actor *uint) error) (saved bool) {
 	org, id, uid := h.orgID(c), middleware.ID(c, "id"), currentUserID(c)
 	var ck models.Cook
 	if err := h.db.Select("id", "task_id").Where("organization_id = ? AND prep", org).First(&ck, id).Error; err != nil {
@@ -53,13 +53,22 @@ func (h *AdminHandler) changePrepCook(c *gin.Context, change func(tx *gorm.DB, o
 		return
 	}
 	batches.SyncNow(h.db, org) // порции на еду — сегодняшние
+	before, err := shopping.Returned(h.db, org)
+	if err != nil {
+		changeError(c, err)
+		return
+	}
 	if err := h.batchTx(c, func(tx *gorm.DB) error { return change(tx, org, id, &uid) }); err != nil {
 		changeError(c, err)
 		return
 	}
 	if v, ok := h.prepView(c, ck.TaskID); ok {
+		if after, err := shopping.Returned(h.db, org); err == nil {
+			v.ShoppingGrowth = shopping.ReturnedMore(before, after)
+		}
 		c.JSON(http.StatusOK, v)
 	}
+	return true
 }
 
 // ChangePrepCook — PUT /admin/api/prep-cooks/:id {packs, pack_servings, place}: «Изменить количество». Поля нет — не
@@ -71,12 +80,16 @@ func (h *AdminHandler) ChangePrepCook(c *gin.Context) {
 		Place        *string        `json:"place"`
 	}
 	badBody := c.ShouldBindJSON(&in) != nil
-	h.changePrepCook(c, func(tx *gorm.DB, org, id uint, actor *uint) error {
+	var was, now cookNow
+	saved := h.changePrepCook(c, cookChange(&was, &now, func(tx *gorm.DB, org, id uint, actor *uint) error {
 		if badBody { // после проверки, что готовка своя: чужому дому — 404
 			return batches.ErrBadParts
 		}
 		return batches.ChangePrepCook(tx, org, id, batches.PrepAmountIn{Packs: in.Packs, PackServings: in.PackServings, Place: in.Place}, actor)
-	})
+	}))
+	if dir := amountDir(was, now); saved && dir != "" {
+		homeEvent(c, h.db, h.orgID(c), "prep_cook_changed", map[string]any{"dir": dir})
+	}
 }
 
 // SetPrepCookFit — PUT /admin/api/prep-cooks/:id/fit {choice}: «Что можно сделать», когда партия не помещается. «Купить
@@ -97,12 +110,16 @@ func (h *AdminHandler) SetPrepCookFit(c *gin.Context) {
 			return
 		}
 	}
-	h.changePrepCook(c, func(tx *gorm.DB, org, id uint, actor *uint) error {
+	var was, now cookNow
+	saved := h.changePrepCook(c, cookChange(&was, &now, func(tx *gorm.DB, org, id uint, actor *uint) error {
 		if badBody {
 			return batches.ErrBadChoice
 		}
 		return batches.SetPrepCookFit(tx, org, id, batches.PrepFitIn(in), actor)
-	})
+	}))
+	if props := fitProps(in.Choice, was, now); saved && props != nil {
+		homeEvent(c, h.db, h.orgID(c), "prep_fit_choice", props)
+	}
 }
 
 // RecalculateKitchen — POST /admin/api/kitchen-equipment/recalculate {cook_ids}: «Пересчитать готовку впрок?».

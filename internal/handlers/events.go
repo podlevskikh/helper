@@ -73,7 +73,13 @@ var eventFields = map[string]map[string]string{
 		// Экран еды и карточка «Как вам?» (24.12.2026): что открыли, куда дошли, что выбрали в «Ещё», где оценили.
 		"meal_opened_one": "n", "meal_opened_many": "n", "recipe_steps_seen": "n", "recipe_note_opened": "n", "meal_replace": "n",
 		"more_opened": "n", "more_edit_day": "n", "more_remove_day": "n", "more_edit_routine": "n", "more_edit_recipe": "n", "more_remove_recipe": "n",
-		"rated_day_bottom": "n", "rated_yesterday": "n", "rated_past_day": "n", "rating_undone": "n"},
+		"rated_day_bottom": "n", "rated_yesterday": "n", "rated_past_day": "n", "rating_undone": "n",
+		// Готовка впрок и посуда (24.12.2026, ANL-44): рецепт из готовки впрок, строка «Готовка впрок» в «Плане недели»,
+		// в открытом дне было предупреждение о посуде, чип «Нет посуды».
+		"recipe_from_prep": "n", "prep_from_week": "n", "prep_fit_warned": "n", "recipes_no_ware": "n"},
+	// «Какая у вас посуда?» и «Пересчитать готовку впрок?» (24.12.2026, ANL-44).
+	"kitchen_ware_ask": {"answer": "k"},
+	"prep_recount":     {"answer": "k"},
 	// Не получилось (12.12.2026, ANL-33): действие, вид сбоя, короткий код сервера (code — ключ без списка).
 	// Приложение шлёт не больше 10 одинаковых в день с устройства.
 	"action_failed": {"action": "k", "status": "k", "code": "k"},
@@ -153,6 +159,13 @@ var serverEvents = map[string]bool{
 	"cook_not_done": true,
 	// «Посуда и техника»: в собранном меню остались пустые места, потому что посуды нет ни для одного рецепта, — раз за сборку.
 	"slot_empty_ware": true, // count
+	// Готовка впрок и посуда (24.12.2026, ANL-41): prep_events.go. Повтор и правка без перемен события не дают.
+	"prep_cook_changed":   true, // dir more | less | same (порций столько же, заготовки другие)
+	"prep_day_changed":    true, // how day | time | cancel
+	"prep_fit_choice":     true, // choice less | two_pots | buy | keep, ware pot | pan | tray | form
+	"kitchen_ware_bought": true, // answer add | no — «Кастрюля теперь есть?»
+	"missing_ware_placed": true, // where meal | week | prep — руками поставили блюдо, для которого нет вещи
+	"base_meal_done":      true, // packs — сделали блюдо из основы, столько заготовок ушло
 }
 
 func set(v ...string) map[string]bool {
@@ -184,14 +197,16 @@ var eventValues = map[string]map[string]bool{
 		"rules_saved", "autoplan_on", "autoplan_off", "kid_simple",
 		"quick_swap", "review_open", "approve_all", "to_shopping", // проверка меню, задача 16
 		"keep_approved"), // «Оставить как было» у черновика рядом с утверждённым (CR-20)
-	"week7.answer": set("much", "little", "not_yet"),
+	"kitchen_ware_ask.answer": set("open", "later"),
+	"prep_recount.answer":     set("yes", "no"),
+	"week7.answer":            set("much", "little", "not_yet"),
 	// «Как мы подбираем меню» (16.12.2026): карточка над «Неделей» или строка в «Кухне».
 	"pick_explainer_opened.from": set("week_card", "kitchen"),
 	// Не получилось (12.12.2026): список — FailAction в core/features/analytics/failures.ts приложения.
 	"action_failed.action": set("plan_build", "plan_approve", "plan_swap", "plan_replace", "plan_pin", "plan_prep_missed", "plan_discard",
 		"kitchen_rules", "task_mark", "task_save", "dish_swap", "servings", "batch", "kid_refused",
 		"recipe_save", "recipe_rate", "recipe_remove", "recipe_fix", "recipe_import", "photo_upload",
-		"stock_add", "stock_close", "stock_to_meal", "pantry_change", "pantry_take", "prep_cook", "shop_menu", "shop_item",
+		"stock_add", "stock_close", "stock_to_meal", "pantry_change", "pantry_take", "prep_cook", "prep_move", "kitchen_ware", "shop_menu", "shop_item",
 		"shop_trip", "time_off", "invite", "member", "rhythm", "settings", "connection", "push_done", "qr_scan", "qr_approve"),
 	"action_failed.status": set("network", "400", "403", "404", "409", "410", "413", "422", "426", "429", "5xx", "local", "other"),
 }
