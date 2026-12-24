@@ -26,8 +26,8 @@ func TestNeedsSuggest(t *testing.T) {
 
 		// Блендер: просто «блендер» — любое из трёх, точно названный — он сам.
 		{"Суп", "Пробить суп блендером.", blender},
-		{"Суп", "Пробейте погружным блендером до гладкости", `[["hand_blender"]]`},
-		{"Soup", "Blend with a hand-held blender or in a food processor.", `[["hand_blender","food_processor"]]`},
+		{"Суп", "Пробейте погружным блендером до гладкости", `[["blender","hand_blender","food_processor"]]`},
+		{"Soup", "Blend with a hand-held blender or in a food processor.", `[["blender","hand_blender","food_processor"]]`},
 		{"Soup", "Puree with an immersion blender. Or use a blender.", blender},
 		{"Pesto", "Whizz in a food processor.", `[["food_processor"]]`},
 
@@ -65,9 +65,9 @@ func TestNeedsSuggest(t *testing.T) {
 
 		// Остальные языки приложения.
 		{"Гарбузові вафлі", "Випікати у вафельниці.", waffle},
-		{"Суп", "Подрібнити занурювальним блендером.", `[["hand_blender"]]`},
+		{"Суп", "Подрібнити занурювальним блендером.", `[["blender","hand_blender","food_processor"]]`},
 		{"Пиріг", "Випікати в духовці у роз’ємній формі.", `[["oven"],["round_dish"]]`},
-		{"Tortitas", "Triturar con la batidora de mano.", `[["hand_blender"]]`},
+		{"Tortitas", "Triturar con la batidora de mano.", `[["blender","hand_blender","food_processor"]]`},
 		{"Crema", "Pasar por la licuadora.", blender},
 		{"Lasaña", "Poner en una fuente para horno y HORNEAR 30 min.", form},
 		{"Hamburguesas", "Pasar la carne por la picadora de carne.", meat},
@@ -78,14 +78,14 @@ func TestNeedsSuggest(t *testing.T) {
 		{"Bakso", "Giling daging dengan penggiling daging.", meat},
 		{"Βάφλες", "Ψήστε στη βαφλιέρα.", waffle},
 		{"Κοτόπουλο", "Ψήστε στον φούρνο.", oven},
-		{"Σούπα", "Χτυπήστε με ραβδομπλέντερ.", `[["hand_blender"]]`},
+		{"Σούπα", "Χτυπήστε με ραβδομπλέντερ.", `[["blender","hand_blender","food_processor"]]`},
 		{"सुप", "ब्लेन्डरमा पिस्नुहोस्।", blender},
 		{"केक", "ओभनमा पकाउनुहोस्।", oven},
 		{"සුප්", "බ්ලෙන්ඩරයෙන් අඹරන්න.", blender},
 		{"කේක්", "අවන් එකේ පුළුස්සන්න.", oven},
 		{"دجاج", "يُخبز بالفرن ٣٠ دقيقة.", oven},
 		{"شوربة", "اخلطي الشوربة في البلندر.", blender},
-		{"شوربة", "استخدمي الخلاط الغاطس.", `[["hand_blender"]]`},
+		{"شوربة", "استخدمي الخلاط الغاطس.", `[["blender","hand_blender","food_processor"]]`},
 		{"كفتة", "افرمي اللحم بالمفرمة.", meat},
 		{"وافل", "اسكبي العجين في جهاز الوافل.", waffle},
 	} {

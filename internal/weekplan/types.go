@@ -36,9 +36,12 @@ func (d Date) String() string { return d.Time().Format(time.DateOnly) }
 // Weekday — день недели.
 func (d Date) Weekday() time.Weekday { return d.Time().Weekday() }
 
-// AddMonths — тот же день через n месяцев (как time.AddDate).
+// AddMonths — тот же день через n месяцев; нет такого дня — последний день месяца: 29.12 и 2 месяца — 28.02, а не 01.03.
 func (d Date) AddMonths(n int) Date {
 	t := d.Time().AddDate(0, n, 0)
+	if t.Day() != d.Time().Day() {
+		t = t.AddDate(0, 0, -t.Day())
+	}
 	return DateOf(t.Year(), t.Month(), t.Day())
 }
 

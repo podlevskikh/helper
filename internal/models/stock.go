@@ -71,7 +71,11 @@ func PackLimit(place string, made time.Time, r Recipe, beforeSalt bool) time.Tim
 	if beforeSalt {
 		months = min(months, KidFreezerMonths)
 	}
-	return made.AddDate(0, months, 0)
+	until := made.AddDate(0, months, 0)
+	if until.Day() != made.Day() { // такого дня в месяце нет — последний день, как weekplan.Date.AddMonths
+		until = until.AddDate(0, 0, -until.Day())
+	}
+	return until
 }
 
 // InVacuum — рецепт со сроком морозилки для новой заготовки: есть вакууматор (vacuum) и срок в вакууме известен —
