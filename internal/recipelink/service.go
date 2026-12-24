@@ -138,6 +138,7 @@ func Parse(ctx context.Context, db *gorm.DB, who Who, in Input) ([]Draft, *Probl
 	if err != nil {
 		return nil, off("повтор", err)
 	}
+	var done <-chan struct{} // наш разбор закончился; nil — его ведёт другой запрос
 	if same == nil {
 		// Лимит — до загрузки страницы: исчерпавший его не гоняет сервер по чужим сайтам.
 		if n, err := left(db, who.Org, who.User); err != nil {
@@ -162,14 +163,17 @@ func Parse(ctx context.Context, db *gorm.DB, who Who, in Input) ([]Draft, *Probl
 			return nil, off("резерв", err)
 		}
 		if !joined {
+			finished := make(chan struct{})
+			done = finished
 			go func() {
+				defer close(finished)
 				if err := run(db, cfg, t, q); err != nil {
 					log.Printf("recipelink: модель: %v", err)
 				}
 			}()
 		}
 	}
-	drafts, err := wait(ctx, db, who.Org, key)
+	drafts, err := wait(ctx, db, who.Org, key, done)
 	if errors.Is(err, errReading) {
 		return nil, &Problem{Code: CodeReading}
 	}
@@ -285,7 +289,7 @@ var (
 	errReading = errors.New("ещё читает")
 )
 
-func wait(ctx context.Context, db *gorm.DB, org uint, key string) ([]Draft, error) {
+func wait(ctx context.Context, db *gorm.DB, org uint, key string, done <-chan struct{}) ([]Draft, error) {
 	ctx, cancel := context.WithTimeout(ctx, waitFor)
 	defer cancel()
 	for {
@@ -303,6 +307,8 @@ func wait(ctx context.Context, db *gorm.DB, org uint, key string) ([]Draft, erro
 		select {
 		case <-ctx.Done():
 			return nil, errReading
+		case <-done:
+			done = nil
 		case <-time.After(waitEvery):
 		}
 	}
