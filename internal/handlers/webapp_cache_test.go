@@ -54,3 +54,36 @@ func TestWebAppManifest(t *testing.T) {
 		}
 	}
 }
+
+// PWA-08: скрипт со сжатой копией уходит в br тем, кто умеет; остальным и без копии — обычный файл.
+func TestWebAppBrotli(t *testing.T) {
+	dir := t.TempDir()
+	js := filepath.Join(dir, "_expo")
+	if err := os.MkdirAll(js, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{"index.html": "<html>", "_expo/a.js": "plain", "_expo/a.js.br": "small", "_expo/b.js": "plain"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	RegisterWebApp(r, dir)
+	for _, tc := range []struct{ path, accept, body, enc string }{
+		{"/app/_expo/a.js", "gzip, deflate, br", "small", "br"},
+		{"/app/_expo/a.js", "gzip", "plain", ""},
+		{"/app/_expo/a.js", "gzip, br;q=0", "plain", ""},
+		{"/app/_expo/b.js", "br", "plain", ""},
+	} {
+		req := httptest.NewRequest("GET", tc.path, nil)
+		req.Header.Set("Accept-Encoding", tc.accept)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		h := w.Header()
+		if w.Code != 200 || w.Body.String() != tc.body || h.Get("Content-Encoding") != tc.enc ||
+			!strings.HasPrefix(h.Get("Content-Type"), "text/javascript") || !strings.Contains(h.Get("Cache-Control"), "immutable") {
+			t.Errorf("%s (%s): %d %q %v", tc.path, tc.accept, w.Code, w.Body.String(), h)
+		}
+	}
+}

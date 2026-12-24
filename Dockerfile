@@ -17,6 +17,12 @@ ENV CGO_ENABLED=0
 ENV GOOS=linux
 RUN go build -o server ./cmd/server/main.go
 
+# Веб-версия: рядом с каждым скриптом и стилем — сжатая копия .br (раздаёт internal/handlers/webapp.go)
+FROM alpine:latest AS webapp
+RUN apk add --no-cache brotli
+COPY webapp /webapp
+RUN find /webapp/_expo -type f \( -name '*.js' -o -name '*.css' \) -exec brotli -q 11 -k {} +
+
 # Runtime stage
 FROM alpine:latest
 
@@ -35,7 +41,7 @@ COPY --from=builder /app/server .
 COPY web ./web
 COPY web2 ./web2
 # Веб-версия приложения (Expo), раздаётся по /app — собирается во фронте scripts/build-for-backend.sh
-COPY webapp ./webapp
+COPY --from=webapp /webapp ./webapp
 # Главная страница сайта (лендинг): / и /en/, картинки на /site/
 COPY landing ./landing
 # Запечатанные секреты (пароль почты) — расшифровывает только сам сервер, см. scripts/seal-mail.sh
