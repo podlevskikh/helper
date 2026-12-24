@@ -388,8 +388,13 @@ func TestPrepLess(t *testing.T) {
 	if c.State != models.CookPartial || c.Yield == nil || *c.Yield != 9 {
 		t.Errorf("готовка в базе: %+v", c)
 	}
-	if r := s.api(s.h, "DELETE", fmt.Sprintf("/prep-cooks/%d/done", stewID), nil); r["code"] != "partial" {
+	// Еды целы — отметку можно снять (§14.17), и всё как было.
+	if r := s.api(s.h, "DELETE", fmt.Sprintf("/prep-cooks/%d/done", stewID), nil); r["_code"] != 200 {
 		t.Errorf("снять «вышло меньше»: %v", r)
+	}
+	want = "Рагу 5.5 planned: pack freezer 0.5; pack freezer 0.5; Ужин малыша 2026-11-16 0.5 до соли; Ужин 2026-11-17 2; Ужин 2026-11-18 2"
+	if got := cookLine(cookByName(s, prep, "Рагу")); got != want {
+		t.Errorf("рагу после снятия:\n got %s\nwant %s", got, want)
 	}
 	// Тефтели: вышла ½ из 3 — четверг теряет источник, остаток — в пакет.
 	if r := less(meatID, 0.5); r["_code"] != 200 {
@@ -399,6 +404,9 @@ func TestPrepLess(t *testing.T) {
 		t.Errorf("тефтели: %s", got)
 	}
 	s.wantDishes("четверг снова свой", thu.ID, "Курица")
+	if r := s.api(s.h, "DELETE", fmt.Sprintf("/prep-cooks/%d/done", meatID), nil); r["code"] != "partial" {
+		t.Errorf("снять, когда обед потерял часть: %v", r)
+	}
 	// Каша: вышла ½ — взрослый перекус теряет источник, хотя он раньше; детский полдник — последним.
 	if r := less(porID, 0.5); r["_code"] != 200 {
 		t.Fatalf("каша: %v", r)

@@ -92,7 +92,7 @@ func orphan(tx *gorm.DB, b *models.Batch, c *models.Cook, keep bool) error {
 	var best time.Time
 	switch {
 	case place == models.PlaceFreezer:
-		best = models.PackLimit(models.PlaceFreezer, c.Date, rec, b.BeforeSalt)
+		best = models.PackLimit(models.PlaceFreezer, c.Date, forStock(tx, b.OrganizationID, rec), b.BeforeSalt)
 	default:
 		place = models.PlaceFridge
 		best = models.EatBy(rec, clock.Day(c.Date.UTC()), b.BeforeSalt)
@@ -259,7 +259,7 @@ func toStock(tx *gorm.DB, b *models.Batch, c *models.Cook) error {
 			return err
 		}
 	}
-	best := models.PackLimit(b.Place, clock.Day(c.Date.UTC()), rec, b.BeforeSalt)
+	best := models.PackLimit(b.Place, clock.Day(c.Date.UTC()), forStock(tx, b.OrganizationID, rec), b.BeforeSalt)
 	b.State, b.BestBefore = models.BatchInStock, &best
 	return tx.Model(&models.Batch{}).Where("id = ?", b.ID).Updates(map[string]any{"state": models.BatchInStock, "best_before": best}).Error
 }
@@ -273,7 +273,7 @@ func AddStockPack(tx *gorm.DB, c *models.Cook, n models.Halves, actor *uint) (*m
 			return nil, err
 		}
 	}
-	best := models.PackLimit(models.PlaceFreezer, clock.Day(c.Date.UTC()), rec, false)
+	best := models.PackLimit(models.PlaceFreezer, clock.Day(c.Date.UTC()), forStock(tx, c.OrganizationID, rec), false)
 	b := models.Batch{OrganizationID: c.OrganizationID, CookID: c.ID, RecipeID: c.RecipeID, Label: c.RecipeName, Lang: rec.Lang,
 		EatDate: c.Date, Servings: n, Place: models.PlaceFreezer, State: models.BatchInStock, BestBefore: &best, CreatedByUserID: actor}
 	if rec.ID != 0 {

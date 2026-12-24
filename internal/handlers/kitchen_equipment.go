@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"podlevskikh/awesomeProject/internal/batches"
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/kitchen"
 	"podlevskikh/awesomeProject/internal/middleware"
@@ -124,8 +125,12 @@ func (h *AdminHandler) PutKitchenEquipment(c *gin.Context) {
 		routines.FillRecipes(h.rdb(c, recipelog.CauseRecipeEdit), org)
 	}
 
-	// МЕСТО ДЛЯ B5: recheck — задуманные готовки, которых касается перемена посуды (§14.15), вместо пустого списка.
-	recheck := []any{}
+	// Задуманные готовки, которых касается перемена посуды (§14.15): после черновиков, их блюда уже сменились.
+	recheck, err := batches.RecheckKitchen(h.db, org, before, after)
+	if err != nil {
+		serverError(c, err)
+		return
+	}
 
 	v, err := h.equipmentView(c, row, after)
 	if err != nil {
@@ -140,8 +145,8 @@ func (h *AdminHandler) PutKitchenEquipment(c *gin.Context) {
 		map[string]any{"first": first, "from": wareFrom(c, in.From)})
 	c.JSON(http.StatusOK, struct {
 		kitchenEquipmentView
-		Recheck []any         `json:"recheck"`
-		Hidden  hiddenRecipes `json:"hidden"`
+		Recheck []batches.Recheck `json:"recheck"`
+		Hidden  hiddenRecipes     `json:"hidden"`
 	}{v, recheck, hidden})
 }
 
