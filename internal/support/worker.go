@@ -23,6 +23,7 @@ const (
 	jobTimeout  = 90 * time.Second
 	mailAfter   = 3 // столько неудач подряд — сообщение человека уходит ещё и письмом
 	mailOlder   = 5 * time.Minute
+	mailEvery   = 15 * time.Minute
 	refuseAfter = 5               // столько отказов именно этому сообщению — дальше не пробуем
 	noButtons   = 5 * time.Minute // столько ответ ждёт, если подтверждение с кнопкой не отправилось
 	// maxTranslateDay — сообщений одного человека за сутки, которые переводим.
@@ -48,7 +49,7 @@ func (s *Service) Run(ctx context.Context) {
 	t, slow := time.NewTicker(tick), time.NewTicker(time.Minute)
 	defer t.Stop()
 	defer slow.Stop()
-	hooked, nextHook, nextSweep := false, time.Time{}, time.Time{}
+	hooked, nextHook, nextSweep := false, time.Time{}, time.Now().Add(time.Hour) // уборка — не сразу: базу могли ещё не восстановить
 	upkeep := func() {
 		now := time.Now()
 		if !hooked || now.After(nextHook) { // не подключился — ещё раз через минуту
@@ -179,9 +180,10 @@ func (s *Service) runJob(ctx context.Context, j models.SupportJob) bool {
 	tries := j.Tries + 1
 	log.Printf("support: дело %s, попытка %d: %v", j.Kind, tries, err)
 	if j.Kind == jobPost && tries >= mailAfter {
-		s.mailFallback(j.MessageID)
+		s.DB.Model(&models.SupportJob{}).Where("id = ?", j.ID).Update("tries", tries)
+		s.mailWaiting()
 	}
-	if j.Kind == jobPost && tries >= refuseAfter && refused(err) {
+	if j.Kind == jobPost && tries >= refuseAfter && refused(err) && s.mailed(j.MessageID) {
 		// Telegram отказал именно этому сообщению: оно уже в почте, следующие ждать не должны.
 		if t, terr := s.thread(j.ThreadID); terr == nil && t.TopicID != 0 {
 			if e := s.note(s.DB, s.Cfg.ChatID, t.TopicID, t.ID, "Одно сообщение не прошло в Telegram. Оно в почте "+mail.SupportAddress(), fmt.Sprintf("refused:%d", j.MessageID)); e != nil {
@@ -198,7 +200,7 @@ func (s *Service) runJob(ctx context.Context, j models.SupportJob) bool {
 		return true
 	}
 	wait := min(time.Hour, 10*time.Second<<min(tries-1, 10))
-	if tries >= 20 {
+	if tries >= 20 && (j.Kind == jobDrop || j.Kind == jobFiles) {
 		wait = 6 * time.Hour
 	}
 	s.DB.Model(&models.SupportJob{}).Where("id = ?", j.ID).Updates(map[string]any{"tries": tries, "run_at": time.Now().Add(wait)})
@@ -548,7 +550,7 @@ func (s *Service) sendIncoming(ctx context.Context, t models.SupportThread, m *m
 	return nil
 }
 
-// postPhotos — фото байтами из бакета. Ушли — помечаем ref первого фото, повтор дела второй раз их не пришлёт.
+// postPhotos — фото байтами из бакета. Редкий случай: Telegram принял, а ответ потерялся — повтор пришлёт их ещё раз.
 func (s *Service) postPhotos(ctx context.Context, t models.SupportThread, m models.SupportMessage) error {
 	var ps []models.SupportPhoto
 	if err := s.DB.Where("message_id = ?", m.ID).Order("position").Find(&ps).Error; err != nil || len(ps) == 0 {
@@ -587,57 +589,57 @@ func (s *Service) ref(threadID, messageID uint, tg int64) {
 	}
 }
 
-// mailWaiting — сообщения, которые дольше 5 минут не попадают в тему (в том числе ждущие за другими), — письмом.
+// mailWaiting — запасной путь: сообщения, которые не попадают в тему дольше 5 минут или после трёх неудач, — одним
+// письмом на все, не чаще раза в 15 минут (почта общая с кодами входа). Дела остаются в очереди.
 func (s *Service) mailWaiting() {
-	var ids []uint
-	if err := s.DB.Raw(`SELECT m.id FROM support_messages m WHERE m.author = 'user' AND m.tg_parts = 0 AND m.mailed_at IS NULL AND m.created_at < ?
-		AND EXISTS (SELECT 1 FROM support_jobs j WHERE j.message_id = m.id AND j.kind = 'post' AND j.done_at IS NULL) ORDER BY m.id LIMIT 20`,
-		time.Now().Add(-mailOlder)).Scan(&ids).Error; err != nil {
-		log.Printf("support: запасные письма: %v", err)
+	if time.Since(s.mailedAt) < mailEvery {
+		return
 	}
-	for _, id := range ids {
-		s.mailFallback(id)
+	var ms []struct {
+		ID, UserID uint
+		Text       string
+		Photos     int
+	}
+	if err := s.DB.Raw(`SELECT m.id, t.user_id, m.text, (SELECT count(*) FROM support_photos p WHERE p.message_id = m.id) AS photos
+		FROM support_messages m JOIN support_threads t ON t.id = m.thread_id
+		JOIN support_jobs j ON j.message_id = m.id AND j.kind = 'post' AND j.done_at IS NULL
+		WHERE m.author = 'user' AND m.tg_parts = 0 AND m.mailed_at IS NULL AND (m.created_at < ? OR j.tries >= ?) ORDER BY m.id LIMIT 50`,
+		time.Now().Add(-mailOlder), mailAfter).Scan(&ms).Error; err != nil {
+		log.Printf("support: запасное письмо: %v", err)
+		return
+	}
+	if len(ms) == 0 {
+		return
+	}
+	s.mailedAt = time.Now()
+	ids := make([]uint, 0, len(ms))
+	text := "Telegram не принимает сообщения из чата поддержки. Они придут и в темы, когда он ответит. Отвечать лучше там: ответ попадёт человеку в приложение.\n"
+	for _, m := range ms {
+		ids = append(ids, m.ID)
+		text += fmt.Sprintf("\nАккаунт: %d\nФото: %d\nСо слов человека:\n%s\n", m.UserID, m.Photos, m.Text)
+	}
+	if err := mail.SendWithin(mail.Message{To: mail.SupportAddress(), Subject: "Чат поддержки: Telegram не принял сообщения", Text: text}, 10*time.Second); err != nil {
+		log.Printf("support: запасное письмо не ушло: %s", mail.SafeError(err))
+		return
+	}
+	if err := s.DB.Model(&models.SupportMessage{}).Where("id IN ?", ids).Update("mailed_at", time.Now()).Error; err != nil {
+		log.Printf("support: запасное письмо: %v", err)
 	}
 }
 
-// refused — Telegram отказал самому сообщению, а не боту: группа на месте, права есть.
+// refused — Telegram отказал самому тексту: повтор не поможет. Остальные отказы — про группу или бота, их ждём.
 func refused(err error) bool {
 	var e *tgError
-	if !errors.As(err, &e) || e.Code != 400 || topicGone(err) {
+	if !errors.As(err, &e) || e.Code != 400 {
 		return false
 	}
 	t := strings.ToLower(e.Text)
-	for _, s := range []string{"chat not found", "rights", "forum", "upgraded", "topic", "kicked", "administrator"} {
-		if strings.Contains(t, s) {
-			return false
-		}
-	}
-	return true
+	return strings.Contains(t, "text is empty") || strings.Contains(t, "text must be non-empty") || strings.Contains(t, "message is too long")
 }
 
-// mailFallback — Telegram не принимает: то же сообщение письмом в поддержку, один раз. Дело остаётся в очереди.
-func (s *Service) mailFallback(id uint) {
-	var m models.SupportMessage
-	if s.DB.First(&m, id).Error != nil || m.MailedAt != nil {
-		return
-	}
-	t, err := s.thread(m.ThreadID)
-	if err != nil {
-		return
-	}
-	res := s.DB.Model(&models.SupportMessage{}).Where("id = ? AND mailed_at IS NULL", id).Update("mailed_at", time.Now())
-	if res.Error != nil || res.RowsAffected == 0 {
-		return
-	}
+func (s *Service) mailed(id uint) bool {
 	var n int64
-	s.DB.Model(&models.SupportPhoto{}).Where("message_id = ?", id).Count(&n)
-	msg := mail.Message{To: mail.SupportAddress(), Subject: "Чат поддержки: Telegram не принял сообщение",
-		Text: fmt.Sprintf("Аккаунт: %d\nФото: %d\n\nСообщение придёт и в тему, когда Telegram ответит. Отвечать лучше там: ответ попадёт человеку в приложение.\n\n"+
-			"Со слов человека:\n%s\n", t.UserID, n, m.Text)}
-	if err := mail.SendWithin(msg, 10*time.Second); err != nil {
-		log.Printf("support: запасное письмо не ушло: %s", mail.SafeError(err))
-		s.DB.Model(&models.SupportMessage{}).Where("id = ?", id).Update("mailed_at", nil)
-	}
+	return s.DB.Model(&models.SupportMessage{}).Where("id = ? AND mailed_at IS NOT NULL", id).Count(&n).Error == nil && n > 0
 }
 
 // ── Ответ → перевод → подтверждение → доставка ──────────────────────────────
@@ -888,6 +890,17 @@ func SweepFiles(ctx context.Context, db *gorm.DB, store photostore.Store, now ti
 	known := map[string]bool{}
 	for _, k := range keys {
 		known[k] = true
+	}
+	found := 0
+	for _, o := range objs {
+		if known[o.Key] {
+			found++
+		}
+	}
+	// Базе не знакомо большинство файлов — похоже, она не та или ещё не восстановлена. Чужое не удаляем.
+	if len(objs)-found > max(found, 20) || found == 0 && len(objs) > 0 {
+		log.Printf("support: уборка файлов пропущена: в хранилище %d, в базе из них %d", len(objs), found)
+		return
 	}
 	for _, o := range objs {
 		if known[o.Key] || o.Modified.IsZero() || o.Modified.After(now.Add(-24*time.Hour)) {

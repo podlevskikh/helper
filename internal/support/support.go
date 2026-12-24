@@ -55,6 +55,7 @@ type Service struct {
 	// Доставлен ответ (для аналитики): кому, дом, часов от вопроса, был ли перевод.
 	OnDelivered func(userID, orgID uint, hours int, translated bool)
 	pausedUntil time.Time
+	mailedAt    time.Time // последнее запасное письмо
 }
 
 const telegramAPI = "https://api.telegram.org"

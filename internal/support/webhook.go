@@ -205,7 +205,8 @@ func (s *Service) onMessage(m tgMessage) error {
 	if utf8.RuneCountInString(text) > MaxText {
 		return s.note(s.DB, s.Cfg.ChatID, t.TopicID, t.ID, "Не отправлено: длиннее 2000 знаков. Разделите на два сообщения", fmt.Sprintf("long:%d:%d", m.MessageID, m.EditDate))
 	}
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+	known := false
+	err = s.DB.Transaction(func(tx *gorm.DB) error {
 		if err := lockThread(tx, t.ID); err != nil {
 			return err
 		}
@@ -219,6 +220,7 @@ func (s *Service) onMessage(m tgMessage) error {
 			return err
 		}
 		if !fresh { // Telegram прислал то же сообщение ещё раз
+			known = true
 			return tx.Delete(&msg).Error
 		}
 		if err := tx.Model(&t).Update("answer_agent_id", a.ID).Error; err != nil {
@@ -238,6 +240,10 @@ func (s *Service) onMessage(m tgMessage) error {
 		}
 		return enqueue(tx, models.SupportJob{ThreadID: t.ID, Kind: jobCard})
 	})
+	if err == nil && known && m.EditDate > 0 { // правка пришла одновременно с самим сообщением
+		return s.onEdit(m)
+	}
+	return err
 }
 
 func lockThread(tx *gorm.DB, id uint) error {

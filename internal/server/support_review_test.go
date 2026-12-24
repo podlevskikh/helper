@@ -73,7 +73,7 @@ func TestSupportRefusedMessageDoesNotBlock(t *testing.T) {
 	e.tick()
 	topics, _ := e.tg.State()
 	for i := 0; i < 5; i++ {
-		e.tg.Fail("sendMessage", 400, "Bad Request: something about this message", 0)
+		e.tg.Fail("sendMessage", 400, "Bad Request: message text is empty", 0)
 	}
 	e.send(o, map[string]any{"text": "Второе"}, 201)
 	e.send(o, map[string]any{"text": "Третье"}, 201)
@@ -172,8 +172,17 @@ func TestSupportSweeps(t *testing.T) {
 	if n != 0 {
 		t.Errorf("осталось переписок: %d", n)
 	}
-	// Файлы без строки: старше суток — убрать, свежий — оставить.
+	// В базе нет ни одного файла из хранилища — база не та: не трогаем ничего.
 	e.photos.PutAt("support/lostlostlost/old.jpg", 10, "image/jpeg", time.Now().Add(-25*time.Hour))
+	support.SweepFiles(context.Background(), e.db, e.photos, time.Now())
+	if !e.photos.Has("support/lostlostlost/old.jpg") {
+		t.Error("удалили файлы при чужой базе")
+	}
+	c := e.owner("sw-c")
+	e.send(c, map[string]any{"text": "есть фото"}, 201)
+	e.photos.Put("support/known/a.jpg", 10, "image/jpeg")
+	e.db.Create(&models.SupportPhoto{ThreadID: e.row(c).ID, Token: fmt.Sprint("known", e.agent), Key: "support/known/a.jpg"})
+	// Файлы без строки: старше суток — убрать, свежий — оставить.
 	e.photos.Put("support/lostlostlost/new.jpg", 10, "image/jpeg")
 	support.SweepFiles(context.Background(), e.db, e.photos, time.Now())
 	if k := fmt.Sprint(e.photos.Keys()); strings.Contains(k, "old.jpg") || !strings.Contains(k, "new.jpg") {
@@ -188,5 +197,29 @@ func TestSupportSweeps(t *testing.T) {
 	e.again()
 	if k := fmt.Sprint(e.photos.Keys()); strings.Contains(k, "lostlostlost") {
 		t.Errorf("файлы не удалены после возврата хранилища: %s", k)
+	}
+}
+
+// Telegram отказал тексту, а почта не работает: сообщение остаётся в очереди и не объявляется отправленным.
+func TestSupportRefusedKeepsUntilMailed(t *testing.T) {
+	e := newSupport(t)
+	o := e.owner("nomail")
+	t.Setenv("MAIL_DEV_LOG", "")
+	e.send(o, map[string]any{"text": "Первое"}, 201)
+	e.tick()
+	for i := 0; i < 7; i++ {
+		e.tg.Fail("sendMessage", 400, "Bad Request: message text is empty", 0)
+	}
+	e.send(o, map[string]any{"text": "Второе"}, 201)
+	e.tick()
+	for i := 0; i < 6; i++ {
+		e.again()
+	}
+	if _, ms := e.tg.State(); strings.Contains(fmt.Sprint(ms), "не прошло в Telegram") {
+		t.Error("пометка есть, а письма нет")
+	}
+	e.again()
+	if e.last().Text != "Второе" {
+		t.Errorf("сообщение потеряно: %q", e.last().Text)
 	}
 }
