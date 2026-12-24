@@ -71,18 +71,25 @@ func (s *srv) call(w *who, method, path string, body, out any) *toolError {
 		// Что подсказывает следующий шаг: где править (409 in_day у плана) и какая версия сейчас (409 version_conflict).
 		TaskID  uint `json:"task_id"`
 		Version int  `json:"version"`
+		// Что не так с вводом (field) и почему день закрыт для готовки впрок (409 day_closed).
+		Field  string `json:"field"`
+		Reason string `json:"reason"`
 	}
 	_ = json.Unmarshal(res.body.Bytes(), &e)
 	var details map[string]any
-	if e.TaskID != 0 || e.Version != 0 {
-		details = map[string]any{}
-		if e.TaskID != 0 {
-			details["task_id"] = e.TaskID
+	add := func(set bool, key string, v any) {
+		if !set {
+			return
 		}
-		if e.Version != 0 {
-			details["version"] = e.Version
+		if details == nil {
+			details = map[string]any{}
 		}
+		details[key] = v
 	}
+	add(e.TaskID != 0, "task_id", e.TaskID)
+	add(e.Version != 0, "version", e.Version)
+	add(e.Field != "", "field", e.Field)
+	add(e.Reason != "", "reason", e.Reason)
 	switch {
 	case res.code == http.StatusForbidden:
 		return &toolError{Code: "no_permission", Message: "The user's role in this home doesn't allow this."}

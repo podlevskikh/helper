@@ -7,6 +7,7 @@ package routines
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"math/rand"
 	"slices"
@@ -127,9 +128,31 @@ func slots(r models.Routine, date time.Time) []slot {
 	return []slot{{}}
 }
 
+// slotsAt — slots, но на этот день выбрали другое время (at не пусто): одна задача в at.
+func slotsAt(r models.Routine, date time.Time, at string) []slot {
+	if at == "" {
+		return slots(r, date)
+	}
+	return []slot{{from: at}} // своё время на день бывает только у готовки впрок, а у неё нет конца промежутка
+}
+
+// chosenTime — время, которое решение на день dec выбрало в самом этом дне (решение time или передача другому с
+// новым временем). У move время — про день, куда перенесли, у skip — для «Вернуть».
+func chosenTime(dec *models.RoutineDayDecision) string {
+	if dec != nil && (dec.Action == models.DecisionTime || dec.Action == models.DecisionUser) {
+		return dec.TargetTime
+	}
+	return ""
+}
+
 // assignee — кому задача в этот день и ставить ли её вообще.
 // Исполнитель отдыхает → тому, кто поставил (или по решению на день: другому, перенести, не делать).
 func assignee(db *gorm.DB, r models.Routine, date time.Time) (uint, bool) {
+	if r.Kind == models.RoutinePrep { // сюда перенесли готовку впрок: решения про сам этот день к ней не относятся
+		if _, here := movedHere(db, r.OrganizationID, date)[r.ID]; here {
+			return assigneeBy(db, r, nil, calendar.IsWorking(db, r.OrganizationID, r.AssignedToUserID, date))
+		}
+	}
 	var dec models.RoutineDayDecision
 	var p *models.RoutineDayDecision
 	if db.Where("routine_id = ? AND date = ?", r.ID, date).First(&dec).Error == nil {
@@ -140,6 +163,9 @@ func assignee(db *gorm.DB, r models.Routine, date time.Time) (uint, bool) {
 
 // assigneeBy — то же по уже загруженному решению на день и признаку «исполнитель работает».
 func assigneeBy(db *gorm.DB, r models.Routine, dec *models.RoutineDayDecision, working bool) (uint, bool) {
+	if dec != nil && dec.Action == models.DecisionTime {
+		dec = nil // поменяли только время: исполнитель — как обычно
+	}
 	if working && dec == nil {
 		return r.AssignedToUserID, true
 	}
@@ -171,17 +197,21 @@ func Owner(db *gorm.DB, r models.Routine) uint {
 	return r.CreatedBy
 }
 
-// movedHere — регулярные задачи, перенесённые на этот день решением «перенести».
-func movedHere(db *gorm.DB, orgID uint, date time.Time) map[uint]bool {
-	var ids []uint
-	db.Model(&models.RoutineDayDecision{}).
+// movedHere — регулярные задачи, перенесённые на этот день решением «перенести»
+// (значение — выбранное время; пусто — как в распорядке).
+func movedHere(db *gorm.DB, orgID uint, date time.Time) map[uint]string {
+	var rows []struct {
+		RoutineID  uint
+		TargetTime string
+	}
+	db.Model(&models.RoutineDayDecision{}).Select("routine_day_decisions.routine_id, routine_day_decisions.target_time").
 		Joins("JOIN routines ON routines.id = routine_day_decisions.routine_id").
 		Where("routines.organization_id = ? AND routine_day_decisions.action = ? AND routine_day_decisions.target_date = ?",
 			orgID, models.DecisionMove, date).
-		Pluck("routine_day_decisions.routine_id", &ids)
-	out := map[uint]bool{}
-	for _, id := range ids {
-		out[id] = true
+		Order("routine_day_decisions.id").Scan(&rows)
+	out := map[uint]string{}
+	for _, r := range rows {
+		out[r.RoutineID] = r.TargetTime
 	}
 	return out
 }
@@ -295,7 +325,7 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 	var due []models.Routine
 	var ids []uint
 	for _, r := range list {
-		if DueByRule(r, date) || moved[r.ID] {
+		if _, here := moved[r.ID]; here || DueByRule(r, date) {
 			due = append(due, r)
 			ids = append(ids, r.ID)
 		}
@@ -316,6 +346,13 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 	decision := map[uint]*models.RoutineDayDecision{}
 	for i := range decs {
 		decision[decs[i].RoutineID] = &decs[i]
+	}
+	// Времена задачи в этот день: с выбранным на день временем, если оно есть.
+	slotsOn := func(r models.Routine) []slot {
+		if at, here := moved[r.ID]; here {
+			return slotsAt(r, date, at)
+		}
+		return slotsAt(r, date, chosenTime(decision[r.ID]))
 	}
 	type placed struct {
 		RoutineID uint
@@ -342,7 +379,7 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 			Or(heldByBatch, heldArgs()...)).Order("time, id").Find(&pins)
 	for _, r := range due {
 		at := map[string]bool{}
-		for _, s := range slots(r, date) {
+		for _, s := range slotsOn(r) {
 			at[s.from] = true
 		}
 		for _, p := range pins {
@@ -407,10 +444,10 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 			continue
 		}
 		who, ok := r.AssignedToUserID, true
-		if !moved[r.ID] || DueByRule(r, date) {
+		if _, here := moved[r.ID]; !here || r.Kind != models.RoutinePrep && DueByRule(r, date) {
 			dec := decision[r.ID]
 			w := false
-			if dec == nil {
+			if dec == nil || dec.Action == models.DecisionTime {
 				w = isWorking(r.AssignedToUserID)
 			}
 			who, ok = assigneeBy(db, r, dec, w)
@@ -418,7 +455,7 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 		if !ok {
 			continue
 		}
-		for _, s := range slots(r, date) {
+		for _, s := range slotsOn(r) {
 			if have[slotKey(r.ID, s.from)] {
 				continue
 			}
@@ -886,6 +923,11 @@ func ClearAfter(db *gorm.DB, routineID uint, date time.Time) error {
 	return clearTasks(db, routineID, recipelog.CauseDayOff, "ds.date > ?", day(date))
 }
 
+// clearAfterBut — ClearAfter, кроме задачи keep.
+func clearAfterBut(db *gorm.DB, routineID uint, date time.Time, keep uint) error {
+	return clearTasks(db, routineID, recipelog.CauseDayOff, fmt.Sprintf("schedule_tasks.id <> %d AND ds.date > ?", keep), day(date))
+}
+
 // ClearDay убирает невыполненную задачу регулярной задачи в один день (после решения на день).
 func ClearDay(db *gorm.DB, routineID uint, date time.Time) error {
 	return clearTasks(db, routineID, recipelog.CauseDayOff, "ds.date = ?", day(date))
@@ -1083,12 +1125,23 @@ func EnsureDates(db *gorm.DB, orgID uint, dates []time.Time) {
 	}
 }
 
-// Stands — регулярная задача по-прежнему ставит эту задачу дня: активна, день по правилу и то же время.
-func Stands(r models.Routine, date time.Time, at string) bool {
-	if !r.Active || !DueByRule(r, date) {
+// DueOn — DueByRule с переносами: регулярная стоит в этот день по правилу или её сюда перенесли.
+func DueOn(db *gorm.DB, r models.Routine, date time.Time) bool {
+	if DueByRule(r, date) {
+		return true
+	}
+	_, here := movedHere(db, r.OrganizationID, day(date))[r.ID]
+	return here
+}
+
+// Stands — регулярная задача по-прежнему ставит эту задачу дня: активна, день по правилу (или перенесли сюда) и то же
+// время (или выбранное на этот день).
+func Stands(db *gorm.DB, r models.Routine, date time.Time, at string) bool {
+	date = day(date)
+	if !r.Active || !DueOn(db, r, date) {
 		return false
 	}
-	for _, s := range slots(r, date) {
+	for _, s := range slotsAt(r, date, dayTime(db, r, date)) {
 		if s.from == at {
 			return true
 		}
@@ -1196,6 +1249,12 @@ func voidDecisions(db *gorm.DB, orgID uint, from, to time.Time) {
 		if db.First(&r, dec.RoutineID).Error != nil || !calendar.IsWorking(db, orgID, r.AssignedToUserID, day(dec.Date)) {
 			continue
 		}
+		if keep, err := keepPrepDecision(db, r, dec); keep || err != nil {
+			if err != nil {
+				log.Printf("routines: decision of routine %d, %s: %v", r.ID, day(dec.Date).Format("2006-01-02"), err)
+			}
+			continue
+		}
 		moved := dec.Action == models.DecisionMove && dec.TargetDate != nil
 		if moved && r.RepeatKind == models.RepeatEveryN {
 			continue
@@ -1269,8 +1328,10 @@ func prepDueRoutines(db *gorm.DB, org uint, date time.Time) []uint {
 		return nil
 	}
 	var due []uint
+	moved := movedHere(db, org, date)
 	for _, r := range list {
-		if !DueByRule(r, date) {
+		_, here := moved[r.ID]
+		if !here && !DueByRule(r, date) {
 			continue
 		}
 		var n int64
@@ -1278,8 +1339,12 @@ func prepDueRoutines(db *gorm.DB, org uint, date time.Time) []uint {
 		if n > 0 {
 			continue
 		}
+		if here { // сюда перенесли: стоит
+			due = append(due, r.ID)
+			continue
+		}
 		var dec models.RoutineDayDecision
-		if db.Where("routine_id = ? AND date = ?", r.ID, date).Limit(1).Find(&dec); dec.ID != 0 {
+		if db.Where("routine_id = ? AND date = ?", r.ID, date).Limit(1).Find(&dec); dec.ID != 0 && dec.Action != models.DecisionTime {
 			if dec.Action == models.DecisionUser && dec.UserID != nil {
 				due = append(due, r.ID)
 			}
@@ -1297,6 +1362,12 @@ func prepDueRoutines(db *gorm.DB, org uint, date time.Time) []uint {
 // «Убрать из этого дня» (RoutineSkip, задача удалена), — иначе сборка дня и план вернули бы её. Видимая готовка впрок
 // (разовая или постоянная с готовками) — false, ничего не меняет. Звать под LockDay.
 func ReplaceEmptyPrep(tx *gorm.DB, org uint, date time.Time) (bool, error) {
+	return replaceEmptyPrep(tx, org, date, 0)
+}
+
+// replaceEmptyPrep — ReplaceEmptyPrep; own — распорядок, чью готовку сюда переносят (0 — нет): его пустая задача этого
+// дня уходит, но пропуска ему не ставим — в этом дне он и встанет.
+func replaceEmptyPrep(tx *gorm.DB, org uint, date time.Time, own uint) (bool, error) {
 	date = day(date)
 	if !models.PrepLinkOn(org) { // без флага всё как было: любая готовка впрок дня, собранная или по правилу, — 409
 		return !models.HasPrepOn(tx, org, date) && !PrepDue(tx, org, date), nil
@@ -1320,30 +1391,37 @@ func ReplaceEmptyPrep(tx *gorm.DB, org uint, date time.Time) (bool, error) {
 		}
 	}
 	for _, id := range skip {
+		if id == own {
+			continue
+		}
 		s := models.RoutineSkip{RoutineID: id, Date: date}
 		if err := tx.Where(s).FirstOrCreate(&s).Error; err != nil {
 			return false, err
 		}
 	}
 	for i := range tasks {
-		t := &tasks[i]
-		if err := tx.Model(t).Association("Recipes").Clear(); err != nil {
-			return false, err
-		}
-		if err := tx.Model(t).Association("Zones").Clear(); err != nil {
-			return false, err
-		}
-		for _, q := range []string{"DELETE FROM meal_swaps WHERE task_id = ?", "DELETE FROM meal_pins WHERE task_id = ?",
-			"DELETE FROM task_dishes WHERE task_id = ?", "DELETE FROM schedule_tasks WHERE id = ?"} {
-			if err := tx.Exec(q, t.ID).Error; err != nil {
-				return false, err
-			}
-		}
-		if err := DropTaskDecision(tx, org, t.ID); err != nil {
+		if err := deletePrep(tx, org, &tasks[i]); err != nil {
 			return false, err
 		}
 	}
 	return true, nil
+}
+
+// deletePrep — удалить задачу готовки впрок со связями (готовок в ней уже нет).
+func deletePrep(tx *gorm.DB, org uint, t *models.ScheduleTask) error {
+	if err := tx.Model(t).Association("Recipes").Clear(); err != nil {
+		return err
+	}
+	if err := tx.Model(t).Association("Zones").Clear(); err != nil {
+		return err
+	}
+	for _, q := range []string{"DELETE FROM meal_swaps WHERE task_id = ?", "DELETE FROM meal_pins WHERE task_id = ?",
+		"DELETE FROM task_dishes WHERE task_id = ?", "DELETE FROM schedule_tasks WHERE id = ?"} {
+		if err := tx.Exec(q, t.ID).Error; err != nil {
+			return err
+		}
+	}
+	return DropTaskDecision(tx, org, t.ID)
 }
 
 // PrepMoved — разовую готовку впрок передали другому или перенесли (выходной помощницы): план недели сверяет дни

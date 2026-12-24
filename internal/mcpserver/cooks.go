@@ -18,7 +18,7 @@ import (
 
 var cookRights = menuRights // «Рецепты и меню» (kitchen)
 
-const instructionsCooks = `Cookings (homes with the food-without-waste planning; otherwise prep_link_off): get_day shows a meal's cooks (cook_id, state, yield, can_undo, not_done) and a cooking-ahead session's prep.cooks (cook_id). Use update_cook when the user tells how cooking went: yield — how many servings (or pieces) came out, with get_cook_yield first for where extra servings can go; left — servings still left; not_done — it wasn't cooked, then not_done_choice: redo (cook it in the first waiting meal or task_id) or other (the meals get their previous dishes). After other, if products were already bought, get_stock has a note ready_bought: answer it with not_done_choice redo (cook it in that meal) or ok. undo_yield and undo_not_done take an answer back. Cooking ahead: get_prep shows a session and, with recipe_id, meals a cooking can feed; update_prep adds or removes a cooking and marks it done.`
+const instructionsCooks = `Cookings (homes with the food-without-waste planning; otherwise prep_link_off): get_day shows a meal's cooks (cook_id, state, yield, can_undo, not_done) and a cooking-ahead session's prep.cooks (cook_id). Use update_cook when the user tells how cooking went: yield — how many servings (or pieces) came out, with get_cook_yield first for where extra servings can go; left — servings still left; not_done — it wasn't cooked, then not_done_choice: redo (cook it in the first waiting meal or task_id) or other (the meals get their previous dishes). After other, if products were already bought, get_stock has a note ready_bought: answer it with not_done_choice redo (cook it in that meal) or ok. undo_yield and undo_not_done take an answer back. Cooking ahead: get_prep shows a session with each cooking's quantity, missing cookware and fit (whether the batch fits the pots), with recipe_id the meals a cooking can feed, with days the days it can move to; update_prep adds or removes a cooking, changes its quantity, answers fit, moves or cancels the day and marks a cooking done. When fit is not ok, tell the user what doesn't fit and offer its options; never choose for them.`
 
 type cookInput struct {
 	CookID uint `json:"cook_id" jsonschema:"cook_id from get_day (a meal's cooks or prep.cooks)"`
@@ -37,20 +37,29 @@ type updateCookInput struct {
 
 type getPrepInput struct {
 	TaskID   uint `json:"task_id" jsonschema:"the cooking-ahead task from get_day (prep)"`
+	Days     bool `json:"days,omitempty" jsonschema:"true — also days: the days of the week this session can move to (open, else reason: passed, day_off, after_meal, has_prep)"`
 	RecipeID uint `json:"recipe_id,omitempty" jsonschema:"also list the meals a cooking of this recipe can feed (eat_task_ids for update_prep add_cook)"`
 }
 
 type updatePrepInput struct {
-	Action       string   `json:"action" jsonschema:"add_cook (add a cooking to the session), remove_cook (remove a planned cooking: the meals get their own dishes back), done (it was cooked), undo_done"`
-	TaskID       uint     `json:"task_id,omitempty" jsonschema:"for add_cook: the cooking-ahead task from get_day"`
-	CookID       uint     `json:"cook_id,omitempty" jsonschema:"for remove_cook, done, undo_done: cook_id from get_day prep.cooks"`
+	Action       string   `json:"action" jsonschema:"add_cook (add a cooking to the session), remove_cook (remove a planned cooking: the meals get their own dishes back), done (it was cooked), undo_done, set_quantity (packs, pack_servings or place of a planned cooking), fit_choice (what to do when the batch doesn't fit: choice), recalculate (quantities for the changed cookware: cook_ids from recheck of set_kitchen_equipment), move (the whole day to date, time), cancel_day (cancel the whole day)"`
+	TaskID       uint     `json:"task_id,omitempty" jsonschema:"for add_cook, move, cancel_day: the cooking-ahead task from get_day"`
+	CookID       uint     `json:"cook_id,omitempty" jsonschema:"for remove_cook, done, undo_done, set_quantity, fit_choice: cook_id from get_day prep.cooks"`
 	RecipeID     uint     `json:"recipe_id,omitempty" jsonschema:"for add_cook: recipe of the home"`
 	EatTaskIDs   []uint   `json:"eat_task_ids,omitempty" jsonschema:"for add_cook: meals this cooking feeds (from get_prep with recipe_id)"`
-	Packs        int      `json:"packs,omitempty" jsonschema:"for add_cook: packs to put into the stock"`
-	PackServings *float64 `json:"pack_servings,omitempty" jsonschema:"for add_cook: servings per pack, in halves"`
-	Place        string   `json:"place,omitempty" jsonschema:"for add_cook: freezer (default) or fridge for the packs"`
+	Packs        *int     `json:"packs,omitempty" jsonschema:"for add_cook and set_quantity: packs to put into the stock"`
+	PackServings *float64 `json:"pack_servings,omitempty" jsonschema:"for add_cook and set_quantity: servings per pack, in halves"`
+	Place        string   `json:"place,omitempty" jsonschema:"for add_cook and set_quantity: freezer (default for add_cook) or fridge for the packs"`
 	BeforeSalt   bool     `json:"before_salt,omitempty" jsonschema:"for add_cook: packs set aside before salt (fit the toddler)"`
 	Servings     *float64 `json:"servings,omitempty" jsonschema:"for done: servings that came out if fewer than planned; empty — as planned"`
+	Choice       string   `json:"choice,omitempty" jsonschema:"for fit_choice, a code from fit.options of get_prep: reduce (as many servings as fit), two_pots, buy_pot (put a bigger pot on the shopping list; the batch stays), keep"`
+	Item         string   `json:"item,omitempty" jsonschema:"for buy_pot: the pot's name for the shopping list with size litres from the option, in the home's language, e.g. 8 L pot"`
+	Quantity     string   `json:"quantity,omitempty" jsonschema:"for buy_pot: e.g. 1 pc"`
+	RequestID    string   `json:"request_id,omitempty" jsonschema:"for buy_pot: a new random id for every new request; repeat the same id only when repeating the same request"`
+	CookIDs      []uint   `json:"cook_ids,omitempty" jsonschema:"for recalculate: cook_id of the recheck lines the user agreed to"`
+	Date         string   `json:"date,omitempty" jsonschema:"for move: the new day, YYYY-MM-DD, an open one from get_prep days"`
+	Time         *string  `json:"time,omitempty" jsonschema:"for move: HH:MM; leave out to keep the time"`
+	ConfirmToken string   `json:"confirm_token,omitempty" jsonschema:"from needs_confirmation, after the user agreed"`
 }
 
 // cookMessages — отказы готовок словами для ИИ (коды — как у приложения).
@@ -151,11 +160,18 @@ func (s *srv) addCookTools(reg *registry) {
 		})
 
 	tool(reg, cookRights, &mcp.Tool{Name: "get_prep", Annotations: readOnly("A cooking-ahead session"),
-		Description: "A cooking-ahead session (prep task from get_day): its cookings with parts (packs to the stock, parts to meals), minutes, ready_by. With recipe_id also meals: the meals a cooking of that recipe can feed (eat_task_ids for update_prep add_cook)."},
+		Description: "A cooking-ahead session (prep task from get_day): its cookings with parts (packs to the stock, parts to meals), minutes, ready_by. Each cooking has packs, pack_servings, place, needs, batch, missing (groups of equipment the kitchen has nothing for) and fit: code ok, pot_small, rounds or missing, holds — servings that fit, choice — what the user chose earlier, options — what can be done (update_prep fit_choice); fit null — not known. With days — where the session can move. With recipe_id also meals: the meals a cooking of that recipe can feed (eat_task_ids for update_prep add_cook)."},
 		func(w *who, in getPrepInput) *mcp.CallToolResult {
 			var out map[string]any
 			if e := s.call(w, "GET", fmt.Sprintf("/admin/api/tasks/%d/prep", in.TaskID), nil, &out); e != nil {
 				return cookErr(e)
+			}
+			if in.Days {
+				days, e := s.prepDays(w, in.TaskID, nil)
+				if e != nil {
+					return prepErr(e)
+				}
+				out["days"] = days.Days
 			}
 			if in.RecipeID != 0 {
 				var m map[string]any
@@ -169,8 +185,11 @@ func (s *srv) addCookTools(reg *registry) {
 		})
 
 	tool(reg, cookRights, &mcp.Tool{Name: "update_prep", Annotations: writes("Change a cooking-ahead session", true),
-		Description: "Change what is cooked in a cooking-ahead session or mark it: add_cook (task_id, recipe_id, eat_task_ids and/or packs with pack_servings), remove_cook (cook_id; a planned cooking only, the meals get their own dishes back), done (cook_id; servings if fewer came out), undo_done (cook_id; while its packs are untouched)."},
+		Description: "Change what is cooked in a cooking-ahead session or mark it: add_cook (task_id, recipe_id, eat_task_ids and/or packs with pack_servings), remove_cook (cook_id; a planned cooking only, the meals get their own dishes back), done (cook_id; servings if fewer came out), undo_done (cook_id; while its packs are untouched), set_quantity (cook_id with packs, pack_servings or place), fit_choice (cook_id, choice), recalculate (cook_ids), move (task_id, date, time), cancel_day (task_id). cancel_day always returns needs_confirmation first; set_quantity, fit_choice reduce, recalculate and move do so in an approved week. Missing cookware never blocks: the answer shows missing, tell the user."},
 		func(w *who, in updatePrepInput) *mcp.CallToolResult {
+			if r, ok := s.changePrep(w, in); ok {
+				return r
+			}
 			var out map[string]any
 			var e *toolError
 			switch in.Action {
@@ -178,7 +197,11 @@ func (s *srv) addCookTools(reg *registry) {
 				if in.TaskID == 0 || in.RecipeID == 0 {
 					return bad("task_id and recipe_id are required for add_cook")
 				}
-				body := map[string]any{"recipe_id": in.RecipeID, "eat_task_ids": in.EatTaskIDs, "packs": in.Packs,
+				packs := 0
+				if in.Packs != nil {
+					packs = *in.Packs
+				}
+				body := map[string]any{"recipe_id": in.RecipeID, "eat_task_ids": in.EatTaskIDs, "packs": packs,
 					"place": in.Place, "before_salt": in.BeforeSalt}
 				if in.PackServings != nil {
 					if _, ok := halves(*in.PackServings); !ok {
@@ -201,7 +224,7 @@ func (s *srv) addCookTools(reg *registry) {
 			case "undo_done":
 				e = s.call(w, "DELETE", fmt.Sprintf("/admin/api/prep-cooks/%d/done", in.CookID), nil, &out)
 			default:
-				return bad("action: add_cook, remove_cook, done or undo_done")
+				return bad("action: add_cook, remove_cook, done, undo_done, set_quantity, fit_choice, recalculate, move or cancel_day")
 			}
 			if e != nil {
 				return cookErr(e)

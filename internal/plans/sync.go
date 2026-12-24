@@ -359,6 +359,10 @@ func diff(db *gorm.DB, org uint, p *Plan, ds *days, date time.Time) []action {
 		case owed && recipes[sp.RecipeID] && !p.hasReason(RebuildProjectFail, sp.Key):
 			out = append(out, action{kind: "prep", slot: sp.Key, meal: m})
 		case got == sp.RecipeID:
+		case free && p.prepRemoved(db, org, sp, m):
+			if !m.task.Completed && !past(sp.Key) {
+				out = append(out, action{kind: "replace", slot: sp.Key, meal: m})
+			}
 		case free && sp.RecipeID != 0 && !recipes[sp.RecipeID]:
 			out = append(out, gone(db, org, sp, date, m))
 		case free && sp.RecipeID != 0:
@@ -753,6 +757,23 @@ func apply(tx *gorm.DB, org uint, p *Plan, date time.Time) (changed bool, grew [
 		}
 		acts = diff(tx, org, p, ds, date)
 	}
+	// Блюдо убрали из готовки впрок, а место в еде кормила она: обычное блюдо вместо него.
+	replaced := false
+	for _, a := range acts {
+		if a.kind != "replace" {
+			continue
+		}
+		if err := p.replacePrep(tx, org, a.meal, a.slot, date); err != nil {
+			return false, nil, err
+		}
+		replaced, changed = true, true
+	}
+	if replaced {
+		if ds, err = loadDays(tx, org, date, date); err != nil {
+			return false, nil, err
+		}
+		acts = diff(tx, org, p, ds, date)
+	}
 	// Еды больше нет, правка дня задела готовку (часть, пакет, готовка на несколько раз): план пересобирает связанное
 	// сам, остальные слоты — как были. Не сошлось — «нужно пересобрать», как раньше.
 	var heal, linked []weekplan.SlotKey
@@ -988,7 +1009,7 @@ func mealNames(tx *gorm.DB, taskID uint) string {
 }
 
 // pick — еды нет в плане, а до дня меньше 48 часов: блюдо ставит PickRecipe, как без автоплана (PRD 6.1).
-func pick(tx *gorm.DB, m *dayMeal, k weekplan.SlotKey, date time.Time) error {
+func pick(tx *gorm.DB, m *dayMeal, k weekplan.SlotKey, date time.Time, not ...uint) error {
 	d := m.dishes[k.Position]
 	var r models.Routine
 	if d == nil || d.DishTypeID == nil || tx.First(&r, k.RoutineID).Error != nil {
@@ -999,6 +1020,9 @@ func pick(tx *gorm.DB, m *dayMeal, k weekplan.SlotKey, date time.Time) error {
 		if x.RecipeID != nil {
 			used[*x.RecipeID] = true
 		}
+	}
+	for _, id := range not {
+		used[id] = true
 	}
 	rec := routines.PickRecipe(tx, r, models.RoutineDish{Position: k.Position, DishTypeID: *d.DishTypeID}, date, used)
 	if rec == nil {
@@ -1200,6 +1224,102 @@ func (p *Plan) prepOwed(db *gorm.DB, org uint, sp weekplan.SlotPlan, m *dayMeal,
 		Where("batches.eat_task_id = ? AND batches.recipe_id = ? AND batches.state = ? AND cooks.prep AND cooks.week_plan_id = ?",
 			m.task.ID, sp.RecipeID, models.BatchCancelled, p.Row.ID).Count(&n)
 	return n == 0
+}
+
+// prepRemoved — слот ждёт часть готовки впрок, а готовку этого плана из дня убрали (или убрали её часть к этой еде):
+// убранное человеком сверка не возвращает ни в эту еду, ни из дней, которые заведут потом.
+func (p *Plan) prepRemoved(db *gorm.DB, org uint, sp weekplan.SlotPlan, m *dayMeal) bool {
+	if sp.Source.Kind != weekplan.SourcePart || sp.RecipeID == 0 {
+		return false
+	}
+	c := p.cook(sp.Source.CookID)
+	if c == nil || c.Slot != nil {
+		return false
+	}
+	if id, ok := strings.CutPrefix(c.ID, "db:"); ok && c.Fixed { // план уже пересобирали: готовка дня в нём как факт
+		var row models.Cook
+		return db.Where("organization_id = ? AND prep AND state = ?", org, models.CookCancelled).
+			Limit(1).Find(&row, "id = ?", id).RowsAffected > 0 && !p.prepLives(db, org, c)
+	}
+	cooks := func() *gorm.DB {
+		return db.Model(&models.Cook{}).Where("organization_id = ? AND prep AND recipe_id = ? AND date = ?", org, c.RecipeID, tdate(c.Date))
+	}
+	var gone int64
+	if !p.prepLives(db, org, c) {
+		cooks().Where("state = ? AND week_plan_id = ?", models.CookCancelled, p.Row.ID).Count(&gone)
+		return gone > 0
+	}
+	db.Model(&models.Batch{}).Joins("JOIN cooks ON cooks.id = batches.cook_id").
+		Where("batches.eat_task_id = ? AND batches.recipe_id = ? AND batches.state = ? AND cooks.prep AND cooks.week_plan_id = ? AND cooks.date = ?",
+			m.task.ID, c.RecipeID, models.BatchCancelled, p.Row.ID, tdate(c.Date)).Count(&gone)
+	return gone > 0
+}
+
+// prepLives — готовка впрок c стоит в дне: её задумали или уже приготовили.
+func (p *Plan) prepLives(db *gorm.DB, org uint, c *weekplan.Cook) bool {
+	var n int64
+	db.Model(&models.Cook{}).Where("organization_id = ? AND prep AND recipe_id = ? AND date = ? AND state <> ?",
+		org, c.RecipeID, tdate(c.Date), models.CookCancelled).Count(&n)
+	return n > 0
+}
+
+// replacePrep — на место слота k, которое кормила убранная готовка впрок (prepRemoved), — обычное блюдо этого типа, и в
+// дне, и в плане. Подходящего нет — место пустое, план его не ждёт.
+func (p *Plan) replacePrep(tx *gorm.DB, org uint, m *dayMeal, k weekplan.SlotKey, date time.Time) error {
+	sp := p.slotPlan(k)
+	if sp == nil {
+		return nil
+	}
+	if err := pick(tx, m, k, date, sp.RecipeID); err != nil {
+		return err
+	}
+	if c := p.cook(sp.Source.CookID); c != nil {
+		p.dropPart(c.ID, k, !p.prepLives(tx, org, c))
+	}
+	got := uint(0)
+	if d := m.dishes[k.Position]; d != nil && d.RecipeID != nil {
+		got = *d.RecipeID
+	}
+	if got == 0 {
+		sp.RecipeID, sp.Source, sp.Reasons = 0, weekplan.Source{Kind: weekplan.SourceNone}, nil
+		p.Core.Warnings = append(p.Core.Warnings, weekplan.Reason{Code: weekplan.WarnNoSource, Params: map[string]any{"slot": k.String()}})
+		return nil
+	}
+	sp.RecipeID = got
+	if ok, _, err := p.heal(tx, org, []weekplan.SlotKey{k}); err != nil || ok {
+		return err
+	}
+	if sp = p.slotPlan(k); sp != nil { // план не сошёлся целиком: слот всё равно по дню
+		sp.Source, sp.Reasons = weekplan.Source{Kind: weekplan.SourceCook}, nil
+	}
+	return nil
+}
+
+// dropPart — готовка id больше не кормит слот k: порций в ней меньше, а без частей и заготовок её в плане нет. gone —
+// готовку убрали целиком: заготовок в запас из неё тоже не будет.
+func (p *Plan) dropPart(id string, k weekplan.SlotKey, gone bool) {
+	for i := range p.Core.Cooks {
+		c := &p.Core.Cooks[i]
+		if c.ID != id {
+			continue
+		}
+		c.Parts = slices.DeleteFunc(slices.Clone(c.Parts), func(x weekplan.Part) bool {
+			if x.Slot == k {
+				c.Total -= x.Halves
+			}
+			return x.Slot == k
+		})
+		if gone {
+			for _, pk := range c.Packs {
+				c.Total -= pk.Halves
+			}
+			c.Packs = nil
+		}
+		if len(c.Parts) == 0 && len(c.Packs) == 0 {
+			p.Core.Cooks = slices.Delete(slices.Clone(p.Core.Cooks), i, i+1)
+		}
+		return
+	}
 }
 
 // owePrep — часть готовки дня заготовки в блюдо k, где рецепт уже стоит (prepOwed): как проекция в пустое блюдо.

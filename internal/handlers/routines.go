@@ -482,13 +482,13 @@ func (h *AdminHandler) refreshRoutine(db *gorm.DB, orgID, routineID, actor uint)
 	var moved []routines.HeldTask
 	if db.First(&r, routineID).Error == nil {
 		for _, t := range routines.Held(db, orgID, routineID) {
-			if r.Active && routines.DueByRule(r, t.Date) && !routines.Stands(r, t.Date, t.Time) {
+			if r.Active && routines.DueOn(db, r, t.Date) && !routines.Stands(db, r, t.Date, t.Time) {
 				moved = append(moved, t)
 			}
 		}
 		// Правка уже сохранена; не отменилось — эти дни останутся как были (ClearFuture их не трогает).
 		if err := batches.CancelRoutine(db, orgID, routineID, func(t models.ScheduleTask, date time.Time) bool {
-			return !r.Active || !routines.DueByRule(r, date)
+			return !r.Active || !routines.DueOn(db, r, date)
 		}); err != nil {
 			log.Printf("batches: routine %d: %v", routineID, err)
 		}
@@ -934,7 +934,7 @@ func (h *AdminHandler) GetRoutinesDayOff(c *gin.Context) {
 		if removed[r.ID] {
 			it.Action = models.DecisionSkip // «Убрать на этот день» — то же «не делаем»
 		}
-		if decided {
+		if decided && dec.Action != models.DecisionTime { // поменяли только время: в выходной — как без решения
 			it.Action, it.UserID = dec.Action, dec.UserID
 			if dec.TargetDate != nil {
 				it.TargetDate = dec.TargetDate.Format("2006-01-02")
@@ -1013,6 +1013,9 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 	}
 	dec := models.RoutineDayDecision{RoutineID: r.ID, Date: date, Action: in.Action,
 		DecidedBy: middleware.MustMembership(c).UserID}
+	if hadOld && !wasMoved && in.Action != models.DecisionMove {
+		dec.TargetTime = old.TargetTime // время, выбранное на этот день, решение не отменяет
+	}
 	switch in.Action {
 	case models.DecisionMe, models.DecisionSkip:
 	case models.DecisionUser:
@@ -1147,7 +1150,10 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 				return err
 			}
 		}
-		if in.Action != models.DecisionMe {
+		if in.Action == models.DecisionMe && dec.TargetTime != "" {
+			dec.Action = models.DecisionTime
+		}
+		if dec.Action != models.DecisionMe {
 			if err := tx.Create(&dec).Error; err != nil {
 				return err
 			}
@@ -1162,6 +1168,11 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 			// Слепок не вернулся (своя точка сохранения — транзакция цела) — день соберётся из регулярной заново.
 			if err := routines.Unstash(tx, dec.Kept); err != nil {
 				log.Printf("routines: unstash routine %d, %s: %v", r.ID, day10(date), err)
+			}
+			if prep { // вернулась со временем, которое было до решения: оно могло смениться
+				if err := routines.FixPrepTime(tx, *r, date); err != nil {
+					return err
+				}
 			}
 			if dec.ID != 0 && dec.Kept != "" {
 				if err := tx.Model(&models.RoutineDayDecision{}).Where("id = ?", dec.ID).Update("kept", "").Error; err != nil {

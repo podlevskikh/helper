@@ -694,7 +694,7 @@ func (w *Worker) dayOffTomorrow(orgID, eid uint, local time.Time) {
 			continue
 		}
 		var dec models.RoutineDayDecision
-		if w.DB.Where("routine_id = ? AND date = ?", r.ID, tomorrow).First(&dec).Error == nil && dec.Action != models.DecisionMe {
+		if w.DB.Where("routine_id = ? AND date = ?", r.ID, tomorrow).First(&dec).Error == nil && dec.Action != models.DecisionMe && dec.Action != models.DecisionTime { // сменили только время: кто сделает, ещё не решили
 			continue
 		}
 		a := by[r.AssignedToUserID]

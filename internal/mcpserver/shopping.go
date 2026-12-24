@@ -40,6 +40,8 @@ type shopItem struct {
 	Version  string   `json:"version"`
 	// LeavesAt — пункт блока «Блюда уже прошли» уйдёт сам (dishes_passed).
 	LeavesAt string `json:"leaves_at,omitempty"`
+	// Equipment — посуда, которую предложила купить готовка впрок (update_prep buy_pot).
+	Equipment *shopping.EquipmentView `json:"equipment,omitempty"`
 }
 
 // itemVersion — правили пункт после чтения или нет.
@@ -48,7 +50,7 @@ func itemVersion(it models.ShoppingListItem) string {
 }
 
 func shopItemView(v shopping.ItemView, it models.ShoppingListItem, dishes bool) shopItem {
-	out := shopItem{ID: it.ID, Item: it.Item, Quantity: it.Quantity, Category: v.Category, FromMenu: it.FromMenu, InCart: it.Purchased, Version: itemVersion(it)}
+	out := shopItem{ID: it.ID, Item: it.Item, Quantity: it.Quantity, Category: v.Category, FromMenu: it.FromMenu, InCart: it.Purchased, Version: itemVersion(it), Equipment: v.Equipment}
 	if dishes {
 		for _, d := range v.Dishes {
 			out.For = append(out.For, d.Recipe+" · "+d.Date)
@@ -175,7 +177,7 @@ var confirmationExpired = toolError{Code: "confirmation_expired", Message: "The 
 
 func (s *srv) addShoppingTools(reg *registry) {
 	tool(reg, shoppingRights, &mcp.Tool{Name: "get_shopping_list", Annotations: readOnly("Shopping list"),
-		Description: "The home's shopping list: what to buy and how much, what is already in a cart, and what is usually at home (not in the list). dishes_passed — items not bought whose dishes have all passed: they are not to buy, and leave by themselves at leaves_at (remove_shopping_items removes them now; to keep one, add it again with add_shopping_items). Use ids and versions from here to edit or remove."},
+		Description: "The home's shopping list: what to buy and how much, what is already in a cart, and what is usually at home (not in the list). dishes_passed — items not bought whose dishes have all passed: they are not to buy, and leave by themselves at leaves_at (remove_shopping_items removes them now; to keep one, add it again with add_shopping_items). equipment (code, size in litres) — cookware for a cooking-ahead batch, not a product: once it is bought, the app asks whether to add it to the kitchen. Use ids and versions from here to edit or remove."},
 		func(w *who, _ noInput) *mcp.CallToolResult {
 			s.freshShopping(w)
 			items, past, err := shopping.LiveAndPast(s.db, w.orgID, w.userID)
