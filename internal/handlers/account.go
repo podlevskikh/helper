@@ -12,6 +12,7 @@ import (
 	"podlevskikh/awesomeProject/internal/analytics"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/recipelog"
+	"podlevskikh/awesomeProject/internal/support"
 )
 
 // DeleteMe — DELETE /auth/me {password | reauth, homes?: [{org_id, successor_id | delete}]}: удалить свой аккаунт навсегда
@@ -377,6 +378,8 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 		func() error {
 			return tx.Model(&models.TaskMark{}).Where("user_id = ?", userID).UpdateColumn("user_id", 0).Error
 		},
+		// Чат поддержки: переписка сразу, тему в Telegram и фото убирает очередь (internal/support).
+		func() error { return support.DeleteUser(tx, userID) },
 		func() error { return dropIdentities(tx, userID, 0) },
 		func() error {
 			return dropTickets(tx, "user_id = ? OR LOWER(email) = (SELECT LOWER(email) FROM users WHERE id = ?)", userID, userID)

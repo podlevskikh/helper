@@ -116,6 +116,10 @@ var personTables = map[string]string{
 	"routine_day_decisions": "user_id = @user",
 	"shopping_trips":        "user_id = @user",
 	"shopping_ops":          "user_id = @user",
+	"support_threads":       "user_id = @user",
+	"support_messages":      "thread_id IN (SELECT id FROM support_threads WHERE user_id = @user)",
+	"support_photos":        "thread_id IN (SELECT id FROM support_threads WHERE user_id = @user)",
+	"support_refs":          "thread_id IN (SELECT id FROM support_threads WHERE user_id = @user)",
 }
 
 // otherTables — не про людей и не про дома: почему можно не трогать.
@@ -127,6 +131,9 @@ var otherTables = map[string]string{
 	"auth_nonces":         "случайное число без связи с человеком, живёт 10 минут",
 	"apple_revocations":   "зашифрованный токен без связи с человеком: нужен, чтобы отозвать доступ у Apple; удаляется после отзыва",
 	"ingredient_fixes":    "общий кэш подсказок «название продукта → исправленное», без дома и человека (ingredientai)",
+	"support_agents":      "кто отвечает в чате поддержки: наша команда, не пользователи",
+	"support_jobs":        "очередь бота: номера и служебные тексты; дела удалённой переписки стирает support.DeleteUser, остаются номер темы и случайная папка — чтобы удалить их",
+	"support_ai_calls":    "токены и цена перевода, без человека и текста",
 	"ingredient_ai_calls": "число строк, токенов и цена запроса к модели, без дома и человека (ingredientai)",
 }
 
@@ -540,6 +547,12 @@ func mkPersonal(t *testing.T, db *gorm.DB, p person, home uint) {
 	u := uniqueSuffix()
 	soon := time.Now().Add(time.Hour)
 	create := func(v any) { t.Helper(); must(t, db.Create(v).Error) }
+	chat := models.SupportThread{UserID: p.ID, Folder: "f-" + u, TopicID: time.Now().UnixNano(), LastMessageAt: time.Now()}
+	create(&chat)
+	said := models.SupportMessage{ThreadID: chat.ID, Author: models.SupportByUser, Text: "Привет от " + p.mark, State: models.SupportSent}
+	create(&said)
+	create(&models.SupportPhoto{ThreadID: chat.ID, MessageID: &said.ID, Token: "s-" + u, Key: "support/f-" + u + "/a.jpg"})
+	create(&models.SupportRef{ChatID: -1, TGMessageID: time.Now().UnixNano(), ThreadID: chat.ID, MessageID: said.ID})
 	create(&models.RefreshToken{UserID: p.ID, TokenHash: "r-" + u, ExpiresAt: soon})
 	create(&models.TaskMark{OrganizationID: home, TaskID: 1, UserID: p.ID, Role: "helper", Source: "web", Done: true})
 	create(&models.AppEvent{Name: "usage_summary", OrganizationID: &home, UserID: &p.ID, Role: "helper"})

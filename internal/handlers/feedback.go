@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -19,9 +18,11 @@ import (
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/observability"
+	"podlevskikh/awesomeProject/internal/support"
 )
 
-// «Сообщить об ошибке» — письмо в поддержку. У нас на сервере текст не остаётся: ни в базе, ни в журнале,
+// «Сообщить об ошибке» — письмо в поддержку; из приложения с чатом (chat: true) — сообщение в переписку (support.go).
+// Письмо: у нас на сервере текст не остаётся: ни в базе, ни в журнале,
 // ни в Sentry (в нём бывают личные данные); письмо проходит через почтовый сервис (Resend). Название дома и команда в письмо не попадают; почта — только
 // если человек разрешил ответить.
 
@@ -46,14 +47,35 @@ type feedbackRequest struct {
 	AppVersion string   `json:"app_version"`
 	// Откуда письмо: "" — «Сообщить об ошибке», "week7" — «Чего не хватило?» с карточки седьмого дня (онбординг).
 	Kind string `json:"kind"`
+	// Chat — приложение умеет чат поддержки: сообщение уходит в переписку, ответ придёт туда. Без него — письмо, как раньше.
+	Chat     bool   `json:"chat"`
+	ClientID string `json:"client_id"`
 }
 
-// supportAddress — куда приходят сообщения.
-func supportAddress() string {
-	if a := strings.TrimSpace(os.Getenv("SUPPORT_EMAIL")); a != "" {
-		return a
+// feedbackContext — что приложение рассказало о себе, проверенное: версия, система, экраны.
+func feedbackContext(platform, osName, version string, screens []string) (p, o, v string, s []string) {
+	p = cut(platform, 16)
+	switch p {
+	case "ios", "android", "web":
+	default:
+		p = "other"
 	}
-	return "support@helperday.app"
+	if v = strings.TrimSpace(version); !appVersionRe.MatchString(v) {
+		v = "?"
+	}
+	if o = strings.TrimSpace(osName); !osRe.MatchString(o) {
+		o = "?"
+	}
+	s = make([]string, 0, feedbackMaxScreens)
+	for _, x := range screens {
+		if len(s) == feedbackMaxScreens {
+			break
+		}
+		if x = observability.RouteTemplate(cut(x, 100)); screenRe.MatchString(x) {
+			s = append(s, x)
+		}
+	}
+	return p, o, v, s
 }
 
 // safeLine — короткое значение для строки письма: без управляющих и невидимых символов и разрывов строк
@@ -79,7 +101,7 @@ func plainText(s string) string {
 
 // SendFeedback — POST /me/feedback. 204 — письмо принято почтой; 400 — нет текста, он длиннее 2000 букв или тело
 // больше 16 КБ; 429 — пределы в router.go; 503 — почта не настроена или не приняла письмо; 504 — не ответила вовремя.
-func SendFeedback(db *gorm.DB) gin.HandlerFunc {
+func SendFeedback(db *gorm.DB, chat *support.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 16<<10)
 		var req feedbackRequest
@@ -103,29 +125,17 @@ func SendFeedback(db *gorm.DB) gin.HandlerFunc {
 			return
 		}
 
-		platform := cut(req.Platform, 16)
-		switch platform {
-		case "ios", "android", "web":
-		default:
-			platform = "other"
-		}
-		version := strings.TrimSpace(req.AppVersion)
-		if !appVersionRe.MatchString(version) {
-			version = "?"
-		}
-		screens := make([]string, 0, feedbackMaxScreens)
-		for _, s := range req.Screens {
-			if len(screens) == feedbackMaxScreens {
-				break
+		platform, osName, version, screens := feedbackContext(req.Platform, req.OS, req.AppVersion, req.Screens)
+		if req.Chat && chat.On() {
+			kind := "crash"
+			if req.Kind == "week7" {
+				kind = "week7"
 			}
-			if s = observability.RouteTemplate(cut(s, 100)); screenRe.MatchString(s) {
-				screens = append(screens, s)
-			}
-		}
-
-		osName := strings.TrimSpace(req.OS)
-		if !osRe.MatchString(osName) {
-			osName = "?"
+			sendSupport(c, db, chat, user.ID, support.Incoming{ClientID: req.ClientID, Text: text, Kind: kind,
+				Platform: platform, OS: osName, AppVersion: version, Screens: strings.Join(screens, " > ")}, func(support.MessageView) {
+				c.Status(http.StatusNoContent)
+			})
+			return
 		}
 
 		answer := "нет"
@@ -133,7 +143,7 @@ func SendFeedback(db *gorm.DB) gin.HandlerFunc {
 		if req.Kind == "week7" {
 			subject, about = "Чего не хватило", "Чего не хватило"
 		}
-		m := mail.Message{To: supportAddress(), Subject: fmt.Sprintf("%s: %s %s", subject, platform, version)}
+		m := mail.Message{To: mail.SupportAddress(), Subject: fmt.Sprintf("%s: %s %s", subject, platform, version)}
 		if req.Reply && user.Email != "" {
 			m.ReplyTo, answer = user.Email, "да, "+safeLine(user.Email, 254)
 			if user.EmailVerifiedAt == nil {

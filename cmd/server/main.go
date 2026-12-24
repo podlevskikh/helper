@@ -28,6 +28,7 @@ import (
 	"podlevskikh/awesomeProject/internal/scheduler"
 	"podlevskikh/awesomeProject/internal/server"
 	"podlevskikh/awesomeProject/internal/social"
+	"podlevskikh/awesomeProject/internal/support"
 )
 
 func main() {
@@ -92,7 +93,20 @@ func main() {
 	} else {
 		log.Println("photos: бакет подключён")
 	}
-	router := server.NewRouter(server.Deps{DB: db, Sched: sched, Social: socialLogin, WebPush: webPush, Photos: photos})
+	// Чат поддержки «Написать нам»: отвечаем из Telegram (docs/ops/support-chat.md). Нет SUPPORT_TG_* — выключен.
+	support.SeedOwner(db)
+	support.HookBase = "https://" + server.CanonicalHost
+	if v := os.Getenv("SUPPORT_TG_HOOK_BASE"); v != "" { // локально, с cmd/tgstub
+		support.HookBase = v
+	}
+	chat := support.New(db, support.ConfigFromEnv(), photos)
+	chat.OnDelivered = handlers.SupportDelivered(db)
+	if chat.On() {
+		log.Println("support: чат включён")
+	} else {
+		log.Println("support: чат выключен (SUPPORT_TG_*)")
+	}
+	router := server.NewRouter(server.Deps{DB: db, Sched: sched, Social: socialLogin, WebPush: webPush, Photos: photos, Support: chat})
 
 	// Get port from environment or use default
 	port := os.Getenv("PORT")
@@ -141,6 +155,9 @@ func main() {
 		leader.Run(ctx, sqlDB, leader.Name, func(jobCtx context.Context) {
 			pushDone := make(chan struct{})
 			go func() { defer close(pushDone); pushWorker.Run(jobCtx) }()
+			chatDone := make(chan struct{})
+			go func() { defer close(chatDone); chat.Run(jobCtx) }()
+			defer func() { <-chatDone }()
 			defer func() { <-pushDone }() // ведущим перестаём, только когда очередь пушей остановилась
 			// guard — паника в одном шаге фоновых работ не должна ронять весь процесс (и API вместе с ним).
 			guard := func(step string, f func()) {

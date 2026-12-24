@@ -86,7 +86,7 @@ func channel(k Kind) string {
 		return "shopping"
 	case KindDigest, KindQuietSummary, KindDayOff, KindLeft:
 		return "digest"
-	case KindMemberJoined, KindAppConnected, KindQRLogin:
+	case KindMemberJoined, KindAppConnected, KindQRLogin, KindSupportReply:
 		return "team"
 	}
 	return "tasks"
@@ -101,6 +101,8 @@ func invalidate(k Kind) []string {
 		return []string{"members"}
 	case KindTest, KindQuietSummary, KindAppConnected, KindQRLogin:
 		return nil
+	case KindSupportReply:
+		return []string{"support"}
 	}
 	return []string{"schedule"}
 }

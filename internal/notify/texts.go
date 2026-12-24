@@ -356,6 +356,8 @@ func render(kind Kind, l, locale string, p Params) (title, body string, hidden b
 		title = tr(l, "quiet.title")
 		body = upperFirst(strings.Join(p.Titles, "; "))
 		hidden = hidden || p.Hidden
+	case KindSupportReply:
+		title, body = supportReplyText(l, p)
 	case KindQRLogin:
 		title, body = tr(l, "qr_login.title"), qrLoginBody(l, p)
 	case KindMarkLeft, KindTaskCheck:

@@ -47,6 +47,8 @@ var eventFields = map[string]map[string]string{
 	"translate_original": {"place": "k"},
 	// Ключевые действия (05.12.2026): редкие — поштучно, частые — сводкой usage_summary раз в день с устройства.
 	"support_opened": {"place": "k"},
+	// Открыли чат «Написать нам» (24.12.2026): откуда. support_opened — страница «Поддержка» на сайте.
+	"support_chat_opened": {"place": "k"},
 	"usage_summary": {"days": "n", "recipe_opened": "n", "recipe_from_task": "n", "menu_opened": "n",
 		"shopping_opened": "n", "items_added": "n", "rated_in_day": "n", "rated_on_card": "n",
 		// Нажали бледный кружок задачи будущего дня — пробуют отметить заранее (05.12.2026, ANL-19).
@@ -116,10 +118,14 @@ var serverEvents = map[string]bool{
 	"qr_login_completed": true, // сайт получил вход (событие запроса сайта: client web, браузер)
 	"qr_login_failed":    true, // stage scan | approve, reason invalid | expired | used | too_many | native_only | session_ended
 	// Сбои (12.12.2026, ANL-34): 5xx запросов приложения, сайта и MCP (failures.go), неудачи инструментов MCP.
-	"request_failed":   true, // route — метод и путь без номеров (post_week_plans_edit), status — 500 | 502 | 503 | 504 | 5xx
-	"mcp_tool_failed":  true, // tool — имя инструмента MCP, code — код отказа (server_error, version_conflict…)
-	"mcp_summary":      true, // calls, writes, failed — вызовы инструментов MCP человека в доме за час
-	"problem_reported": true, // отправили «Сообщить о проблеме» (kind problem | week7); без текста
+	"request_failed":  true, // route — метод и путь без номеров (post_week_plans_edit), status — 500 | 502 | 503 | 504 | 5xx
+	"mcp_tool_failed": true, // tool — имя инструмента MCP, code — код отказа (server_error, version_conflict…)
+	"mcp_summary":     true, // calls, writes, failed — вызовы инструментов MCP человека в доме за час
+	// Чат поддержки: без текста. photos — сколько, kind chat | week7 | crash; hours — сколько ждал ответа.
+	"support_message_sent": true,
+	"support_reply_sent":   true, // hours, translated
+	"support_reply_seen":   true, // count — сколько ответов увидел
+	"problem_reported":     true, // отправили «Сообщить о проблеме» (kind problem | week7); без текста
 	// Сроки хранения рецепта (PRD сроков, 4.1): поправили в приложении — was estimated | unknown | manual.
 	"recipe_storage_edited": true,
 	// «Еда без лишнего» (SVC-08): выбросили готовое. reason fridge_window — ночная проверка (NEW-02): у порций
@@ -163,6 +169,7 @@ var eventValues = map[string]map[string]bool{
 	"translate_used.method":         set("device", "browser", "google"),
 	"translate_used.result":         set("ok", "fail"),
 	"support_opened.place":          set("settings", "auth", "mcp"),
+	"support_chat_opened.place":     set("account", "week7", "push"),
 	"week_plan_action.action": set("replace", "pin", "unpin", "prep_move", "prep_rebuild",
 		"rules_saved", "autoplan_on", "autoplan_off", "kid_simple",
 		"quick_swap", "review_open", "approve_all", "to_shopping", // проверка меню, задача 16

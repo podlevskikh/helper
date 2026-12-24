@@ -23,6 +23,8 @@ type Message struct {
 	ThreadID   string         `json:"threadId,omitempty"`
 	// CategoryID — категория уведомления с кнопками (expo-notifications, setNotificationCategoryAsync в приложении).
 	CategoryID string `json:"categoryId,omitempty"`
+	// Badge — число на иконке приложения (iPhone); гасит его само приложение. 0 — не трогаем.
+	Badge int `json:"badge,omitempty"`
 	// Actions — те же кнопки для браузера (service worker, showNotification actions). В Expo не уходят.
 	Actions []WebAction `json:"-"`
 }

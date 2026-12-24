@@ -17,7 +17,6 @@ import (
 	"podlevskikh/awesomeProject/internal/routines"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 )
 
 // Worker — фоновый отправщик: раз в 15 с доставляет очередь, раз в минуту
@@ -34,8 +33,7 @@ type Worker struct {
 }
 
 func (w *Worker) Run(ctx context.Context) {
-	// Тики идут постоянно — их SQL в лог не пишем (только медленные запросы и ошибки).
-	w.DB = w.DB.Session(&gorm.Session{Logger: logger.Default.LogMode(logger.Warn)})
+	// Журнал базы не подменяем: он и так пишет только медленные запросы и ошибки, но без значений (тут тексты людей).
 	send := time.NewTicker(15 * time.Second)
 	timed := time.NewTicker(time.Minute)
 	receipts := time.NewTicker(15 * time.Minute)
@@ -184,7 +182,7 @@ func (w *Worker) SendDue() {
 		// Накопленное за тихие часы — одним пушем.
 		var deferred, single []models.Notification
 		for _, n := range ready {
-			if n.Deferred {
+			if n.Deferred && Kind(n.Kind) != KindSupportReply { // ответ поддержки не прячем в сводку
 				deferred = append(deferred, n)
 			} else {
 				single = append(single, n)
@@ -208,7 +206,7 @@ func (w *Worker) SendDue() {
 				mark(w.DB, idsOf(unit), models.NotificationSkipped, "retired kind")
 				continue
 			}
-			if home != "" {
+			if home != "" && Kind(unit[0].Kind) != KindSupportReply {
 				msg.Title = home + " · " + msg.Title
 			}
 			queued := false
@@ -344,7 +342,7 @@ func (w *Worker) message(unit []models.Notification, locale string, orgID uint) 
 		url = n.URL
 	}
 	data := map[string]any{"kind": string(kind), "notification_id": n.ID}
-	if orgID != 0 {
+	if orgID != 0 && kind != KindSupportReply { // чат — у человека, дом в приложении не переключаем
 		data["org_id"] = orgID
 	}
 	if url != "" {
@@ -357,6 +355,9 @@ func (w *Worker) message(unit []models.Notification, locale string, orgID uint) 
 	m := Message{Title: title, Body: body, Data: data, Sound: "default", ChannelID: ch, ThreadID: ch, Priority: "default"}
 	if len(unit) == 1 {
 		w.doneAction(&m, kind, n, Lang(locale), orgID)
+	}
+	if kind == KindSupportReply {
+		m.Badge = unreadReplies(w.DB, n.UserID)
 	}
 	if ch == "tasks" {
 		m.Priority = "high"

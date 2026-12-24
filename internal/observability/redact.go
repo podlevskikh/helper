@@ -12,6 +12,9 @@ import (
 // запроса (/app/reset-password?token=…, /app/invite?token=…). В логи и Sentry они не попадают.
 var inviteToken = regexp.MustCompile(`(/invites/)[^/?#]+`)
 
+// supportHook — секрет в адресе вебхука чата поддержки (internal/support).
+var supportHook = regexp.MustCompile(`(/telegram/support/)[^/?#]+`)
+
 // RedactPath — путь без строки запроса и с токеном приглашения, заменённым на :token.
 func RedactPath(path string) string {
 	for i, ch := range path {
@@ -20,6 +23,7 @@ func RedactPath(path string) string {
 			break
 		}
 	}
+	path = supportHook.ReplaceAllString(path, "${1}:secret")
 	return inviteToken.ReplaceAllString(path, "${1}:token")
 }
 
