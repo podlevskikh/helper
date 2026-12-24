@@ -1,6 +1,10 @@
 package weekplan
 
-import "sort"
+import (
+	"math"
+	"slices"
+	"sort"
+)
 
 // Готовое само встаёт в любую подходящую еду (CR-06, П-2, П-5 PRD «еда без лишнего»): заготовки из морозилки и порции
 // холодильника без еды (часть, которая осталась от отменённой еды, CR-04) — не только в еды «Из запаса». Только с
@@ -105,8 +109,31 @@ func (b *builder) stepPacksAnywhere() {
 	}
 }
 
+// freezerLeft — сколько ещё заготовок план может положить в морозилку (Input.FreezerRoom). Заготовки готовок из входа
+// уже сочтены в нём; остальные готовки плана занимают место здесь.
+func (b *builder) freezerLeft() int {
+	if b.in.FreezerRoom == nil {
+		return math.MaxInt
+	}
+	left := *b.in.FreezerRoom
+	for id, c := range b.cooks {
+		if slices.ContainsFunc(b.in.Cooks, func(x Cook) bool { return x.ID == id }) {
+			continue
+		}
+		for _, pk := range c.Packs {
+			if pk.Place == Freezer {
+				left--
+			}
+		}
+	}
+	return max(left, 0)
+}
+
 // dinnerFree — взрослый ужин можно закрыть готовым: свежих ужинов останется не меньше правила «Кухни» (шаг 6).
 func (b *builder) dinnerFree(s *slotState) bool {
+	if b.r.NoFreshRule {
+		return true
+	}
 	all, taken := map[SlotKey]bool{}, map[SlotKey]bool{}
 	for _, o := range b.slots {
 		if o.Meal != Dinner || o.ForKid || moment(o.Key.Date, o.Key.Time) <= b.now {

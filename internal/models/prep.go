@@ -7,6 +7,7 @@ import (
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/features"
+	"podlevskikh/awesomeProject/internal/kitchen"
 )
 
 // День заготовки (PRD автоплана: словарь «День заготовки», С1, H1, H6, 10; задача 07). Задача дня вида TaskPrep; в ней
@@ -28,7 +29,7 @@ const (
 // PrepView — день заготовки в ответе: сколько длится, сколько активных минут у готовок и сами готовки.
 type PrepView struct {
 	DurationMin int `json:"duration_min"`
-	// Σ активных минут готовок (Recipe.PlanActiveMin); Estimated — у кого-то минуты оценочные.
+	// Σ активных минут готовок (PrepActiveMin); Estimated — у кого-то минуты оценочные.
 	Minutes   int  `json:"minutes"`
 	Estimated bool `json:"estimated"`
 	// Не успеть: минут больше, чем длительность без уборки (H6); у готовки без времени в доме пачки — никогда.
@@ -52,11 +53,22 @@ type PrepCookView struct {
 	ActiveMin   int            `json:"active_min"`
 	ActiveKnown bool           `json:"active_known"`
 	Parts       []PrepPartView `json:"parts"`
-	// Дома пачки: куда лишние после «Вышло больше» и можно ли «Вернуть» ответ.
+	// Дома пачки: куда лишние после «Вышло больше».
 	ExtraTo string `json:"extra_to,omitempty"`
 	Extra   Halves `json:"extra,omitempty"`
-	CanUndo bool   `json:"can_undo,omitempty"`
-	NotDone bool   `json:"not_done,omitempty"` // «Не сделано» (NEW-08)
+	// Можно ли снять отметку (PrepCanUndo); у задуманной готовки поля нет.
+	CanUndo *bool `json:"can_undo,omitempty"`
+	NotDone bool  `json:"not_done,omitempty"` // «Не сделано» (NEW-08)
+	// Заготовки в запас, без частей на еду (PrepAmount).
+	Packs        int    `json:"packs"`
+	PackServings Halves `json:"pack_servings"`
+	Place        string `json:"place"`
+	// Рецепт: что нужно и данные о партии; null — не знаем.
+	Needs kitchen.Needs  `json:"needs"`
+	Batch *kitchen.Batch `json:"batch"`
+	// Чего нет на кухне и войдёт ли партия — пока готовить: у прошедших и отмеченных полей нет (fit — null).
+	Missing kitchen.Needs `json:"missing,omitzero"`
+	Fit     *kitchen.Fit  `json:"fit"`
 }
 
 // PrepPartView — пакет в запас или часть в еду. Для этикетки: название, порции, день готовки, «съесть до», «до соли».
@@ -110,11 +122,111 @@ func PrepDuration(t ScheduleTask) int {
 	return DefaultPrepMin
 }
 
+// PrepActiveMin — минуты у плиты на total порций: по данным о партии, а без них — как у рецепта, на любое количество.
+func PrepActiveMin(r Recipe, total Halves) (minutes int, known bool) {
+	if m := r.Batch.ActiveFor(kitchen.Halves(total)); m != nil {
+		return *m, true
+	}
+	return r.PlanActiveMin()
+}
+
+// PrepAmount — сколько готовят впрок: заготовки в запас и части на еду.
+type PrepAmount struct {
+	Packs     int    // заготовок
+	Stock     Halves // порций в них
+	Size      Halves // порций в заготовке: самый частый размер; заготовок нет — как в рецепте
+	Place     string
+	MealParts int
+	Meals     Halves // порций на еду
+}
+
+// PrepAmountOf — количество по частям готовки (отменённые не в счёт).
+func PrepAmountOf(r Recipe, parts []Batch) PrepAmount {
+	a := PrepAmount{Size: Halves(r.Batch.Pack()), Place: PlaceFreezer}
+	sizes := map[Halves]int{}
+	for _, b := range parts {
+		switch {
+		case b.State == BatchCancelled:
+		case b.EatTaskID != 0:
+			a.MealParts++
+			a.Meals += b.Servings
+		default:
+			if a.Packs == 0 {
+				a.Place = b.Place
+			}
+			a.Packs++
+			a.Stock += b.Servings
+			sizes[b.Servings]++
+		}
+	}
+	best := 0
+	for _, b := range parts { // по порядку: поровну — размер первой
+		if b.State != BatchCancelled && b.EatTaskID == 0 && sizes[b.Servings] > best {
+			a.Size, best = b.Servings, sizes[b.Servings]
+		}
+	}
+	return a
+}
+
+// Fit — войдёт ли столько в посуду дома; nil — сказать нечего.
+func (a PrepAmount) Fit(k kitchen.Kitchen, r Recipe) *kitchen.Fit {
+	return k.Fit(kitchen.Portion{Batch: r.Batch, Needs: r.Needs, Total: kitchen.Halves(a.Stock + a.Meals),
+		Meals: kitchen.Halves(a.Meals), PackServings: kitchen.Halves(a.Size)})
+}
+
+// PrepLies — всё приготовленное на месте: заготовки в запасе, части ждут своих еды. parts — без отменённых.
+func PrepLies(parts []Batch) bool {
+	for _, b := range parts {
+		want := BatchInStock
+		if b.EatTaskID != 0 {
+			want = BatchCooked
+		}
+		if b.State != want || b.ThawedAt != nil || (b.EatTaskID != 0 && b.IsPack()) {
+			return false
+		}
+	}
+	return true
+}
+
+// PrepCanUndo — можно ли снять отметку готовки c: заготовки лежат, ни одна еда не потеряла часть. «Вышло N» — если с
+// ответа ничего не трогали. all — все части, с отменёнными.
+func PrepCanUndo(c Cook, all []Batch) bool {
+	if c.State != CookCooked && c.State != CookPartial {
+		return false
+	}
+	if c.State == CookPartial || (c.Yield != nil && c.YieldUndo != "") {
+		if !YieldUntouched(c.YieldUndo, all) {
+			return false
+		}
+	}
+	live := []Batch{}
+	for _, b := range all {
+		if b.State != BatchCancelled {
+			live = append(live, b)
+		}
+	}
+	return PrepLies(live)
+}
+
+// kitchens — посуда домов, каждую читаем один раз и только если понадобилась.
+func kitchens(db *gorm.DB) func(org uint) kitchen.Kitchen {
+	seen := map[uint]kitchen.Kitchen{}
+	return func(org uint) kitchen.Kitchen {
+		k, ok := seen[org]
+		if !ok {
+			k = LoadKitchen(db, org)
+			seen[org] = k
+		}
+		return k
+	}
+}
+
 // FillPrep дописывает задачам дня заготовки их готовки (только в ответе).
 func FillPrep(db *gorm.DB, tasks []ScheduleTask) {
+	of := kitchens(db)
 	for i := range tasks {
 		if tasks[i].TaskType == TaskPrep {
-			v, err := PrepViewOf(db, tasks[i])
+			v, err := prepViewOf(db, tasks[i], of)
 			if err == nil {
 				tasks[i].Prep = v
 			}
@@ -125,6 +237,10 @@ func FillPrep(db *gorm.DB, tasks []ScheduleTask) {
 // PrepViewOf — день заготовки задачи t: готовки (кроме отменённых) по порядку, части — пакеты, потом еды по времени.
 // Отменённые части видны только у готовки, где «вышло меньше»: это еды, которые потеряли источник.
 func PrepViewOf(db *gorm.DB, t ScheduleTask) (*PrepView, error) {
+	return prepViewOf(db, t, kitchens(db))
+}
+
+func prepViewOf(db *gorm.DB, t ScheduleTask, kitchenOf func(org uint) kitchen.Kitchen) (*PrepView, error) {
 	v := &PrepView{DurationMin: PrepDuration(t), Cooks: []PrepCookView{}}
 	var cooks []Cook
 	if err := db.Where("task_id = ? AND prep = ? AND state <> ?", t.ID, true, CookCancelled).Order("id").Find(&cooks).Error; err != nil {
@@ -172,10 +288,15 @@ func PrepViewOf(db *gorm.DB, t ScheduleTask) (*PrepView, error) {
 			meals[x.ID] = x
 		}
 	}
+	k := kitchenOf(t.OrganizationID)
+	open := !t.Completed && (OrgToday == nil || !cooks[0].Date.Before(OrgToday(db, t.OrganizationID)))
 	byCook := map[uint][]PrepPartView{}
+	all := map[uint][]Batch{}
 	for _, b := range parts {
 		c := cookOf(cooks, b.CookID)
-		if b.State == BatchCancelled && c.State != CookPartial {
+		all[c.ID] = append(all[c.ID], b)
+		// Пустая отменённая заготовка — убрали сами, когда меняли количество: рассказывать не о чем.
+		if b.State == BatchCancelled && (c.State != CookPartial || b.EatTaskID == 0 && b.Servings == 0) {
 			continue
 		}
 		p := PrepPartView{ID: b.ID, Kind: PrepPartPack, Servings: b.Servings, Place: b.Place, State: b.State, BeforeSalt: b.BeforeSalt}
@@ -186,7 +307,7 @@ func PrepViewOf(db *gorm.DB, t ScheduleTask) (*PrepView, error) {
 		} else if b.BestBefore != nil {
 			p.BestBefore = b.BestBefore.Format("2006-01-02")
 		} else if b.State == BatchPlanned {
-			p.BestBefore = PackLimit(b.Place, c.Date, rec[b.RecipeID], b.BeforeSalt).Format("2006-01-02")
+			p.BestBefore = PackLimit(b.Place, c.Date, rec[b.RecipeID].InVacuum(k.HasVacuum()), b.BeforeSalt).Format("2006-01-02")
 		}
 		byCook[b.CookID] = append(byCook[b.CookID], p)
 	}
@@ -194,7 +315,7 @@ func PrepViewOf(db *gorm.DB, t ScheduleTask) (*PrepView, error) {
 		r, ok := rec[c.RecipeID]
 		mins, known := UnknownActiveMin, false
 		if ok {
-			mins, known = r.PlanActiveMin()
+			mins, known = PrepActiveMin(r, c.Total)
 		}
 		list := byCook[c.ID]
 		sort.SliceStable(list, func(i, j int) bool {
@@ -210,9 +331,23 @@ func PrepViewOf(db *gorm.DB, t ScheduleTask) (*PrepView, error) {
 		if list == nil {
 			list = []PrepPartView{}
 		}
-		v.Cooks = append(v.Cooks, PrepCookView{ID: c.ID, RecipeID: c.RecipeID, RecipeName: c.RecipeName, Total: c.Total, State: c.State,
+		amount := PrepAmountOf(r, all[c.ID])
+		view := PrepCookView{ID: c.ID, RecipeID: c.RecipeID, RecipeName: c.RecipeName, Total: c.Total, State: c.State,
 			Yield: c.Yield, ActiveMin: mins, ActiveKnown: known, Parts: list, ExtraTo: c.ExtraTo, Extra: c.Extra,
-			CanUndo: c.Yield != nil && c.YieldUndo != "", NotDone: c.NotDoneAt != nil})
+			NotDone: c.NotDoneAt != nil, Packs: amount.Packs, PackServings: amount.Size, Place: amount.Place,
+			Needs: r.Needs, Batch: r.Batch}
+		switch {
+		case c.State != CookPlanned:
+			can := PrepCanUndo(c, all[c.ID])
+			view.CanUndo = &can
+		case open && c.NotDoneAt == nil:
+			view.Missing = k.Missing(r.Needs)
+			if view.Fit = amount.Fit(k, r); view.Fit != nil {
+				view.Fit.Choose(c.FitChoice, c.FitKey)
+				MarkInShopping(db, t.OrganizationID, view.Fit)
+			}
+		}
+		v.Cooks = append(v.Cooks, view)
 		v.Minutes += mins
 		v.Estimated = v.Estimated || !known
 	}

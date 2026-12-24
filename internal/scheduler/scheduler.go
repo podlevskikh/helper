@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"math/rand"
+	"slices"
 	"sync"
 	"time"
 
@@ -257,7 +258,7 @@ func (s *Scheduler) selectRecipeForMeal(orgID, mealTimeID uint, mealTimeName, fa
 }
 
 // eligibleRecipes returns active recipes linked to the given meal time via recipe_meal_times.
-// Only recipes explicitly assigned to this meal time are considered.
+// Only recipes explicitly assigned to this meal time are considered; без посуды для рецепта — не берём.
 func (s *Scheduler) eligibleRecipes(orgID, mealTimeID uint, mealTimeName string) ([]models.Recipe, error) {
 	var recipes []models.Recipe
 	err := s.db.
@@ -268,6 +269,8 @@ func (s *Scheduler) eligibleRecipes(orgID, mealTimeID uint, mealTimeName string)
 	if err != nil {
 		return nil, err
 	}
+	ware := models.LoadKitchen(s.db, orgID)
+	recipes = slices.DeleteFunc(recipes, func(r models.Recipe) bool { return !ware.Cookable(r.Needs) })
 	log.Printf("Meal time %d (%s): found %d eligible recipes", mealTimeID, mealTimeName, len(recipes))
 	return recipes, nil
 }

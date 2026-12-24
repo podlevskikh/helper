@@ -5,6 +5,8 @@ import (
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+
+	"podlevskikh/awesomeProject/internal/kitchen"
 )
 
 // Recipe represents a meal recipe
@@ -82,6 +84,12 @@ type Recipe struct {
 	Format  string `gorm:"type:varchar(20);not null;default:''" json:"format"`
 	Cuisine string `gorm:"type:varchar(20);not null;default:''" json:"cuisine"`
 	Heavy   bool   `gorm:"not null;default:false" json:"heavy"`
+	// «Что нужно» (P17): группы вещей; nil — рецепт не проверен, пустой список — ничего особенного.
+	Needs kitchen.Needs `gorm:"type:text" json:"needs"`
+	// Данные о партии (готовка впрок): посуда, минуты, упаковка; nil — нет. Проверка — kitchen.ParseBatch.
+	Batch *kitchen.Batch `gorm:"type:text" json:"batch"`
+	// Блюдо собирают из готовой основы: рецепт основы и что она заменяет; nil — нет. Проверка — kitchen.ParseMadeFrom.
+	MadeFrom *kitchen.MadeFrom `gorm:"type:text" json:"made_from"`
 	// Lang — язык, на котором написаны название, описание, состав и способ (models/lang.go); nil — неизвестен.
 	Lang      *string   `gorm:"type:varchar(8)" json:"lang,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
@@ -217,6 +225,8 @@ type ScheduleTask struct {
 	// «Готово к» (ЧЧ:ММ): часть готовки нужна в тот же день раньше этой еды (задача 04, H1). Пусто — ко времени еды.
 	// От него считается «начать готовить» (notify.StartAt).
 	ReadyBy string `gorm:"type:varchar(5);not null;default:''" json:"ready_by,omitempty"`
+	// «Вернуть в запас» руками сняли с этой еды основу: сверка её обратно не берёт, пока блюдо не сменят.
+	BaseOff bool `gorm:"not null;default:false" json:"-"`
 	// Lang — язык, на котором написаны название, комментарий и «Что входит» (models/lang.go); nil — неизвестен.
 	Lang      *string   `gorm:"type:varchar(8)" json:"lang,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
@@ -230,7 +240,9 @@ type ScheduleTask struct {
 	// Детская еда: рецепты, у которых отметили «Не ела» (KidRefusal), — отметка в «Малыш сегодня».
 	Refused []uint         `gorm:"-" json:"refused,omitempty"`
 	Dishes  []TaskDishView `gorm:"-" json:"dishes,omitempty"`
-	Swaps   []MealSwapView `gorm:"-" json:"swaps,omitempty"`
+	// Почему блюдо еды пустое (EmptyNoKitchen); пусто — обычное пустое место или всё стоит.
+	EmptyReason string         `gorm:"-" json:"empty_reason,omitempty"`
+	Swaps       []MealSwapView `gorm:"-" json:"swaps,omitempty"`
 	// На два раза: партии, в которых участвует еда, и что достать из морозилки (FillBatches).
 	Batches []BatchView `gorm:"-" json:"batches,omitempty"`
 	// День заготовки (TaskType = TaskPrep): его готовки и минуты (FillPrep).
@@ -293,6 +305,10 @@ type ShoppingListItem struct {
 	// SortAt — место в списке (новое сверху, один сбор вместе); Collect — op_id сбора из меню.
 	SortAt  *time.Time `json:"-"`
 	Collect string     `gorm:"type:varchar(64)" json:"-"`
+	// Пункт — посуда для «Кухни» («pot:8» — кастрюля на 8 л) и ответ «Добавить в „Кухню“?» (EquipmentAdded,
+	// EquipmentNo); пусто — обычная покупка или ещё не ответили.
+	Equipment       string `gorm:"type:varchar(24);not null;default:''" json:"-"`
+	EquipmentAnswer string `gorm:"type:varchar(8);not null;default:''" json:"-"`
 	// Lang — язык, на котором написано название (из меню — язык рецепта) (models/lang.go); nil — неизвестен.
 	Lang *string `gorm:"type:varchar(8)" json:"lang,omitempty"`
 }
@@ -337,6 +353,7 @@ func FillMealInfo(db *gorm.DB, tasks []ScheduleTask) {
 		return
 	}
 	fillRoutineDishes(db, tasks, ids, idx)
+	fillKitchen(db, tasks, ids, idx)
 	var swaps []MealSwap
 	if db.Where("task_id IN ?", ids).Order("id").Find(&swaps).Error != nil || len(swaps) == 0 {
 		return

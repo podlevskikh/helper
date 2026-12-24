@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+
+	"podlevskikh/awesomeProject/internal/kitchen"
 )
 
 // «Ритм дома»: регулярная задача (Routine) — то, что повторяется в доме: обед, уборка кухни,
@@ -341,6 +343,7 @@ const (
 	DecisionUser = "user" // другому работающему помощнику
 	DecisionMove = "move" // на следующий рабочий день исполнителя (не еда)
 	DecisionSkip = "skip" // не делать
+	DecisionTime = "time" // в тот же день, но в другое время (TargetTime)
 )
 
 // RoutineDayDecision — что делать с регулярной задачей в день, когда исполнитель отдыхает.
@@ -350,7 +353,8 @@ type RoutineDayDecision struct {
 	Date       time.Time  `gorm:"type:date;uniqueIndex:idx_routine_decision;not null" json:"date"`
 	Action     string     `gorm:"type:varchar(8);not null" json:"action"`
 	UserID     *uint      `json:"user_id,omitempty"`
-	TargetDate *time.Time `gorm:"type:date;index" json:"target_date,omitempty"` // для move
+	TargetDate *time.Time `gorm:"type:date;index" json:"target_date,omitempty"`                     // для move
+	TargetTime string     `gorm:"type:varchar(5);not null;default:''" json:"target_time,omitempty"` // ЧЧ:ММ; пусто — время из распорядка
 	DecidedBy  uint       `json:"decided_by"`
 	// «Каждые N дней» до переноса: передумали — отсчёт возвращается.
 	PrevAnchor *time.Time `gorm:"type:date" json:"-"`
@@ -382,6 +386,8 @@ type TaskDishView struct {
 	DishType   string `json:"dish_type,omitempty"`
 	Servings   Halves `json:"servings"` // уже с учётом задачи: 0 у блюда → порции задачи
 	BatchID    *uint  `json:"batch_id,omitempty"`
+	// Missing — чего в доме нет для этого блюда (kitchen.Missing); нет поля — всё есть или неизвестно.
+	Missing kitchen.Needs `json:"missing,omitempty"`
 }
 
 // ChecklistEntry — пункт «Что входит» в задаче дня.

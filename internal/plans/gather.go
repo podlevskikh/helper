@@ -217,7 +217,7 @@ func gather(db *gorm.DB, org uint, week time.Time, version int, pins map[weekpla
 	loc := clock.OrgLocation(db, org)
 	g := &gathered{rules: rules, slots: map[weekplan.SlotKey]models.Routine{}, shown: map[weekplan.SlotKey]uint{},
 		dbCooks: map[string]models.Cook{}, at: times{}}
-	g.in = weekplan.Input{Week: wdate(week), Rules: rules.core(models.KidStockOn(db, org)), Now: clock.Now(), Location: loc,
+	g.in = weekplan.Input{Week: wdate(week), Rules: rules.core(models.KidStockOn(db, org), features.PrepLink(org)), Now: clock.Now(), Location: loc,
 		Seed: seed(org, week, version), PrepLink: features.PrepLink(org)}
 	ds, err := loadDays(db, org, week, end)
 	if err != nil {
@@ -262,18 +262,20 @@ func gather(db *gorm.DB, org uint, week time.Time, version int, pins map[weekpla
 	for d := week; !d.After(end); d = d.AddDate(0, 0, 1) {
 		wd := wdate(d)
 		for _, r := range list {
+			if r.Kind == models.RoutinePrep {
+				// Готовка впрок — с переносами: ушла из этого дня, пришла в него или сменила время (решение на день).
+				// NEW-07: в день с разовой постоянной нет (routines не заводит) — день готовки впрок даёт разовая.
+				at, who, ok := routines.PrepOn(db, r, d)
+				if ok && !skipPrep[wd] && !(g.in.PrepLink && hasOneOffPrep(ds.preps[wd])) {
+					g.in.PrepDays = append(g.in.PrepDays, prepDay(r, d, at, who, ds.preps[wd], isWorking))
+				}
+				continue
+			}
 			if !routines.DueByRule(r, d) || skipped[fmt.Sprint(r.ID, "|", d.Format(dateFormat))] {
 				continue
 			}
 			who, ok := routines.Assignee(db, r, d)
 			if !ok {
-				continue
-			}
-			if r.Kind == models.RoutinePrep {
-				// NEW-07: в день с разовой постоянной нет (routines не заводит) — день готовки впрок даёт разовая.
-				if !skipPrep[wd] && !(g.in.PrepLink && hasOneOffPrep(ds.preps[wd])) {
-					g.in.PrepDays = append(g.in.PrepDays, prepDay(r, d, who, ds.preps[wd], isWorking))
-				}
 				continue
 			}
 			day := r.DishesOn(r.Dishes, d)
@@ -314,7 +316,7 @@ func gather(db *gorm.DB, org uint, week time.Time, version int, pins map[weekpla
 	}
 	if g.in.PrepLink {
 		// CR-16: готовка впрок в конце прошлой недели кормит пн–ср этой (окно до d+3); меню следующей утверждено?
-		if err := g.prevPrepDays(db, org, week, list, skipped, skipPrep, isWorking); err != nil {
+		if err := g.prevPrepDays(db, org, week, list, skipPrep, isWorking); err != nil {
 			return nil, err
 		}
 		g.busyPrepDays(db, org, week)
@@ -336,9 +338,9 @@ func gather(db *gorm.DB, org uint, week time.Time, version int, pins map[weekpla
 	return g, nil
 }
 
-// prepDay — день готовки впрок распорядка r в день d: время и длительность — из заведённой задачи, если она есть.
-func prepDay(r models.Routine, d time.Time, who uint, made []models.ScheduleTask, isWorking func(uint, time.Time) bool) weekplan.PrepDay {
-	at, dur := firstTime(routines.SlotTimes(r, d)), r.DurationMin
+// prepDay — день готовки впрок распорядка r в день d (at — его время в этот день): время и длительность — из заведённой задачи, если она есть.
+func prepDay(r models.Routine, d time.Time, at string, who uint, made []models.ScheduleTask, isWorking func(uint, time.Time) bool) weekplan.PrepDay {
+	dur := r.DurationMin
 	for _, t := range made {
 		if t.RoutineID != nil && *t.RoutineID == r.ID {
 			at, dur = t.Time, models.PrepDuration(t)
@@ -400,7 +402,7 @@ func oneOffPrepDay(d time.Time, preps []models.ScheduleTask, isWorking func(uint
 
 // prevPrepDays — дни готовки впрок за 3 дня до недели (CR-16): их окно доходит до её пн–ср. Зовётся только в домах
 // пачки. День с разовой готовкой впрок (NEW-07) — по разовой: постоянной в нём нет, готовки сверка кладёт в разовую.
-func (g *gathered) prevPrepDays(db *gorm.DB, org uint, week time.Time, list []models.Routine, skipped map[string]bool,
+func (g *gathered) prevPrepDays(db *gorm.DB, org uint, week time.Time, list []models.Routine,
 	skipPrep map[weekplan.Date]bool, isWorking func(uint, time.Time) bool) error {
 	from := week.AddDate(0, 0, -3)
 	ds, err := loadDays(db, org, from, week.AddDate(0, 0, -1))
@@ -416,11 +418,11 @@ func (g *gathered) prevPrepDays(db *gorm.DB, org uint, week time.Time, list []mo
 			continue
 		}
 		for _, r := range list {
-			if r.Kind != models.RoutinePrep || skipPrep[wd] || !routines.DueByRule(r, d) || skipped[fmt.Sprint(r.ID, "|", d.Format(dateFormat))] {
+			if r.Kind != models.RoutinePrep || skipPrep[wd] {
 				continue
 			}
-			if who, ok := routines.Assignee(db, r, d); ok {
-				g.in.PrepDays = append(g.in.PrepDays, prepDay(r, d, who, ds.preps[wd], isWorking))
+			if at, who, ok := routines.PrepOn(db, r, d); ok {
+				g.in.PrepDays = append(g.in.PrepDays, prepDay(r, d, at, who, ds.preps[wd], isWorking))
 			}
 		}
 	}
@@ -557,10 +559,21 @@ func (g *gathered) recipes(db *gorm.DB, org uint) error {
 	if err := db.Where("organization_id = ?", org).Order("id").Find(&list).Error; err != nil {
 		return err
 	}
+	ware := models.LoadKitchen(db, org)
+	if ware.Filled && ware.FreezerCapacity != nil {
+		used, err := freezerUsed(db, org)
+		if err != nil {
+			return err
+		}
+		room := max(0, *ware.FreezerCapacity-used)
+		g.in.FreezerRoom = &room
+	}
 	for _, r := range list {
 		w := weekplan.Recipe{ID: r.ID, Active: r.IsActive, ActiveMin: r.ActiveMin, PrepMin: r.PrepTime, CookMin: r.CookTime,
 			MakeAhead: r.MakeAhead, FreezerOK: r.FreezerOK, KidOK: r.FeedsKid(), Audience: weekplan.Audience(r.Audience),
 			Rating: r.Rating, Protein: r.Protein, Base: r.Base, Format: r.Format, Cuisine: r.Cuisine, Heavy: r.Heavy}
+		w.NoWare = !ware.Cookable(r.Needs)
+		w.BaseWareOK = r.MadeFrom != nil && ware.Cookable(r.MadeFrom.Needs)
 		if r.DishTypeID != nil {
 			w.DishTypeID = *r.DishTypeID
 		}
@@ -616,6 +629,17 @@ func (g *gathered) recipes(db *gorm.DB, org uint) error {
 		g.needsSide = prepTraits(list, types, g.in.Recipes)
 	}
 	return nil
+}
+
+// freezerUsed — сколько заготовок занимает морозилку дома: лежат сейчас (и те, что уже отданы еде) и задуманы готовками с
+// сегодняшнего дня.
+func freezerUsed(db *gorm.DB, org uint) (int, error) {
+	var n int64
+	err := db.Raw(`SELECT COUNT(*) FROM batches b LEFT JOIN cooks c ON c.id = b.cook_id
+		WHERE b.organization_id = ? AND b.place = ? AND (b.state IN ? OR b.state = ? AND b.eat_task_id IS NULL AND c.date >= ?)`,
+		org, models.PlaceFreezer, []string{models.BatchInStock, models.BatchBase, models.BatchCooked}, models.BatchPlanned,
+		clock.OrgToday(db, org)).Scan(&n).Error
+	return int(n), err
 }
 
 // stockAndCooks — пакеты запаса (с резервом за едой) и готовки базы, которые касаются недели: приготовленные и уже

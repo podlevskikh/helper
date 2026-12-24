@@ -37,6 +37,8 @@ type Params struct {
 	Cooks    int `json:"cooks,omitempty"`
 	DayMin   int `json:"day_min,omitempty"`
 	Warnings int `json:"warnings,omitempty"`
+	// Manual — план утверждают только вручную.
+	Manual bool `json:"manual,omitempty"`
 	// Вход на сайт по QR: браузер и система из User-Agent сайта.
 	Browser string `json:"browser,omitempty"`
 	OS      string `json:"os,omitempty"`

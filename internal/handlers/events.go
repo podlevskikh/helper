@@ -97,6 +97,7 @@ var serverEvents = map[string]bool{
 	"first_done":         true, // первая отметка в доме после онбординга
 	"home_day_summary":   true, // ночью: отметки дома за вчера по ролям и источникам
 	"helper_removed":     true, // помощник отключён (disabled) или ушёл сам (left)
+	"recipe_needs_set":   true, // «Что нужно» записали: kind none | some, from form | hint | import | mcp, count — рецептов
 	"recipes_imported":   true, // импорт рецептов: count, kind text | csv, source app | web | mcp
 	"mcp_connected":      true, // подключили ИИ-приложение: app claude | chatgpt | … | other
 	"language_changed":   true, // сменили язык интерфейса: from, to
@@ -108,6 +109,8 @@ var serverEvents = map[string]bool{
 	"stock_pack_to_meal": true, // source stock | meal
 	"prep_cook_added":    true, // packs, meals — числа
 	"prep_cook_done":     true, // how full | less
+	// «Посуда и техника» сохранена: first yes | no — первый раз ли, from kitchen | prep | routine | recipe | mcp.
+	"kitchen_ware_saved": true,
 	// «Дома» (задача 13 автоплана): купленное стало записями, правки руками и через MCP, подсказка перед заменой.
 	"pantry_from_trip":    true, // items — сколько записей «дома» дал поход
 	"pantry_item_changed": true, // action added | use_soon | edited | closed, via app | mcp
@@ -147,6 +150,8 @@ var serverEvents = map[string]bool{
 	// «Не сделано» у готовки (NEW-08): how mark | unmark | redo | other; плашка «уже куплены» (A3) — bought_redo
 	// («Сварить в …») | bought_ok («Понятно»). Из ИИ-приложения — те же значения, client: mcp.
 	"cook_not_done": true,
+	// «Посуда и техника»: в собранном меню остались пустые места, потому что посуды нет ни для одного рецепта, — раз за сборку.
+	"slot_empty_ware": true, // count
 }
 
 func set(v ...string) map[string]bool {

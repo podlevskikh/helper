@@ -34,6 +34,8 @@ const (
 	BatchInStock   = "in_stock"
 	BatchEaten     = "eaten"
 	BatchDiscarded = "discarded"
+	// Заготовка основы занята блюдом (BaseTaskID): лежит, но блюдом еды не становится.
+	BatchBase = "base"
 )
 
 // ReheatMinutes — за сколько до еды начинать, если блюдо только разогреть.
@@ -77,6 +79,10 @@ type Batch struct {
 	ThawedAt *time.Time `json:"thawed_at,omitempty"`
 	// Когда выбросили (state discarded): «Вернуть» — только в первые сутки (ReopenWindow в batches).
 	DiscardedAt *time.Time `json:"discarded_at,omitempty"`
+	// Основа для блюда этой еды: задача еды и рецепт блюда, которое из неё собирают. Заполнены вместе и никогда вместе
+	// с EatTaskID; nil — не занята.
+	BaseTaskID   *uint `gorm:"index:idx_batches_base_task,where:base_task_id IS NOT NULL" json:"-"`
+	BaseRecipeID *uint `json:"-"`
 	// Задача «Достать из морозилки» накануне и кому мы её дали (поменяли руками — не трогаем).
 	ThawTaskID      *uint `json:"thaw_task_id,omitempty"`
 	ThawUserID      *uint `json:"-"`

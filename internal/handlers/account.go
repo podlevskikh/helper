@@ -580,6 +580,7 @@ func deleteOrganization(tx *gorm.DB, orgID uint) error {
 		&models.PantryItem{},
 		&models.KidRefusal{},
 		&models.KitchenRules{},
+		&models.KitchenEquipment{},
 		&models.ShoppingTrip{},
 		&models.ShoppingOp{},
 		&models.ShoppingEvent{},

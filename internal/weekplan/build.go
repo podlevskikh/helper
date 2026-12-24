@@ -18,9 +18,11 @@ func Build(in Input) Plan {
 type slotState struct {
 	Slot
 	out    SlotPlan
-	locked bool     // зафиксировано (H8): закреплено, приготовлено, прошло или вне пересобираемой компоненты
-	prep   *PrepDay // шаг 1: пакета нет — спрос на этот день заготовки
-	kidOff bool     // детский запас выключен → готовим здесь
+	locked bool // зафиксировано (H8): закреплено, приготовлено, прошло или вне пересобираемой компоненты
+	// mainType — основной тип блюда (первый во входе; DishTypes отсортированы).
+	mainType uint
+	prep     *PrepDay // шаг 1: пакета нет — спрос на этот день заготовки
+	kidOff   bool     // детский запас выключен → готовим здесь
 }
 
 type packState struct {
@@ -35,7 +37,8 @@ type builder struct {
 	slots   []*slotState
 	byKey   map[SlotKey]*slotState
 	recipes map[uint]Recipe
-	pool    []Recipe // «Сейчас готовим», по id
+	pool    []Recipe // «Сейчас готовим» и посуды хватает, по id
+	hidden  []Recipe // «Сейчас готовим», но посуды нет (NoWare)
 	packs   []*packState
 	preps   []PrepDay
 	cooks   map[string]*Cook
@@ -57,9 +60,13 @@ func newBuilder(in Input, frozen *Plan) *builder {
 		if _, dup := b.byKey[s.Key]; dup {
 			continue
 		}
+		main := uint(0)
+		if len(s.DishTypes) > 0 {
+			main = s.DishTypes[0]
+		}
 		s.DishTypes = slices.Clone(s.DishTypes)
 		slices.Sort(s.DishTypes)
-		st := &slotState{Slot: s, out: SlotPlan{Key: s.Key, Servings: s.Servings, ForKid: s.ForKid}}
+		st := &slotState{Slot: s, mainType: main, out: SlotPlan{Key: s.Key, Servings: s.Servings, ForKid: s.ForKid}}
 		b.slots = append(b.slots, st)
 		b.byKey[s.Key] = st
 	}
@@ -69,7 +76,10 @@ func newBuilder(in Input, frozen *Plan) *builder {
 			continue
 		}
 		b.recipes[r.ID] = r
-		if r.Active {
+		switch {
+		case r.Active && r.NoWare:
+			b.hidden = append(b.hidden, r)
+		case r.Active:
 			b.pool = append(b.pool, r)
 		}
 	}
@@ -380,12 +390,15 @@ func (b *builder) stepAnchors() {
 			continue
 		}
 		cands := b.candidates(s, func(Recipe) bool { return true })
+		if p, ok := b.recipes[s.Prefer]; ok && p.Active && p.NoWare && b.fits(s, p) {
+			cands = append(cands, p) // блюдо уже показано в дне: посуда его не убирает
+		}
 		r, why := b.pick(s, cands, b.dependents(s)...)
 		if i := slices.IndexFunc(cands, func(c Recipe) bool { return c.ID == s.Prefer }); s.Prefer != 0 && i >= 0 {
 			r, why = &cands[i], []Reason{{Code: ReasonInDay}} // CR-02: блюдо дня остаётся, пока ничего лучше нет
 		}
 		if r == nil {
-			b.set(s, Source{Kind: SourceNone}, 0, noSource(s, WhyNoRecipe))
+			b.set(s, Source{Kind: SourceNone}, 0, append([]Reason{noSource(s, WhyNoRecipe)}, b.noWare(s, func(Recipe) bool { return true })...)...)
 			continue
 		}
 		extra := why
@@ -403,20 +416,13 @@ func noSource(s *slotState, why string) Reason {
 	return Reason{Code: ReasonNoSource, Params: map[string]any{"slot": s.Key.String(), "why": why}}
 }
 
-// candidates — рецепты пула, которые можно поставить в слот: тип, «для кого», малышу — «можно» и не «child» взрослым.
+// candidates — рецепты пула, которые можно поставить в слот (fits) и которые принимает шаг (ok).
 func (b *builder) candidates(s *slotState, ok func(Recipe) bool) []Recipe {
 	var out []Recipe
 	for _, r := range b.pool {
-		if !slices.Contains(s.DishTypes, r.DishTypeID) || !ok(r) {
-			continue
+		if b.fits(s, r) && ok(r) {
+			out = append(out, r)
 		}
-		if s.ForKid && (!r.KidOK || b.refused(r.ID, s.Key.Date)) {
-			continue // малышу — только «малышу можно» и не то, что «Не ела» (фильтр, а не вес: бонус его не перебьёт)
-		}
-		if !s.ForKid && r.Audience == Child || !rated(r) {
-			continue // 1–2★ не ставим
-		}
-		out = append(out, r)
 	}
 	return out
 }
@@ -544,7 +550,11 @@ func (b *builder) stepFromMeal() {
 				continue
 			}
 		}
-		b.set(s, Source{Kind: SourceNone}, 0, noSource(s, why))
+		reasons := []Reason{noSource(s, why)}
+		if why == WhyNoAnchor {
+			reasons = append(reasons, copyWare(anchor)...)
+		}
+		b.set(s, Source{Kind: SourceNone}, 0, reasons...)
 	}
 }
 
@@ -686,6 +696,7 @@ func (b *builder) fillPrep(p *PrepDay, group []*slotState, last bool) {
 			n--
 		}
 	}
+	n = min(n, b.freezerLeft())
 	for i := 0; i < n; i++ {
 		c, r := cooks[(len(group)+i)%len(cooks)], chosen[(len(group)+i)%len(chosen)]
 		c.Packs = append(c.Packs, NewPack{Halves: head.Servings, Place: Freezer, BestBefore: kidFreezerUntil(p.Date, r), BeforeSalt: true})
@@ -849,7 +860,7 @@ func (b *builder) movable(c *Cook) (*slotState, bool) {
 	if s == nil || s.ForKid || s.locked {
 		return nil, false
 	}
-	if s.Meal == Dinner && b.freshDinners() <= b.r.FreshDinners {
+	if s.Meal == Dinner && b.keepsFresh() {
 		return nil, false // шаг 6: свежих ужинов не меньше N
 	}
 	return s, true
@@ -858,7 +869,7 @@ func (b *builder) movable(c *Cook) (*slotState, bool) {
 func (b *builder) moveToPrep(c *Cook, over int) bool {
 	s, ok := b.movable(c)
 	r := b.recipes[c.RecipeID]
-	if !ok || !b.in.PrepLink && !r.MakeAhead {
+	if !ok || r.NoWare || !b.in.PrepLink && !r.MakeAhead {
 		return false
 	}
 	var p *PrepDay
@@ -895,7 +906,7 @@ func (b *builder) makeTwice(c *Cook, over int) bool {
 			continue
 		}
 		r := b.recipes[e.RecipeID]
-		if r.Audience == Child || b.in.PrepLink && r.KeepsDays < 1 { // П-3: «к столу» не готовят на два раза
+		if r.NoWare || r.Audience == Child || b.in.PrepLink && r.KeepsDays < 1 { // П-3: «к столу» не готовят на два раза
 			continue
 		}
 		fridge := min(r.FridgeDays, b.r.FridgeDays)
@@ -1022,6 +1033,11 @@ func (b *builder) faster(c *Cook, over int) bool {
 	return true
 }
 
+// keepsFresh — свежих ужинов ровно по правилу «Кухни» или меньше: ни один нельзя отдать готовому (шаг 6).
+func (b *builder) keepsFresh() bool {
+	return !b.r.NoFreshRule && b.freshDinners() <= b.r.FreshDinners
+}
+
 // freshDinners — сколько взрослых ужинов недели готовятся в своей еде.
 func (b *builder) freshDinners() int {
 	seen := map[SlotKey]bool{}
@@ -1044,7 +1060,7 @@ func (b *builder) stepUnmet() {
 		if s.Feed == FeedCook {
 			why = WhyNoRecipe
 		}
-		b.set(s, Source{Kind: SourceNone}, 0, noSource(s, why))
+		b.set(s, Source{Kind: SourceNone}, 0, append([]Reason{noSource(s, why)}, b.unmetWare(s)...)...)
 	}
 }
 
@@ -1174,7 +1190,7 @@ func (b *builder) warnings(mins []DayMinutes) []Reason {
 			dinners[s.Key.meal()] = true
 		}
 	}
-	if want := min(b.r.FreshDinners, len(dinners)); b.freshDinners() < want {
+	if want := min(b.r.FreshDinners, len(dinners)); !b.r.NoFreshRule && b.freshDinners() < want {
 		out = append(out, Reason{Code: WarnFewFresh, Params: map[string]any{"have": b.freshDinners(), "want": want}})
 	}
 	out = append(out, b.approveWarnings()...)

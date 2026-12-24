@@ -116,18 +116,19 @@ func Initialize(databaseURL string) error {
 		&models.RoutineDayDecision{},
 		&models.TaskDayDecision{},
 		&models.TaskDish{},
-		&models.Cook{},         // готовки: что, где и когда готовят
-		&models.Batch{},        // части готовок: на два раза — отложенная вторая часть
-		&models.ReadyNote{},    // строки админу об изменении готового (еда без лишнего)
-		&models.PantryItem{},   // «Дома»: купленное и внесённое руками (автоплан 6.8)
-		&models.PantryUse{},    // что списала отметка готовки
-		&models.WeekPlan{},     // план недели (автоплан 09): версия, состояние, «нужно пересобрать»
-		&models.WeekPlanSlot{}, // слоты плана: блюдо еды и его источник
-		&models.WeekPlanCook{}, // готовки плана до проекции в дни
-		&models.KitchenRules{}, // правила кухни дома (6.7)
-		&models.KidRefusal{},   // «Не ела»
-		&models.RecipeImport{}, // загрузка рецептов списком
-		&models.RecipeChange{}, // журнал блюд в задачах дня (пишет триггер, recipelog.Install)
+		&models.Cook{},             // готовки: что, где и когда готовят
+		&models.Batch{},            // части готовок: на два раза — отложенная вторая часть
+		&models.ReadyNote{},        // строки админу об изменении готового (еда без лишнего)
+		&models.PantryItem{},       // «Дома»: купленное и внесённое руками (автоплан 6.8)
+		&models.PantryUse{},        // что списала отметка готовки
+		&models.WeekPlan{},         // план недели (автоплан 09): версия, состояние, «нужно пересобрать»
+		&models.WeekPlanSlot{},     // слоты плана: блюдо еды и его источник
+		&models.WeekPlanCook{},     // готовки плана до проекции в дни
+		&models.KitchenRules{},     // правила кухни дома (6.7)
+		&models.KitchenEquipment{}, // посуда и техника дома
+		&models.KidRefusal{},       // «Не ела»
+		&models.RecipeImport{},     // загрузка рецептов списком
+		&models.RecipeChange{},     // журнал блюд в задачах дня (пишет триггер, recipelog.Install)
 		// Онбординг: сохранённые планы (повтор по draft_id) и события без личных данных
 		&models.OnboardingPlan{},
 		&models.AppEvent{},

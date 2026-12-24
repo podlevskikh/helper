@@ -20,7 +20,7 @@ const (
 // extendRun — готовка c обеда s кормит тот же обед следующих дней, пока он свободен и принимает блюдо.
 func (b *builder) extendRun(s *slotState, c *Cook) {
 	r := b.recipes[c.RecipeID]
-	if !b.in.PrepLink || s.ForKid || s.Meal != Lunch || r.KeepsDays < runDays || r.Audience == Child {
+	if !b.in.PrepLink || s.ForKid || s.Meal != Lunch || r.KeepsDays < runDays || r.Audience == Child || r.NoWare {
 		return
 	}
 	var run []*slotState
@@ -119,7 +119,7 @@ func (b *builder) stepPotRest() {
 			m = 1
 		}
 		added := 0
-		for n := int((r.Yield - total) / meal); added < n && freezerRoom(b.in, b.usedPacks(), r, false, planned[r.ID]+1); added++ {
+		for n := min(int((r.Yield-total)/meal), b.freezerLeft()); added < n && freezerRoom(b.in, b.usedPacks(), r, false, planned[r.ID]+1); added++ {
 			c.Packs = append(c.Packs, NewPack{Halves: meal, Place: Freezer, BestBefore: c.Date.AddMonths(m)})
 			planned[r.ID]++
 		}

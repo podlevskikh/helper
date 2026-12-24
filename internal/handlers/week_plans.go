@@ -60,6 +60,9 @@ func (h *AdminHandler) planView(c *gin.Context, p *plans.Plan) (*plans.View, boo
 		serverError(c, err)
 		return nil, false
 	}
+	if memberRole(c) == string(models.RoleHelper) { // помощник видит свои и ничьи задачи дня
+		v.MarkHiddenPreps(currentUserID(c))
+	}
 	return v, true
 }
 
@@ -102,12 +105,17 @@ func (h *AdminHandler) GetWeekPlans(c *gin.Context) {
 	if !ok {
 		return
 	}
-	rules := plans.LoadRules(h.db, org)
+	rules := homeRules(h.db, org)
 	var built time.Time
 	if draft != nil {
 		built = draft.Row.BuiltAt
 	}
 	at, why := scheduler.AutoApproveAt(h.db, org, week, rules, clock.OrgLocation(h.db, org), built)
+	if !rules.ApproveAuto {
+		// «Вручную»: само не утвердится. Срок отдаём прошедшим, а не пустым: пустой прежнее приложение посчитало бы само
+		// по правилам и пообещало бы утвердить.
+		at, why = time.Unix(0, 0).In(at.Location()), scheduler.ApproveByRules
+	}
 	c.JSON(http.StatusOK, gin.H{"week": week.Format("2006-01-02"), "draft": dv, "approved": av, "rules": rules,
 		// NEW-09: когда черновик встанет сам (по часам дома) и почему: rules — по правилам «Кухни», shopping — накануне
 		// обычной закупки.
@@ -143,6 +151,9 @@ func (h *AdminHandler) BuildWeekPlan(c *gin.Context) {
 		return
 	}
 	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "week_plan_built", map[string]any{"how": "manual"})
+	if n := p.EmptyWare(); n > 0 {
+		trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "slot_empty_ware", map[string]any{"count": n})
+	}
 	h.sendPlan(c, p)
 }
 
@@ -342,7 +353,7 @@ type kitchenRulesView struct {
 }
 
 func kitchenRules(db *gorm.DB, org uint) kitchenRulesView {
-	return kitchenRulesView{Rules: plans.LoadRules(db, org), PrepLink: features.PrepLink(org)}
+	return kitchenRulesView{Rules: homeRules(db, org), PrepLink: features.PrepLink(org)}
 }
 
 // GetKitchenRules — GET /admin/api/kitchen-rules: правила «Кухни» (PRD 6.7) и prep_link.
@@ -357,6 +368,8 @@ func (h *AdminHandler) PutKitchenRules(c *gin.Context) {
 	in := struct {
 		plans.Rules
 		KidSimpleDays *int `json:"kid_simple_days"`
+		// Vacuum закрывает поле правил: «не прислали» и false — разное (saveRules).
+		Vacuum *bool `json:"vacuum"`
 	}{Rules: plans.LoadRules(h.db, org)}
 	until := in.Rules.KidSimpleUntil
 	if err := c.ShouldBindJSON(&in); err != nil {
@@ -372,7 +385,7 @@ func (h *AdminHandler) PutKitchenRules(c *gin.Context) {
 		bad(c, "bad_kid_simple_days", "kid_simple_days must be 0..14")
 		return
 	}
-	if err := plans.SaveRules(h.db, org, in.Rules); err != nil {
+	if err := h.saveRules(org, in.Rules, in.Vacuum); err != nil {
 		planError(c, err, nil)
 		return
 	}

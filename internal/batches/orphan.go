@@ -179,6 +179,7 @@ func ResolveOrphan(tx *gorm.DB, org uint, o *Orphan, choice string, taskID uint)
 		if err != nil {
 			return choice, err
 		}
+		rec = forStock(tx, org, rec)
 		best := models.PackLimit(models.PlaceFreezer, clock.Day(b.EatDate.UTC()), rec, false)
 		var c models.Cook
 		if tx.Limit(1).Find(&c, b.CookID); c.ID != 0 {

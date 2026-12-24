@@ -5,6 +5,7 @@ package recipestore
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -15,6 +16,7 @@ import (
 	"podlevskikh/awesomeProject/internal/batches"
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/ingredientai"
+	"podlevskikh/awesomeProject/internal/kitchen"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/plans"
 	"podlevskikh/awesomeProject/internal/recipeimport"
@@ -98,6 +100,9 @@ type PreviewItem struct {
 	DuplicateOf *IDName `json:"duplicate_of"`
 	DishType    *IDName `json:"dish_type"`     // тип дома: из текста или «для всех без типа»
 	NewDishType string  `json:"new_dish_type"` // в тексте тип, которого в доме нет — предложим создать
+	// Что нужно: из текста; строки нет, а рецепт в доме уже есть — его метки (замена их не тронет). null — не проверен.
+	Needs   kitchen.Needs `json:"needs"`
+	Missing kitchen.Needs `json:"missing"` // чего из этого на кухне точно нет; загрузку не останавливает
 }
 
 // Preview — ответ предпросмотра.
@@ -116,6 +121,10 @@ type Result struct {
 	Recipes   []IDName  `json:"recipes"`
 	UndoUntil time.Time `json:"undo_until"`
 	Source    string    `json:"source"`
+	// MissingCount — для скольких загруженных рецептов на кухне чего-то нет: сами в меню они не попадут.
+	MissingCount int `json:"missing_count"`
+	// NeedsSet — сколько рецептов получили «Что нужно» из текста: для статистики.
+	NeedsSet NeedsSet `json:"-"`
 }
 
 type house struct {
@@ -132,7 +141,7 @@ func loadHome(db *gorm.DB, orgID uint) (*house, map[string]models.Recipe, *Error
 	h := &house{types: map[string]models.DishType{}, typeIDs: map[uint]models.DishType{}, products: recipeimport.NewHomeProducts()}
 	byName := map[string]models.Recipe{}
 	var recipes []models.Recipe
-	if err := db.Where("organization_id = ?", orgID).Select("id", "name", "ingredients").Order("id").Find(&recipes).Error; err != nil {
+	if err := db.Where("organization_id = ?", orgID).Select("id", "name", "ingredients", "needs").Order("id").Find(&recipes).Error; err != nil {
 		return nil, nil, dbFail(err)
 	}
 	for _, r := range recipes {
@@ -251,12 +260,18 @@ func load(db *gorm.DB, orgID uint, in ImportInput) (*house, *Error) {
 	for i := range items {
 		h.products.Check(&items[i])
 	}
+	k := models.LoadKitchen(db, orgID)
 	for _, it := range items {
 		p := PreviewItem{Item: it, Status: "new"}
 		if r, ok := byName[recipeimport.NormalizeName(it.Name)]; ok && it.Name != "" {
 			p.DuplicateOf = &IDName{r.ID, r.Name}
 			p.Status = "duplicate"
+			p.Needs = r.Needs
 		}
+		if it.Needs != nil {
+			p.Needs = *it.Needs
+		}
+		p.Missing = k.Missing(p.Needs)
 		if !it.OK() {
 			p.Status = "error"
 		}
@@ -336,6 +351,8 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 	imp := models.RecipeImport{OrganizationID: orgID, UserID: who.UserID, UserName: who.Name, Source: source}
 	h.lang = models.AuthorLang(db, who.UserID)
 	var saved []IDName
+	k, missing := models.LoadKitchen(db, orgID), 0
+	var needsSet NeedsSet
 	errNothing := errors.New("nothing to save")
 	err := db.Transaction(func(tx *gorm.DB) error {
 		if err := recipelog.Tag(tx, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeAdd); err != nil {
@@ -435,6 +452,10 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 				}
 				imp.Replaced++
 				saved = append(saved, IDName{r.ID, r.Name})
+				if !k.Cookable(r.Needs) {
+					missing++
+				}
+				needsSet.count(it.Item.Needs)
 				continue
 			}
 			r := newRecipe(orgID, who, h.lang, it.Item, typeID, imp.ID)
@@ -445,6 +466,10 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 			}
 			imp.Created++
 			saved = append(saved, IDName{r.ID, r.Name})
+			if !k.Cookable(r.Needs) {
+				missing++
+			}
+			needsSet.count(it.Item.Needs)
 		}
 		if imp.Created+imp.Replaced == 0 {
 			return errNothing
@@ -459,7 +484,8 @@ func SaveImport(db *gorm.DB, orgID uint, who Actor, in ImportInput, source strin
 	}
 	routines.FillRecipes(db, orgID)
 	return &Result{ImportID: imp.ID, Created: imp.Created, Replaced: imp.Replaced, Skipped: imp.Skipped,
-		Recipes: saved, UndoUntil: imp.CreatedAt.Add(UndoWindow), Source: source}, nil
+		Recipes: saved, UndoUntil: imp.CreatedAt.Add(UndoWindow), Source: source,
+		MissingCount: missing, NeedsSet: needsSet}, nil
 }
 
 // UndoImport — удалить рецепты, созданные загрузкой (сутки). Заменённые не откатываются.
@@ -589,7 +615,10 @@ type Patch struct {
 	SourceURL         *string   `json:"source_url,omitempty"`
 	DishTypeID        *uint     `json:"dish_type_id,omitempty"` // 0 — без типа
 	IsActive          *bool     `json:"is_active,omitempty"`    // false — убрать (с заменой в меню), true — вернуть
-	recipeimport.Plan           // поля автоплана; 0 у чисел — «неизвестно»
+	recipeimport.Plan           // поля автоплана; 0 у чисел — «неизвестно»; needs — см. Plan.Needs
+	// Партия и основа (P15) — как пришли в JSON: nil — не трогаем, null — убрать. Проверяет SetKitchen.
+	Batch    json.RawMessage `json:"batch,omitempty"`
+	MadeFrom json.RawMessage `json:"made_from,omitempty"`
 }
 
 // Editable — можно ли менять рецепт извне (MCP). Сейчас все рецепты дома внесены людьми;
@@ -857,6 +886,9 @@ func apply(db *gorm.DB, orgID uint, r *models.Recipe, p Patch) *Error {
 	}
 	// is_active (в доме / убран) — не здесь: после сохранения, SetInHome (с заменой в меню).
 	if e := ApplyPlan(r, p.Plan); e != nil {
+		return e
+	}
+	if e := SetKitchen(db, r, KitchenFields{Batch: p.Batch, MadeFrom: p.MadeFrom}); e != nil {
 		return e
 	}
 	SaidNoFreezer(r, p.Plan)

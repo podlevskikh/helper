@@ -13,6 +13,7 @@ import (
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/features"
+	"podlevskikh/awesomeProject/internal/kitchen"
 	"podlevskikh/awesomeProject/internal/menu"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/notify"
@@ -63,6 +64,7 @@ type taskView struct {
 	Dishes      []dishView `json:"dishes,omitempty"`
 	ReadyBy     string     `json:"ready_by,omitempty"`
 	WaitingPlan bool       `json:"waiting_plan,omitempty"`
+	EmptyReason string     `json:"empty_reason,omitempty"`
 	Prep        *prepView  `json:"prep,omitempty"`
 	// Готовки еды (дома пачки): cook_id и итог «Вышло N» (куда ушли части и лишние).
 	Cooks   []models.CookView `json:"cooks,omitempty"`
@@ -91,6 +93,8 @@ type prepCookOut struct {
 	ExtraTo string         `json:"extra_to,omitempty"`
 	CanUndo bool           `json:"can_undo,omitempty"`
 	NotDone bool           `json:"not_done,omitempty"`
+	// Missing — чего на кухне нет для готовки; входит ли партия в посуду — get_prep.
+	Missing kitchen.Needs `json:"missing,omitempty"`
 }
 
 func prepOf(p *models.PrepView, names bool) *prepView {
@@ -103,7 +107,7 @@ func prepOf(p *models.PrepView, names bool) *prepView {
 	}
 	for _, c := range p.Cooks {
 		o := prepCookOut{CookID: c.ID, Recipe: c.RecipeName, Servings: c.Total, State: c.State, Yield: c.Yield, ExtraTo: c.ExtraTo,
-			CanUndo: c.CanUndo, NotDone: c.NotDone}
+			CanUndo: c.Yield != nil && c.CanUndo != nil && *c.CanUndo, NotDone: c.NotDone, Missing: c.Missing}
 		for _, x := range c.Parts {
 			if x.Kind == "pack" {
 				o.Packs++
@@ -148,7 +152,7 @@ func (s *srv) taskView(w *who, t models.ScheduleTask, date string) taskView {
 	}
 	if t.TaskType == "meal" && w.seesMenu() {
 		m := viewMeal(t, date)
-		v.Dishes, v.ReadyBy, v.Cooks = m.Dishes, m.ReadyBy, t.Cooks
+		v.Dishes, v.ReadyBy, v.EmptyReason, v.Cooks = m.Dishes, m.ReadyBy, m.EmptyReason, t.Cooks
 	}
 	v.Prep = prepOf(t.Prep, w.seesMenu())
 	if t.AssignedToUserID != nil {

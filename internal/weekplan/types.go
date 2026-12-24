@@ -231,6 +231,12 @@ type Recipe struct {
 	// Yield — сколько выходит по рецепту, в половинках (recipes.servings × 2); 0 — неизвестно. Блюдо на несколько дней:
 	// кастрюля больше серии — остаток заготовками (NEW-09, NEW-04).
 	Yield Halves `json:"yield,omitempty"`
+	// NoWare — в доме нет посуды или техники, без которой блюдо с нуля не приготовить (kitchen.Cookable). Рецепт остаётся
+	// в доме (Active), но сам план его не ставит: закреплённое, стоящее в дне и готовое из запаса не меняются.
+	NoWare bool `json:"no_ware,omitempty"`
+	// BaseWareOK — у рецепта есть основа (recipes.made_from), и собрать блюдо из готовой основы посуды хватает (С1).
+	// Пока основу еде не выделили, решает только NoWare.
+	BaseWareOK bool `json:"base_ware_ok,omitempty"`
 }
 
 // Рецепты-заготовки (Recipe.Component, CR-16).
@@ -328,6 +334,9 @@ type Rules struct {
 	PrepCleanupMin  int          `json:"prep_cleanup_min"`            // уборка в конце дня заготовки (H6)
 	PrepMaxCooks    int          `json:"prep_max_cooks"`              // готовок в дне заготовки (H6)
 	KidStockEnabled bool         `json:"kid_stock_enabled"`           // детские слоты из запаса (раздел 7; выключатель на случай отката)
+	// NoFreshRule — FreshDinners не читаем: в дом пачки готовое встаёт в любой ужин (Р16). Ноль в FreshDinners этого не
+	// скажет: он значит «по умолчанию».
+	NoFreshRule bool `json:"no_fresh_rule,omitempty"`
 }
 
 // DefaultRules — правила по умолчанию (PRD 6.7, 6.4).
@@ -369,6 +378,9 @@ type Input struct {
 	// NextApproved — меню следующей недели утверждено: еду на несколько дней из него можно готовить впрок в конце этой
 	// (CR-16). Нет — предупреждение approve_for_fridge_food.
 	NextApproved bool `json:"next_approved,omitempty"`
+	// FreezerRoom — сколько ещё заготовок войдёт в морозилку («Посуда и техника», P6): больше план не готовит. nil — не
+	// знаем, предела нет. Части, которые ждут в морозилке свою еду, не ограничиваем: иначе еда осталась бы без блюда.
+	FreezerRoom *int `json:"freezer_room,omitempty"`
 }
 
 // SourceKind — откуда еда слота.
@@ -511,6 +523,7 @@ const (
 	ReasonKidRefused      = "kid_refused"        // {recipe_id}: «Не ела» за последние недели
 	ReasonKidConsecutive  = "kid_consecutive"    // {recipe_id}: одно блюдо малышу два дня подряд
 	ReasonNoSource        = "no_source"          // {slot, why}
+	ReasonNoKitchenMatch  = "no_kitchen_match"   // {dish_type_id, hidden}: место пустое, а рецепты есть, но для них нет посуды
 	ReasonSingleKidRecipe = "prep_single_recipe" // в дне заготовки один детский рецепт вместо двух
 	ReasonBuffer          = "kid_buffer"         // {packs}: буфер детских пакетов
 	ReasonUsesOnHand      = "uses_on_hand"       // {product, amount?, unit?, use_by?, hard?, use_soon?}: рецепт тратит продукт «дома»

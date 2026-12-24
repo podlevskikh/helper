@@ -67,6 +67,7 @@ func fillRecipes(tx *gorm.DB, orgID uint) error {
 		ownText[r.ID] = r.Description != ""
 	}
 	touched := map[uint]bool{}
+	ware := models.LoadKitchen(tx, orgID)
 	for _, e := range rows {
 		// Рецепты, что уже стоят в этом приёме пищи: второе блюдо не повторит первое.
 		var have []uint
@@ -79,7 +80,7 @@ func fillRecipes(tx *gorm.DB, orgID uint) error {
 			used[id] = true
 		}
 		r := models.Routine{ID: e.RoutineID, OrganizationID: orgID}
-		rec := PickRecipe(tx, r, models.RoutineDish{Position: e.Position, DishTypeID: e.DishTypeID}, clock.Day(e.Date), used)
+		rec := PickRecipeFor(tx, ware, r, models.RoutineDish{Position: e.Position, DishTypeID: e.DishTypeID}, clock.Day(e.Date), used)
 		if rec == nil {
 			continue
 		}

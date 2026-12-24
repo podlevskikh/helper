@@ -43,6 +43,7 @@ var homeTables = map[string]string{
 	"week_plan_slots":         "week_plan_id IN (SELECT id FROM week_plans WHERE organization_id = @org)",
 	"week_plan_cooks":         "week_plan_id IN (SELECT id FROM week_plans WHERE organization_id = @org)",
 	"kitchen_rules":           "organization_id = @org",
+	"kitchen_equipment":       "organization_id = @org",
 	"kid_refusals":            "organization_id = @org",
 	"recurring_tasks":         "organization_id = @org",
 	"recurring_task_skips":    "recurring_task_id IN (SELECT id FROM recurring_tasks WHERE organization_id = @org)",
@@ -498,6 +499,7 @@ func mkHome(t *testing.T, db *gorm.DB, owner, helper person) uint {
 	create(&models.WeekPlanCook{WeekPlanID: plan.ID, Key: "m:1", RecipeID: recipe.ID, Mode: "regular", Date: today, PersonID: owner.ID,
 		Parts: "[]", Packs: "[]", Reasons: "[]"})
 	create(&models.KitchenRules{OrganizationID: id, Rules: "{}"})
+	create(&models.KitchenEquipment{OrganizationID: id})
 	create(&models.KidRefusal{OrganizationID: id, RecipeID: recipe.ID, TaskID: task.ID, Date: today, ByUserID: &owner.ID})
 	rec := models.RecurringTask{OrganizationID: id, Title: "Пыль", Weekdays: "1", StartDate: today, AssignedToUserID: &owner.ID}
 	create(&rec)
