@@ -200,8 +200,10 @@ func (s *Session) finish(who *uint, at time.Time) (Finished, error) {
 				return f, err
 			}
 		}
-		home = append(home, pantry.Bought{ItemID: it.ID, Name: it.Item, Key: s.productKeys(it)[0], Quantity: it.Quantity, Category: it.Category,
-			Lang: it.Lang})
+		if it.Equipment == "" { // посуда — не продукт: в «Дома» не кладём
+			home = append(home, pantry.Bought{ItemID: it.ID, Name: it.Item, Key: s.productKeys(it)[0], Quantity: it.Quantity, Category: it.Category,
+				Lang: it.Lang})
+		}
 		s.drop(it)
 	}
 	// Купленное скоропортящееся — в «Дома» со сроком по отделу (F-P1). День — день похода дома.

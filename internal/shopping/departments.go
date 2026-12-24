@@ -50,6 +50,14 @@ func (s *Session) category(name string) string {
 	return menu.Category(name)
 }
 
+// itemCategory — отдел пункта. Посуда — «Дом и прочее» на любом языке, если дом не выбрал другой.
+func (s *Session) itemCategory(it *models.ShoppingListItem) string {
+	if it.Equipment != "" && !s.chosen(it.Item) {
+		return menu.CatHousehold
+	}
+	return s.category(it.Item)
+}
+
 // chosen — отдел продукта выбирали руками.
 func (s *Session) chosen(name string) bool {
 	s.category(name)

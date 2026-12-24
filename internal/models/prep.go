@@ -344,6 +344,7 @@ func prepViewOf(db *gorm.DB, t ScheduleTask, kitchenOf func(org uint) kitchen.Ki
 			view.Missing = k.Missing(r.Needs)
 			if view.Fit = amount.Fit(k, r); view.Fit != nil {
 				view.Fit.Choose(c.FitChoice, c.FitKey)
+				MarkInShopping(db, t.OrganizationID, view.Fit)
 			}
 		}
 		v.Cooks = append(v.Cooks, view)

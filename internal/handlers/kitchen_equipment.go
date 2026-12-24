@@ -111,18 +111,10 @@ func (h *AdminHandler) PutKitchenEquipment(c *gin.Context) {
 		return
 	}
 
-	hidden, opened, err := h.hiddenBy(org, before, after)
+	hidden, err := refitMenus(h.rdb(c, recipelog.CauseRecipeEdit), org, before, after)
 	if err != nil {
 		serverError(c, err)
 		return
-	}
-	// Посуда сохранена, транзакция закрыта. Черновики недель: блюда не под кухню меняем, пустые из-за посуды места
-	// дозаполняем. Ошибка здесь ответ не ломает: посуда уже записана, а черновик соберётся заново по расписанию.
-	if _, err := plans.SwapNoWare(h.rdb(c, recipelog.CauseRecipeEdit), org); err != nil {
-		log.Printf("kitchen equipment: swap drafts, org %d: %v", org, err)
-	}
-	if opened { // рецепты снова в подборе: пустые места будущих дней дозаполняем, как при новом рецепте
-		routines.FillRecipes(h.rdb(c, recipelog.CauseRecipeEdit), org)
 	}
 
 	// Задуманные готовки, которых касается перемена посуды (§14.15): после черновиков, их блюда уже сменились.
@@ -219,10 +211,27 @@ func homeRules(db *gorm.DB, org uint) plans.Rules {
 	return r
 }
 
+// refitMenus — меню под новую посуду. Звать, когда посуда сохранена и транзакция закрыта. Черновики недель: блюда не под
+// кухню меняем, пустые из-за посуды места дозаполняем. Ошибка здесь ответ не ломает: посуда уже записана, а черновик
+// соберётся заново по расписанию. Вернёт, сколько рецептов не под кухню было и стало.
+func refitMenus(db *gorm.DB, org uint, before, after kitchen.Kitchen) (hiddenRecipes, error) {
+	hidden, opened, err := hiddenBy(db, org, before, after)
+	if err != nil {
+		return hidden, err
+	}
+	if _, err := plans.SwapNoWare(db, org); err != nil {
+		log.Printf("kitchen equipment: swap drafts, org %d: %v", org, err)
+	}
+	if opened { // рецепты снова в подборе: пустые места будущих дней дозаполняем, как при новом рецепте
+		routines.FillRecipes(db, org)
+	}
+	return hidden, nil
+}
+
 // hiddenBy — сколько рецептов меню не под кухню было и стало; opened — какой-то рецепт теперь можно готовить.
-func (h *AdminHandler) hiddenBy(org uint, before, after kitchen.Kitchen) (n hiddenRecipes, opened bool, err error) {
+func hiddenBy(db *gorm.DB, org uint, before, after kitchen.Kitchen) (n hiddenRecipes, opened bool, err error) {
 	var rows []models.Recipe
-	err = h.db.Select("needs").
+	err = db.Select("needs").
 		Where("organization_id = ? AND is_active = ? AND needs IS NOT NULL", org, true).Find(&rows).Error
 	for _, r := range rows {
 		was, is := before.Cookable(r.Needs), after.Cookable(r.Needs)

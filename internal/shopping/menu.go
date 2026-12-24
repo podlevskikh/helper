@@ -585,7 +585,7 @@ func (s *Session) attachTouched(needs []*models.ShoppingNeed, collect string, to
 	role := ""
 	for pos, n := range needs {
 		key := menu.Key(n.Name)
-		it := s.same(key)
+		it := s.sameFood(key)
 		if it != nil && it.PastAt != nil { // в блоке «Блюда уже прошли», а продукт снова нужен меню — снова в «Купить»
 			at := s.Now
 			it.PastAt, it.SortAt, it.Position, it.Collect = nil, &at, pos+1, collect
@@ -1099,7 +1099,7 @@ func (s *Session) boughtToday() ([]*stockItem, error) {
 	loc := clock.OrgLocation(s.tx, s.Org)
 	y, m, d := s.Now.In(loc).Date()
 	var rows []models.ShoppingListItem
-	if err := s.tx.Where("organization_id = ? AND purchased AND list_id IS NOT NULL AND purchased_at >= ?", s.Org,
+	if err := s.tx.Where("organization_id = ? AND purchased AND equipment = '' AND list_id IS NOT NULL AND purchased_at >= ?", s.Org,
 		time.Date(y, m, d, 0, 0, 0, 0, loc)).Order("id").Find(&rows).Error; err != nil {
 		return nil, err
 	}
