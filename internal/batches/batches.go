@@ -955,6 +955,9 @@ func Answer(tx *gorm.DB, org, id uint, cooked bool) (*models.Batch, error) {
 	if err := tx.Where("organization_id = ?", org).First(&b, id).Error; err != nil {
 		return nil, err
 	}
+	if b.EatTaskID == 0 { // заготовка без еды: спрашивают только про часть, которую сегодня едят
+		return nil, ErrNotInMeal
+	}
 	if cooked && b.State == models.BatchCooked {
 		return &b, nil
 	}

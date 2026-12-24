@@ -556,7 +556,12 @@ func followCooks(tx *gorm.DB, prep *models.ScheduleTask, cooks []models.Cook, da
 			return err
 		}
 		// Собранные покупки едут с готовкой: в новом дне их могли ещё не собирать.
-		if err := shopping.Follow(tx, org, c.RecipeID, menu.MealLabel(prep.Title), c.Date, date); err != nil {
+		meal := menu.MealLabel(prep.Title)
+		moved, stay, err := prepShares(tx, c, meal)
+		if err != nil {
+			return err
+		}
+		if err := shopping.Follow(tx, org, c.RecipeID, meal, clock.Day(c.Date.UTC()), date, moved, stay); err != nil {
 			return err
 		}
 		c.TaskID, c.Date = prep.ID, date
@@ -606,6 +611,28 @@ func followCooks(tx *gorm.DB, prep *models.ScheduleTask, cooks []models.Cook, da
 		}
 	}
 	return nil
+}
+
+// prepShares — сколько порций в готовке c и в других готовках впрок того же рецепта в тот же день, названных так же:
+// в покупках у них одна запись.
+func prepShares(tx *gorm.DB, c *models.Cook, meal string) (own, others models.Halves, err error) {
+	var rows []struct {
+		ID    uint
+		Title string
+		Sum   models.Halves
+	}
+	err = tx.Raw(`SELECT k.id, st.title, SUM(b.servings_half)::int AS sum FROM cooks k
+		JOIN batches b ON b.cook_id = k.id AND b.state <> ? LEFT JOIN schedule_tasks st ON st.id = k.task_id
+		WHERE k.organization_id = ? AND k.prep AND k.recipe_id = ? AND k.date = ? AND k.state <> ? GROUP BY k.id, st.title`,
+		models.BatchCancelled, c.OrganizationID, c.RecipeID, clock.Day(c.Date.UTC()), models.CookCancelled).Scan(&rows).Error
+	for _, r := range rows {
+		if r.ID == c.ID {
+			own = r.Sum
+		} else if menu.MealLabel(r.Title) == meal {
+			others += r.Sum
+		}
+	}
+	return own, others, err
 }
 
 // PrepPlace — где лежит часть рецепта rec, приготовленная в день заготовки cook (кончится в end), до еды дня eatDate в

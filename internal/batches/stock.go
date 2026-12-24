@@ -289,13 +289,12 @@ func ClosePack(tx *gorm.DB, org, id uint, state string, canPlan bool) (*models.B
 	if state == models.BatchEaten && models.PackExpired(*b, clock.Now(), clock.OrgLocation(tx, org)) {
 		return nil, models.ErrExpired
 	}
-	switch b.State {
-	case models.BatchInStock:
-	case models.BatchBase: // отложена для блюда: оно остаётся, основу ему подберёт сверка
+	if b.BaseTaskID != nil { // отложена для блюда: оно остаётся, основу ему подберёт сверка
 		if err := freeBase(tx, b); err != nil {
 			return nil, err
 		}
-	default:
+	}
+	if b.State != models.BatchInStock {
 		if err := release(tx, b); err != nil {
 			return nil, err
 		}
@@ -607,7 +606,7 @@ func putPack(tx *gorm.DB, org, id, taskID, replace uint, byHand bool) error {
 	if err != nil {
 		return err
 	}
-	if byHand && b.State == models.BatchBase { // человек решил иначе: блюдо, за которым она отложена, получит другие
+	if b.BaseTaskID != nil && (byHand || b.State != models.BatchBase) { // человек решил иначе: блюдо, за которым она отложена, получит другие
 		if err := freeBase(tx, b); err != nil {
 			return err
 		}
