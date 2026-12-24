@@ -200,6 +200,38 @@ func sortedNames(s string) string {
 	return strings.Join(p, " · ")
 }
 
+// RenameDish — рецепт переименовали (rec — уже сохранённый, old — прежнее название): в приёмах пищи, где описание сервер
+// сам написал из названий блюд, — новое название, и в прошлых днях тоже. Иначе старое название выглядит как комментарий
+// человека, и замена блюда его уже не трогает. Комментарий, написанный руками, остаётся.
+func RenameDish(tx *gorm.DB, rec models.Recipe, old string) error {
+	if old == rec.Name {
+		return nil
+	}
+	var tasks []models.ScheduleTask
+	if err := tx.Preload("Recipes").Preload("Recipe").
+		Where("organization_id = ? AND task_type = 'meal' AND description <> ''", rec.OrganizationID).
+		Where("recipe_id = ? OR id IN (SELECT schedule_task_id FROM meal_recipes WHERE recipe_id = ?)", rec.ID, rec.ID).
+		Find(&tasks).Error; err != nil {
+		return err
+	}
+	for _, t := range tasks {
+		now := menu.TaskRecipes(t)
+		was := append([]models.Recipe{}, now...)
+		for i := range was {
+			if was[i].ID == rec.ID {
+				was[i].Name = old
+			}
+		}
+		if sortedNames(t.Description) != sortedNames(names(was)) {
+			continue
+		}
+		if err := tx.Model(&models.ScheduleTask{}).Where("id = ?", t.ID).Update("description", names(now)).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // setDishes приводит задачу к новым блюдам: recipe_id — на первое, описание из названий — на новые названия.
 func setDishes(tx *gorm.DB, task *models.ScheduleTask, dishes []models.Recipe) error {
 	upd := map[string]any{}
