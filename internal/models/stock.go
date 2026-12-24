@@ -215,12 +215,16 @@ func ClaimPack(tx *gorm.DB, org uint, types []uint, m PackMeal, now time.Time, k
 		q = q.Where("batches.before_salt")
 	}
 	var list []Batch
-	if err := q.Order("batches.best_before, c.date, batches.id").Find(&list).Error; err != nil {
+	if err := q.Order("batches.best_before, c.date, batches.id").Find(&list).Error; err != nil || len(list) == 0 {
+		return nil, err
+	}
+	bases, err := BaseRecipes(tx, org) // основу для других блюд сами блюдом не ставим
+	if err != nil {
 		return nil, err
 	}
 	// Блокируем только выбранный: занятый другой транзакцией («Съели», «В еду», соседний день) — пропускаем.
 	for i := range list {
-		if skip[list[i].RecipeID] || PackFits(list[i], m, now, kidOn) != nil {
+		if skip[list[i].RecipeID] || bases[list[i].RecipeID] || PackFits(list[i], m, now, kidOn) != nil {
 			continue
 		}
 		var got []Batch

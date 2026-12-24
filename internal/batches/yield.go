@@ -91,7 +91,7 @@ func pieceSplit(tx *gorm.DB, c *models.Cook, pps int) ([]PieceShare, error) {
 		out = append(out, PieceShare{Kind: "meal", TaskID: m.TaskID, Date: m.Date, Meal: m.Meal, Pieces: models.PiecesOf(m.Servings, pps)})
 	}
 	var packs []models.Batch
-	if err := tx.Where("cook_id = ? AND eat_task_id IS NULL AND state IN ?", c.ID, []string{models.BatchPlanned, models.BatchInStock}).
+	if err := tx.Where("cook_id = ? AND eat_task_id IS NULL AND state IN ?", c.ID, []string{models.BatchPlanned, models.BatchInStock, models.BatchBase}).
 		Order("id").Find(&packs).Error; err != nil {
 		return nil, err
 	}
@@ -284,13 +284,13 @@ func cookAll(tx *gorm.DB, c *models.Cook) error {
 	return saveCook(tx, c.ID, map[string]any{"state": c.State, "cooked_at": now, "answered": true})
 }
 
-// shrink — готового на need меньше: сначала заготовки этой готовки (морозилка, потом холодильник, новые первыми),
-// потом части в едах с конца, детские последними. Часть, которой не осталось, уходит из еды: там снова прежнее блюдо,
+// shrink — готового на need меньше: сначала заготовки этой готовки (не отложенные для блюда как основа; морозилка, потом
+// холодильник, новые первыми), потом части в едах с конца, детские последними. Часть, которой не осталось, уходит из еды: там снова прежнее блюдо,
 // строка админу. Своя еда готовки не теряет.
 func shrink(tx *gorm.DB, c *models.Cook, need models.Halves) error {
 	var packs []models.Batch
-	if err := tx.Where("cook_id = ? AND eat_task_id IS NULL AND state = ?", c.ID, models.BatchInStock).
-		Order("CASE WHEN place = 'freezer' THEN 0 ELSE 1 END, id DESC").Find(&packs).Error; err != nil {
+	if err := tx.Where("cook_id = ? AND eat_task_id IS NULL AND state IN ?", c.ID, []string{models.BatchInStock, models.BatchBase}).
+		Order("base_task_id IS NOT NULL, CASE WHEN place = 'freezer' THEN 0 ELSE 1 END, id DESC").Find(&packs).Error; err != nil {
 		return err
 	}
 	for i := range packs {
@@ -298,6 +298,9 @@ func shrink(tx *gorm.DB, c *models.Cook, need models.Halves) error {
 			return nil
 		}
 		b := &packs[i]
+		if err := freeBase(tx, b); err != nil { // хватит ли блюду оставшихся, решит сверка
+			return err
+		}
 		take := min(need, b.Servings)
 		need -= take
 		b.Servings -= take

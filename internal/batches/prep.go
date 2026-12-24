@@ -2,6 +2,7 @@ package batches
 
 import (
 	"errors"
+	"slices"
 	"sort"
 	"time"
 
@@ -422,6 +423,7 @@ func lose(tx *gorm.DB, list []models.Batch, yield models.Halves) ([]models.Batch
 		kept = append(kept, meals[i])
 	}
 	left := yield - sum
+	slices.SortStableFunc(packs, func(a, b models.Batch) int { return isBase(b) - isBase(a) }) // отложенные для блюда теряем последними
 	for i := range packs {
 		b := &packs[i]
 		if left <= 0 {

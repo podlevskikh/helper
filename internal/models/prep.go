@@ -39,6 +39,8 @@ type PrepView struct {
 	MoveDate string `json:"move_date,omitempty"`
 	// «Успеть до ЧЧ:ММ» (CR-17): что-то из готовки впрок идёт в еду этого же дня; пусто — нет.
 	ReadyBy string `json:"ready_by,omitempty"`
+	// Ответ на правку количества: из-за неё блюдо осталось без основы, и его продукты ждут «Взять из меню».
+	ShoppingGrowth bool `json:"shopping_growth,omitempty"`
 }
 
 // PrepCookView — готовка дня заготовки.
@@ -181,7 +183,7 @@ func PrepLies(parts []Batch) bool {
 		if b.EatTaskID != 0 {
 			want = BatchCooked
 		}
-		if b.State != want || b.ThawedAt != nil || (b.EatTaskID != 0 && b.IsPack()) {
+		if PartStateOf(b).State != want || b.ThawedAt != nil || (b.EatTaskID != 0 && b.IsPack()) {
 			return false
 		}
 	}

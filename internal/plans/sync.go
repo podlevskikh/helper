@@ -596,7 +596,7 @@ func plannedOn(db *gorm.DB, org uint, p *Plan, date time.Time) map[uint]plannedM
 type activeRecipe struct {
 	dishType uint
 	kidOK    bool
-	noWare   bool // посуды для него нет: стоящее не трогаем, на пустое место не зовём
+	noWare   bool // посуды для него нет или это основа для других блюд: стоящее не трогаем, на пустое место не зовём
 }
 
 // activeRecipeTypes — рецепты дома, которые можно ставить, с типом блюда.
@@ -606,13 +606,14 @@ func activeRecipeTypes(db *gorm.DB, org uint) map[uint]activeRecipe {
 		DishTypeID uint
 		KidOK      bool
 		Needs      kitchen.Needs
+		Batch      *kitchen.Batch
 	}
 	ware := models.LoadKitchen(db, org)
-	db.Model(&models.Recipe{}).Select("id, dish_type_id, kid_ok, needs").Where("organization_id = ? AND is_active = ?", org, true).Scan(&rows)
+	db.Model(&models.Recipe{}).Select("id, dish_type_id, kid_ok, needs, batch").Where("organization_id = ? AND is_active = ?", org, true).Scan(&rows)
 	out := make(map[uint]activeRecipe, len(rows))
 	for _, r := range rows {
 		out[r.ID] = activeRecipe{dishType: r.DishTypeID, kidOK: models.Recipe{KidOK: r.KidOK}.FeedsKid(),
-			noWare: !ware.Cookable(r.Needs)}
+			noWare: !ware.Cookable(r.Needs) || (&models.Recipe{Batch: r.Batch}).IsBase()}
 	}
 	return out
 }

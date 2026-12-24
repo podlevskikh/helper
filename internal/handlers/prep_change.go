@@ -53,11 +53,19 @@ func (h *AdminHandler) changePrepCook(c *gin.Context, change func(tx *gorm.DB, o
 		return
 	}
 	batches.SyncNow(h.db, org) // порции на еду — сегодняшние
+	before, err := shopping.Returned(h.db, org)
+	if err != nil {
+		changeError(c, err)
+		return
+	}
 	if err := h.batchTx(c, func(tx *gorm.DB) error { return change(tx, org, id, &uid) }); err != nil {
 		changeError(c, err)
 		return
 	}
 	if v, ok := h.prepView(c, ck.TaskID); ok {
+		if after, err := shopping.Returned(h.db, org); err == nil {
+			v.ShoppingGrowth = shopping.ReturnedMore(before, after)
+		}
 		c.JSON(http.StatusOK, v)
 	}
 }

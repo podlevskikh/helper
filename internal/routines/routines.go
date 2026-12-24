@@ -731,7 +731,7 @@ func PickRecipeFor(db *gorm.DB, k kitchen.Kitchen, r models.Routine, d models.Ro
 	for _, rec := range recipes {
 		by[rec.ID] = rec
 		w := coreRecipe(rec)
-		w.NoWare = !k.Cookable(rec.Needs)
+		w.NoWare, w.IsBase = !k.Cookable(rec.Needs), rec.IsBase()
 		// Без автоплана еду для малыша задаёт тип блюда, который дом выбрал этой еде, — как и раньше: «малышу можно» и
 		// «для кого» здесь не отбирают (это правила частей до соли в автоплане).
 		w.KidOK, w.Audience = true, weekplan.Family

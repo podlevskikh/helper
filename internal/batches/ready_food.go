@@ -14,7 +14,7 @@ import (
 func typeOf(tx *gorm.DB, b *models.Batch) (models.Recipe, *uint) {
 	var rec models.Recipe
 	if b.RecipeID != 0 {
-		tx.Select("id", "name", "dish_type_id", "fridge_days", "keeps_days", "freezer_ok").Limit(1).Find(&rec, b.RecipeID)
+		tx.Select("id", "name", "dish_type_id", "fridge_days", "keeps_days", "freezer_ok", "batch").Limit(1).Find(&rec, b.RecipeID)
 		return rec, rec.DishTypeID
 	}
 	rec.DishTypeID = b.DishTypeID

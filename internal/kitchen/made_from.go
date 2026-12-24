@@ -24,6 +24,14 @@ type MadeFrom struct {
 	Needs Needs `json:"needs"`
 }
 
+// Need — сколько порций основы нужно на servings порций блюда; неровное — вверх до половинки.
+func (m *MadeFrom) Need(servings Halves) Halves {
+	if m == nil || servings <= 0 {
+		return 0
+	}
+	return (servings*m.Servings + 1) / 2
+}
+
 func (m *MadeFrom) Scan(v any) error {
 	*m = MadeFrom{}
 	_, err := scanJSON("made_from", v, m)

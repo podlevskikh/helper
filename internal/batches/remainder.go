@@ -72,7 +72,7 @@ func remainder(tx *gorm.DB, c *models.Cook) (left models.Halves, meals []CookMea
 	var parts []models.Batch
 	// done — еду отметили или день прошёл (SyncTx); discarded — выброшенная заготовка: из кастрюли её тоже нет.
 	if err := tx.Where("cook_id = ? AND state IN ?", c.ID, []string{models.BatchPlanned, models.BatchCooked, models.BatchEaten,
-		models.BatchInStock, models.BatchDone, models.BatchDiscarded}).
+		models.BatchInStock, models.BatchBase, models.BatchDone, models.BatchDiscarded}).
 		Order("eat_date, id").Find(&parts).Error; err != nil {
 		return 0, nil, err
 	}
