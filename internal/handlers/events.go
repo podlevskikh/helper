@@ -91,6 +91,7 @@ var serverEvents = map[string]bool{
 	"first_done":         true, // первая отметка в доме после онбординга
 	"home_day_summary":   true, // ночью: отметки дома за вчера по ролям и источникам
 	"helper_removed":     true, // помощник отключён (disabled) или ушёл сам (left)
+	"recipe_needs_set":   true, // «Что нужно» записали: kind none | some, from form | hint | import | mcp, count — рецептов
 	"recipes_imported":   true, // импорт рецептов: count, kind text | csv, source app | web | mcp
 	"mcp_connected":      true, // подключили ИИ-приложение: app claude | chatgpt | … | other
 	"language_changed":   true, // сменили язык интерфейса: from, to

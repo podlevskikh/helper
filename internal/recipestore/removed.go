@@ -418,12 +418,14 @@ func SetTextLang(db *gorm.DB, before models.Recipe, after *models.Recipe, userID
 	after.Lang = models.AuthorLang(db, userID)
 }
 
-// KeepState — состояние рецепта (в доме или убран, оценка, «Поправить») из свежей строки cur, взятой под замок в
+// KeepState — состояние рецепта (в доме или убран, оценка, «Поправить») и данные, которых форма не показывает (что
+// нужно, партия, основа: их пишет ИИ-приложение и разметка), из свежей строки cur, взятой под замок в
 // транзакции правки: правка прочла рецепт раньше, и Save всех колонок затёр бы то, что поменяли между чтением и
-// записью (вечерняя оценка 1, «Убрать»). fixed — правка сама поставила fix_done_at (MarkFixed): его оставляем.
+// записью (вечерняя оценка 1, «Убрать», пачка меток). Присланное в правке — SetKitchen, после. fixed — правка сама поставила fix_done_at (MarkFixed): его оставляем.
 func KeepState(r *models.Recipe, cur models.Recipe, fixed bool) {
 	r.IsActive, r.RemovedAt, r.RemovedReason = cur.IsActive, cur.RemovedAt, cur.RemovedReason
 	r.Rating, r.RatedAt = cur.Rating, cur.RatedAt
+	r.Needs, r.Batch, r.MadeFrom = cur.Needs, cur.Batch, cur.MadeFrom
 	if !fixed {
 		r.FixDoneAt = cur.FixDoneAt
 	}

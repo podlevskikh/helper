@@ -15,6 +15,13 @@ func ApplyPlan(r *models.Recipe, p recipeimport.Plan) *Error {
 	if e := checkPlan(p); e != nil {
 		return e
 	}
+	if p.Needs != nil {
+		n, err := p.Needs.Clean()
+		if err != nil {
+			return kitchenFail(err)
+		}
+		p.Needs = &n
+	}
 	setPlan(r, p)
 	return nil
 }
@@ -90,6 +97,9 @@ func setPlan(r *models.Recipe, p recipeimport.Plan) {
 	}
 	if r.Audience == "" {
 		r.Audience = recipeimport.AudienceFamily
+	}
+	if p.Needs != nil {
+		r.Needs = *p.Needs
 	}
 }
 

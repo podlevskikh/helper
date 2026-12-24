@@ -797,6 +797,7 @@ Link: https://example.com/pilaf
 Active: 20 min · Make ahead: yes
 Fridge: 3 days · Freezer: 2 months
 Kid ok: yes · Audience: family
+Needs: oven; blender or hand blender or food processor
 
 Ingredients:
 Chicken thigh — 150 g
@@ -825,5 +826,6 @@ Rules:
   Freezer (Морозилка) — "no", "yes" or how long ("2 months");
   Kid ok (Малышу можно) — yes/no, the toddler's portion can be set aside before salt;
   Audience (Для кого) — family (everyone eats it) or child (only the toddler).
+  Needs (Нужно) — kitchen equipment the dish can't be made without: groups are separated by ";" (all of them are needed), replacements inside a group by "or" ("или"): "waffle maker; hand blender or food processor". Names: oven, deep dish, round dish, loaf dish, muffin pan, slow cooker, meat grinder, blender, hand blender, food processor, mixer, air fryer, waffle maker, steamer. Don't list an ordinary pot, pan, knife, bowl or whisk. Where a recipe just says "blender", write "blender or hand blender or food processor"; raw meat is minced by "meat grinder or food processor", not by a blender. "Needs: nothing special" (ничего особенного) — checked, nothing is required; without the line the recipe stays unchecked. The preview shows needs and missing (what the home's kitchen doesn't have): tell the user, the recipe is saved anyway but the menu won't pick it by itself. One unknown word — none of the line is saved, plan_value names the word.
   A value the app can't read stays in the description with warning plan_value: rewrite it in the form above.
 - Only "## Name" starts a recipe. A section after the steps ("### For the toddler", "### Storage") is not saved: the preview warns with dropped_section. Move what matters into the steps or the description.`, recipeimport.MaxRecipes, recipeimport.MaxBytes/1024, recipeimport.MaxShortName)
