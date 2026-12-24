@@ -104,13 +104,13 @@ func TestMCPRights(t *testing.T) {
 		}
 	}
 	_, legacy, _ := e.consentVia(grokRedirect, o, o.Org, "recipes offline_access", nil)
-	if n := e.toolNames(legacy); len(n) != 9 || n["get_home"] {
+	if n := e.toolNames(legacy); len(n) != 10 || n["get_home"] {
 		t.Fatalf("прежнее подключение: %v", n)
 	}
 
 	t.Setenv("MCP_RIGHTS", allRights)
-	// Прежнее подключение само ничего не получило: те же девять действий с рецептами, о доме не знает.
-	if n := e.toolNames(legacy); len(n) != 9 || n["get_home"] {
+	// Прежнее подключение само ничего не получило: те же девять действий с рецептами и get_guide (в нём о доме ничего), о доме не знает.
+	if n := e.toolNames(legacy); len(n) != 10 || n["get_home"] {
 		t.Fatalf("прежнее подключение после включения прав: %v", n)
 	}
 	if txt, isErr := e.tool(legacy, "get_home", nil); !isErr || code(txt) != "no_access" || strings.Contains(txt, "Дом") {
@@ -126,7 +126,7 @@ func TestMCPRights(t *testing.T) {
 	}
 	// Экран прежней версии (без списка прав) — только рецепты, что бы ни попросило приложение.
 	_, old, _ := e.consent(o, o.Org, "tasks kitchen shopping team", nil)
-	if n := e.toolNames(old); len(n) != 9 {
+	if n := e.toolNames(old); len(n) != 10 {
 		t.Fatalf("согласие без списка прав дало больше рецептов: %v", n)
 	}
 	// Без единого права, с чужим или прежним правом — нельзя.
