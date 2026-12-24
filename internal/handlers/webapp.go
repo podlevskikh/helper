@@ -74,6 +74,35 @@ func webAppNoIndex(root, target string) bool {
 	return filepath.Ext(target) == ".html" && (err != nil || !webAppIndexed.MatchString(filepath.ToSlash(rel)))
 }
 
+// Сжатые заранее скрипты и стили: рядом с файлом лежит <файл>.br (кладёт Dockerfile) — на пятую часть меньше gzip,
+// которым сжимает прокси. Нет .br (локальный запуск) или браузер не умеет — обычный файл.
+func webAppBrotli(c *gin.Context, target string) bool {
+	ctype := map[string]string{".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}[filepath.Ext(target)]
+	if ctype == "" || !isRegularFile(target+".br") {
+		return false
+	}
+	c.Header("Vary", "Accept-Encoding")
+	if !acceptsBrotli(c.GetHeader("Accept-Encoding")) {
+		return false
+	}
+	c.Header("Content-Type", ctype)
+	c.Header("Content-Encoding", "br")
+	c.File(target + ".br")
+	return true
+}
+
+// acceptsBrotli: br назван и не запрещён («br;q=0»).
+func acceptsBrotli(header string) bool {
+	for _, part := range strings.Split(header, ",") {
+		name, q, _ := strings.Cut(strings.TrimSpace(part), ";")
+		if strings.EqualFold(strings.TrimSpace(name), "br") {
+			q = strings.ReplaceAll(strings.ToLower(q), " ", "")
+			return q != "q=0" && q != "q=0.0" && q != "q=0.00" && q != "q=0.000"
+		}
+	}
+	return false
+}
+
 // RegisterWebApp подключает раздачу веб-версии из dir по адресу /app. Если сборки нет — ничего не делает.
 func RegisterWebApp(router *gin.Engine, dir string) bool {
 	root, err := filepath.Abs(dir)
@@ -104,6 +133,9 @@ func RegisterWebApp(router *gin.Engine, dir string) bool {
 		// В образе (alpine) этого типа нет в системе: без заголовка браузер получил бы text/plain вместе с nosniff.
 		if filepath.Ext(target) == ".webmanifest" {
 			c.Header("Content-Type", "application/manifest+json")
+		}
+		if webAppBrotli(c, target) {
+			return
 		}
 		c.File(target)
 	}
