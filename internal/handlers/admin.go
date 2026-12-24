@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -930,6 +931,7 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 	if !checkTaskRefs(c, h.db, h.orgID(c), input.TaskCategoryID, input.AssignedToUserID) {
 		return
 	}
+	stood := dishIDs(task.Recipes)
 	read := task // что видел этот запрос: исполнитель в форме мог быть ещё прежним
 	var newDay *models.DailySchedule
 	if input.Date != nil && *input.Date != "" {
@@ -1039,6 +1041,10 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 		if err := syncShopping(c, h.db, task.OrganizationID); err != nil {
 			log.Printf("shopping: sync after task %d: %v", task.ID, err)
 		}
+		if input.RecipeIDs != nil {
+			warePlaced(c, h.db, task.OrganizationID, placedMeal, task.ID, slices.DeleteFunc(slices.Clone(*input.RecipeIDs),
+				func(id uint) bool { return slices.Contains(stood, id) })...)
+		}
 	}
 
 	// Перечитываем в чистую структуру: First в заполненную оставил бы прежние блюда.
@@ -1051,6 +1057,14 @@ func (h *AdminHandler) UpdateTask(c *gin.Context) {
 	models.FillMealInfo(h.db, list)
 	notify.TaskUpdated(h.db, currentUserID(c), &before, &list[0])
 	c.JSON(http.StatusOK, list[0])
+}
+
+func dishIDs(rs []models.Recipe) []uint {
+	out := make([]uint, 0, len(rs))
+	for _, r := range rs {
+		out = append(out, r.ID)
+	}
+	return out
 }
 
 // replaceRecipes — блюда задачи: ровно ids. Ошибку отвечает сам и возвращает false.
@@ -1129,6 +1143,7 @@ func (h *AdminHandler) AddRecipeToTask(c *gin.Context) {
 		return
 	}
 
+	stood := hasDish(&task, recipe.ID)
 	// Add recipe to task using Association; список покупок подстраивается сам.
 	if err := h.tagged(c, recipelog.CauseMenu, recipelog.ReasonDishAdd, func(tx *gorm.DB) error {
 		if err := batches.Lock(tx, task.OrganizationID); err != nil {
@@ -1144,6 +1159,9 @@ func (h *AdminHandler) AddRecipeToTask(c *gin.Context) {
 	}); err != nil {
 		serverError(c, err)
 		return
+	}
+	if !stood {
+		warePlaced(c, h.db, task.OrganizationID, placedMeal, task.ID, recipe.ID)
 	}
 
 	// Reload task with recipes

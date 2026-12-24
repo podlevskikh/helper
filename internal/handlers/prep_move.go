@@ -70,6 +70,9 @@ func (h *AdminHandler) MovePrep(c *gin.Context) {
 		prepMoveError(c, err)
 		return
 	}
+	if out.Changed != "" {
+		homeEvent(c, h.db, org, "prep_day_changed", map[string]any{"how": out.Changed})
+	}
 	c.JSON(http.StatusOK, out)
 }
 
@@ -79,6 +82,9 @@ func (h *AdminHandler) CancelPrep(c *gin.Context) {
 	if err != nil {
 		prepMoveError(c, err)
 		return
+	}
+	if !out.Repeated {
+		homeEvent(c, h.db, h.orgID(c), "prep_day_changed", map[string]any{"how": "cancel"})
 	}
 	c.JSON(http.StatusOK, out)
 }

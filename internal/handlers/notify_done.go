@@ -87,7 +87,7 @@ func (h *HelperHandler) DoneFromPush(c *gin.Context) {
 		return
 	}
 	task.Completed, task.CompletedAt = true, &now
-	h.afterDone(&task, func() { saveTaskMark(h.db, &task, m.UserID, string(m.Role), markSourcePush, true, date) }, m.UserID)
+	h.afterDone(nil, &task, func() { saveTaskMark(h.db, &task, m.UserID, string(m.Role), markSourcePush, true, date) }, m.UserID)
 	plans.SyncFrom(h.db, task.OrganizationID) // как planSync у /helper/api после отметки в приложении
 	c.JSON(http.StatusOK, gin.H{"ok": true, "task_id": task.ID, "already": false})
 }

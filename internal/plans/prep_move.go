@@ -59,7 +59,15 @@ type PrepMoved struct {
 	Time   string `json:"time"`
 	// CanUndo — прежний день и время ещё открыты: «Вернуть» — тот же перенос обратно.
 	CanUndo bool `json:"can_undo"`
+	// Changed — что поменяли: ChangedDay, ChangedTime или "" (уже стояла там: повтор запроса). Для события.
+	Changed string `json:"-"`
 }
+
+// Значения PrepMoved.Changed: другой день (и если время тоже другое) или только время.
+const (
+	ChangedDay  = "day"
+	ChangedTime = "time"
+)
 
 // ChangedMeal — еда, которую кормила отменённая готовка.
 type ChangedMeal struct {
@@ -73,6 +81,8 @@ type PrepCancelled struct {
 	Meals []ChangedMeal `json:"meals_changed"`
 	// Growth — продукты вернувшихся блюд ждут «Взять из меню»: сам список не растёт.
 	Growth bool `json:"shopping_growth"`
+	// Repeated — отменили раньше, этот запрос ничего не менял.
+	Repeated bool `json:"-"`
 }
 
 // mealAt — еда, которую ждёт готовка: день и «ЧЧ:ММ».
@@ -386,7 +396,10 @@ func MovePrep(db *gorm.DB, org, id uint, date time.Time, at *string, actor uint)
 		if err := shopping.SyncTx(tx, org, &actor); err != nil {
 			return err
 		}
-		moved = true
+		moved, out.Changed = true, ChangedTime
+		if !date.Equal(from) {
+			out.Changed = ChangedDay
+		}
 		// «Вернуть» — тот же перенос обратно: предлагаем, только если прежний день и время ещё открыты (С8).
 		if m, err = newMover(tx, org, p); err != nil {
 			return err
@@ -488,7 +501,7 @@ func CancelPrep(db *gorm.DB, org, id uint, actor uint) (*PrepCancelled, error) {
 			return nil, err2
 		}
 		if was {
-			return &PrepCancelled{Date: day.Format(dateFormat), Meals: []ChangedMeal{}}, nil
+			return &PrepCancelled{Date: day.Format(dateFormat), Meals: []ChangedMeal{}, Repeated: true}, nil
 		}
 	}
 	if err != nil {

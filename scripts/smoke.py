@@ -17,6 +17,7 @@
 """
 import argparse
 import base64
+import hashlib
 import json
 import re
 import sys
@@ -855,6 +856,195 @@ try:
     expect("WP-10 убрать готовку", s, 200)
     call("DELETE", f"/admin/api/routines/{prid}", None, tokA, orgA)
     call("DELETE", f"/admin/api/recipes/{rec}", None, tokA, orgA)
+
+    section("Кухня и готовка впрок")
+    # docs/заготовки/разработка-24-12, 03-тесты, 6.2: посуда, метки рецептов, количество, кастрюля в покупках, перенос и
+    # отмена. Свой дом: посуда ещё не отмечена, выходных и праздников нет — задачи есть в любой день. PREP_LINK_HOMES не нужен. Дом
+    # удаляется в конце прогона вместе с аккаунтом, как у остальных разделов.
+    s, tokK, orgK = register("kitchen")
+    expect("KIT-01 дом для кухни", s, 201)
+    _, js, _ = call("GET", "/auth/me", token=tokK)
+    uidK = ((js or {}).get("user") or js or {}).get("id")
+    s, js, _ = call("PATCH", f"/orgs/{orgK}/members/{uidK}/schedule-settings", {"holiday_country": "-", "days_off": []}, tokK, orgK)
+    expect("KIT-01 без выходных и праздников", s, 200, js)
+    KE = "/admin/api/kitchen-equipment"
+    s, js, _ = call("GET", KE, token=tokK, org=orgK)
+    eq = (js or {}).get("equipment") or {}
+    blank = [v for k, v in eq.items() if k not in ("items", "pans")] + list((eq.get("pans") or {}).values())
+    check("KIT-01 посуда нового дома не отмечена", s == 200 and js.get("filled") is False and blank and all(v is None for v in blank)
+          and not eq.get("items"), f"({s} {js})")
+    s, _, _ = call("PUT", KE, {"equipment": {"pots": 9}}, tokH, orgA)
+    expect("KIT-03 помощник посуду не меняет", s, 403)
+    s, js, _ = call("PUT", KE, {"equipment": {"pots": 1, "max_pot_l": 5, "items": ["meat_grinder"]}}, tokK, orgK)
+    check("KIT-01 посуда сохранена", s == 200 and (js or {}).get("filled") is True, f"({s} {js})")
+    s, js, _ = call("PUT", KE, {"equipment": {"pots": 2}}, tokK, orgK)
+    eq = (js or {}).get("equipment") or {}
+    check("KIT-01 одно поле — остальные прежние", s == 200 and (eq.get("pots"), eq.get("max_pot_l"), eq.get("items")) == (2, 5, ["meat_grinder"]), f"({s} {js})")
+
+    s, js, _ = call("POST", "/admin/api/recipes", {"name": "Smoke вафли", "ingredients": "Мука — 80 г", "family_member": "all", "needs": [["waffle_maker"]]}, tokK, orgK)
+    waf = (js or {}).get("id")
+    s, js, _ = call("PUT", f"/admin/api/recipes/{waf}", {"name": "Smoke вафли 2", "ingredients": "Мука — 80 г", "family_member": "all"}, tokK, orgK)
+    expect("KIT-14 рецепт изменён без поля needs", s, 200)
+    s, js, _ = call("GET", f"/admin/api/recipes/{waf}", token=tokK, org=orgK)
+    check("KIT-14 метка прежняя, вафельницы нет", s == 200 and js.get("name") == "Smoke вафли 2" and js.get("needs") == [["waffle_maker"]]
+          and js.get("missing") == [["waffle_maker"]], f"({s} {js})")
+
+    batch = {"kind": "base", "default": 12, "min": 8, "max": 12, "pack_servings": 2, "active_min": 70, "vessels": [{"code": "pot", "l_per_serving": 0.45}]}
+    sbase = {"name": "Smoke соус", "ingredients": "Лопатка — 150 г", "family_member": "all"}
+    s, js, _ = call("POST", "/admin/api/recipes", {**sbase, "batch": batch}, tokK, orgK)
+    sauce = (js or {}).get("id")
+    s, js, _ = call("GET", f"/admin/api/recipes/{sauce}", token=tokK, org=orgK)
+    got = (js or {}).get("batch") or {}
+    check("PB-16 данные о партии читаются те же", s == 200 and {k: got.get(k) for k in batch} == batch, f"({s} {got})")
+    s, js, _ = call("PUT", f"/admin/api/recipes/{sauce}", {**sbase, "made_from": {"base_recipe_id": sauce, "servings": 1, "replaces": ["Лопатка"], "active_min": 5, "steps": "Разогреть."}}, tokK, orgK)
+    check("PB-16 основа из самой себя — 400", s == 400 and (js or {}).get("code") == "bad_made_from", f"({s} {js})")
+
+    # Готовка — на ближайший будущий день этой недели; в воскресенье — на сегодня, 23:00, и перенос меняет только время.
+    d0 = date.fromisoformat(today)
+    sunday = d0 + timedelta(days=7 - d0.isoweekday())
+    s, js, _ = call("POST", "/admin/api/routines", {"kind": "prep", "title": "Smoke впрок", "repeat_kind": "weekdays", "weekdays": [1, 2, 3, 4, 5, 6, 7],
+                                                    "start_date": today, "time_mode": "exact", "times": ["23:00"], "duration_min": 180, "assigned_to_user_id": uidK}, tokK, orgK)
+    expect("PB-14 распорядок готовки впрок", s, 201, js)
+    prep, pday = {}, d0
+    for n in range(0 if d0 == sunday else 1, 7 - d0.isoweekday() + 1):
+        pday = d0 + timedelta(days=n)
+        _, d, _ = call("GET", f"/helper/api/schedule/date/{pday.isoformat()}", token=tokK, org=orgK)
+        prep = next((t for t in (d or {}).get("tasks", []) if t.get("task_type") == "prep"), {})
+        if prep:
+            break
+    PT = f"/admin/api/tasks/{prep.get('id')}/prep"
+
+    def sauce_now():
+        _, d, _ = call("GET", PT, token=tokK, org=orgK)
+        c = ((d or {}).get("cooks") or [{}])[0]
+        return c, c.get("fit") or {}
+
+    s, js, _ = call("POST", f"{PT}/cooks", {"recipe_id": sauce, "packs": 6, "pack_servings": 2, "place": "freezer"}, tokK, orgK)
+    expect("PB-14 соус на 12 порций задуман", s, 200, js)
+    c, fit = sauce_now()
+    PC = f"/admin/api/prep-cooks/{c.get('id')}"
+    check("PB-14 12 порций в 5 л не войдут: входит 8, есть «на двух кастрюлях»", c.get("total") == 12 and fit.get("code") == "pot_small"
+          and fit.get("holds") == 8 and "two_pots" in [o.get("code") for o in fit.get("options") or []], f"({c})")
+    s, js, _ = call("PUT", PC, {"packs": 4, "pack_servings": 2}, tokK, orgK)
+    c, fit = sauce_now()
+    check("PB-03 четыре заготовки: 8 порций входят, минут меньше", s == 200 and c.get("total") == 8 and fit.get("code") == "ok" and c.get("active_min") == 55, f"({s} {c})")
+    call("PUT", PC, {"packs": 6, "pack_servings": 2}, tokK, orgK)
+    s, js, _ = call("PUT", f"{PC}/fit", {"choice": "two_pots"}, tokK, orgK)
+    c, fit = sauce_now()
+    check("PB-14 выбор «на двух кастрюлях» сохранён", s == 200 and c.get("total") == 12 and fit.get("choice") == "two_pots", f"({s} {c})")
+
+    pot = "Кастрюля на 8 л"
+    buy = {"choice": "buy_pot", "item": pot, "quantity": "1 шт.", "client_id": str(uuid.uuid4())}
+    s1, _, _ = call("PUT", f"{PC}/fit", buy, tokK, orgK)
+    s2, _, _ = call("PUT", f"{PC}/fit", {**buy, "client_id": str(uuid.uuid4())}, tokK, orgK)
+    _, js, _ = call("GET", "/helper/api/shopping", token=tokK, org=orgK)
+    pots = [i for i in (js or {}).get("items", []) if i.get("equipment")]
+    check("PB-15 кастрюля в покупках одна, хоть купить дважды", (s1, s2) == (200, 200) and [i.get("item") for i in pots] == [pot], f"({s1} {s2} {pots})")
+    PI = f"/helper/api/shopping/items/{pots[0]['id'] if pots else 0}"
+    s, _, _ = call("POST", f"{PI}/tick", {"op_id": str(uuid.uuid4()), "done": True}, tokK, orgK)
+    expect("KIT-13 кастрюля куплена", s, 200)
+    s1, _, _ = call("POST", f"{PI}/equipment", {"op_id": str(uuid.uuid4()), "add": True}, tokK, orgK)
+    s2, _, _ = call("POST", f"{PI}/equipment", {"op_id": str(uuid.uuid4()), "add": True}, tokK, orgK)
+    _, js, _ = call("GET", KE, token=tokK, org=orgK)
+    eq = (js or {}).get("equipment") or {}
+    _, fit = sauce_now()
+    check("KIT-13 кастрюля добавлена в «Кухню» один раз, партия входит", (s1, s2) == (200, 200) and (eq.get("pots"), eq.get("max_pot_l")) == (3, 8)
+          and fit.get("code") == "ok", f"({s1} {s2} {eq} {fit})")
+    call("POST", f"{PI}/tick", {"op_id": str(uuid.uuid4()), "done": False}, tokK, orgK)
+    s, _, _ = call("DELETE", PI, None, tokK, orgK)
+    expect("PB-15 пункт убран", s, 204)
+
+    s, js, _ = call("GET", f"{PT}/days", token=tokK, org=orgK)
+    days = js if isinstance(js, list) else (js or {}).get("days") or []
+    check("PB-10 перенести можно только до воскресенья", s == 200 and days and max(d["date"] for d in days) == sunday.isoformat(), f"({s} {js})")
+    there = next((d["date"] for d in days if d.get("open") and d["date"] != pday.isoformat()), pday.isoformat())
+    s, js, _ = call("POST", f"{PT}/move", {"date": there, "time": "23:30"}, tokK, orgK)
+    check("PB-11 перенос: та же задача", s == 200 and (js or {}).get("task_id") == prep.get("id") and (js or {}).get("date") == there
+          and (js or {}).get("time") == "23:30", f"({s} {js})")
+    s, js, _ = call("POST", f"{PT}/move", {"date": pday.isoformat(), "time": "23:00"}, tokK, orgK)
+    check("PB-11 «Вернуть»: день и время прежние", s == 200 and (js or {}).get("task_id") == prep.get("id") and (js or {}).get("date") == pday.isoformat()
+          and (js or {}).get("time") == "23:00", f"({s} {js})")
+
+    s, js, _ = call("POST", "/admin/api/dish-types", {"name": "Smoke паста"}, tokK, orgK)
+    dt = (js or {}).get("id")
+    s, js, _ = call("POST", "/admin/api/recipes", {"name": "Smoke паста", "ingredients": "Спагетти — 100 г\nЛопатка — 150 г", "family_member": "all", "dish_type_id": dt,
+                                                   "made_from": {"base_recipe_id": sauce, "servings": 1, "replaces": ["Лопатка"], "active_min": 15, "steps": "Разогреть соус."}}, tokK, orgK)
+    pasta = (js or {}).get("id")
+    check("PB-16 блюдо из основы", s == 201 and ((js or {}).get("made_from") or {}).get("base_recipe_id") == sauce, f"({s} {js})")
+    call("POST", "/admin/api/routines", {"kind": "food", "title": "Smoke обед", "repeat_kind": "weekdays", "weekdays": [1, 2, 3, 4, 5, 6, 7], "start_date": today,
+                                         "time_mode": "exact", "times": ["13:30"], "assigned_to_user_id": uidK, "dishes": [{"dish_type_id": dt, "servings": 2}]}, tokK, orgK)
+    _, d, _ = call("GET", f"/helper/api/schedule/date/{sunday.isoformat()}", token=tokK, org=orgK)
+    meal = next((t for t in (d or {}).get("tasks", []) if t.get("title") == "Smoke обед"), {})
+    s, js, _ = call("GET", f"/admin/api/tasks/{meal.get('id')}", token=tokK, org=orgK)
+    check("PB-20 дом без связки: паста в обеде без основ", s == 200 and [x.get("recipe_id") for x in (js or {}).get("dishes") or []] == [pasta]
+          and '"bases"' not in json.dumps(js), f"({s} {js})")
+
+    call("PUT", "/admin/api/kitchen-rules", {"autoplan": True}, tokK, orgK)
+    s, js, _ = call("POST", "/admin/api/week-plans/build", {"week": today}, tokK, orgK)
+    expect("PB-13 план этой недели собран", s, 200, js)
+    s, js, _ = call("GET", f"/admin/api/week-plans?week={today}", token=tokK, org=orgK)
+    preps = ((js or {}).get("draft") or {}).get("preps") or []
+    check("PB-13 готовка впрок видна в плане недели: соус, 12 порций", s == 200
+          and [(p.get("date"), [(c.get("name"), c.get("servings")) for c in p.get("cooks") or []]) for p in preps] == [(pday.isoformat(), [("Smoke соус", 12)])],
+          f"({s} {preps})")
+
+    # MCP: приложение подключается как настоящее (регистрация, согласие, PKCE); подключение уходит вместе с аккаунтом.
+    # Право «Рецепты и меню» включают на сервере (MCP_RIGHTS); выключено — шагов нет.
+    _, js, _ = call("GET", "/.well-known/oauth-authorization-server")
+    if "kitchen" in ((js or {}).get("scopes_supported") or []):
+        back, ver = "https://claude.ai/api/mcp/auth_callback", "smoke" + uuid.uuid4().hex * 2
+        s, js, _ = call("POST", "/oauth/register", {"redirect_uris": [back], "client_name": "Smoke", "token_endpoint_auth_method": "none"})
+        cid = (js or {}).get("client_id", "")
+        chal = base64.urlsafe_b64encode(hashlib.sha256(ver.encode()).digest()).rstrip(b"=").decode()
+        s, js, _ = call("GET", "/.well-known/oauth-protected-resource/mcp")
+        resource = (js or {}).get("resource", "")
+        s, _, h = call("GET", "/oauth/authorize?" + urllib.parse.urlencode({
+            "response_type": "code", "client_id": cid, "redirect_uri": back, "code_challenge": chal, "code_challenge_method": "S256",
+            "state": "smoke", "scope": "kitchen", "resource": resource}))
+        rid = urllib.parse.parse_qs(urllib.parse.urlparse(h.get("Location") or "").query).get("req", [""])[0]
+        ck = {"Cookie": (h.get("Set-Cookie") or "").split(";")[0]}
+        s, req, _ = call("GET", f"/oauth/requests/{rid}", token=tokK, headers=ck)
+        s, js, _ = call("POST", f"/oauth/requests/{rid}/decision", {"approve": True, "org_id": orgK, "rights": ["kitchen"]}, tokK, headers=ck)
+        code = urllib.parse.parse_qs(urllib.parse.urlparse((js or {}).get("redirect") or "").query).get("code", [""])[0]
+        form = urllib.parse.urlencode({"grant_type": "authorization_code", "code": code, "redirect_uri": back, "client_id": cid,
+                                       "code_verifier": ver, "resource": resource}).encode()
+        try:
+            with opener.open(urllib.request.Request(BASE + "/oauth/token", data=form, headers={"Content-Type": "application/x-www-form-urlencoded"}), timeout=20) as r:
+                mcp = json.loads(r.read()).get("access_token")
+        except urllib.error.HTTPError as e:
+            mcp = None
+            print("  /oauth/token:", e.code)
+        check("MCP-01 подключение с правом «Рецепты и меню»", bool(mcp), f"({s} {js} {req})")
+
+        def tool(name, **a):
+            rq = urllib.request.Request(BASE + "/mcp", method="POST", headers={
+                "Content-Type": "application/json", "Accept": "application/json, text/event-stream", "Authorization": f"Bearer {mcp}"},
+                data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": a}}).encode())
+            try:
+                with opener.open(rq, timeout=20) as r:
+                    raw = r.read().decode()
+                m = re.search(r"^data: (.+)$", raw, re.M)  # ответ бывает потоком событий
+                res = json.loads(m.group(1) if m else raw)["result"]
+                return "" if res.get("isError") else res["content"][0]["text"]
+            except (urllib.error.HTTPError, KeyError, IndexError, ValueError):
+                return ""
+
+        js = json.loads(tool("get_kitchen_equipment") or "{}")
+        check("PB-23 MCP get_kitchen_equipment — как в приложении", js.get("filled") is True and (js.get("equipment") or {}).get("pots") == 3
+              and any(c.get("code") == "waffle_maker" for c in js.get("codes") or []), f"({js})")
+        js = json.loads(tool("get_guide") or "{}")
+        check("PB-24 MCP get_guide — список тем", len(js.get("topics") or []) == 9, f"({js})")
+        txt = tool("get_guide", topic="kitchen")
+        check("PB-24 MCP get_guide — тема kitchen", "get_kitchen_equipment" in txt, f"({txt[:200]})")
+
+    s, js, _ = call("POST", f"{PT}/cancel", {}, tokK, orgK)
+    expect("PB-12 готовку впрок отменили", s, 200, js)
+    s, js, _ = call("POST", f"{PT}/cancel", {}, tokK, orgK)
+    _, d, _ = call("GET", f"/helper/api/schedule/date/{pday.isoformat()}", token=tokK, org=orgK)
+    check("PB-12 в этот день её нет, повтор ничего не ломает", s in (200, 404) and all(t.get("task_type") != "prep" for t in (d or {}).get("tasks", [])), f"({s} {js})")
+    s, js, _ = call("PUT", KE, {"equipment": {"pots": None, "max_pot_l": None, "items": None}}, tokK, orgK)
+    check("KIT-01 null снимает ответы", s == 200 and (js.get("equipment") or {}).get("pots") is None, f"({s} {js})")
+
     section("Есть дома")
     # WP-32, ANL-26: помощник добавляет продукт руками («на этой неделе»), срок ставит сервер; кривое количество — 400;
     # «Закончилось» — записи нет.

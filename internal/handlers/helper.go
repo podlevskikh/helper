@@ -393,17 +393,18 @@ func (h *HelperHandler) CompleteTask(c *gin.Context) {
 		return
 	}
 	task.Completed, task.CompletedAt = true, &now
-	h.afterDone(&task, func() { recordTaskMark(c, h.db, &task, true, date) }, currentUserID(c))
+	h.afterDone(c, &task, func() { recordTaskMark(c, h.db, &task, true, date) }, currentUserID(c))
 
 	c.JSON(http.StatusOK, task)
 }
 
 // afterDone — что следует за новой отметкой (в приложении, на сайте и кнопкой в уведомлении — одинаково): вторая часть
-// готовки, продукты «дома», журнал отметок (mark), пуш нанимателю о важной и первая отметка дома.
-func (h *HelperHandler) afterDone(task *models.ScheduleTask, mark func(), actorID uint) {
+// готовки, продукты «дома», журнал отметок (mark), пуш нанимателю о важной и первая отметка дома. c — запрос приложения или сайта; nil — кнопка в уведомлении.
+func (h *HelperHandler) afterDone(c *gin.Context, task *models.ScheduleTask, mark func(), actorID uint) {
 	batches.SyncNow(h.db, task.OrganizationID) // готовку на два раза отметили: вторая часть лежит
 	if task.TaskType == "meal" {
 		h.usePantry(task, true)
+		baseMealDone(c, h.db, task, actorID) // до mark: первая ли это отметка
 	}
 	mark()
 	notify.TaskCompleted(h.db, actorID, task)
