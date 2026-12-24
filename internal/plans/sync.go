@@ -609,8 +609,8 @@ func activeRecipeTypes(db *gorm.DB, org uint) map[uint]activeRecipe {
 		ID         uint
 		DishTypeID uint
 		KidOK      bool
-		Needs      kitchen.Needs
-		Batch      *kitchen.Batch
+		Needs      kitchen.Needs  `gorm:"type:text"` // без тега gorm поле не разбирает
+		Batch      *kitchen.Batch `gorm:"type:text"`
 	}
 	ware := models.LoadKitchen(db, org)
 	db.Model(&models.Recipe{}).Select("id, dish_type_id, kid_ok, needs, batch").Where("organization_id = ? AND is_active = ?", org, true).Scan(&rows)
