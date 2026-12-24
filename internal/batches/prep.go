@@ -521,7 +521,29 @@ func FollowPrep(tx *gorm.DB, org, routineID uint, from []uint, date time.Time) e
 		Find(&cooks).Error; err != nil {
 		return err
 	}
-	end, loc := prepEnd(tx, org, &prep, date), clock.OrgLocation(tx, org)
+	return followCooks(tx, &prep, cooks, date)
+}
+
+// MovedPrep — задачу дня заготовки prepID переставили на день date (переехала сама строка): за ней идут её задуманные
+// готовки и их части.
+func MovedPrep(tx *gorm.DB, org, prepID uint, date time.Time) error {
+	prep, _, err := loadPrep(tx, org, prepID)
+	if err != nil {
+		return err
+	}
+	cooks, err := PlannedPrep(tx, org, prepID)
+	if err != nil {
+		return err
+	}
+	return followCooks(tx, prep, cooks, date)
+}
+
+// followCooks — общий хвост FollowPrep и MovedPrep: задуманные готовки cooks — в задаче prep дня date. Обновляет день и
+// место частей; часть, которой новый день не подходит, отменяется, и в еду возвращается её блюдо. Еду, которая уже
+// прошла или отмечена, не трогаем: из готовки она уходит, а блюдо в ней остаётся (H8).
+func followCooks(tx *gorm.DB, prep *models.ScheduleTask, cooks []models.Cook, date time.Time) error {
+	org := prep.OrganizationID
+	end, loc := prepEnd(tx, org, prep, date), clock.OrgLocation(tx, org)
 	kidStock := models.KidStockOn(tx, org)
 	for i := range cooks {
 		c := &cooks[i]
@@ -529,7 +551,6 @@ func FollowPrep(tx *gorm.DB, org, routineID uint, from []uint, date time.Time) e
 		if err := tx.Where("organization_id = ?", org).Limit(1).Find(&rec, c.RecipeID).Error; err != nil {
 			return err
 		}
-		freezer := kidStock && rec.FreezerOK
 		c.TaskID, c.Date = prep.ID, date
 		if err := saveCook(tx, c.ID, map[string]any{"task_id": prep.ID, "date": date}); err != nil {
 			return err
@@ -541,6 +562,9 @@ func FollowPrep(tx *gorm.DB, org, routineID uint, from []uint, date time.Time) e
 		for j := range list {
 			b := &list[j]
 			if b.EatTaskID == 0 {
+				// МЕСТО ДЛЯ B9 (контракт §6): заготовка основы может быть занята блюдом (BaseTaskID). Здесь бронь
+				// сдвигается вместе с готовкой, а если блюдо теперь раньше конца готовки — снимается. Сам перенос за
+				// такое блюдо закрыт причиной after_meal (plans.prepMeals его уже видит).
 				if err := tx.Model(&models.Batch{}).Where("id = ?", b.ID).Update("eat_date", date).Error; err != nil {
 					return err
 				}
@@ -550,16 +574,17 @@ func FollowPrep(tx *gorm.DB, org, routineID uint, from []uint, date time.Time) e
 			if err != nil {
 				return err
 			}
-			kid := false
+			where, fits := "", false
 			if eat != nil {
-				if kid, err = forKid(tx, eat); err != nil {
+				kid, err := forKid(tx, eat)
+				if err != nil {
 					return err
 				}
+				where, fits = PrepPlace(org, rec, date, end, b.EatDate, eat.Time, kid, kidStock, loc)
 			}
-			where := placeFor(org, rec, date, b.EatDate, kid)
-			if eat == nil || !models.AfterPrep(end, b.EatDate, eat.Time, loc) || (kid && !kidDayOK(date, b.EatDate, freezer)) ||
-				!partOK(org, rec, where, kid) {
-				if err := cancel(tx, b); err != nil {
+			if !fits {
+				gone := eat != nil && mealPassed(tx, org, eat, b.EatDate)
+				if err := cancelHow(tx, b, gone, false); err != nil {
 					return err
 				}
 				continue
@@ -574,6 +599,58 @@ func FollowPrep(tx *gorm.DB, org, routineID uint, from []uint, date time.Time) e
 		}
 	}
 	return nil
+}
+
+// PrepPlace — где лежит часть рецепта rec, приготовленная в день заготовки cook (кончится в end), до еды дня eatDate в
+// eatAt; ok=false — этой еде она не подходит: еда раньше конца готовки (H1), детская позже срока (H3), блюдо не
+// морозится.
+func PrepPlace(org uint, rec models.Recipe, cook, end, eatDate time.Time, eatAt string, kid, kidStock bool, loc *time.Location) (string, bool) {
+	where := placeFor(org, rec, cook, eatDate, kid)
+	return where, models.AfterPrep(end, eatDate, eatAt, loc) && (!kid || kidDayOK(cook, eatDate, kidStock && rec.FreezerOK)) &&
+		partOK(org, rec, where, kid)
+}
+
+// PlannedPrep — задуманные готовки задачи дня заготовки prepID.
+func PlannedPrep(tx *gorm.DB, org, prepID uint) ([]models.Cook, error) {
+	var cooks []models.Cook
+	err := tx.Where("organization_id = ? AND prep = ? AND state = ? AND task_id = ?", org, true, models.CookPlanned, prepID).
+		Order("id").Find(&cooks).Error
+	return cooks, err
+}
+
+// CancelPrepCooks — дня заготовки не будет: его задуманные готовки cooks отменяются (и когда их время уже прошло — их
+// не готовили), в еды возвращается своё, заготовок не будет. Возвращает части в еды, которые остались без источника;
+// прошедшую и отмеченную еду не трогаем.
+func CancelPrepCooks(tx *gorm.DB, org uint, cooks []models.Cook) ([]models.Batch, error) {
+	var lost []models.Batch
+	for i := range cooks {
+		list, err := prepParts(tx, &cooks[i])
+		if err != nil {
+			return nil, err
+		}
+		for j := range list {
+			b := &list[j]
+			// МЕСТО ДЛЯ B9 (контракт §6): у заготовки основы с BaseTaskID бронь снимается до отмены, и её блюдо снова
+			// готовят целиком; эти еды — тоже в lost (meals_changed).
+			gone := false
+			if b.EatTaskID != 0 {
+				eat, err := loadMeal(tx, org, b.EatTaskID)
+				if err != nil {
+					return nil, err
+				}
+				if gone = eat == nil || mealPassed(tx, org, eat, b.EatDate); !gone {
+					lost = append(lost, *b)
+				}
+			}
+			if err := cancelHow(tx, b, gone, false); err != nil {
+				return nil, err
+			}
+		}
+		if err := saveCook(tx, cooks[i].ID, map[string]any{"state": models.CookCancelled}); err != nil {
+			return nil, err
+		}
+	}
+	return lost, nil
 }
 
 // AddPrepPart — часть уже задуманной готовки дня заготовки cookID в еду eatID. Нужна плану недели (задача 09): день

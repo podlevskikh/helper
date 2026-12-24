@@ -62,10 +62,15 @@ func prepCooks(db *gorm.DB, org, routineID uint, date time.Time) ([]models.Cook,
 // и новая сессия кончится до первой еды, которая от неё зависит. "" — некуда.
 func moveTarget(db *gorm.DB, org uint, r models.Routine, date time.Time, cooks []models.Cook) time.Time {
 	next := date.AddDate(0, 0, 1)
-	if routines.DueByRule(r, next) || !calendar.IsWorking(db, org, r.AssignedToUserID, next) {
+	if routines.DueOn(db, r, next) || !calendar.IsWorking(db, org, r.AssignedToUserID, next) {
 		return time.Time{}
 	}
-	at := firstTime(routines.SlotTimes(r, date))
+	var dec models.RoutineDayDecision // время, выбранное на этот день, переезжает с готовкой
+	db.Where("routine_id = ? AND date = ?", r.ID, date).Limit(1).Find(&dec)
+	at := dec.TargetTime
+	if at == "" {
+		at = firstTime(routines.SlotTimes(r, date))
+	}
 	dur := r.DurationMin
 	if dur <= 0 {
 		dur = models.DefaultPrepMin
@@ -302,6 +307,17 @@ func movePrep(db *gorm.DB, org, planID, routineID uint, date time.Time) error {
 		if err := batches.SyncTx(tx, org); err != nil {
 			return err
 		}
+		var now models.ScheduleTask // план — за готовкой: иначе её дни в нём остались бы прежними
+		if err := tx.Model(&models.ScheduleTask{}).Select("schedule_tasks.*").Joins("JOIN daily_schedules ds ON ds.id = schedule_tasks.schedule_id").
+			Where("schedule_tasks.organization_id = ? AND schedule_tasks.routine_id = ? AND ds.date = ? AND schedule_tasks.completed = false", org, routineID, to).
+			Limit(1).Find(&now).Error; err != nil {
+			return err
+		}
+		if now.ID != 0 {
+			if err := p.followPrep(tx, org, prepShift{task: now, from: date, to: to}); err != nil {
+				return err
+			}
+		}
 		if err := shopping.SyncTx(tx, org, nil); err != nil {
 			return err
 		}
@@ -328,58 +344,92 @@ func rebuildWithoutPrep(db *gorm.DB, org, planID, routineID uint, date time.Time
 		if err != nil {
 			return err
 		}
-		// Слоты, которые кормил день заготовки: части его готовок (в базе и в плане).
-		var changed []weekplan.SlotKey
-		ds, err := loadDays(tx, org, week, week.AddDate(0, 0, 6))
+		changed, err := fedSlots(tx, org, week, cooks)
 		if err != nil {
 			return err
 		}
-		for _, c := range cooks {
-			var parts []models.Batch
-			tx.Where("cook_id = ? AND state <> ? AND eat_task_id IS NOT NULL", c.ID, models.BatchCancelled).Find(&parts)
-			for i := range parts {
-				if m := ds.byTask[parts[i].EatTaskID]; m != nil {
-					if k, ok := ds.keyOf(parts[i].EatTaskID, m.positionOf(&parts[i])); ok {
-						changed = append(changed, k)
-					}
-				}
-			}
-			if err := batches.RemovePrepCook(tx, org, c.ID); err != nil {
-				return err
-			}
-		}
-		wd := wdate(date)
-		for _, c := range p.Core.Cooks {
-			if c.Slot == nil && c.Date == wd {
-				for _, part := range c.Parts {
-					changed = append(changed, part.Slot)
-				}
-			}
-		}
-		g, err := gather(tx, org, week, p.Row.Version+1, pinsOf(p), map[weekplan.Date]bool{wd: true})
-		if err != nil {
+		if _, err := batches.CancelPrepCooks(tx, org, cooks); err != nil {
 			return err
 		}
-		core := prevFor(p, g)
-		sort.Slice(changed, func(i, j int) bool { return changed[i].String() < changed[j].String() })
-		for _, k := range changed {
-			core = weekplan.Replan(core, g.in, k)
+		if err := p.withoutPrep(tx, org, date, changed); err != nil {
+			return err
 		}
-		if len(changed) == 0 {
-			core = weekplan.Replan(core, g.in, weekplan.SlotKey{})
-		}
-		if err := weekplan.Validate(g.in, core); err != nil {
-			return fmt.Errorf("%w: %v", ErrInvalid, err)
-		}
-		p.Core = core
 		if err := batches.SyncTx(tx, org); err != nil {
 			return err
 		}
 		if err := shopping.SyncTx(tx, org, nil); err != nil { // отменённое уходит из списка (только уменьшает)
 			return err
 		}
-		return p.write(tx, 0, g.at)
+		return p.write(tx, 0, p.atOf)
 	})
+}
+
+// fedSlots — слоты недели week, которые кормят части готовок cooks (в базе). Звать до их отмены.
+func fedSlots(tx *gorm.DB, org uint, week time.Time, cooks []models.Cook) ([]weekplan.SlotKey, error) {
+	if len(cooks) == 0 {
+		return nil, nil
+	}
+	ds, err := loadDays(tx, org, week, week.AddDate(0, 0, 6))
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]uint, len(cooks))
+	for i, c := range cooks {
+		ids[i] = c.ID
+	}
+	var parts []models.Batch
+	if err := tx.Where("cook_id IN ? AND state <> ? AND eat_task_id IS NOT NULL", ids, models.BatchCancelled).Order("id").
+		Find(&parts).Error; err != nil {
+		return nil, err
+	}
+	var out []weekplan.SlotKey
+	for i := range parts {
+		if m := ds.byTask[parts[i].EatTaskID]; m != nil {
+			if k, ok := ds.keyOf(parts[i].EatTaskID, m.positionOf(&parts[i])); ok {
+				out = append(out, k)
+			}
+		}
+	}
+	return out, nil
+}
+
+// withoutPrep — готовки впрок дня date нет: слоты changed и те, что она кормила по плану, пересобираются без неё
+// (цепочка 6.4). «Нужно пересобрать» не ставится: это и есть пересборка. Не сошлось — ErrInvalid, план не меняется.
+func (p *Plan) withoutPrep(tx *gorm.DB, org uint, date time.Time, changed []weekplan.SlotKey) error {
+	wd := wdate(date)
+	cooks := p.Core.Cooks[:0:0]
+	for _, c := range p.Core.Cooks {
+		if c.Slot == nil && c.Date == wd {
+			for _, part := range c.Parts {
+				changed = append(changed, part.Slot)
+			}
+			if len(c.Parts) == 0 {
+				continue // одни заготовки в запас: готовить их больше негде
+			}
+		}
+		cooks = append(cooks, c)
+	}
+	g, err := gather(tx, org, p.Row.Week, p.Row.Version+1, pinsOf(p), map[weekplan.Date]bool{wd: true})
+	if err != nil {
+		return err
+	}
+	was := p.Core.Cooks
+	p.Core.Cooks = cooks
+	core := prevFor(p, g)
+	p.Core.Cooks = was
+	sort.Slice(changed, func(i, j int) bool { return changed[i].String() < changed[j].String() })
+	for _, k := range changed {
+		core = weekplan.Replan(core, g.in, k)
+	}
+	if len(changed) == 0 {
+		core = weekplan.Replan(core, g.in, weekplan.SlotKey{})
+	}
+	if err := weekplan.Validate(g.in, core); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	p.Core, p.atOf = core, g.at
+	p.prepDaysNow(g.in, date)
+	return nil
 }
 
 // prevFor — прошлый план без того, что уже в днях: заведённое входит в вход ядра само (показанное закреплено, готовки

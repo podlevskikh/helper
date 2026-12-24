@@ -7,7 +7,6 @@ import (
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/middleware"
-	"podlevskikh/awesomeProject/internal/models"
 )
 
 // Заглушки маршрутов готовки впрок (контракт §10): права, адрес и «чужой дом — 404» уже работают, дело — ещё нет.
@@ -31,8 +30,4 @@ func notReadyFor(c *gin.Context, own *gorm.DB) {
 	default:
 		notReady(c)
 	}
-}
-
-func (h *AdminHandler) notReadyPrepTask(c *gin.Context) {
-	notReadyFor(c, h.db.Model(&models.ScheduleTask{}).Where("task_type = ?", models.TaskPrep))
 }
