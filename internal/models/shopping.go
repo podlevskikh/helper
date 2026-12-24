@@ -1,6 +1,15 @@
 package models
 
-import "time"
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"gorm.io/gorm"
+
+	"podlevskikh/awesomeProject/internal/kitchen"
+)
 
 // Покупки: один живой список на дом (пакет shopping).
 
@@ -9,6 +18,37 @@ const (
 	EquipmentAdded = "added"
 	EquipmentNo    = "no"
 )
+
+// PotEquipment — ShoppingListItem.Equipment для кастрюли на size литров.
+func PotEquipment(size int) string { return fmt.Sprintf("%s:%d", kitchen.Pot, size) }
+
+// EquipmentSize — код и размер посуды из ShoppingListItem.Equipment; ok=false — обычная покупка.
+func (it ShoppingListItem) EquipmentSize() (code string, size int, ok bool) {
+	code, n, _ := strings.Cut(it.Equipment, ":")
+	size, err := strconv.Atoi(n)
+	return code, size, err == nil && code != "" && size > 0
+}
+
+// EquipmentOpen — такую посуду второй раз в список не кладём: её ещё не купили или купили и не ответили про «Кухню».
+func (it ShoppingListItem) EquipmentOpen() bool {
+	return it.Equipment != "" && (!it.Purchased || it.EquipmentAnswer == "")
+}
+
+// MarkInShopping отмечает «Купить кастрюлю», если такая уже в живом списке дома (то же условие — EquipmentOpen).
+func MarkInShopping(db *gorm.DB, org uint, f *kitchen.Fit) {
+	if f == nil {
+		return
+	}
+	o := f.Option(kitchen.ChoiceBuyPot)
+	if o == nil {
+		return
+	}
+	var n int64
+	err := db.Model(&ShoppingListItem{}).Joins("JOIN shopping_lists l ON l.id = shopping_list_items.list_id AND l.status = ?", ShoppingListOpen).
+		Where("shopping_list_items.organization_id = ? AND equipment = ? AND (NOT purchased OR equipment_answer = '')", org, PotEquipment(o.Size)).
+		Count(&n).Error
+	o.InShopping = err == nil && n > 0
+}
 
 // ShoppingTrip — идущий поход человека: с первой отметки до «Закончить» (или 2 часа без отметок).
 type ShoppingTrip struct {
