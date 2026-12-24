@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"podlevskikh/awesomeProject/internal/kitchen"
 )
@@ -45,6 +46,20 @@ func LoadKitchen(db *gorm.DB, org uint) kitchen.Kitchen {
 		vacuum = rulesVacuum(db, org)
 	}
 	return row.Kitchen(vacuum)
+}
+
+// LockKitchenEquipment — строка посуды дома под блокировкой (FOR UPDATE), для правки; нет — заводим пустую: она значит то
+// же «ничего не знаем», зато двое, кто пишет первыми, ждут друг друга. Звать в транзакции после shopping.LockLive и до
+// batches.Lock (порядок блокировок — internal/plans/rules.go).
+func LockKitchenEquipment(tx *gorm.DB, org uint) (*KitchenEquipment, error) {
+	if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&KitchenEquipment{OrganizationID: org}).Error; err != nil {
+		return nil, err
+	}
+	var row KitchenEquipment
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("organization_id = ?", org).Take(&row).Error; err != nil {
+		return nil, err
+	}
+	return &row, nil
 }
 
 // rulesVacuum — plans.Rules.Vacuum из kitchen_rules (пакет plans сюда не позвать: круг импортов).

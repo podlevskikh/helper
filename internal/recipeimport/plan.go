@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"podlevskikh/awesomeProject/internal/kitchen"
 )
 
 // Для кого рецепт (поле recipes.audience, PRD 8.4): детский рецепт идёт в детские еды.
@@ -36,6 +38,9 @@ type Plan struct {
 	KeepsDays *int `json:"keeps_days,omitempty"`
 	// PiecesPerServing — штук на порцию (котлеты, сырники); 0 — не штучное.
 	PiecesPerServing *int `json:"pieces_per_serving,omitempty"`
+	// Needs — «Что нужно» (P17): nil — строки не было, указатель на nil — рецепт снова не проверен, на пустой список —
+	// ничего особенного.
+	Needs *kitchen.Needs `json:"needs,omitempty"`
 }
 
 var (
@@ -140,6 +145,14 @@ func (b *block) plan(it *Item) {
 			it.Audience = &a
 		} else {
 			unread(kAudience, "audience", v)
+		}
+	}
+	if v, ok := get(kNeeds); ok {
+		if n, word := Needs(v); n != nil {
+			it.Needs = &n
+		} else {
+			unread(kNeeds, "needs", v)
+			it.Warnings[len(it.Warnings)-1].Value = word // что именно не поняли, а не вся строка
 		}
 	}
 }

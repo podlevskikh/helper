@@ -175,6 +175,7 @@ BEGIN
 		IF NEW.kcal IS DISTINCT FROM OLD.kcal THEN v_fields := v_fields || 'kcal'::text; END IF;
 		IF NEW.dish_type_id IS DISTINCT FROM OLD.dish_type_id THEN v_fields := v_fields || 'dish_type'::text; END IF;
 		IF NEW.is_active IS DISTINCT FROM OLD.is_active THEN v_fields := v_fields || 'cooking_now'::text; END IF;
+		IF NEW.needs IS DISTINCT FROM OLD.needs THEN v_fields := v_fields || 'needs'::text; END IF;
 		IF array_length(v_fields, 1) IS NULL THEN
 			RETURN NULL;
 		END IF;

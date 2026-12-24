@@ -59,6 +59,7 @@ func (h *AdminHandler) ImportRecipes(c *gin.Context) {
 		return
 	}
 	recipesImported(c, h.db, h.orgID(c), r.Created, "text")
+	needsSet(c, h.db, h.orgID(c), needsFromImport, r.NeedsSet)
 	c.JSON(http.StatusCreated, r)
 }
 
@@ -83,6 +84,7 @@ func (h *AdminHandler) ImportRecipesCSV(c *gin.Context) {
 		return
 	}
 	recipesImported(c, h.db, h.orgID(c), r.Created, "csv")
+	needsSet(c, h.db, h.orgID(c), needsFromImport, r.NeedsSet)
 	c.JSON(http.StatusOK, r)
 }
 

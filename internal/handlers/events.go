@@ -93,6 +93,7 @@ var serverEvents = map[string]bool{
 	"helper_removed":     true, // помощник отключён (disabled) или ушёл сам (left)
 	"recipes_imported":   true, // импорт рецептов: count, kind text | csv | link, source app | web | mcp
 	"recipe_link_parsed": true, // «Рецепт по ссылке»: result ok | код отказа, count
+	"recipe_needs_set":   true, // «Что нужно» записали: kind none | some, from form | hint | import | mcp, count — рецептов
 	"mcp_connected":      true, // подключили ИИ-приложение: app claude | chatgpt | … | other
 	"language_changed":   true, // сменили язык интерфейса: from, to
 	"time_off_set":       true, // выходной, отпуск или рабочий день в команде: kind, days, self
@@ -103,6 +104,8 @@ var serverEvents = map[string]bool{
 	"stock_pack_to_meal": true, // source stock | meal
 	"prep_cook_added":    true, // packs, meals — числа
 	"prep_cook_done":     true, // how full | less
+	// «Посуда и техника» сохранена: first yes | no — первый раз ли, from kitchen | prep | routine | recipe | mcp.
+	"kitchen_ware_saved": true,
 	// «Дома» (задача 13 автоплана): купленное стало записями, правки руками и через MCP, подсказка перед заменой.
 	"pantry_from_trip":    true, // items — сколько записей «дома» дал поход
 	"pantry_item_changed": true, // action added | use_soon | edited | closed, via app | mcp

@@ -1,0 +1,44 @@
+[
+ {
+  "id": 1,
+  "name": "Sample cutlets",
+  "needs": [
+   [
+    "meat_grinder",
+    "food_processor"
+   ],
+   [
+    "oven"
+   ]
+  ],
+  "why": "Шаг 1: пропустить мясо через мясорубку",
+  "sure": true
+ },
+ {
+  "id": 2,
+  "name": "Sample soup",
+  "needs": [
+   [
+    "blender",
+    "hand_blender",
+    "food_processor"
+   ]
+  ],
+  "why": "Шаг 4: пробить блендером",
+  "sure": true
+ },
+ {
+  "id": 3,
+  "name": "Sample porridge",
+  "needs": [],
+  "why": "Кастрюля",
+  "sure": true
+ },
+ {
+  "id": 4,
+  "name": "Sample bake",
+  "needs": null,
+  "why": "Непонятно, нужна ли форма",
+  "sure": false
+ }
+]

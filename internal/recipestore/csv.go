@@ -29,8 +29,20 @@ type CSVResult struct {
 	// Сохранённые рецепты с продуктами, которые сервер не узнал («chiken»): проверить и поправить.
 	Check []CSVCheck `json:"check_rows"`
 	// Сохранённые рецепты, где названия продуктов расходятся с домом. Отдельно от check_rows: старый экран их не знает.
-	Names     []CSVNames `json:"name_rows"`
-	UndoUntil *time.Time `json:"undo_until"`
+	Names []CSVNames `json:"name_rows"`
+	// MissingCount — как у Result; UnreadNeeds — рецепты, где «Нужно» не поняли (сохранены, метки не записаны).
+	MissingCount int         `json:"missing_count"`
+	UnreadNeeds  []CSVUnread `json:"needs_rows"`
+	UndoUntil    *time.Time  `json:"undo_until"`
+	NeedsSet     NeedsSet    `json:"-"` // как у Result
+}
+
+// CSVUnread — сохранённый рецепт и слово в «Нужно», которое не поняли.
+type CSVUnread struct {
+	Row   int    `json:"row"`
+	ID    uint   `json:"id"`
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
 // CSVCheck — сохранённый рецепт и продукты в нём, которые стоит проверить.
@@ -80,7 +92,9 @@ func ImportCSV(db *gorm.DB, orgID uint, who Actor, data []byte) (*CSVResult, *Er
 		}
 	}
 	hintChecks(db, ptrs) // до транзакции: модель может думать секунды
-	res := &CSVResult{Recipes: []IDName{}, BadRows: []CSVRow{}, Existing: []CSVRow{}, Check: []CSVCheck{}, Names: []CSVNames{}}
+	res := &CSVResult{Recipes: []IDName{}, BadRows: []CSVRow{}, Existing: []CSVRow{}, Check: []CSVCheck{}, Names: []CSVNames{},
+		UnreadNeeds: []CSVUnread{}}
+	kit := models.LoadKitchen(db, orgID)
 	var failed *Error
 	txErr := db.Transaction(func(tx *gorm.DB) error {
 		if err := recipelog.Tag(tx, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeAdd); err != nil {
@@ -123,6 +137,15 @@ func ImportCSV(db *gorm.DB, orgID uint, who Actor, data []byte) (*CSVResult, *Er
 			}
 			byName[k] = r
 			res.Recipes = append(res.Recipes, IDName{r.ID, r.Name})
+			if !kit.Cookable(r.Needs) {
+				res.MissingCount++
+			}
+			res.NeedsSet.count(it.Needs)
+			for _, w := range it.Warnings {
+				if w.Code == recipeimport.WarnPlanValue && w.Field == "needs" {
+					res.UnreadNeeds = append(res.UnreadNeeds, CSVUnread{row.Row, r.ID, r.Name, w.Value})
+				}
+			}
 			h.products.Check(&it)
 			check, names := csvChecks(row.Row, r, it.Warnings)
 			if len(check.Products) > 0 {
