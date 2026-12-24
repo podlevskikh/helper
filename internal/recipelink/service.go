@@ -45,11 +45,28 @@ func (p *Problem) Error() string { return p.Code }
 // Who — чей разбор: лимит считается и на дом, и на человека.
 type Who struct{ Org, User uint }
 
+// Shots — снимки. Из JSON читаем не больше MaxImages+1: миллионы пустых строк в списке не займут память, а лишний
+// снимок Parse всё равно увидит и откажет.
+type Shots [][]byte
+
+func (s *Shots) UnmarshalJSON(b []byte) error {
+	var a [MaxImages + 1][]byte
+	if err := json.Unmarshal(b, &a); err != nil {
+		return err
+	}
+	n := len(a)
+	for n > 0 && a[n-1] == nil {
+		n--
+	}
+	*s = a[:n:n]
+	return nil
+}
+
 // Input — ссылка и, вторым шагом, снимки.
 type Input struct {
-	URL    string   `json:"url"`
-	Images [][]byte `json:"images"` // base64 в JSON
-	Again  bool     `json:"again"`  // «Прочитать заново»: такая ссылка в доме уже есть
+	URL    string `json:"url"`
+	Images Shots  `json:"images"` // base64 в JSON
+	Again  bool   `json:"again"`  // «Прочитать заново»: такая ссылка в доме уже есть
 }
 
 // Kind — что прислали, для статистики: shots, video или site.

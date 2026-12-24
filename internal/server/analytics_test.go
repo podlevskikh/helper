@@ -319,7 +319,7 @@ func TestAnalyticsIDsDeviceOptOut(t *testing.T) {
 			"parts_same_day": 2, "parts_kid": 1, "week_opened": 3, "kid_refused": 1, // ANL-18, ANL-19, ANL-20, ANL-21, ANL-23, ANL-25, ANL-29
 			"rated_in_evening": 3, "recipe_removed": 1, "recipe_restored": 1, "recipe_auto_removed": 2, "fix_opened": 2, "fix_saved": 1, // recipe-cleanup
 			"past_kept": 2, "past_cleared": 1, // SHOP-60
-			// ANL-41
+			// ANL-43
 			"meal_opened_one": 1, "meal_opened_many": 2, "recipe_steps_seen": 3, "recipe_note_opened": 4, "meal_replace": 5, "more_opened": 6, "more_edit_day": 7, "more_remove_day": 8, "more_edit_routine": 9, "more_edit_recipe": 10, "more_remove_recipe": 11, "rated_day_bottom": 12, "rated_yesterday": 13, "rated_past_day": 14, "rating_undone": 15},
 		{"name": "week_plan_action", "action": "replace"}, // ANL-29
 		{"name": "evening_card_later", "extra": 1},        // recipe-cleanup: без полей

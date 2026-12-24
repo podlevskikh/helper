@@ -25,6 +25,7 @@ const (
 	inUSD            = 0.10 / 1e6
 	outUSD           = 0.50 / 1e6
 	translateTimeout = 30 * time.Second
+	maxOut           = 8192
 )
 
 var errNoTranslation = errors.New("перевод выключен или лимит за месяц исчерпан")
@@ -108,10 +109,10 @@ func askClaude(ctx context.Context, key, text, to string) (Translated, int64, in
 	if err != nil {
 		return Translated{}, 0, 0, err
 	}
-	c := anthropic.NewClient(option.WithAPIKey(key), option.WithMaxRetries(1))
+	c := anthropic.NewClient(option.WithAPIKey(key), option.WithMaxRetries(0))
 	resp, err := c.Messages.New(ctx, anthropic.MessageNewParams{
 		Model:     translateModel,
-		MaxTokens: 8192, // 2000 букв сингальского или непальского — несколько тысяч токенов
+		MaxTokens: maxOut, // 2000 букв сингальского или непальского — несколько тысяч токенов
 		System:    []anthropic.TextBlockParam{{Text: translateInstructions}},
 		Thinking:  anthropic.ThinkingConfigParamUnion{OfDisabled: &anthropic.ThinkingConfigDisabledParam{}},
 		OutputConfig: anthropic.OutputConfigParam{Format: anthropic.JSONOutputFormatParam{Schema: map[string]any{
@@ -125,7 +126,8 @@ func askClaude(ctx context.Context, key, text, to string) (Translated, int64, in
 		if errors.As(err, &ae) {
 			return Translated{}, 0, 0, fmt.Errorf("модель: HTTP %d", ae.StatusCode)
 		}
-		return Translated{}, 0, 0, errors.New("модель не ответила")
+		// Ответа не дождались, а деньги могли списаться: считаем по худшему случаю, иначе лимит за месяц не удержит.
+		return Translated{}, int64(len(in) + len(translateInstructions)), maxOut, errors.New("модель не ответила")
 	}
 	u := resp.Usage
 	if resp.StopReason != anthropic.StopReasonEndTurn {

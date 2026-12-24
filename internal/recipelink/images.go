@@ -16,6 +16,7 @@ import (
 const (
 	maxPixels = 8_000_000 // распакованный снимок держим в памяти целиком
 	longSide  = 1600      // крупнее модель всё равно ужимает, а платим за каждый пиксель
+	maxScans  = 64        // проходов в прогрессивном JPEG; у обычных около десяти
 )
 
 var errImage = errors.New("bad image")
@@ -29,8 +30,13 @@ func normalize(ctx context.Context, data []byte) ([]byte, error) {
 	if len(data) == 0 || len(data) > maxImageBytes {
 		return nil, errImage
 	}
-	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 20000 || cfg.Height > 20000 || cfg.Width*cfg.Height > maxPixels {
+		return nil, errImage
+	}
+	// Каждый проход заново обходит весь снимок: файл в 1,5 МБ из десятков тысяч пустых проходов занимал бы процессор
+	// минутами, а image.Decode не прервать. В данных JPEG байт FF экранирован, поэтому FF DA — это начало прохода.
+	if format == "jpeg" && bytes.Count(data, []byte{0xFF, 0xDA}) > maxScans {
 		return nil, errImage
 	}
 	select {
