@@ -60,6 +60,9 @@ func (h *AdminHandler) planView(c *gin.Context, p *plans.Plan) (*plans.View, boo
 		serverError(c, err)
 		return nil, false
 	}
+	if memberRole(c) == string(models.RoleHelper) { // помощник видит свои и ничьи задачи дня
+		v.MarkHiddenPreps(currentUserID(c))
+	}
 	return v, true
 }
 
@@ -108,6 +111,11 @@ func (h *AdminHandler) GetWeekPlans(c *gin.Context) {
 		built = draft.Row.BuiltAt
 	}
 	at, why := scheduler.AutoApproveAt(h.db, org, week, rules, clock.OrgLocation(h.db, org), built)
+	if !rules.ApproveAuto {
+		// «Вручную»: само не утвердится. Срок отдаём прошедшим, а не пустым: пустой прежнее приложение посчитало бы само
+		// по правилам и пообещало бы утвердить.
+		at, why = time.Unix(0, 0).In(at.Location()), scheduler.ApproveByRules
+	}
 	c.JSON(http.StatusOK, gin.H{"week": week.Format("2006-01-02"), "draft": dv, "approved": av, "rules": rules,
 		// NEW-09: когда черновик встанет сам (по часам дома) и почему: rules — по правилам «Кухни», shopping — накануне
 		// обычной закупки.

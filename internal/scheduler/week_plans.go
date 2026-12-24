@@ -22,6 +22,8 @@ import (
 //   - в день утверждения (пт 18:00) — черновик, который владелица не утвердила, встаёт сам: «Встал сам, изменилось: …»;
 //   - накануне дня заготовки утверждённого плана, с 17:00 — «Завтра день заготовки, проверьте покупки».
 //
+// «Утверждать автоматически» выключено (Rules.ApproveAuto) — второго шага нет: черновик собирается и ждёт владелицу.
+//
 // Покупки остаются ручными: утверждение в список ничего не пишет (SHOP-48). Ровно один раз при двух экземплярах сервера:
 // сборка — plans.BuildNew (план недели есть — не трогает; проверка под замком «дом + неделя», как у дня в RT-19),
 // утверждение — plans.Approve под тем же замком (второй получит «уже не черновик»), уведомления — по ключу повтора.
@@ -179,13 +181,18 @@ func (s *Scheduler) weekPlan(org uint, week time.Time, r plans.Rules, loc *time.
 			return
 		}
 		if len(p.Core.Slots) > 0 {
-			notify.PlanReady(s.db, org, week, Summary(p))
+			sum := Summary(p)
+			sum.Manual = !r.ApproveAuto
+			notify.PlanReady(s.db, org, week, sum)
 		}
 		s.track(org, "week_plan_built", map[string]any{"how": "auto"})
 		if n := p.EmptyWare(); n > 0 {
 			s.track(org, "slot_empty_ware", map[string]any{"count": n})
 		}
 		draft = p
+	}
+	if !r.ApproveAuto {
+		return // «вручную»: черновик ждёт владелицу и после срока, и перед закупкой, и собранный поздно
 	}
 	// NEW-09: накануне обычной закупки, если она раньше правил; срок считается от сборки черновика и раньше не прыгает.
 	approveAt, _ := AutoApproveAt(s.db, org, week, r, loc, draft.Row.BuiltAt)
