@@ -217,7 +217,7 @@ func gather(db *gorm.DB, org uint, week time.Time, version int, pins map[weekpla
 	loc := clock.OrgLocation(db, org)
 	g := &gathered{rules: rules, slots: map[weekplan.SlotKey]models.Routine{}, shown: map[weekplan.SlotKey]uint{},
 		dbCooks: map[string]models.Cook{}, at: times{}}
-	g.in = weekplan.Input{Week: wdate(week), Rules: rules.core(models.KidStockOn(db, org)), Now: clock.Now(), Location: loc,
+	g.in = weekplan.Input{Week: wdate(week), Rules: rules.core(models.KidStockOn(db, org), features.PrepLink(org)), Now: clock.Now(), Location: loc,
 		Seed: seed(org, week, version), PrepLink: features.PrepLink(org)}
 	ds, err := loadDays(db, org, week, end)
 	if err != nil {
@@ -557,10 +557,21 @@ func (g *gathered) recipes(db *gorm.DB, org uint) error {
 	if err := db.Where("organization_id = ?", org).Order("id").Find(&list).Error; err != nil {
 		return err
 	}
+	ware := models.LoadKitchen(db, org)
+	if ware.Filled && ware.FreezerCapacity != nil {
+		used, err := freezerUsed(db, org)
+		if err != nil {
+			return err
+		}
+		room := max(0, *ware.FreezerCapacity-used)
+		g.in.FreezerRoom = &room
+	}
 	for _, r := range list {
 		w := weekplan.Recipe{ID: r.ID, Active: r.IsActive, ActiveMin: r.ActiveMin, PrepMin: r.PrepTime, CookMin: r.CookTime,
 			MakeAhead: r.MakeAhead, FreezerOK: r.FreezerOK, KidOK: r.FeedsKid(), Audience: weekplan.Audience(r.Audience),
 			Rating: r.Rating, Protein: r.Protein, Base: r.Base, Format: r.Format, Cuisine: r.Cuisine, Heavy: r.Heavy}
+		w.NoWare = !ware.Cookable(r.Needs)
+		w.BaseWareOK = r.MadeFrom != nil && ware.Cookable(r.MadeFrom.Needs)
 		if r.DishTypeID != nil {
 			w.DishTypeID = *r.DishTypeID
 		}
@@ -616,6 +627,17 @@ func (g *gathered) recipes(db *gorm.DB, org uint) error {
 		g.needsSide = prepTraits(list, types, g.in.Recipes)
 	}
 	return nil
+}
+
+// freezerUsed — сколько заготовок занимает морозилку дома: лежат сейчас (и те, что уже отданы еде) и задуманы готовками с
+// сегодняшнего дня.
+func freezerUsed(db *gorm.DB, org uint) (int, error) {
+	var n int64
+	err := db.Raw(`SELECT COUNT(*) FROM batches b LEFT JOIN cooks c ON c.id = b.cook_id
+		WHERE b.organization_id = ? AND b.place = ? AND (b.state IN ? OR b.state = ? AND b.eat_task_id IS NULL AND c.date >= ?)`,
+		org, models.PlaceFreezer, []string{models.BatchInStock, models.BatchBase, models.BatchCooked}, models.BatchPlanned,
+		clock.OrgToday(db, org)).Scan(&n).Error
+	return int(n), err
 }
 
 // stockAndCooks — пакеты запаса (с резервом за едой) и готовки базы, которые касаются недели: приготовленные и уже

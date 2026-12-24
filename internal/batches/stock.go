@@ -73,11 +73,12 @@ func AddPack(tx *gorm.DB, org uint, in PackIn, actor *uint) (*models.Batch, erro
 	}
 	today := clock.OrgToday(tx, org)
 	window := link(org) && rec.ID != 0
-	best := models.PackLimitIn(window, in.Place, today, rec, in.BeforeSalt)
+	stored := forStock(tx, org, rec)
+	best := models.PackLimitIn(window, in.Place, today, stored, in.BeforeSalt)
 	if in.BestBefore != nil {
 		best = clock.Day(*in.BestBefore)
 	}
-	check := models.CheckBestBeforeIn(window, in.Place, today, best, rec, in.BeforeSalt)
+	check := models.CheckBestBeforeIn(window, in.Place, today, best, stored, in.BeforeSalt)
 	if in.BestBefore != nil && rec.ID == 0 { // покупное: «Годен до» с упаковки сильнее правил хранения (задача 15)
 		check = models.CheckBoughtBestBefore(today, best)
 	}

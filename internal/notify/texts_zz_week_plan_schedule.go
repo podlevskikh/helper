@@ -29,6 +29,7 @@ type PlanSummary struct {
 	Cooks    int // готовок в днях (в еде)
 	DayMin   int // минут готовки в обычный день (0 — не считали)
 	Warnings int
+	Manual   bool // «Утверждать автоматически» выключено: не обещаем, что план встанет сам
 }
 
 // PlanReady — черновик недели week (понедельник) собрался сам.
@@ -36,7 +37,7 @@ func PlanReady(db *gorm.DB, orgID uint, week time.Time, s PlanSummary) {
 	day := week.Format("2006-01-02")
 	for _, m := range activeMembers(db, orgID, models.RoleOwner) {
 		Enqueue(db, Item{OrgID: orgID, UserID: m.UserID, Kind: KindPlanReady, DedupKey: fmt.Sprintf("plan-ready:%d:%d:%s", orgID, m.UserID, day),
-			Params: Params{PrepDays: s.PrepDays, Cooks: s.Cooks, DayMin: s.DayMin, Warnings: s.Warnings}, URL: "/week?week=" + day})
+			Params: Params{PrepDays: s.PrepDays, Cooks: s.Cooks, DayMin: s.DayMin, Warnings: s.Warnings, Manual: s.Manual}, URL: "/week?week=" + day})
 	}
 }
 
@@ -79,7 +80,11 @@ func renderSchedule(kind Kind, l string, p Params, extra int) (title, body strin
 		if p.Warnings > 0 {
 			parts = append(parts, tr(l, "plan_ready.warnings", "n", p.Warnings))
 		}
-		return tr(l, "plan_ready.title"), strings.Join(parts, " · ") + ". " + tr(l, "plan_ready.tail"), true
+		tail := tr(l, "plan_ready.tail")
+		if p.Manual {
+			tail = firstSentence(tail) // «Посмотрите.» — без «план встанет сам»
+		}
+		return tr(l, "plan_ready.title"), strings.Join(parts, " · ") + ". " + tail, true
 	case KindPlanAuto:
 		switch {
 		case len(p.Items) > 0:
@@ -100,6 +105,16 @@ func renderSchedule(kind Kind, l string, p Params, extra int) (title, body strin
 		return tr(l, "plan_guests.title"), tr(l, "plan_guests.body", "menu", menu), true
 	}
 	return "", "", false
+}
+
+// firstSentence — первое предложение (точка или данда непальского).
+func firstSentence(s string) string {
+	for i, r := range s {
+		if r == '.' || r == '।' {
+			return s[:i] + string(r)
+		}
+	}
+	return s
 }
 
 // Тексты — на всех языках. «Взять из меню» — как кнопка в приложении (src/i18n фронта, "Add from the menu").

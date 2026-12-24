@@ -290,7 +290,7 @@ type RecipeUse struct {
 }
 
 // RecipesUsing — рецепты «Сейчас готовим», которые тратят продукты «дома» в пределах срока или «Использовать на
-// этой неделе» (F-P7: замены подбирают рецепты с ними). Ближе срок — выше.
+// этой неделе» (F-P7: замены подбирают рецепты с ними). Ближе срок — выше. Для которых нет посуды — не предлагаем.
 func RecipesUsing(db *gorm.DB, org uint, today time.Time) ([]RecipeUse, error) {
 	var items []models.PantryItem
 	if err := open(db, org).Order("use_by ASC NULLS LAST, id").Find(&items).Error; err != nil {
@@ -305,7 +305,11 @@ func RecipesUsing(db *gorm.DB, org uint, today time.Time) ([]RecipeUse, error) {
 	if err := db.Where("organization_id = ? AND is_active", org).Order("id").Find(&recipes).Error; err != nil {
 		return nil, err
 	}
+	ware := models.LoadKitchen(db, org)
 	for _, r := range recipes {
+		if !ware.Cookable(r.Needs) {
+			continue
+		}
 		keys := recipeKeys(r)
 		u := RecipeUse{RecipeID: r.ID, Products: []string{}}
 		for _, it := range items {

@@ -13,12 +13,14 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/kitchen"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/weekplan"
@@ -395,8 +397,10 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 	var kids []uint
 	wait := PlanWait != nil && PlanWait(db, orgID, date)
 	created := false
+	// Посуда дома — один раз на день и только если рецепт правда подбираем (weekplan.Recipe.NoWare).
+	ware := sync.OnceValue(func() kitchen.Kitchen { return models.LoadKitchen(db, orgID) })
 	if !wait {
-		created = fillEmptyDishes(db, schedule, date, due) // день изменился — вызывающий перечитает задачи
+		created = fillEmptyDishes(db, schedule, date, due, ware) // день изменился — вызывающий перечитает задачи
 	}
 	for _, r := range due {
 		if skipped[r.ID] || oneOffPrep && r.Kind == models.RoutinePrep {
@@ -431,7 +435,7 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 					continue
 				}
 			}
-			id, err := createTask(db, r, schedule, date, s, who, wait)
+			id, err := createTask(db, r, schedule, date, s, who, wait, ware)
 			if err != nil {
 				log.Printf("routines: routine %d, %s: %v", r.ID, date.Format("2006-01-02"), err)
 				continue
@@ -449,7 +453,7 @@ func materializeLocked(db *gorm.DB, orgID uint, schedule *models.DailySchedule, 
 // fillEmptyDishes — блюда без рецепта в уже стоящих приёмах пищи дня получают рецепт, если рецепты этого типа появились.
 // Дни строятся заранее: пока рецептов не было, блюдо осталось пустым, и без этого оно так и стояло бы пустым (03.12.2026,
 // рецепты загрузили после «Распорядка»). Не трогаем сделанное, составленное руками, замены и еду на два раза.
-func fillEmptyDishes(db *gorm.DB, schedule *models.DailySchedule, date time.Time, due []models.Routine) bool {
+func fillEmptyDishes(db *gorm.DB, schedule *models.DailySchedule, date time.Time, due []models.Routine, ware func() kitchen.Kitchen) bool {
 	byID := map[uint]models.Routine{}
 	var ids []uint
 	for _, r := range due {
@@ -495,7 +499,7 @@ func fillEmptyDishes(db *gorm.DB, schedule *models.DailySchedule, date time.Time
 		for _, id := range have {
 			used[id] = true
 		}
-		rec := PickRecipe(db, r, models.RoutineDish{Position: e.Position, DishTypeID: *e.DishTypeID}, date, used)
+		rec := PickRecipeFor(db, ware(), r, models.RoutineDish{Position: e.Position, DishTypeID: *e.DishTypeID}, date, used)
 		if rec == nil {
 			continue
 		}
@@ -557,7 +561,8 @@ func categoryFor(db *gorm.DB, r models.Routine) *uint {
 }
 
 // wait — неделя автоплана (PlanWait): нового рецепта не подбираем (поставит план), показанный до пересборки остаётся.
-func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, date time.Time, s slot, who uint, wait bool) (uint, error) {
+func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, date time.Time, s slot, who uint, wait bool,
+	ware func() kitchen.Kitchen) (uint, error) {
 	var created uint
 	err := db.Transaction(func(tx *gorm.DB) error {
 		id := r.ID
@@ -622,7 +627,7 @@ func createTask(db *gorm.DB, r models.Routine, schedule *models.DailySchedule, d
 					if rec = carried(tx, r, schedule.ID, date, s.from, d.DishTypes(), used); rec != nil {
 						carry[len(dishes)] = true
 					} else if !wait {
-						rec = PickRecipe(tx, r, d, date, used)
+						rec = PickRecipeFor(tx, ware(), r, d, date, used)
 					}
 				}
 				if rec != nil {
@@ -700,8 +705,14 @@ func stockPack(tx *gorm.DB, r models.Routine, d models.RoutineDish, date time.Ti
 // вчера, через день, на неделе — штраф), 1–2★ не ставим, любимое не чаще раза в 7 дней, малышу — не то, что «Не ела»,
 // новых на пробу — не больше 2 в неделю, в будни — быстрее. Смотрим весь дом, а не одну регулярную задачу: будничный и
 // выходной обед или обед и ужин с одним типом не должны дать одно и то же два дня подряд. Тип блюда — основной и
-// совместимые (dish_types блюда распорядка): детский завтрак берёт и перекус.
+// совместимые (dish_types блюда распорядка): детский завтрак берёт и перекус. Рецепт, для которого в доме нет посуды
+// («Посуда и техника»), не ставим.
 func PickRecipe(db *gorm.DB, r models.Routine, d models.RoutineDish, date time.Time, exclude map[uint]bool) *models.Recipe {
+	return PickRecipeFor(db, models.LoadKitchen(db, r.OrganizationID), r, d, date, exclude)
+}
+
+// PickRecipeFor — PickRecipe с уже прочитанной посудой дома: когда блюд несколько, она читается один раз.
+func PickRecipeFor(db *gorm.DB, k kitchen.Kitchen, r models.Routine, d models.RoutineDish, date time.Time, exclude map[uint]bool) *models.Recipe {
 	types := dishTypes(db, r, d)
 	var recipes []models.Recipe
 	db.Where("organization_id = ? AND dish_type_id IN ? AND is_active = ?", r.OrganizationID, types, true).
@@ -720,6 +731,7 @@ func PickRecipe(db *gorm.DB, r models.Routine, d models.RoutineDish, date time.T
 	for _, rec := range recipes {
 		by[rec.ID] = rec
 		w := coreRecipe(rec)
+		w.NoWare = !k.Cookable(rec.Needs)
 		// Без автоплана еду для малыша задаёт тип блюда, который дом выбрал этой еде, — как и раньше: «малышу можно» и
 		// «для кого» здесь не отбирают (это правила частей до соли в автоплане).
 		w.KidOK, w.Audience = true, weekplan.Family

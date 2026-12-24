@@ -240,7 +240,9 @@ type ScheduleTask struct {
 	// Детская еда: рецепты, у которых отметили «Не ела» (KidRefusal), — отметка в «Малыш сегодня».
 	Refused []uint         `gorm:"-" json:"refused,omitempty"`
 	Dishes  []TaskDishView `gorm:"-" json:"dishes,omitempty"`
-	Swaps   []MealSwapView `gorm:"-" json:"swaps,omitempty"`
+	// Почему блюдо еды пустое (EmptyNoKitchen); пусто — обычное пустое место или всё стоит.
+	EmptyReason string         `gorm:"-" json:"empty_reason,omitempty"`
+	Swaps       []MealSwapView `gorm:"-" json:"swaps,omitempty"`
 	// На два раза: партии, в которых участвует еда, и что достать из морозилки (FillBatches).
 	Batches []BatchView `gorm:"-" json:"batches,omitempty"`
 	// День заготовки (TaskType = TaskPrep): его готовки и минуты (FillPrep).
@@ -351,6 +353,7 @@ func FillMealInfo(db *gorm.DB, tasks []ScheduleTask) {
 		return
 	}
 	fillRoutineDishes(db, tasks, ids, idx)
+	fillKitchen(db, tasks, ids, idx)
 	var swaps []MealSwap
 	if db.Where("task_id IN ?", ids).Order("id").Find(&swaps).Error != nil || len(swaps) == 0 {
 		return

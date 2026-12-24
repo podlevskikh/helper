@@ -36,7 +36,3 @@ func notReadyFor(c *gin.Context, own *gorm.DB) {
 func (h *AdminHandler) notReadyPrepTask(c *gin.Context) {
 	notReadyFor(c, h.db.Model(&models.ScheduleTask{}).Where("task_type = ?", models.TaskPrep))
 }
-
-func (h *AdminHandler) notReadyPrepCook(c *gin.Context) {
-	notReadyFor(c, h.db.Model(&models.Cook{}).Where("prep = ?", true))
-}
