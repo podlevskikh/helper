@@ -334,6 +334,9 @@ type Rules struct {
 	PrepCleanupMin  int          `json:"prep_cleanup_min"`            // уборка в конце дня заготовки (H6)
 	PrepMaxCooks    int          `json:"prep_max_cooks"`              // готовок в дне заготовки (H6)
 	KidStockEnabled bool         `json:"kid_stock_enabled"`           // детские слоты из запаса (раздел 7; выключатель на случай отката)
+	// NoFreshRule — FreshDinners не читаем: в дом пачки готовое встаёт в любой ужин (Р16). Ноль в FreshDinners этого не
+	// скажет: он значит «по умолчанию».
+	NoFreshRule bool `json:"no_fresh_rule,omitempty"`
 }
 
 // DefaultRules — правила по умолчанию (PRD 6.7, 6.4).
@@ -375,6 +378,9 @@ type Input struct {
 	// NextApproved — меню следующей недели утверждено: еду на несколько дней из него можно готовить впрок в конце этой
 	// (CR-16). Нет — предупреждение approve_for_fridge_food.
 	NextApproved bool `json:"next_approved,omitempty"`
+	// FreezerRoom — сколько ещё заготовок войдёт в морозилку («Посуда и техника», P6): больше план не готовит. nil — не
+	// знаем, предела нет. Части, которые ждут в морозилке свою еду, не ограничиваем: иначе еда осталась бы без блюда.
+	FreezerRoom *int `json:"freezer_room,omitempty"`
 }
 
 // SourceKind — откуда еда слота.

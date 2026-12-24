@@ -81,7 +81,7 @@ func (b *builder) menuCooksFor(p *PrepDay) []*Cook {
 				break
 			}
 		}
-		if own := b.byKey[*c.Slot]; ok && own != nil && own.Meal == Dinner && b.freshDinners() <= b.r.FreshDinners {
+		if own := b.byKey[*c.Slot]; ok && own != nil && own.Meal == Dinner && b.keepsFresh() {
 			ok = false // шаг 6: свежих ужинов не меньше правила «Кухни»
 		}
 		if ok {
@@ -132,7 +132,7 @@ func (b *builder) prepDouble(p *PrepDay) {
 			}
 		}
 	}
-	if have >= 2 {
+	if have >= 2 || b.freezerLeft() < 1 {
 		return
 	}
 	var ids []string

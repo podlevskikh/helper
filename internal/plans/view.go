@@ -26,6 +26,10 @@ type View struct {
 	Minutes      []MinutesView     `json:"minutes"`
 	Slots        []SlotView        `json:"slots"`
 	Cooks        []CookView        `json:"cooks"`
+	// Preps — готовки впрок недели (P1); день без блюд не входит.
+	Preps []PrepDayView `json:"preps"`
+	// FewRecipes — типы блюд, где из-за посуды осталось 1–2 рецепта (8.9).
+	FewRecipes []FewRecipes `json:"few_recipes,omitempty"`
 }
 
 // SlotView — слот плана. Key — как его передают обратно в правку; At — время, как в задаче дня ("" — без времени).
@@ -165,6 +169,13 @@ func ViewOf(db *gorm.DB, p *Plan) (*View, error) {
 			cv.Packs = append(cv.Packs, PackView{Servings: models.Halves(pk.Halves), Place: pk.Place, BestBefore: pk.BestBefore, BeforeSalt: pk.BeforeSalt})
 		}
 		v.Cooks = append(v.Cooks, cv)
+	}
+	ware := models.LoadKitchen(db, p.Row.OrganizationID)
+	if v.Preps, err = p.prepDays(db, ds, ware); err != nil {
+		return nil, err
+	}
+	if v.FewRecipes, err = p.fewRecipes(db, ware); err != nil {
+		return nil, err
 	}
 	return v, nil
 }
