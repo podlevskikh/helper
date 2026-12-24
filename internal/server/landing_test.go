@@ -446,7 +446,7 @@ func TestLandingKeepsUTM(t *testing.T) {
 		}
 		body := string(b)
 		if !strings.Contains(body, `['utm_source','utm_medium','utm_campaign','utm_content','utm_term']`) ||
-			!strings.Contains(body, `a[href^="/app/?"]`) {
+			!strings.Contains(body, `p.push('c='+c)`) || !strings.Contains(body, `a[href^="/app/?"]`) {
 			t.Errorf("%s: нет скрипта, который переносит utm_* в ссылки на приложение", p)
 		}
 		links := app.FindAllStringSubmatch(body, -1)

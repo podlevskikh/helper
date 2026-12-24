@@ -51,6 +51,19 @@ func TestLandingViewProps(t *testing.T) {
 	if props, ok := view(http.MethodGet, iphone, "text/html", ""); !ok || len(props) != 2 {
 		t.Errorf("заход без меток: %v %v", ok, props)
 	}
+	// ADS-07: код ссылки важнее меток, которые дописала соцсеть; не код — как без него.
+	if props, ok := view(http.MethodGet, iphone, "text/html", "c=2bcd3fg&utm_source=ig&utm_medium=social"); !ok ||
+		props["source"] != "link" || props["content"] != "2bcd3fg" || len(props) != 4 {
+		t.Errorf("заход по коду: %v %v", ok, props)
+	}
+	for _, q := range []string{"c=k7", "c=2bcd3fgh", "c=2BCD3FG", "c=%3Cscript"} {
+		if props, _ := view(http.MethodGet, iphone, "text/html", q); len(props) != 2 {
+			t.Errorf("%s принят за код: %v", q, props)
+		}
+	}
+	if props, _ := view(http.MethodGet, iphone, "text/html", "c=zzz&utm_source=meta"); props["source"] != "meta" {
+		t.Errorf("не код рядом с utm_*: %v", props)
+	}
 	for name, c := range map[string][3]string{
 		"превью Meta": {http.MethodGet, "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)", "text/html"},
 		"Googlebot":   {http.MethodGet, "Mozilla/5.0 (compatible; Googlebot/2.1)", "text/html"},

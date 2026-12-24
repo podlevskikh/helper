@@ -298,6 +298,6 @@
 
 </div>
 <script>document.addEventListener('click',function(e){document.querySelectorAll('details.langs[open]').forEach(function(d){if(!d.contains(e.target))d.removeAttribute('open')})});document.addEventListener('keydown',function(e){var d=document.querySelector('details.langs[open]');if(e.key==='Escape'&&d){d.removeAttribute('open');d.querySelector('summary').focus()}})</script>
-<script>(function(){var q=new URLSearchParams(location.search),p=[];['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].forEach(function(k){var v=q.get(k);if(v)p.push(k+'='+encodeURIComponent(v))});if(!p.length)return;document.querySelectorAll('a[href^="/app/?"]').forEach(function(a){a.setAttribute('href',a.getAttribute('href')+'&'+p.join('&'))})})()</script>
+<script>(function(){var q=new URLSearchParams(location.search),p=[],c=q.get('c');if(/^[2-9bcdfghjkmnpqrstvwxz]{7}$/.test(c||''))p.push('c='+c);else ['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].forEach(function(k){var v=q.get(k);if(v)p.push(k+'='+encodeURIComponent(v))});if(!p.length)return;document.querySelectorAll('a[href^="/app/?"]').forEach(function(a){a.setAttribute('href',a.getAttribute('href')+'&'+p.join('&'))})})()</script>
 </body>
 </html>

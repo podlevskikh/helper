@@ -177,6 +177,6 @@
 </footer>
 
 </div>
-<script>(function(){var q=new URLSearchParams(location.search),p=[];['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].forEach(function(k){var v=q.get(k);if(v)p.push(k+'='+encodeURIComponent(v))});if(!p.length)return;document.querySelectorAll('a[href^="/app/?"]').forEach(function(a){a.setAttribute('href',a.getAttribute('href')+'&'+p.join('&'))})})()</script>
+<script>(function(){var q=new URLSearchParams(location.search),p=[],c=q.get('c');if(/^[2-9bcdfghjkmnpqrstvwxz]{7}$/.test(c||''))p.push('c='+c);else ['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].forEach(function(k){var v=q.get(k);if(v)p.push(k+'='+encodeURIComponent(v))});if(!p.length)return;document.querySelectorAll('a[href^="/app/?"]').forEach(function(a){a.setAttribute('href',a.getAttribute('href')+'&'+p.join('&'))})})()</script>
 </body>
 </html>
