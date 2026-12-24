@@ -98,6 +98,8 @@ func Initialize(databaseURL string) error {
 		&models.ShoppingMemory{},
 		&models.IngredientFix{},
 		&models.IngredientAICall{},
+		&models.RecipeLinkCall{},
+		&models.RecipeLinkSpend{},
 		&models.Settings{},
 		&models.PublicHoliday{},
 		&models.HolidaySync{},
