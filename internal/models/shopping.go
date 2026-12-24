@@ -4,6 +4,12 @@ import "time"
 
 // Покупки: один живой список на дом (пакет shopping).
 
+// Ответы на «Добавить в „Кухню“?» у купленной посуды (ShoppingListItem.EquipmentAnswer).
+const (
+	EquipmentAdded = "added"
+	EquipmentNo    = "no"
+)
+
 // ShoppingTrip — идущий поход человека: с первой отметки до «Закончить» (или 2 часа без отметок).
 type ShoppingTrip struct {
 	ID             uint      `gorm:"primaryKey"`
@@ -48,8 +54,10 @@ type ShoppingMenuDish struct {
 	Servings       Halves `gorm:"column:servings_half"` // в половинках
 	Removed        bool   `gorm:"default:false"`
 	Collect        string `gorm:"type:varchar(64)"`
-	AddedByUserID  *uint
-	CreatedAt      time.Time
+	// BaseReady — собирали, когда основа блюда была забронирована: продукты, которые она заменяет, не покупали.
+	BaseReady     bool `gorm:"not null;default:false"`
+	AddedByUserID *uint
+	CreatedAt     time.Time
 }
 
 // ShoppingNeed — сколько продукта нужно блюду. Снимок рецепта на момент сбора: правка рецепта собранное не трогает.

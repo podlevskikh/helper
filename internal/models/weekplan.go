@@ -85,8 +85,10 @@ type WeekPlanCook struct {
 	// Кто готовит по календарю (номер человека; после удаления аккаунта — 0).
 	PersonID uint `gorm:"not null;default:0"`
 	// Части и пакеты в запас — JSON []weekplan.Part, []weekplan.NewPack.
-	Parts   string `gorm:"type:text;not null;default:'[]'"`
-	Packs   string `gorm:"type:text;not null;default:'[]'"`
+	Parts string `gorm:"type:text;not null;default:'[]'"`
+	Packs string `gorm:"type:text;not null;default:'[]'"`
+	// Из какой готовой основы собирают блюдо — JSON weekplan.CookBase; пусто — готовим целиком.
+	Base    string `gorm:"type:text;not null;default:''"`
 	Fixed   bool   `gorm:"not null;default:false"`
 	Reasons string `gorm:"type:text;not null;default:'[]'"`
 }

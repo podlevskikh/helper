@@ -39,6 +39,8 @@ type Rules struct {
 	KidSimpleUntil string `json:"kid_simple_until,omitempty"`
 	// Vacuum — в доме есть вакууматор: новые пакеты в морозилку получают вакуумный срок рецепта (PRD сроков, 4.3).
 	Vacuum bool `json:"vacuum"`
+	// ApproveAuto — план утверждается сам: по сроку, перед магазином, после поздней сборки. Нет в строке — да.
+	ApproveAuto bool `json:"approve_auto"`
 }
 
 // DefaultRules — по умолчанию (PRD 6.7): автоплан выключен, пока владелица его не включит.
@@ -46,7 +48,8 @@ func DefaultRules() Rules {
 	d := weekplan.DefaultRules()
 	return Rules{BudgetMin: d.BudgetMin, FreshDinners: d.FreshDinners, AdultMaxRepeats: d.AdultMaxRepeats,
 		KidMaxRepeats: d.KidMaxRepeats, KidBuffer: d.KidBuffer, RefusalWeeks: d.RefusalWeeks,
-		BuildWeekday: int(time.Thursday), BuildAt: "18:00", ApproveWeekday: int(time.Friday), ApproveAt: "18:00"}
+		BuildWeekday: int(time.Thursday), BuildAt: "18:00", ApproveWeekday: int(time.Friday), ApproveAt: "18:00",
+		ApproveAuto: true}
 }
 
 // ErrBadRules — правило вне пределов.

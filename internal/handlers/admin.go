@@ -125,6 +125,8 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	recipe.ID, recipe.MealTimes = 0, nil
 	recipe.OrganizationID = h.orgID(c)
 	recipe.ImportID = nil
+	// Метки, партию и основу берём только через проверку (kitchen.Parse…), а не как пришли в теле.
+	recipe.Needs, recipe.Batch, recipe.MadeFrom = nil, nil, nil
 	// «Изменил …» ставит сервер при правке, не тело запроса; язык текста — тоже (язык интерфейса автора).
 	recipe.UpdatedByID, recipe.UpdatedByName = nil, ""
 	recipe.Lang = models.AuthorLang(h.db, currentUserID(c))

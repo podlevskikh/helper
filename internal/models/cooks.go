@@ -53,11 +53,17 @@ type Cook struct {
 	YieldUndo string `gorm:"type:text;not null;default:''" json:"-"`
 	// «Не сделано» (NEW-08): когда отметили; пусто — план считает готовку сделанной. Отметку снимают, пока не выбрали
 	// «Сварить в …» или «Подобрать другое».
-	NotDoneAt       *time.Time `json:"not_done_at,omitempty"`
-	WeekPlanID      *uint      `gorm:"index" json:"week_plan_id,omitempty"` // план недели (09)
-	CreatedByUserID *uint      `json:"created_by_user_id,omitempty"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	NotDoneAt *time.Time `json:"not_done_at,omitempty"`
+	// Что выбрали, когда партия не вошла в посуду (two_pots, keep), и на чём (kitchen.Fit.Key): количество или эта
+	// посуда изменились — выбор не действует.
+	FitChoice string `gorm:"type:varchar(8);not null;default:''" json:"-"`
+	FitKey    string `gorm:"type:varchar(48);not null;default:''" json:"-"`
+	// Сколько заготовок задумали до того, как партию уменьшили под посуду; пусто — не уменьшали.
+	IntendedPacks   *int      `json:"-"`
+	WeekPlanID      *uint     `gorm:"index" json:"week_plan_id,omitempty"` // план недели (09)
+	CreatedByUserID *uint     `json:"created_by_user_id,omitempty"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 }
 
 // CooksOf — готовки частей: cook_id → готовка.
