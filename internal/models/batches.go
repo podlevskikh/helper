@@ -125,21 +125,6 @@ const (
 	BatchEat  = "eat"
 )
 
-// ThawView — «Достать из морозилки»: что, сколько и для какой еды.
-type ThawView struct {
-	BatchID  uint   `json:"batch_id"`
-	Recipe   string `json:"recipe"`
-	Servings Halves `json:"servings"`
-	EatDate  string `json:"eat_date"`
-	EatMeal  string `json:"eat_meal"`
-	// Языки текстов (lang.go): Recipe — рецепта (пакет без рецепта — подписи), EatMeal — задачи еды. Пусто — неизвестен.
-	RecipeLang  string `json:"recipe_lang,omitempty"`
-	EatMealLang string `json:"eat_meal_lang,omitempty"`
-	// CR-07: время еды и «съесть до» (ГГГГ-ММ-ДДTЧЧ:ММ, время дома) — сутки после задачи «Достать» (ThawHours).
-	EatTime string `json:"eat_time,omitempty"`
-	EatBy   string `json:"eat_by,omitempty"`
-}
-
 // MealTitle: «Обед - all» → «Обед».
 func MealTitle(title string) string {
 	if i := strings.Index(title, " - "); i > 0 {
@@ -266,14 +251,12 @@ func BatchViews(db *gorm.DB, taskIDs []uint) map[uint][]BatchView {
 	return out
 }
 
-// FillBatches дописывает задачам партии и «Достать из морозилки» (только в ответе и для пушей).
+// FillBatches дописывает задачам партии (только в ответе и для пушей).
 func FillBatches(db *gorm.DB, tasks []ScheduleTask) {
-	meals, others := []uint{}, []uint{}
+	meals := []uint{}
 	for _, t := range tasks {
 		if t.TaskType == "meal" {
 			meals = append(meals, t.ID)
-		} else if t.ThawBatchID != nil {
-			others = append(others, *t.ThawBatchID)
 		}
 	}
 	FillCooks(db, tasks)
@@ -281,47 +264,6 @@ func FillBatches(db *gorm.DB, tasks []ScheduleTask) {
 	for i := range tasks {
 		if v := views[tasks[i].ID]; len(v) > 0 && tasks[i].TaskType == "meal" {
 			tasks[i].Batches = v
-		}
-	}
-	if len(others) == 0 {
-		return
-	}
-	var list []Batch
-	db.Where("id IN ?", others).Find(&list)
-	zones := map[uint]*time.Location{}
-	for _, b := range list {
-		var eat ScheduleTask
-		var rec Recipe
-		if db.Select("id", "title", "lang", "time").First(&eat, b.EatTaskID).Error != nil {
-			continue
-		}
-		if b.RecipeID == 0 { // пакет без рецепта — по названию
-			rec.Name, rec.Lang = b.Label, b.Lang
-		} else if db.Select("id", "name", "lang").First(&rec, b.RecipeID).Error != nil {
-			continue
-		}
-		v := &ThawView{BatchID: b.ID, Recipe: rec.Name, Servings: b.Servings, EatDate: b.EatDate.Format("2006-01-02"), EatMeal: MealTitle(eat.Title),
-			RecipeLang: LangStr(rec.Lang), EatMealLang: LangStr(eat.Lang), EatTime: eat.Time}
-		if b.ThawedAt != nil {
-			loc, ok := zones[b.OrganizationID] // часовой пояс дома — один раз на запрос
-			if !ok {
-				loc = time.UTC
-				var o Organization
-				if db.Select("id", "timezone").First(&o, b.OrganizationID).Error == nil {
-					if l, err := time.LoadLocation(o.Timezone); err == nil {
-						loc = l
-					}
-				}
-				zones[b.OrganizationID] = loc
-			}
-			v.EatBy = b.ThawedAt.In(loc).Add(ThawHours * time.Hour).Format("2006-01-02T15:04")
-		} else {
-			v.EatBy = b.EatDate.Format("2006-01-02") + "T" + ThawAt(eat.Time) // «Достать» накануне в ThawAt + сутки
-		}
-		for i := range tasks {
-			if tasks[i].ThawBatchID != nil && *tasks[i].ThawBatchID == b.ID {
-				tasks[i].Thaw = v
-			}
 		}
 	}
 }

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"podlevskikh/awesomeProject/internal/clock"
-	"podlevskikh/awesomeProject/internal/features"
 	"podlevskikh/awesomeProject/internal/models"
 )
 
@@ -504,89 +503,6 @@ func TestTwiceNotCooked(t *testing.T) {
 	s.want2("прошло", thu.ID, "4=2+2 done")
 }
 
-// TWICE-08: морозилка — накануне в 20:00 «Достать из морозилки» тому, кто делает еду; у него выходной — кто поставил.
-func TestTwiceThaw(t *testing.T) {
-	s := newTwice(t, "thaw")
-	beef := s.recipe("Говядина", "Говядина — 200 г")
-	soup := s.recipe("Суп", "Овощи — 50 г")
-	mon := s.meal(0, "Ужин", beef, 2)
-	fri := s.meal(4, "Ужин", soup, 2)
-	sun := s.meal(6, "Ужин", soup, 2)
-	s.db.Model(&models.ScheduleTask{}).Where("id IN ?", []uint{mon.ID, fri.ID, sun.ID}).Update("assigned_to_user_id", s.h.UserID)
-	thaw := func(date string) map[string]any {
-		for _, x := range s.dayTasks(s.o, date) {
-			if x["thaw_batch_id"] != nil {
-				return x
-			}
-		}
-		return nil
-	}
-	s.set(mon.ID, beef, fri.ID)
-	tk := thaw("2026-11-19")
-	if tk == nil || tk["time"] != "20:00" || tk["title"] != "Достать из морозилки" || tk["assigned_to_user_id"] != float64(s.h.UserID) ||
-		tk["description"] != "«Говядина» на завтра, 2 порции. Переложить в холодильник." {
-		t.Fatalf("достать: %v", tk)
-	}
-	if th, _ := tk["thaw"].(map[string]any); th["recipe"] != "Говядина" || th["servings"] != 2.0 || th["eat_meal"] != "Ужин" || th["eat_date"] != "2026-11-20" ||
-		th["eat_time"] != "13:00" || th["eat_by"] != "2026-11-20T20:00" {
-		t.Errorf("достать: %v", tk["thaw"])
-	}
-	// CR-07 (PL-B14, PL-B44): дом пачки — при сверке «Достать заготовку» и новый текст; без флага — прежние.
-	restore := features.SetPrepLinkHomes(s.o.Org)
-	s.servings(fri.ID, 5)
-	if tk = thaw("2026-11-19"); tk["title"] != "Достать заготовку" {
-		t.Errorf("старое название: %v", tk["title"])
-	}
-	if tk = thaw("2026-11-19"); tk["description"] != "«Говядина» на завтра, 5 порций. Переложите в холодильник, размораживать на столе нельзя. Съесть в течение суток." {
-		t.Errorf("порции: %v", tk["description"])
-	}
-	restore()
-	// Еду отдали другому — напоминание тоже ему; поменяли руками — не трогаем.
-	s.db.Model(&models.ScheduleTask{}).Where("id = ?", fri.ID).Update("assigned_to_user_id", s.m.UserID)
-	if tk = thaw("2026-11-19"); tk["assigned_to_user_id"] != float64(s.m.UserID) {
-		t.Errorf("еду отдали: %v", tk["assigned_to_user_id"])
-	}
-	s.db.Model(&models.ScheduleTask{}).Where("id = ?", uint(tk["id"].(float64))).Update("assigned_to_user_id", s.o.UserID)
-	if tk = thaw("2026-11-19"); tk["assigned_to_user_id"] != float64(s.o.UserID) {
-		t.Errorf("поменяли руками: %v", tk["assigned_to_user_id"])
-	}
-	// Удалили руками — не возвращается.
-	s.must("DELETE", fmt.Sprintf("/custom-tasks/%.0f", tk["id"]), nil)
-	if thaw("2026-11-19") != nil {
-		t.Error("удалённое вернулось")
-	}
-	// Вечером накануне у помощника выходной (воскресенье): достаёт тот, кто оставил вторую часть.
-	mon2 := s.meal(7, "Ужин", soup, 2)
-	s.db.Model(&models.ScheduleTask{}).Where("id = ?", mon2.ID).Update("assigned_to_user_id", s.h.UserID)
-	withNow(t, "2026-11-17T07:00:00Z")
-	tue := s.meal(0, "Обед", beef, 2)
-	s.set(tue.ID, beef, mon2.ID)
-	tk = thaw("2026-11-22")
-	if tk == nil || tk["assigned_to_user_id"] != float64(s.o.UserID) {
-		t.Fatalf("выходной: %v", tk)
-	}
-	// Послезавтра — морозилка, напоминание завтра; на завтра — холодильник, напоминания нет.
-	thu := s.meal(2, "Обед", soup, 2)
-	s.set(tue.ID, beef, thu.ID)
-	if thaw("2026-11-22") != nil || thaw("2026-11-18") == nil || s.batch(thu.ID)["place"] != "freezer" {
-		t.Errorf("послезавтра: %v, %v", s.batch(thu.ID), thaw("2026-11-18"))
-	}
-	wed := s.meal(1, "Обед", soup, 2)
-	s.set(tue.ID, beef, wed.ID)
-	if thaw("2026-11-18") != nil || s.batch(wed.ID)["place"] != "fridge" {
-		t.Errorf("завтра: %v, %v", s.batch(wed.ID), thaw("2026-11-18"))
-	}
-	// Отменили — напоминание ушло.
-	s.set(tue.ID, beef, sun.ID)
-	if thaw("2026-11-21") == nil {
-		t.Error("нет напоминания в субботу")
-	}
-	s.cancel(s.batch(tue.ID)["id"])
-	if thaw("2026-11-21") != nil {
-		t.Error("отменили, а напоминание осталось")
-	}
-}
-
 // TWICE-09: еда «Распорядка» — место по номеру блюда, круг рецептов, правка и удаление регулярной задачи.
 func TestTwiceRoutine(t *testing.T) {
 	e := newTwice(t, "routine")
@@ -707,13 +623,6 @@ func TestTwiceRoutine(t *testing.T) {
 	e.db.Model(&models.Batch{}).Where("eat_task_id = ? AND state <> ?", fri.ID, models.BatchCancelled).Count(&n)
 	if n != 1 {
 		t.Error("смена времени отменила партию")
-	}
-	thaw := false
-	for _, x := range e.dayTasks(e.o, "2026-11-19") {
-		thaw = thaw || x["thaw_batch_id"] != nil
-	}
-	if !thaw {
-		t.Error("«Достать из морозилки» пропало")
 	}
 	var note models.Notification
 	if err := e.db.Where("user_id = ? AND kind = ?", e.o.UserID, "meal_time_kept").First(&note).Error; err != nil {

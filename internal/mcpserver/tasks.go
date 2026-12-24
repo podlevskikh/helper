@@ -47,7 +47,7 @@ var hhmmRe = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
 
 type taskView struct {
 	ID        uint     `json:"id"`
-	Kind      string   `json:"kind"` // one_off | routine | repeating | thaw | meal | cleaning
+	Kind      string   `json:"kind"` // one_off | routine | repeating | meal | cleaning
 	Date      string   `json:"date"`
 	Title     string   `json:"title"`
 	Comment   string   `json:"comment,omitempty"`
@@ -126,8 +126,6 @@ func taskVersion(t models.ScheduleTask) string {
 
 func taskKind(t models.ScheduleTask) string {
 	switch {
-	case t.ThawBatchID != nil:
-		return "thaw" // «Достать из морозилки»: держит партия «на два раза»
 	case t.RoutineID != nil:
 		return "routine"
 	case t.RecurringTaskID != nil:
@@ -258,8 +256,6 @@ func notOneOff(t *models.ScheduleTask) *toolError {
 	switch taskKind(*t) {
 	case kindOneOff:
 		return nil
-	case "thaw":
-		return &toolError{Code: "is_thaw", Message: "This reminder belongs to a dish cooked for several meals; it changes together with the menu. Only the person can be changed."}
 	}
 	return &toolError{Code: "is_routine", Message: "This task repeats. For this day use decide_day_off or skip_routine_day; for all days — update_routine.",
 		Details: map[string]any{"routine_id": t.RoutineID}}
@@ -629,14 +625,6 @@ func (s *srv) addTaskTools(reg *registry) {
 			}
 			path := fmt.Sprintf("/admin/api/routines/%d/day-decision", in.RoutineID)
 			if in.TaskID != 0 {
-				// Достать накануне: перенести на другой день — значит, после еды. Не делать и передать — можно.
-				thaw, e := s.isThaw(w, in.TaskID)
-				if e != nil {
-					return ref(e)
-				}
-				if thaw && in.Action == models.DecisionMove {
-					return errResult(toolError{Code: "is_thaw", Message: "It must be taken out of the freezer the evening before the meal, it can't be moved to another day."})
-				}
 				path = fmt.Sprintf("/admin/api/tasks/%d/day-decision", in.TaskID)
 			}
 			if in.RoutineID != 0 && in.Action == models.DecisionSkip { // «не делать» отменит и вторую часть
@@ -812,11 +800,7 @@ func (s *srv) createTasks(w *who, in createTasksInput) *mcp.CallToolResult {
 func (s *srv) updateTask(w *who, in updateTaskInput) *mcp.CallToolResult {
 	t, d, e := s.task(w, in.ID)
 	if e == nil {
-		// «Достать из морозилки» — только передать другому: время, день и слова держит партия.
-		onlyPerson := in.PersonID != nil && in.Title == nil && in.Comment == nil && in.Date == nil && in.Time == nil && in.EndTime == nil && in.Important == nil
-		if t.ThawBatchID == nil || !onlyPerson {
-			e = notOneOff(t)
-		}
+		e = notOneOff(t)
 	}
 	if e == nil {
 		e = s.changeable(w, t, d, in.Version)

@@ -537,9 +537,6 @@ func FollowPrep(tx *gorm.DB, org, routineID uint, from []uint, date time.Time) e
 			if err := tx.Model(&models.Batch{}).Where("id = ?", b.ID).Update("place", b.Place).Error; err != nil {
 				return err
 			}
-			if err := syncThaw(tx, b); err != nil {
-				return err
-			}
 		}
 		if err := retotalPrep(tx, c); err != nil {
 			return err

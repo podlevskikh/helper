@@ -233,7 +233,6 @@ type ScheduleTask struct {
 	Swaps   []MealSwapView `gorm:"-" json:"swaps,omitempty"`
 	// На два раза: партии, в которых участвует еда, и что достать из морозилки (FillBatches).
 	Batches []BatchView `gorm:"-" json:"batches,omitempty"`
-	Thaw    *ThawView   `gorm:"-" json:"thaw,omitempty"`
 	// День заготовки (TaskType = TaskPrep): его готовки и минуты (FillPrep).
 	Prep *PrepView `gorm:"-" json:"prep,omitempty"`
 	// Готовки еды (дома пачки, FillCooks): cook_id и итог «Вышло N».

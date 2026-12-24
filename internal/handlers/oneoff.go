@@ -60,9 +60,6 @@ func dayOffTasks(db *gorm.DB, orgID uint, date time.Time) ([]dayOffTask, error) 
 			}
 			next[x.From] = mv
 		}
-		if !x.CanMove() {
-			mv = ""
-		}
 		it := dayOffTask{TaskID: x.Task.ID, Title: x.Task.Title, Description: x.Task.Description, Priority: x.Task.Priority,
 			TaskCategoryID: x.Task.TaskCategoryID, Time: x.Task.Time, EndTime: x.Task.EndTime, AssigneeID: x.From, Assignee: name(x.From),
 			OwnerID: x.Owner, Owner: name(x.Owner), Action: x.Action, UserID: x.UserID, CanMove: mv != "", MoveDate: mv, Kept: x.Kept}

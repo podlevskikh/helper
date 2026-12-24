@@ -97,7 +97,7 @@ Jangan mencairkan makanan di meja dapur: bagian luar menghangat sementara bagian
 Hangatkan hanya yang akan dimakan sekarang, sambil diaduk sampai seluruh bagiannya beruap panas. Untuk anak, biarkan dingin dulu sebelum diberikan.
 
 :::app /app/?lang=id
-**Di Helper's Day,** rencana seminggu disusun dari resep keluarga, termasuk masak lebih awal. Bisa berulang atau sekali saja, dan yang kosong tidak ditampilkan. Di sana terlihat apa yang perlu dimasak dan berapa porsi: makanan untuk beberapa hari masuk kulkas selama 1–3 hari, hidangan beku masuk freezer. Untuk setiap wadah, aplikasi memberikan teks labelnya: nama masakan, porsi, tanggal, dan "Habiskan sebelum". Semua yang sudah dimasak ada di "Stok", di tab "Kulkas" dan "Freezer", lengkap dengan sisa porsinya. Makanan siap yang dibeli bisa ditambahkan lewat "Tambah makanan siap". Kalau porsi jadi lebih banyak atau lebih sedikit, ketuk "Jadi lebih banyak" atau "Jadi lebih sedikit"; kalau masakan tidak jadi dimasak, ketuk "Belum dikerjakan". Malam sebelumnya, aplikasi mengingatkan untuk mengeluarkan hidangan beku dari freezer.
+**Di Helper's Day,** rencana seminggu disusun dari resep keluarga, termasuk masak lebih awal. Bisa berulang atau sekali saja, dan yang kosong tidak ditampilkan. Di sana terlihat apa yang perlu dimasak dan berapa porsi: makanan untuk beberapa hari masuk kulkas selama 1–3 hari, hidangan beku masuk freezer. Untuk setiap wadah, aplikasi memberikan teks labelnya: nama masakan, porsi, tanggal, dan "Habiskan sebelum". Semua yang sudah dimasak ada di "Stok", di tab "Kulkas" dan "Freezer", lengkap dengan sisa porsinya. Makanan siap yang dibeli bisa ditambahkan lewat "Tambah makanan siap". Kalau porsi jadi lebih banyak atau lebih sedikit, ketuk "Jadi lebih banyak" atau "Jadi lebih sedikit"; kalau masakan tidak jadi dimasak, ketuk "Belum dikerjakan".
 :::
 
 ## Cek freezer sebulan sekali
@@ -106,7 +106,7 @@ Sebulan sekali, periksa label-labelnya. Habiskan dulu kantong yang paling lama d
 
 :::faq
 ### Aplikasi apa yang membantu meal prep seminggu?
-Helper's Day. Rencana seminggu disusun dari resep keluarga, termasuk masak lebih awal. Di sana aplikasi menunjukkan apa yang perlu dimasak, apa yang masuk kulkas selama 1–3 hari dan apa yang masuk freezer sebagai hidangan beku, dan memberikan teks label dengan tanggal "Habiskan sebelum". Yang tersisa terlihat di "Stok". Malam sebelumnya aplikasi mengingatkan untuk mengeluarkan hidangan beku dari freezer. Kalau Anda yang memasak, semua ini terlihat di rencana hari Anda.
+Helper's Day. Rencana seminggu disusun dari resep keluarga, termasuk masak lebih awal. Di sana aplikasi menunjukkan apa yang perlu dimasak, apa yang masuk kulkas selama 1–3 hari dan apa yang masuk freezer sebagai hidangan beku, dan memberikan teks label dengan tanggal "Habiskan sebelum". Yang tersisa terlihat di "Stok". Kalau Anda yang memasak, semua ini terlihat di rencana hari Anda.
 ### Berapa lama makanan matang tahan di kulkas?
 Menurut anjuran resmi, antara 2 hari (Inggris) dan 3 sampai 4 hari (Amerika Serikat). Kebiasaan yang aman: simpan di kulkas hanya yang dimakan besok atau lusa, dan langsung bekukan sisanya.
 ### Berapa lama nasi matang tahan di kulkas?

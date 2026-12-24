@@ -2,9 +2,7 @@ package server
 
 import (
 	"fmt"
-	"strings"
 	"testing"
-	"time"
 
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/notify"
@@ -150,33 +148,6 @@ func TestSoloFirstHelper(t *testing.T) {
 	h.clear()
 	h.tick(soloSun + "T19:02")
 	h.expect("снова без помощников", "tasks_left Анна /home | На сегодня ещё 2 задачи | «Раз», «Два»")
-}
-
-// NOTIF-38: «Достаньте из морозилки» без исполнителя — тому, кто оставил вторую часть.
-func TestSoloThaw(t *testing.T) {
-	h := soloHome(t, "solo4")
-	boris := h.join("admin", "Борис")
-	h.clear()
-	id := h.task(h.o, soloSun, "Достать", "20:00", "normal", 0)
-	r := models.Recipe{OrganizationID: h.o.Org, Name: "Суп"}
-	h.e.db.Create(&r)
-	d, _ := time.Parse("2006-01-02", soloSun)
-	c := models.Cook{OrganizationID: h.o.Org, RecipeID: r.ID, RecipeName: r.Name, TaskID: uint(id), Date: d, State: models.CookCooked,
-		CreatedByUserID: &boris.UserID}
-	if err := h.e.db.Create(&c).Error; err != nil {
-		t.Fatal(err)
-	}
-	b := models.Batch{OrganizationID: h.o.Org, CookID: c.ID, RecipeID: r.ID, EatDate: d.AddDate(0, 0, 1), EatTaskID: uint(id),
-		Place: models.PlaceFreezer, State: models.BatchCooked, CreatedByUserID: &boris.UserID}
-	if err := h.e.db.Create(&b).Error; err != nil {
-		t.Fatal(err)
-	}
-	h.e.db.Model(&models.ScheduleTask{}).Where("id = ?", uint(id)).Update("thaw_batch_id", b.ID)
-	h.tick(soloSun + "T20:01")
-	got := h.lines()
-	if len(got) != 1 || !strings.HasPrefix(got[0], "task_reminder Борис /task | Достаньте из морозилки | «Суп»") {
-		t.Errorf("разморозка: %v", got)
-	}
 }
 
 // NOTIF-39, 40: помощник в одном доме и админ без помощников в другом — два плана, каждый о своём.

@@ -26,7 +26,7 @@ var (
 	ErrAssigneeWorks = errors.New("assignee_works")
 	ErrAlreadyDone   = errors.New("already_done")
 	ErrNoWorkday     = errors.New("no_workday")
-	ErrCannotMove    = errors.New("cannot_move_meal") // «Достать из морозилки»: как и еду, на другой день не переносим
+	ErrCannotMove    = errors.New("cannot_move_meal") // вторую готовку впрок в тот же день не ставим
 	ErrBadUser       = errors.New("bad_user")
 	ErrBadAction     = errors.New("bad_action")
 	ErrNoOwner       = errors.New("no_owner")
@@ -447,9 +447,6 @@ type PlanTask struct {
 	Kept       bool // поставили намеренно: на самом помощнике, в счёт не входит
 }
 
-// CanMove — можно ли перенести на другой день: «Достать из морозилки» после самой еды не нужна.
-func (p PlanTask) CanMove() bool { return p.Task.ThawBatchID == nil }
-
 // PlanTasks — разовые отдыхающих в этот день (сделанные не входят).
 func PlanTasks(db *gorm.DB, orgID uint, date time.Time) ([]PlanTask, error) {
 	date = day(date)
@@ -585,10 +582,9 @@ func DecideTask(db *gorm.DB, orgID, taskID uint, date time.Time, action string, 
 			return ErrAssigneeWorks
 		}
 		kept = hasTask && !decHere && t.RestKept
-		thaw := hasTask && t.ThawBatchID != nil
 		if decHere && dec.Action == models.DecisionSkip {
 			if k, err := keptTask(&dec); err == nil {
-				kept, thaw = k.RestKept, k.ThawBatchID != nil
+				kept = k.RestKept
 			}
 		}
 		if hasTask && t.AssignedToUserID != nil && !(decHere && dec.Action == models.DecisionSkip) {
@@ -617,9 +613,6 @@ func DecideTask(db *gorm.DB, orgID, taskID uint, date time.Time, action string, 
 				return ErrBadUser
 			}
 		case models.DecisionMove:
-			if thaw {
-				return ErrCannotMove
-			}
 			d, ok := NextWorkday(tx, orgID, out.From, date)
 			if !ok {
 				return ErrNoWorkday

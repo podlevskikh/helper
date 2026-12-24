@@ -104,30 +104,6 @@ func trN(lang, key string, n int, kv ...any) string {
 	return fill(forms[i], append([]any{"n", n}, kv...))
 }
 
-// trHalves — как trN, число в половинках (models.Halves): «2½», «½». Дробное — форма CLDR other, как в приложении
-// (src/i18n/index.ts, pluralHalves): ru, uk — «2½ порции»; ar — последняя форма; id — единственная; остальные — «servings».
-func trHalves(lang, key string, halves int, kv ...any) string {
-	if halves%2 == 0 {
-		return trN(lang, key, halves/2, kv...)
-	}
-	forms := strings.Split(raw(lang, key), "|")
-	i := 1
-	switch lang {
-	case "id":
-		i = 0
-	case "ar":
-		i = 5
-	}
-	if i >= len(forms) {
-		i = len(forms) - 1
-	}
-	n := "½"
-	if halves > 1 {
-		n = fmt.Sprint(halves/2) + n
-	}
-	return fill(forms[i], append([]any{"n", n}, kv...))
-}
-
 // quote — название в кавычках, принятых в языке.
 func quote(lang, s string) string { return fill(raw(lang, "quote"), []any{"x", s}) }
 
@@ -190,14 +166,6 @@ var catalogEn = map[string]string{
 	"summary.list_sent":       "shopping list from {actor}",
 	"task_title.cleaning":     "Cleaning: {zone}",
 	"task_title.childcare":    "Childcare",
-	"thaw.title":              "Take out of the freezer",
-	"thaw.link.title":         "Take out a frozen meal",
-	"thaw.note":               "{dish} for tomorrow, {n} serving. Move it to the fridge.|{dish} for tomorrow, {n} servings. Move it to the fridge.",
-	"thaw.link.note":          "{dish} for tomorrow, {n} serving. Move it to the fridge, do not thaw it on the counter. Eat it within a day.|{dish} for tomorrow, {n} servings. Move it to the fridge, do not thaw it on the counter. Eat it within a day.",
-	"thaw.push_title":         "Take it out of the freezer",
-	"thaw.link.push_title":    "Take out a frozen meal",
-	"thaw.push_body":          "{dish}, for {meal} tomorrow. Move it to the fridge.",
-	"thaw.link.push_body":     "{dish}, for {meal} tomorrow. Move it to the fridge, do not thaw it on the counter.",
 }
 
 var catalogRu = map[string]string{
@@ -259,12 +227,4 @@ var catalogRu = map[string]string{
 	"summary.list_sent":       "список покупок ({actor})",
 	"task_title.cleaning":     "Уборка: {zone}",
 	"task_title.childcare":    "Уход за ребёнком",
-	"thaw.title":              "Достать из морозилки",
-	"thaw.link.title":         "Достать заготовку",
-	"thaw.note":               "{dish} на завтра, {n} порция. Переложить в холодильник.|{dish} на завтра, {n} порции. Переложить в холодильник.|{dish} на завтра, {n} порций. Переложить в холодильник.",
-	"thaw.link.note":          "{dish} на завтра, {n} порция. Переложите в холодильник, размораживать на столе нельзя. Съесть в течение суток.|{dish} на завтра, {n} порции. Переложите в холодильник, размораживать на столе нельзя. Съесть в течение суток.|{dish} на завтра, {n} порций. Переложите в холодильник, размораживать на столе нельзя. Съесть в течение суток.",
-	"thaw.push_title":         "Достаньте из морозилки",
-	"thaw.link.push_title":    "Достаньте заготовку",
-	"thaw.push_body":          "{dish}, завтра на {meal}. Переложите в холодильник.",
-	"thaw.link.push_body":     "{dish}, завтра на {meal}. Переложите в холодильник, размораживать на столе нельзя.",
 }
