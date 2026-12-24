@@ -13,8 +13,11 @@ const (
 	ReasonSideNeeded = "side_needed"
 )
 
+// SideCookPrefix — начало id готовки гарнира к готовому.
+const SideCookPrefix = "side:"
+
 // SideCookID — id готовки гарнира к готовому в еде k.
-func SideCookID(k SlotKey) string { return "side:" + k.String() }
+func SideCookID(k SlotKey) string { return SideCookPrefix + k.String() }
 
 // stepSides — у каждой будущей еды из готового «нужен гарнир» — своя готовка гарнира (или причина side_needed).
 func (b *builder) stepSides() {

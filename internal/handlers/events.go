@@ -137,6 +137,8 @@ var serverEvents = map[string]bool{
 	// «Не сделано» у готовки (NEW-08): how mark | unmark | redo | other; плашка «уже куплены» (A3) — bought_redo
 	// («Сварить в …») | bought_ok («Понятно»). Из ИИ-приложения — те же значения, client: mcp.
 	"cook_not_done": true,
+	// «Посуда и техника»: в собранном меню остались пустые места, потому что посуды нет ни для одного рецепта, — раз за сборку.
+	"slot_empty_ware": true, // count
 }
 
 func set(v ...string) map[string]bool {

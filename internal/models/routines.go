@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+
+	"podlevskikh/awesomeProject/internal/kitchen"
 )
 
 // «Ритм дома»: регулярная задача (Routine) — то, что повторяется в доме: обед, уборка кухни,
@@ -384,6 +386,8 @@ type TaskDishView struct {
 	DishType   string `json:"dish_type,omitempty"`
 	Servings   Halves `json:"servings"` // уже с учётом задачи: 0 у блюда → порции задачи
 	BatchID    *uint  `json:"batch_id,omitempty"`
+	// Missing — чего в доме нет для этого блюда (kitchen.Missing); нет поля — всё есть или неизвестно.
+	Missing kitchen.Needs `json:"missing,omitempty"`
 }
 
 // ChecklistEntry — пункт «Что входит» в задаче дня.
