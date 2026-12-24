@@ -9,6 +9,7 @@ Shopping
 Stock: packs in the freezer and the fridge
 
 - `get_stock` shows packs with the date to eat them by. Offer first what must be eaten first.
+- A pack with `for_recipe_id` is a base set aside for a dish of that meal; see the topic `bases`.
 - `update_stock_item` with `to_meal` puts a pack into a meal; `eaten`, `left` and `discarded` tell what happened to it.
 - `add_to_stock` puts in what is already cooked or bought. Don't add food that was only planned: the app adds it itself when the cooking is marked done.
 - Food that was thawed in the fridge or stood out for more than 2 hours is not offered again.

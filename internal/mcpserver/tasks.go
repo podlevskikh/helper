@@ -61,11 +61,12 @@ type taskView struct {
 	RoutineID *uint    `json:"routine_id,omitempty"`
 	Includes  []string `json:"includes,omitempty"`
 	// Только с правом на меню: блюда еды (с источником, как в get_menu) и готовки дня заготовки.
-	Dishes      []dishView `json:"dishes,omitempty"`
-	ReadyBy     string     `json:"ready_by,omitempty"`
-	WaitingPlan bool       `json:"waiting_plan,omitempty"`
-	EmptyReason string     `json:"empty_reason,omitempty"`
-	Prep        *prepView  `json:"prep,omitempty"`
+	Dishes      []dishView        `json:"dishes,omitempty"`
+	Bases       []models.MealBase `json:"bases,omitempty"`
+	ReadyBy     string            `json:"ready_by,omitempty"`
+	WaitingPlan bool              `json:"waiting_plan,omitempty"`
+	EmptyReason string            `json:"empty_reason,omitempty"`
+	Prep        *prepView         `json:"prep,omitempty"`
 	// Готовки еды (дома пачки): cook_id и итог «Вышло N» (куда ушли части и лишние).
 	Cooks   []models.CookView `json:"cooks,omitempty"`
 	Version string            `json:"version"`
@@ -152,7 +153,7 @@ func (s *srv) taskView(w *who, t models.ScheduleTask, date string) taskView {
 	}
 	if t.TaskType == "meal" && w.seesMenu() {
 		m := viewMeal(t, date)
-		v.Dishes, v.ReadyBy, v.EmptyReason, v.Cooks = m.Dishes, m.ReadyBy, m.EmptyReason, t.Cooks
+		v.Dishes, v.Bases, v.ReadyBy, v.EmptyReason, v.Cooks = m.Dishes, m.Bases, m.ReadyBy, m.EmptyReason, t.Cooks
 	}
 	v.Prep = prepOf(t.Prep, w.seesMenu())
 	if t.AssignedToUserID != nil {
@@ -484,7 +485,7 @@ func (s *srv) addTaskTools(reg *registry) {
 		})
 
 	tool(reg, taskRights, &mcp.Tool{Name: "get_day", Annotations: readOnly("Tasks of a day"),
-		Description: "All tasks of one day: what, when, who, important, done. With the recipes and menu right also a meal's dishes (with source) and a prep day's cooking; cooking_minutes per person from the approved week plan. For days more than a week ahead — one-off tasks and the routines expected by their rules. Use ids and versions from here to change tasks."},
+		Description: "All tasks of one day: what, when, who, important, done. With the recipes and menu right also a meal's dishes (with source), bases set aside for them and a prep day's cooking; cooking_minutes per person from the approved week plan. For days more than a week ahead — one-off tasks and the routines expected by their rules. Use ids and versions from here to change tasks."},
 		func(w *who, in dateInput) *mcp.CallToolResult {
 			d, e := s.day(w, in.Date, true)
 			if e != nil {

@@ -1,6 +1,7 @@
 package plans
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"log"
@@ -437,6 +438,17 @@ func CancelPrep(db *gorm.DB, org, id uint, actor uint) (*PrepCancelled, error) {
 			}
 			eats = append(eats, ids...)
 		}
+		ids := make([]uint, len(cooks))
+		for i, c := range cooks {
+			ids[i] = c.ID
+		}
+		based, err := batches.BaseMeals(tx, org, ids) // блюда из основы этой готовки
+		if err != nil {
+			return err
+		}
+		for _, x := range based {
+			eats = append(eats, x.TaskID)
+		}
 		if dates, err = datesOf(tx, eats); err != nil {
 			return err
 		}
@@ -454,12 +466,6 @@ func CancelPrep(db *gorm.DB, org, id uint, actor uint) (*PrepCancelled, error) {
 				out.Meals = append(out.Meals, ChangedMeal{b.EatTaskID, b.EatDate.UTC().Format(dateFormat)})
 			}
 		}
-		slices.SortFunc(out.Meals, func(a, b ChangedMeal) int {
-			if a.Date != b.Date {
-				return strings.Compare(a.Date, b.Date)
-			}
-			return int(a.TaskID) - int(b.TaskID)
-		})
 		date, origin := p.Date, p.Origin
 		if err := routines.CancelPrepTask(tx, p, actor); err != nil {
 			return err
@@ -480,6 +486,18 @@ func CancelPrep(db *gorm.DB, org, id uint, actor uint) (*PrepCancelled, error) {
 		if err := batches.SyncTx(tx, org); err != nil {
 			return err
 		}
+		// Блюда, которым другой основы не нашлось: теперь их готовят целиком.
+		still := models.BaseDishes(tx, eats)
+		now := prepMover{loc: clock.OrgLocation(tx, org), now: clock.Now()}
+		for _, x := range based {
+			if !seen[x.TaskID] && !still[x.TaskID][x.RecipeID] && now.upcoming(mealAt{x.Date, x.Time}) {
+				seen[x.TaskID] = true
+				out.Meals = append(out.Meals, ChangedMeal{x.TaskID, x.Date.Format(dateFormat)})
+			}
+		}
+		slices.SortFunc(out.Meals, func(a, b ChangedMeal) int {
+			return cmp.Or(strings.Compare(a.Date, b.Date), cmp.Compare(a.TaskID, b.TaskID))
+		})
 		return shopping.SyncTx(tx, org, &actor)
 	})
 	if errors.Is(err, gorm.ErrRecordNotFound) { // повтор: уже отменили

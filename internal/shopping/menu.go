@@ -3,7 +3,6 @@ package shopping
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log"
 	"sort"
 	"strings"
@@ -347,32 +346,6 @@ func shrinkOnly(ch []change) []change {
 		out = append(out, c)
 	}
 	return out
-}
-
-// Returned — собранные блюда, у которых пропала основа: их продукты ждут «Взять из меню». Сравнивают до и после правки
-// (ReturnedMore), чтобы сказать «Продукты вернулись».
-func Returned(db *gorm.DB, org uint) (map[string]bool, error) {
-	ch, err := diff(db, org)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]bool{}
-	for _, c := range ch {
-		if c.lostBase() {
-			out[fmt.Sprint(c.cur.key)] = true
-		}
-	}
-	return out, nil
-}
-
-// ReturnedMore — в after есть блюда, которых не было в before.
-func ReturnedMore(before, after map[string]bool) bool {
-	for k := range after {
-		if !before[k] {
-			return true
-		}
-	}
-	return false
 }
 
 // growth — то, что подстройка отложила до «Взять из меню» (после shrinkOnly в расхождении остаётся только это):

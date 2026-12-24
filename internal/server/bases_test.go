@@ -663,7 +663,6 @@ func TestBasesRandomWalk(t *testing.T) {
 	}
 	s := newBases(t, "base-walk")
 	s.db.Model(&models.Recipe{}).Where("id IN ?", []uint{s.sauceID, s.pastaID}).Update("kid_ok", true)
-	s.prepDays(1, 4)
 	s.putKitchen(k5())
 	t0 := clock.Now()
 	for seed := range seeds {
@@ -672,7 +671,10 @@ func TestBasesRandomWalk(t *testing.T) {
 		for _, q := range []string{"DELETE FROM batches WHERE organization_id = ?", "DELETE FROM cooks WHERE organization_id = ?",
 			"DELETE FROM meal_recipes WHERE schedule_task_id IN (SELECT id FROM schedule_tasks WHERE organization_id = ?)",
 			"DELETE FROM schedule_tasks WHERE organization_id = ? AND task_type = 'meal'",
-			"DELETE FROM routines WHERE organization_id = ? AND for_kid",
+			"DELETE FROM schedule_tasks WHERE organization_id = ? AND task_type = 'prep'",
+			"DELETE FROM routine_day_decisions WHERE routine_id IN (SELECT id FROM routines WHERE organization_id = ?)",
+			"DELETE FROM routine_skips WHERE routine_id IN (SELECT id FROM routines WHERE organization_id = ?)",
+			"DELETE FROM routines WHERE organization_id = ?",
 			"DELETE FROM shopping_needs WHERE organization_id = ?", "DELETE FROM shopping_menu_dishes WHERE organization_id = ?",
 			"DELETE FROM shopping_list_items WHERE organization_id = ?"} {
 			if err := s.db.Exec(q, s.o.Org).Error; err != nil {
@@ -683,6 +685,7 @@ func TestBasesRandomWalk(t *testing.T) {
 		s.packs(3, 4, nil)
 		s.packs(2, 3, map[string]any{"best_before": "2026-11-25"})
 		s.packs(1, 1, map[string]any{"before_salt": true})
+		s.prepDays(1, 4)
 		prep := s.prepOn("2026-11-19")
 		s.addCook(s.o, prep, map[string]any{"recipe_id": s.sauceID, "packs": 4, "pack_servings": 2})
 		var cooks []uint
@@ -708,7 +711,7 @@ func TestBasesRandomWalk(t *testing.T) {
 					t.Fatalf("seed %d: %s %s\n%s", seed, act, w.Body, strings.Join(log, "\n"))
 				}
 			}
-			switch n := r.IntN(17); n {
+			switch n := r.IntN(19); n {
 			case 0, 1:
 				from, to := s.pastaID, s.soupID
 				if n == 1 {
@@ -768,6 +771,12 @@ func TestBasesRandomWalk(t *testing.T) {
 			case 13:
 				if len(cooks) > 0 && r.IntN(4) == 0 {
 					hit("DELETE", fmt.Sprintf("/admin/api/prep-cooks/%d", cooks[0]), nil)
+				}
+			case 17:
+				hit("POST", fmt.Sprintf("/admin/api/tasks/%d/prep/move", prep), map[string]any{"date": []string{"2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20"}[r.IntN(4)]})
+			case 18:
+				if r.IntN(4) == 0 {
+					hit("POST", fmt.Sprintf("/admin/api/tasks/%d/prep/cancel", prep), nil)
 				}
 			case 14:
 				if clock.Now().Sub(t0) < 4*24*time.Hour {
@@ -937,6 +946,82 @@ func TestBaseNowhereAutomatic(t *testing.T) {
 					}
 				})
 			}
+		}
+	}
+}
+
+// P13-AC8, §4.3 с основами: перенос везёт бронь, раньше еды не пускает (after_meal), отмена снимает и называет еду.
+func TestBasesPrepMove(t *testing.T) {
+	s := newBases(t, "base-move")
+	s.prepDays(2)
+	s.putKitchen(k5())
+	prep := s.prepOn("2026-11-17") // вт 12:30–14:00
+	if r := s.addCook(s.o, prep, map[string]any{"recipe_id": s.sauceID, "packs": 6, "pack_servings": 2}); r["_code"] != 200 {
+		t.Fatalf("соус: %v", r)
+	}
+	thu, sat := s.mealAt(3, "Обед", "13:00", s.pastaID, 4), s.mealAt(5, "Обед", "13:00", s.pastaID, 4)
+	s.mealAt(2, "Ужин", "19:00", s.recipe("Рис", "Рис — 100 г"), 2) // среда тоже собрана в покупки
+	held, second := s.held(thu.ID), s.held(sat.ID)
+	if len(held) != 2 || len(second) != 2 {
+		t.Fatalf("брони: %v %v", held, second)
+	}
+	s.collect(s.o, 7)
+	s.wantShop("взяли", "Beef shoulder 1,8 кг; Tomatoes 2,4 кг; Лук 600 г; Кабачок 600 г; Пармезан 80 г; Паста 650 г; Рис 200 г")
+	if got := s.moveDays(prep, ""); got != "16 17 18 19:after_meal 20:after_meal 21:after_meal 22:day_off" {
+		t.Errorf("дни: %s", got)
+	}
+	s.moved("на среду", s.movePrep(prep, "2026-11-18", "10:00"), true)
+	s.wantHeld("чт после переноса", thu.ID, held...)
+	s.wantHeld("сб после переноса", sat.ID, second...)
+	if b := s.base(thu.ID); b["prep_date"] != "2026-11-18" || b["planned"] != true {
+		t.Errorf("заметка: %v", b)
+	}
+	s.wantShop("перенос покупки не меняет", "Beef shoulder 1,8 кг; Tomatoes 2,4 кг; Лук 600 г; Кабачок 600 г; Пармезан 80 г; Паста 650 г; Рис 200 г")
+	s.packs(2, 4, nil) // на одну еду соус есть в запасе
+	r := s.cancelPrep(prep)
+	if r["_code"] != 200 || fmt.Sprint(r["meals_changed"]) != fmt.Sprintf("[map[date:2026-11-21 task_id:%d]]", sat.ID) || r["shopping_growth"] != true {
+		t.Errorf("отмена: %v", r)
+	}
+	if a, b := s.held(thu.ID), s.held(sat.ID); len(a) != 2 || a[0] == held[0] || len(b) != 0 {
+		t.Errorf("после отмены: %v %v", a, b)
+	}
+	if s.dishes(thu.ID) != "Паста" || s.dishes(sat.ID) != "Паста" {
+		t.Error("блюда сменились")
+	}
+	s.wantShop("отменили", "Кабачок 600 г; Пармезан 80 г; Паста 650 г; Рис 200 г")
+	s.collect(s.o, 7)
+	s.wantShop("взяли из меню", "Beef shoulder 600 г; Tomatoes 800 г; Кабачок 600 г; Пармезан 80 г; Паста 650 г; Рис 200 г")
+	if e := s.broken(); e != "" {
+		t.Error(e)
+	}
+}
+
+// ИИ-приложение видит то же: bases у еды и for_recipe_id у заготовки.
+func TestMCPBases(t *testing.T) {
+	m := newMCPCooks(t, "mcpbases")
+	s := &baseHome{twice: m.twice}
+	s.prepLink()
+	s.sauceID = s.sauce()
+	s.pastaID = s.pasta("Паста", "Beef shoulder — 150 г\nTomatoes — 200 г\nПаста — 80 г")
+	p := s.packs(2, 4, nil)
+	thu := s.mealAt(3, "Обед", "13:00", s.pastaID, 4)
+	s.sync()
+	check := func(name string, list []map[string]any, id string) {
+		for _, x := range list {
+			if x[id] == float64(thu.ID) {
+				if b := objs(x["bases"]); len(b) != 1 || b[0]["for_recipe_id"] != float64(s.pastaID) || b[0]["packs"] != 2.0 {
+					t.Errorf("%s: %v", name, x)
+				}
+				return
+			}
+		}
+		t.Errorf("%s: еды нет", name)
+	}
+	check("get_menu", objs(m.ok(m.tok, "get_menu", map[string]any{"from": s.date(0), "days": 7})["meals"]), "task_id")
+	check("get_day", objs(m.ok(m.all, "get_day", map[string]any{"date": s.date(3)})["tasks"]), "id")
+	for _, x := range objs(m.ok(m.tok, "get_stock", nil)["packs"]) {
+		if x["id"] == float64(p[0]) && x["for_recipe_id"] != float64(s.pastaID) {
+			t.Errorf("get_stock: %v", x)
 		}
 	}
 }

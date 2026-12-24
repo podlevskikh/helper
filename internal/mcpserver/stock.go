@@ -76,7 +76,7 @@ func stockErr(e *toolError) *mcp.CallToolResult {
 
 func (s *srv) addStockTools(reg *registry) {
 	tool(reg, stockRights, &mcp.Tool{Name: "get_stock", Annotations: readOnly("Stock"),
-		Description: "Packs of cooked food in the fridge and the freezer: dish (recipe or just a name), servings, place, eat by (best_before), before salt (fits the toddler), when it was made, expired, and the meal it is given to (if any). The order is the order to use them."},
+		Description: "Packs of cooked food in the fridge and the freezer: dish (recipe or just a name), servings, place, eat by (best_before), before salt (fits the toddler), when it was made, expired, and the meal it is given to (if any); for_recipe_id — it is a base set aside for that dish of the meal, not a dish of its own. The order is the order to use them."},
 		func(w *who, _ noInput) *mcp.CallToolResult {
 			var out map[string]any
 			if e := s.call(w, "GET", "/admin/api/stock", nil, &out); e != nil {
