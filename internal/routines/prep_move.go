@@ -306,8 +306,12 @@ func unskipPrep(tx *gorm.DB, r models.Routine, date time.Time, by uint) error {
 	if res.Error != nil || res.RowsAffected == 0 || !DueByRule(r, date) {
 		return res.Error
 	}
-	skip := models.RoutineDayDecision{RoutineID: r.ID, Date: date, Action: models.DecisionSkip, DecidedBy: by}
-	return tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&skip).Error
+	// target_date = сам день — отметка «убрал человек» вместо снятого пропуска (keepPrepDecision).
+	skip := models.RoutineDayDecision{RoutineID: r.ID, Date: date, Action: models.DecisionSkip, TargetDate: &date, DecidedBy: by}
+	return tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "routine_id"}, {Name: "date"}},
+		DoUpdates: clause.AssignmentColumns([]string{"target_date"}),
+		Where:     clause.Where{Exprs: []clause.Expression{clause.Eq{Column: "routine_day_decisions.action", Value: models.DecisionSkip}}},
+	}).Create(&skip).Error
 }
 
 // setAnchor — отсчёт «каждые N дней» от anchor; дни после самого раннего из dates собираются заново (кроме задачи keep
@@ -341,6 +345,9 @@ func keepPrepDecision(db *gorm.DB, r models.Routine, dec models.RoutineDayDecisi
 	case models.DecisionMove: // у переноса на выходной — слепок задачи; у своего строка переехала сама
 		return dec.Kept == "" && (dec.TargetTime != "" || slots(r, day(dec.Date))[0].from == ""), nil
 	case models.DecisionSkip:
+		if dec.TargetDate != nil && day(*dec.TargetDate).Equal(day(dec.Date)) {
+			return true, nil // пропуск сняли ради перенесённой сюда (unskipPrep)
+		}
 		var n int64
 		err := db.Model(&models.RoutineSkip{}).Where("routine_id = ? AND date = ?", r.ID, day(dec.Date)).Count(&n).Error
 		return n > 0, err
