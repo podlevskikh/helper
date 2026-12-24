@@ -167,7 +167,6 @@ func NewRouter(d Deps) *gin.Engine {
 	registerLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 10, Per: time.Hour})
 	// Рецепты и комментарии — с запасом для живого человека, но без потока, раздувающего базу.
 	recipeCreateLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 200, Per: time.Hour, ByUser: true})
-	commentLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 120, Per: time.Hour, ByUser: true})
 	forgotLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 5, Per: 15 * time.Minute})
 	// Письма при смене почты (запрос и «отправить ещё раз») — отдельный счётчик.
 	emailLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 10, Per: 15 * time.Minute})
@@ -411,11 +410,6 @@ func NewRouter(d Deps) *gin.Engine {
 			photoLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 120, Per: time.Hour, ByUser: true, RefundUnavailable: true})
 			api.POST("/recipes/:id/photos", middleware.Require(middleware.CapEditRecipes), photoLimit, adminHandler.ConfirmPhoto)
 			api.DELETE("/recipes/:id/photos/:photo_id", middleware.Require(middleware.CapEditRecipes), photoLimit, adminHandler.DeletePhoto)
-
-			// Recipe Comments
-			api.GET("/recipes/:id/comments", adminHandler.GetRecipeComments)
-			api.POST("/recipes/:id/comments", commentLimit, adminHandler.CreateRecipeComment)
-			api.DELETE("/comments/:id", middleware.Require(middleware.CapManageRecipes), adminHandler.DeleteRecipeComment)
 
 			// Meal times
 			api.GET("/mealtimes", adminHandler.GetMealTimes)

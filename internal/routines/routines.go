@@ -1038,13 +1038,22 @@ func AssignDay(db *gorm.DB, routineID uint, date time.Time, who uint) error {
 
 // EnsureDays собирает регулярные задачи дома на ближайшие дни (создавая дни при необходимости).
 func EnsureDays(db *gorm.DB, orgID uint, days int) {
+	today := clock.OrgToday(db, orgID)
+	dates := make([]time.Time, 0, days)
+	for i := 0; i < days; i++ {
+		dates = append(dates, today.AddDate(0, 0, i))
+	}
+	EnsureDates(db, orgID, dates)
+}
+
+// EnsureDates собирает регулярные задачи дома в эти дни. План недели ставится, когда заведены все: сверка одного дня
+// смотрит на остальные (часть и её готовка, список покупок).
+func EnsureDates(db *gorm.DB, orgID uint, dates []time.Time) {
 	if !HasAny(db, orgID) {
 		return
 	}
-	today := clock.OrgToday(db, orgID)
 	var made []time.Time
-	for i := 0; i < days; i++ {
-		d := today.AddDate(0, 0, i)
+	for _, d := range dates {
 		s, err := models.EnsureDailySchedule(db, orgID, d, false)
 		if err != nil {
 			log.Printf("routines: day %s for org %d: %v", d.Format("2006-01-02"), orgID, err)

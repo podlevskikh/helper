@@ -468,7 +468,7 @@ func (s *srv) addMenuTools(reg *registry) {
 		func(w *who, in setMenuInput) *mcp.CallToolResult { return s.setMenu(w, in) })
 
 	tool(reg, menuRights, &mcp.Tool{Name: "delete_recipe", Annotations: writes("Delete a recipe", true),
-		Description: "Delete one recipe of the home with its notes; it also leaves the menu. Can't be restored. The first call returns needs_confirmation: where it is used."},
+		Description: "Delete one recipe of the home; it also leaves the menu. Can't be restored. The first call returns needs_confirmation: where it is used."},
 		func(w *who, in deleteRecipeInput) *mcp.CallToolResult { return s.deleteRecipe(w, in) })
 }
 
@@ -926,10 +926,8 @@ func (s *srv) deleteRecipe(w *who, in deleteRecipeInput) *mcp.CallToolResult {
 		for _, u := range used {
 			where = append(where, map[string]any{"meal": menu.MealLabel(u.Title), "date": u.Date.Format(dateFmt)})
 		}
-		var notes int64
-		s.db.Model(&models.RecipeComment{}).Where("recipe_id = ?", r.ID).Count(&notes)
-		summary := map[string]any{"recipe": r.Name, "in_menu": where, "notes": notes, "cooked_for_two_times": parties}
-		msg := "The recipe will be deleted with its notes; this can't be undone. From tomorrow a similar dish takes its place in these meals, today's stays empty."
+		summary := map[string]any{"recipe": r.Name, "in_menu": where, "cooked_for_two_times": parties}
+		msg := "The recipe will be deleted; this can't be undone. From tomorrow a similar dish takes its place in these meals, today's stays empty."
 		if !w.seesMenu() {
 			return s.needsConfirmation(w, "delete_recipe", args, summary, msg)
 		}

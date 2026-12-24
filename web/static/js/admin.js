@@ -189,7 +189,6 @@ function showRecipeForm() {
     document.getElementById('recipe-form-title').textContent = 'Add Recipe';
     document.getElementById('recipeForm').reset();
     document.getElementById('recipe-id').value = '';
-    document.getElementById('recipe-comments-section').style.display = 'none';
     updateStarDisplay(0);
 
     // Uncheck all meal type checkboxes
@@ -250,10 +249,6 @@ function editRecipe(id) {
 
             document.getElementById('recipe-form-title').textContent = 'Edit Recipe';
             document.getElementById('recipe-form').style.display = 'block';
-
-            // Load and show comments
-            loadRecipeComments(id);
-            document.getElementById('recipe-comments-section').style.display = 'block';
         });
 }
 
@@ -685,58 +680,6 @@ function adminMarkPurchased(itemId) {
             // Remove the item from the list with animation
             loadAdminShoppingList();
         });
-}
-
-// RECIPE COMMENTS
-function loadRecipeComments(recipeId) {
-    fetch(`/admin/api/recipes/${recipeId}/comments`)
-        .then(r => r.json())
-        .then(comments => {
-            const list = document.getElementById('recipe-comments-list');
-
-            if (!comments || comments.length === 0) {
-                list.innerHTML = '<p style="color: #7f8c8d;">No comments yet.</p>';
-                return;
-            }
-
-            list.innerHTML = comments.map(comment => `
-                <div class="comment-item" style="padding: 10px; border-bottom: 1px solid #ecf0f1; margin-bottom: 10px;">
-                    <div style="font-size: 12px; color: #7f8c8d; margin-bottom: 5px;">
-                        ${new Date(comment.created_at).toLocaleString()}
-                    </div>
-                    <div>${comment.comment}</div>
-                    <button onclick="deleteRecipeComment(${comment.id})" class="btn" style="margin-top: 5px; font-size: 12px;">Delete</button>
-                </div>
-            `).join('');
-        });
-}
-
-function addRecipeComment() {
-    const recipeId = document.getElementById('recipe-id').value;
-    const comment = document.getElementById('new-comment').value.trim();
-
-    if (!comment || !recipeId) {
-        alert('Please enter a comment');
-        return;
-    }
-
-    fetch(`/admin/api/recipes/${recipeId}/comments`, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({comment: comment})
-    })
-    .then(() => {
-        document.getElementById('new-comment').value = '';
-        loadRecipeComments(recipeId);
-    });
-}
-
-function deleteRecipeComment(commentId) {
-    if (confirm('Delete this comment?')) {
-        const recipeId = document.getElementById('recipe-id').value;
-        fetch(`/admin/api/comments/${commentId}`, {method: 'DELETE'})
-            .then(() => loadRecipeComments(recipeId));
-    }
 }
 
 // CALENDAR FUNCTIONS

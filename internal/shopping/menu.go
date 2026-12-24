@@ -3,6 +3,7 @@ package shopping
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"sort"
 	"strings"
 	"time"
@@ -22,6 +23,53 @@ import (
 
 // MaxDays — на сколько дней вперёд собирают меню.
 const MaxDays = 7
+
+// MaxAhead — на сколько дней вперёд может начинаться сбор: столько же, на сколько вперёд утверждают недели
+// (plans.HorizonWeeks).
+const MaxAhead = 28
+
+// EnsureDays заводит ближайшие дни и те, что уже взяли в список дальше них (неделю после утверждения берут целиком):
+// правка распорядка убирает все будущие дни, и без дальних подстройка сочла бы их блюда убранными из меню.
+func EnsureDays(db *gorm.DB, org uint) {
+	today := clock.OrgToday(db, org)
+	var dates []time.Time
+	for i := 0; i < MaxDays; i++ {
+		dates = append(dates, today.AddDate(0, 0, i))
+	}
+	var far []string
+	if err := db.Model(&models.ShoppingMenuDish{}).Where("organization_id = ? AND date >= ?", org,
+		today.AddDate(0, 0, MaxDays).Format(dateFormat)).Distinct().Order("date").Pluck("date", &far).Error; err != nil {
+		log.Printf("shopping: collected days of org %d: %v", org, err)
+	}
+	for _, s := range far {
+		if d, err := time.Parse(dateFormat, s); err == nil {
+			dates = append(dates, d)
+		}
+	}
+	routines.EnsureDates(db, org, dates)
+}
+
+// EnsureFrom заводит дни сбора, который начинается не сегодня: дальше MaxDays дней приложение их само не держит.
+func EnsureFrom(db *gorm.DB, org uint, from time.Time, n int) {
+	from, n = span(clock.OrgToday(db, org), from, n)
+	dates := make([]time.Time, 0, n)
+	for i := 0; i < n; i++ {
+		dates = append(dates, from.AddDate(0, 0, i))
+	}
+	routines.EnsureDates(db, org, dates)
+}
+
+// span — дни сбора: пустое начало — сегодня; прошедшие дни недели отрезаем, конец остаётся тем же (хотя бы сегодня).
+func span(today, from time.Time, n int) (time.Time, int) {
+	if from.IsZero() {
+		return today, n
+	}
+	if from.Before(today) {
+		n -= int(today.Sub(from).Hours() / 24)
+		from = today
+	}
+	return from, max(n, 1)
+}
 
 // DayInfo — день меню и кем он добавлен в список.
 type DayInfo struct {
@@ -259,7 +307,7 @@ func SyncNow(db *gorm.DB, org uint) error {
 		return nil
 	}
 	if shrink {
-		routines.EnsureDays(db, org, MaxDays)
+		EnsureDays(db, org)
 	}
 	return Do(db, org, nil, func(s *Session) error { return s.Sync() })
 }
@@ -290,10 +338,10 @@ func shrinkOnly(ch []change) []change {
 
 // growth — то, что подстройка отложила до «Взять из меню» (после shrinkOnly в расхождении остаётся только это):
 // новое блюдо в собранном дне, вернувшееся блюдо, порций стало больше (в том числе «на два раза»).
-func growth(ch []change, to string) []change {
+func growth(ch []change, from, to string) []change {
 	var out []change
 	for _, c := range ch {
-		if c.cur != nil && c.cur.key.date <= to {
+		if c.cur != nil && c.cur.key.date >= from && c.cur.key.date <= to {
 			out = append(out, c)
 		}
 	}
@@ -682,9 +730,9 @@ func (s *Session) sources(needs []models.ShoppingNeed) (string, error) {
 
 // ── Сбор ─────────────────────────────────────────────────────────────────────
 
-// MenuDays — дни меню с сегодня и кем каждый добавлен.
-func (s *Session) MenuDays(n int) (*Plan, []*current, error) {
-	from := clock.OrgToday(s.tx, s.Org)
+// MenuDays — n дней меню с from (пусто — с сегодня) и кем каждый добавлен.
+func (s *Session) MenuDays(from time.Time, n int) (*Plan, []*current, error) {
+	from, n = span(clock.OrgToday(s.tx, s.Org), from, n)
 	to := from.AddDate(0, 0, n-1)
 	p := &Plan{From: from.Format(dateFormat), To: to.Format(dateFormat)}
 	recs, err := recorded(s.tx, s.Org, p.From)
@@ -767,10 +815,15 @@ func (s *Session) MenuDays(n int) (*Plan, []*current, error) {
 
 // Collect добавляет в список ещё не добавленные дни из ближайших n.
 func (s *Session) Collect(n int, collect string) (*Plan, error) {
+	return s.CollectFrom(time.Time{}, n, collect)
+}
+
+// CollectFrom — то же для n дней с from (пусто — с сегодня).
+func (s *Session) CollectFrom(from time.Time, n int, collect string) (*Plan, error) {
 	if err := s.Sync(); err != nil {
 		return nil, err
 	}
-	p, fresh, err := s.MenuDays(n)
+	p, fresh, err := s.MenuDays(from, n)
 	if err != nil {
 		return nil, err
 	}
@@ -786,7 +839,7 @@ func (s *Session) Collect(n int, collect string) (*Plan, error) {
 		pre[it.ID], known[it.ID] = it.Quantity, true
 	}
 	s.covered = map[uint]Covered{}
-	if grow := growth(ch, p.To); len(grow) > 0 {
+	if grow := growth(ch, p.From, p.To); len(grow) > 0 {
 		if err := s.apply(grow); err != nil {
 			return nil, err
 		}
@@ -962,8 +1015,8 @@ func contains(list []string, s string) bool {
 }
 
 // CollectOnce — сбор по запросу приложения: повтор op_id возвращает то же.
-func (s *Session) CollectOnce(opID string, n int) ([]string, error) {
-	days, _, err := s.CollectSeen(opID, n, nil)
+func (s *Session) CollectOnce(opID string, from time.Time, n int) ([]string, error) {
+	days, _, err := s.CollectSeen(opID, from, n, nil)
 	return days, err
 }
 
@@ -973,7 +1026,7 @@ var ErrPlanChanged = errors.New("shopping: the menu plan changed since it was sh
 // CollectSeen — CollectOnce, но только если seen подтверждает получившийся план (nil — без проверки).
 // Не подтвердил — ErrPlanChanged и новый план; Do откатывает собранное. Проверка в той же блокировке,
 // что и запись, поэтому между «сравнили» и «добавили» меню не поменяется.
-func (s *Session) CollectSeen(opID string, n int, seen func(*Plan) bool) ([]string, *Plan, error) {
+func (s *Session) CollectSeen(opID string, from time.Time, n int, seen func(*Plan) bool) ([]string, *Plan, error) {
 	if op, ok, err := s.op(opID); err != nil {
 		return nil, nil, err
 	} else if ok {
@@ -983,7 +1036,7 @@ func (s *Session) CollectSeen(opID string, n int, seen func(*Plan) bool) ([]stri
 		}
 		return days, nil, json.Unmarshal([]byte(op.Result), &days)
 	}
-	p, err := s.Collect(n, opID)
+	p, err := s.CollectFrom(from, n, opID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1013,9 +1066,14 @@ var errPreview = errors.New("preview")
 
 // Preview — что попадёт в список: тот же сбор, но с откатом.
 func Preview(db *gorm.DB, org uint, actor *uint, n int) (*Plan, error) {
+	return PreviewFrom(db, org, actor, time.Time{}, n)
+}
+
+// PreviewFrom — то же для n дней с from (пусто — с сегодня).
+func PreviewFrom(db *gorm.DB, org uint, actor *uint, from time.Time, n int) (*Plan, error) {
 	var p *Plan
 	err := Do(db, org, actor, func(s *Session) (err error) {
-		if p, err = s.Collect(n, "preview"); err != nil {
+		if p, err = s.CollectFrom(from, n, "preview"); err != nil {
 			return err
 		}
 		return errPreview

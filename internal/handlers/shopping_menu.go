@@ -26,6 +26,20 @@ func menuDays(s string) (int, bool) {
 	return n, true
 }
 
+// menuFrom — с какого дня собирать («Добавить в покупки» после утверждения недели); пусто — с сегодня. Дальше, чем
+// утверждают недели, — ошибка: каждый такой день пришлось бы заводить.
+func (h *HelperHandler) menuFrom(c *gin.Context, s string) (time.Time, bool) {
+	if s == "" {
+		return time.Time{}, true
+	}
+	d, err := time.Parse("2006-01-02", s)
+	if err != nil || d.After(clock.OrgToday(h.db, h.orgID(c)).AddDate(0, 0, shopping.MaxAhead)) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "from must be a date (YYYY-MM-DD) within 4 weeks"})
+		return time.Time{}, false
+	}
+	return d, true
+}
+
 func (h *HelperHandler) menuRange(c *gin.Context, n int) (time.Time, time.Time, time.Time) {
 	org := h.orgID(c)
 	now := clock.OrgNow(h.db, org)

@@ -447,7 +447,8 @@ type StaffDayOverride struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-// RecipeComment represents a comment on a recipe
+// RecipeComment — комментарии к рецептам убраны (24.12.2026): маршрутов нет, никто не читает и не пишет.
+// Модель держит таблицу recipe_comments и чистку её строк; удалить вместе с таблицей следующим релизом.
 type RecipeComment struct {
 	ID             uint      `gorm:"primaryKey" json:"id"`
 	OrganizationID uint      `gorm:"index;not null;default:1" json:"organization_id"`
