@@ -106,6 +106,17 @@ func syncShopping(c *gin.Context, tx *gorm.DB, orgID uint) error {
 	return shopping.SyncTx(tx, orgID, &uid)
 }
 
+// syncBases — syncShopping там, где партии трогать не нужно: в доме с пачкой сначала брони основ (новое блюдо — новая
+// бронь), от них зависят продукты.
+func syncBases(c *gin.Context, tx *gorm.DB, orgID uint) error {
+	if features.PrepLink(orgID) {
+		if err := syncBatches(tx, orgID); err != nil {
+			return err
+		}
+	}
+	return syncShopping(c, tx, orgID)
+}
+
 // syncBatches — порции или блюда поменяли: партии «на два раза» приводятся к задачам.
 func syncBatches(tx *gorm.DB, orgID uint) error {
 	if err := batches.Lock(tx, orgID); err != nil {
@@ -258,7 +269,7 @@ func (h *AdminHandler) swapTx(c *gin.Context, tx *gorm.DB, task *models.Schedule
 		case err != nil:
 			return err
 		case from == to.ID: // вернулось то, чем и заменяли
-			return syncShopping(c, tx, task.OrganizationID)
+			return syncBases(c, tx, task.OrganizationID)
 		case from == 0: // готовое было лишним блюдом — просто ставим новое
 			if !features.PrepLink(task.OrganizationID) {
 				at = 0 // без пачки — как было: ещё одно блюдо
@@ -268,7 +279,7 @@ func (h *AdminHandler) swapTx(c *gin.Context, tx *gorm.DB, task *models.Schedule
 			if err := batches.AddDishAt(tx, task, at, to); err != nil {
 				return err
 			}
-			return syncShopping(c, tx, task.OrganizationID)
+			return syncBases(c, tx, task.OrganizationID)
 		}
 		if err := batches.ReplaceDish(tx, task, from, to); err != nil {
 			return err
@@ -344,7 +355,7 @@ func (h *AdminHandler) UndoTaskSwap(c *gin.Context) {
 				return err
 			}
 		}
-		if err := syncShopping(c, tx, task.OrganizationID); err != nil {
+		if err := syncBases(c, tx, task.OrganizationID); err != nil {
 			return err
 		}
 		return tx.Delete(&sw).Error

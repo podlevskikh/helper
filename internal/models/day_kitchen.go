@@ -119,7 +119,7 @@ func fillEmptyReason(db *gorm.DB, org uint, ware kitchen.Kitchen, tasks []Schedu
 	if db.Select("id", "for_kid", "feed_mode").Where("id IN ?", routineIDs).Find(&routines).Error != nil ||
 		db.Where("routine_id IN ?", routineIDs).Find(&dishes).Error != nil ||
 		// 1–2★ подбор не берёт и при полной посуде.
-		db.Select("id", "dish_type_id", "needs", "audience").
+		db.Select("id", "dish_type_id", "needs", "audience", "batch").
 			Where("organization_id = ? AND is_active AND dish_type_id IS NOT NULL AND (rating = 0 OR rating > 2)", org).Find(&recipes).Error != nil {
 		return
 	}
@@ -149,7 +149,7 @@ func fillEmptyReason(db *gorm.DB, org uint, ware kitchen.Kitchen, tasks []Schedu
 			left, hidden := false, false
 			for _, rec := range recipes {
 				switch {
-				case !slices.Contains(types, *rec.DishTypeID):
+				case !slices.Contains(types, *rec.DishTypeID), rec.IsBase(): // основу подбор не берёт
 				case ware.Cookable(rec.Needs):
 					left = true
 				case r.ForKid || rec.Audience != "child":

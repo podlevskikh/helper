@@ -59,7 +59,7 @@ func setState(state string) func(tx *gorm.DB, b *models.Batch, c *models.Cook) e
 func plan(db *gorm.DB, org uint) ([]step, error) {
 	today := clock.OrgToday(db, org)
 	var list []models.Batch
-	if err := db.Where("organization_id = ? AND (state IN ? OR (state = ? AND eat_date >= ?))", org,
+	if err := db.Where("organization_id = ? AND (state IN ? OR (state = ? AND eat_date >= ? AND base_task_id IS NULL))", org,
 		[]string{models.BatchPlanned, models.BatchCooked}, models.BatchDone, today).Order("id").Find(&list).Error; err != nil {
 		return nil, err
 	}
@@ -324,8 +324,11 @@ func SyncTx(tx *gorm.DB, org uint) error {
 	// Отмена одной партии может затронуть другую — повторяем, пока есть расхождения.
 	for i := 0; i < 5; i++ {
 		steps, err := plan(tx, org)
-		if err != nil || len(steps) == 0 {
+		if err != nil {
 			return err
+		}
+		if len(steps) == 0 {
+			break
 		}
 		for i := range steps {
 			if err := steps[i].do(tx, &steps[i].b, &steps[i].c); err != nil {
@@ -333,14 +336,20 @@ func SyncTx(tx *gorm.DB, org uint) error {
 			}
 		}
 	}
-	return nil
+	return syncBases(tx, org) // последним: брони считаются от готового меню и запаса
 }
 
 // SyncNow — то же при чтении дня и отметках: ловит всё, что меняет задачи без нас, и подстраивает покупки.
 func SyncNow(db *gorm.DB, org uint) {
 	dropThaws(db, org)
 	steps, err := plan(db, org)
-	if err == nil && len(steps) > 0 {
+	diff := len(steps) > 0
+	if err == nil && !diff {
+		var bases []baseStep
+		bases, err = planBases(db, org)
+		diff = len(bases) > 0
+	}
+	if err == nil && diff {
 		err = db.Transaction(func(tx *gorm.DB) error {
 			if err := Lock(tx, org); err != nil {
 				return err

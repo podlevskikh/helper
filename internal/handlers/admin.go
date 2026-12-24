@@ -1077,7 +1077,10 @@ func (h *AdminHandler) replaceRecipes(c *gin.Context, task *models.ScheduleTask,
 		}
 	}
 	if err := h.tagged(c, recipelog.CauseMenu, recipelog.ReasonDishesSet, func(tx *gorm.DB) error {
-		return tx.Model(task).Association("Recipes").Replace(recipes)
+		if err := tx.Model(task).Association("Recipes").Replace(recipes); err != nil {
+			return err
+		}
+		return batches.NewDish(tx, task.ID)
 	}); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update recipes"})
 		return false
@@ -1150,6 +1153,9 @@ func (h *AdminHandler) AddRecipeToTask(c *gin.Context) {
 			return err
 		}
 		if err := tx.Model(&task).Association("Recipes").Append(&recipe); err != nil {
+			return err
+		}
+		if err := batches.NewDish(tx, task.ID); err != nil {
 			return err
 		}
 		if err := syncBatches(tx, task.OrganizationID); err != nil {

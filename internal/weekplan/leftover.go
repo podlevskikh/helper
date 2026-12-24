@@ -52,7 +52,7 @@ func (b *builder) dinnerBefore(s *slotState) *Cook {
 		if b.in.PrepLink {
 			fridge = portionWindow(r, s.ForKid) // окно П-1 (дома пачки)
 		}
-		if own == nil || !leftoverFits(s.Slot, own.Slot) || r.NoWare || r.Audience == Child || fridge < 1 || r.KeepsDays < 1 ||
+		if own == nil || !leftoverFits(s.Slot, own.Slot) || r.NoWare || r.IsBase || r.Audience == Child || fridge < 1 || r.KeepsDays < 1 ||
 			mealsFed(e, s.Key) > 3 {
 			continue
 		}

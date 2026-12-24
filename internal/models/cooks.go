@@ -103,7 +103,11 @@ type PartState struct {
 
 // PartStateOf — как часть выглядит сейчас.
 func PartStateOf(b Batch) PartState {
-	return PartState{ID: b.ID, Servings: b.Servings, State: b.State, Eat: b.EatTaskID}
+	state := b.State
+	if state == BatchBase { // отложена для блюда — по-прежнему лежит: бронь ставит и снимает сверка
+		state = BatchInStock
+	}
+	return PartState{ID: b.ID, Servings: b.Servings, State: state, Eat: b.EatTaskID}
 }
 
 // YieldUntouched — с ответа «Вышло N» части готовки не трогали: все (all — с отменёнными) такие же, как в снимке undo.

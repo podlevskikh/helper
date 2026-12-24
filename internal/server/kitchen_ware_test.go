@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -487,8 +488,14 @@ func TestNoWareApprovedKeepsDishes(t *testing.T) {
 	if got := missing("2026-11-26"); got != nil {
 		t.Errorf("готовое из запаса: %v", got)
 	}
-	s.db.Model(&b).Updates(map[string]any{"eat_task_id": nil, "base_task_id": task, "base_recipe_id": s.waffles})
-	s.db.Model(&models.Recipe{}).Where("id = ?", s.waffles).Update("made_from", &kitchen.MadeFrom{BaseRecipeID: s.shakshuka, Needs: kitchen.Needs{}})
+	base, err := kitchen.ParseBatch([]byte(strings.Replace(prepSauceBatch, `"vessels":[{"code":"pot","l_per_serving":0.45}]`, `"vessels":[]`, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.db.Model(&models.Recipe{ID: s.shakshuka}).Select("Batch").Updates(models.Recipe{Batch: base})
+	s.db.Model(&models.Recipe{}).Where("id = ?", s.waffles).Update("made_from", &kitchen.MadeFrom{BaseRecipeID: s.shakshuka, Servings: 2, Needs: kitchen.Needs{}})
+	s.db.Model(&b).Updates(map[string]any{"recipe_id": s.shakshuka, "eat_task_id": nil, "position": nil, "state": models.BatchBase, "base_task_id": task, "base_recipe_id": s.waffles})
+	t.Cleanup(features.SetPrepLinkHomes(s.o.Org))
 	if got := missing("2026-11-26"); got != nil {
 		t.Errorf("из выделенной основы: %v", got)
 	}
