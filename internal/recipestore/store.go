@@ -624,6 +624,9 @@ func Update(db *gorm.DB, orgID, recipeID uint, who Actor, p Patch) (*models.Reci
 		if err := tx.Omit("MealTimes").Save(&r).Error; err != nil {
 			return err
 		}
+		if err := batches.RenameDish(tx, r, before.Name); err != nil {
+			return err
+		}
 		return SetInHome(tx, &r, p.IsActive)
 	})
 	if failed != nil {
@@ -706,6 +709,9 @@ func UpdateMany(db *gorm.DB, orgID uint, who Actor, list []BulkPatch) ([]models.
 			SetTextLang(tx, before, &r, who.UserID)
 			r.UpdatedByID, r.UpdatedByName = &who.UserID, who.Name
 			if err := tx.Omit("MealTimes").Save(&r).Error; err != nil {
+				return err
+			}
+			if err := batches.RenameDish(tx, r, before.Name); err != nil {
 				return err
 			}
 			if err := SetInHome(tx, &r, x.Patch.IsActive); err != nil {

@@ -389,6 +389,9 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 		if err := tx.Save(&recipe).Error; err != nil {
 			return err
 		}
+		if err := batches.RenameDish(tx, recipe, cur.Name); err != nil {
+			return err
+		}
 		if !canManage {
 			return nil
 		}
