@@ -271,3 +271,9 @@ func TestPrompt(t *testing.T) {
 	}
 	_ = time.Second
 }
+
+func testPNG() []byte {
+	var b bytes.Buffer
+	_ = png.Encode(&b, image.NewGray(image.Rect(0, 0, 10, 10)))
+	return b.Bytes()
+}

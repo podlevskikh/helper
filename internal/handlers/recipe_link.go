@@ -26,15 +26,17 @@ func (h *AdminHandler) RecipeLinkStatus(c *gin.Context) {
 	c.JSON(http.StatusOK, recipelink.GetStatus(h.db, linkWho(c)))
 }
 
-// linkTime — на чтение снимков и ответ модели: дольше общих 30 и 60 секунд сервера.
-const linkTime = 110 * time.Second
+// linkTime — на чтение снимков со слабой связью и ответ: дольше общих 30 и 60 секунд сервера.
+const linkTime = 90 * time.Second
 
 // ParseRecipeLink — POST /admin/api/recipe-links {"url", "images": [base64], "again"}. Ответ всегда 200 со status:
 // ok и recipes — или код, по которому приложение покажет, что делать дальше.
 func (h *AdminHandler) ParseRecipeLink(c *gin.Context) {
 	who := linkWho(c)
 	reply := func(p *recipelink.Problem) {
-		recipeLinkParsed(c, h.db, who.Org, p.Code, 0)
+		if p.Code != recipelink.CodeReading { // итог посчитаем, когда он будет
+			recipeLinkParsed(c, h.db, who.Org, p.Code, 0)
+		}
 		c.JSON(http.StatusOK, gin.H{"status": p.Code, "reason": p.Reason, "recipe": p.Recipe, "left": recipelink.GetStatus(h.db, who).Left})
 	}
 	// Большое тело читаем только у того, кому функция открыта.

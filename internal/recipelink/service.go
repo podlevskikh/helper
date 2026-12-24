@@ -26,6 +26,7 @@ const (
 	CodeExists     = "exists"          // такая ссылка уже есть в доме: Recipe
 	CodeNoRecipe   = "no_recipe"       // на снимке рецепта нет
 	CodeWeek       = "week_limit"
+	CodeReading    = "reading"     // модель ещё читает: приложение повторяет тот же запрос, это бесплатно
 	CodeOff        = "unavailable" // выключено, общий потолок, наш сбой
 )
 
@@ -161,12 +162,17 @@ func Parse(ctx context.Context, db *gorm.DB, who Who, in Input) ([]Draft, *Probl
 			return nil, off("резерв", err)
 		}
 		if !joined {
-			if err := run(ctx, db, cfg, t, q); err != nil {
-				return nil, off("модель", err)
-			}
+			go func() {
+				if err := run(db, cfg, t, q); err != nil {
+					log.Printf("recipelink: модель: %v", err)
+				}
+			}()
 		}
 	}
 	drafts, err := wait(ctx, db, who.Org, key)
+	if errors.Is(err, errReading) {
+		return nil, &Problem{Code: CodeReading}
+	}
 	if err != nil {
 		return nil, off("ответ", err)
 	}
@@ -235,10 +241,10 @@ func (q *question) read(ctx context.Context, cfg Config, u *url.URL, images [][]
 	return nil
 }
 
-// run — обращение к модели и запись итога. Человек закрыл экран — запрос всё равно доводим: он уже оплачен, а
-// повтор за сутки возьмёт готовый ответ.
-func run(ctx context.Context, db *gorm.DB, cfg Config, t ticket, q question) (err error) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), modelTimeout)
+// run — обращение к модели и запись итога. Идёт отдельно от запроса человека: закрыл экран — доводим до конца, он уже
+// оплачен, а повтор за сутки возьмёт готовый ответ.
+func run(db *gorm.DB, cfg Config, t ticket, q question) (err error) {
+	ctx, cancel := context.WithTimeout(context.Background(), modelTimeout)
 	defer cancel()
 	state, result := models.RecipeLinkFailed, ""
 	var u usage
@@ -246,7 +252,7 @@ func run(ctx context.Context, db *gorm.DB, cfg Config, t ticket, q question) (er
 		if r := recover(); r != nil {
 			err = errors.New("panic")
 		}
-		if e := settle(db.WithContext(context.WithoutCancel(ctx)), t, cfg, u, state, result); e != nil && err == nil {
+		if e := settle(db, t, cfg, u, state, result); e != nil && err == nil {
 			err = e
 		}
 	}()
@@ -272,11 +278,15 @@ func run(ctx context.Context, db *gorm.DB, cfg Config, t ticket, q question) (er
 	return nil
 }
 
-// waitEvery — как часто смотрим, готов ли такой же разбор, начатый другим запросом.
-var waitEvery = time.Second
+var (
+	waitEvery = 500 * time.Millisecond
+	// waitFor — дольше ответ не держим: iOS и прокси рвут запрос на 60-й секунде, а до ожидания была загрузка страницы.
+	waitFor    = 35 * time.Second
+	errReading = errors.New("ещё читает")
+)
 
 func wait(ctx context.Context, db *gorm.DB, org uint, key string) ([]Draft, error) {
-	ctx, cancel := context.WithTimeout(ctx, modelTimeout)
+	ctx, cancel := context.WithTimeout(ctx, waitFor)
 	defer cancel()
 	for {
 		c, err := sameCall(db, org, key)
@@ -292,7 +302,7 @@ func wait(ctx context.Context, db *gorm.DB, org uint, key string) ([]Draft, erro
 		}
 		select {
 		case <-ctx.Done():
-			return nil, errors.New("не дождались")
+			return nil, errReading
 		case <-time.After(waitEvery):
 		}
 	}
