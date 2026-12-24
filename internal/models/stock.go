@@ -74,6 +74,15 @@ func PackLimit(place string, made time.Time, r Recipe, beforeSalt bool) time.Tim
 	return made.AddDate(0, months, 0)
 }
 
+// InVacuum — рецепт со сроком морозилки для новой заготовки: есть вакууматор (vacuum) и срок в вакууме известен —
+// берём его. Уже лежащих заготовок не касается: у них свой «съесть до».
+func (r Recipe) InVacuum(vacuum bool) Recipe {
+	if vacuum && r.FreezerMonthsVacuum != nil && *r.FreezerMonthsVacuum > 0 {
+		r.FreezerMonths = r.FreezerMonthsVacuum
+	}
+	return r
+}
+
 // CheckPlace — пакет рецепта r можно положить в place: в морозилку — только рецепт «можно заморозить».
 // Пакет без рецепта (покупное, r пустой) — в любое место.
 func CheckPlace(place string, r Recipe) error {

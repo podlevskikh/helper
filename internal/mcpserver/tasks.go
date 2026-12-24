@@ -103,7 +103,7 @@ func prepOf(p *models.PrepView, names bool) *prepView {
 	}
 	for _, c := range p.Cooks {
 		o := prepCookOut{CookID: c.ID, Recipe: c.RecipeName, Servings: c.Total, State: c.State, Yield: c.Yield, ExtraTo: c.ExtraTo,
-			CanUndo: c.CanUndo, NotDone: c.NotDone}
+			CanUndo: c.Yield != nil && c.CanUndo != nil && *c.CanUndo, NotDone: c.NotDone}
 		for _, x := range c.Parts {
 			if x.Kind == "pack" {
 				o.Packs++

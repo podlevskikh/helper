@@ -50,5 +50,8 @@ func LoadLocationOr(name string) *time.Location {
 // OrgNow — текущее время в поясе дома.
 func OrgNow(db *gorm.DB, orgID uint) time.Time { return Now().In(OrgLocation(db, orgID)) }
 
+// models о clock не знает (clock зовёт его сам), а день заготовки в ответе зависит от сегодняшнего дня.
+func init() { models.Today = OrgToday }
+
 // OrgToday — сегодняшняя дата дома (полночь UTC этой даты).
 func OrgToday(db *gorm.DB, orgID uint) time.Time { return Day(OrgNow(db, orgID)) }

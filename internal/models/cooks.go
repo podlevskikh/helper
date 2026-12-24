@@ -1,6 +1,7 @@
 package models
 
 import (
+	"encoding/json"
 	"time"
 
 	"gorm.io/gorm"
@@ -91,3 +92,37 @@ func CooksOf(db *gorm.DB, parts []Batch) (map[uint]Cook, error) {
 
 // CookedIn — условие на части, чья готовка в одной из задач (args: задачи; колонка cook_id таблицы batches).
 const CookedIn = "cook_id IN (SELECT id FROM cooks WHERE task_id IN ?)"
+
+// PartState — часть или заготовка в снимке ответа «Вышло N» (Cook.YieldUndo).
+type PartState struct {
+	ID       uint   `json:"id"`
+	Servings Halves `json:"servings"`
+	State    string `json:"state"`
+	Eat      uint   `json:"eat"`
+}
+
+// PartStateOf — как часть выглядит сейчас.
+func PartStateOf(b Batch) PartState {
+	return PartState{ID: b.ID, Servings: b.Servings, State: b.State, Eat: b.EatTaskID}
+}
+
+// YieldUntouched — с ответа «Вышло N» части готовки не трогали: все (all — с отменёнными) такие же, как в снимке undo.
+// Снимка нет — еда потеряла часть, вернуть нельзя.
+func YieldUntouched(undo string, all []Batch) bool {
+	var u struct {
+		After []PartState `json:"after"`
+	}
+	if undo == "" || json.Unmarshal([]byte(undo), &u) != nil || len(u.After) != len(all) {
+		return false
+	}
+	after := map[uint]PartState{}
+	for _, p := range u.After {
+		after[p.ID] = p
+	}
+	for _, b := range all {
+		if after[b.ID] != PartStateOf(b) {
+			return false
+		}
+	}
+	return true
+}
