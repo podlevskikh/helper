@@ -327,3 +327,31 @@ func TestBatchMin(t *testing.T) {
 		}
 	}
 }
+
+func TestWithPot(t *testing.T) {
+	for _, tc := range []struct {
+		name, was string
+		filled    bool
+		pots, max int
+	}{
+		{"1 и 5 л", `{"pots":1,"max_pot_l":5}`, true, 2, 8000},
+		{"была больше", `{"pots":1,"max_pot_l":10}`, true, 2, 10000},
+		{"кастрюль 0, помнили 10 л", `{"pots":0,"max_pot_l":10}`, true, 1, 8000},
+		{"не больше девяти", `{"pots":9,"max_pot_l":5}`, true, 9, 8000},
+		{"число сняли, литры есть", `{"max_pot_l":5}`, true, 2, 8000},
+		{"о кастрюлях не ответили", `{"trays":1}`, true, 1, 8000},
+		{"лист не сохраняли", `{}`, false, 2, 8000},
+		{"не сохраняли, вторая покупка", `{"pots":2,"max_pot_l":6}`, false, 3, 8000},
+	} {
+		k := saved(t, tc.was)
+		k.Filled = tc.filled
+		before := k.ware()
+		e := k.WithPot(8000)
+		if *e.Pots != tc.pots || int(*e.MaxPotL) != tc.max {
+			t.Errorf("%s: %d и %d мл, ждали %d и %d", tc.name, *e.Pots, *e.MaxPotL, tc.pots, tc.max)
+		}
+		if k.ware() != before {
+			t.Errorf("%s: исходная кухня изменилась", tc.name)
+		}
+	}
+}

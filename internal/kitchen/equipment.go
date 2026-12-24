@@ -78,6 +78,9 @@ func (e Equipment) Apply(raw []byte) (Equipment, error) {
 	return n, nil
 }
 
+// maxPots — кастрюль в листе, не больше.
+const maxPots = 9
+
 func (e Equipment) validate() error {
 	for _, f := range []struct {
 		name string
@@ -85,7 +88,7 @@ func (e Equipment) validate() error {
 		max  int
 	}{
 		{"burners", e.Burners, 8}, {"pans.24", e.Pans.S24, 9}, {"pans.28", e.Pans.S28, 9}, {"pans.32", e.Pans.S32, 9},
-		{"saute_pans", e.SautePans, 9}, {"pots", e.Pots, 9}, {"trays", e.Trays, 9}, {"deep_dishes", e.DeepDishes, 9},
+		{"saute_pans", e.SautePans, 9}, {"pots", e.Pots, maxPots}, {"trays", e.Trays, 9}, {"deep_dishes", e.DeepDishes, 9},
 		{"round_dishes", e.RoundDishes, 9}, {"loaf_dishes", e.LoafDishes, 9}, {"muffin_cups", e.MuffinCups, 96},
 		{"freezer_capacity", e.FreezerCapacity, 200},
 	} {
@@ -102,6 +105,22 @@ func (e Equipment) validate() error {
 		}
 	}
 	return nil
+}
+
+// WithPot — кухня, куда купили ещё одну кастрюлю на litres. Лист не сохраняли и о кастрюлях ничего не записано — одна
+// уже была (её и считает Fit); «кастрюль 0» — прежние литры не в счёт. Исходная k не меняется.
+func (k Kitchen) WithPot(litres Litres) Equipment {
+	e := k.Equipment
+	pots, largest := val(e.Pots), val(e.MaxPotL)
+	switch {
+	case e.Pots == nil && (!k.Filled || largest > 0):
+		pots = 1
+	case pots == 0:
+		largest = 0
+	}
+	pots, largest = min(pots+1, maxPots), max(largest, litres)
+	e.Pots, e.MaxPotL = &pots, &largest
+	return e
 }
 
 // Tri — есть ли вещь: да, нет или не знаем.

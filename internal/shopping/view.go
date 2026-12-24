@@ -39,6 +39,20 @@ type ItemView struct {
 	// Только у пунктов блока «Блюда уже прошли» (ListView.Past): когда попал в блок и когда уйдёт сам.
 	PastAt    *time.Time `json:"past_at,omitempty"`
 	PastUntil *time.Time `json:"past_until,omitempty"`
+	// Equipment — посуда, которую купить предложила готовка впрок; у обычной покупки поля нет.
+	Equipment *EquipmentView `json:"equipment,omitempty"`
+}
+
+// EquipmentView — что за посуда: {"code": "pot", "size": 8}.
+type EquipmentView struct {
+	Code string `json:"code"`
+	Size int    `json:"size"`
+}
+
+// EquipmentAsk — «Кастрюля на 8 л теперь есть?»: купили, а про «Кухню» не ответили.
+type EquipmentAsk struct {
+	ItemID uint `json:"item_id"`
+	EquipmentView
 }
 
 type ChangeView struct {
@@ -62,6 +76,8 @@ type ListView struct {
 	Trip    *TripView    `json:"trip"`
 	Pantry  []string     `json:"pantry"`
 	Me      uint         `json:"me"`
+	// EquipmentAsk — о какой посуде спросить; заполняет обработчик и только тем, кто правит «Кухню».
+	EquipmentAsk []EquipmentAsk `json:"equipment_ask"`
 }
 
 // Names — как людей зовут в этом доме (имя в команде, иначе из аккаунта; пусто → часть email до @).
@@ -140,6 +156,9 @@ func view(it models.ShoppingListItem, names map[uint]string) ItemView {
 		until := it.PastAt.Add(PastKeep)
 		v.PastAt, v.PastUntil = it.PastAt, &until
 	}
+	if code, size, ok := it.EquipmentSize(); ok {
+		v.Equipment = &EquipmentView{Code: code, Size: size}
+	}
 	seen := map[DishView]bool{}
 	for _, src := range menu.DecodeSources(it.Sources) {
 		d := DishView{Recipe: src.Recipe, Date: src.Date}
@@ -202,7 +221,7 @@ func LiveAndPast(db *gorm.DB, org uint, actor uint) (items, past []models.Shoppi
 
 // Get — живой список глазами человека me. Читает одним снимком: список и «Изменения» не расходятся.
 func Get(db *gorm.DB, org, me uint) (ListView, error) {
-	v := ListView{Items: []ItemView{}, Past: []ItemView{}, Changes: []ChangeView{}, Me: me}
+	v := ListView{Items: []ItemView{}, Past: []ItemView{}, Changes: []ChangeView{}, Me: me, EquipmentAsk: []EquipmentAsk{}}
 	items, past, err := LiveAndPast(db, org, me)
 	if err != nil {
 		return v, err
