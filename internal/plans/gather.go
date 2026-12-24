@@ -757,14 +757,35 @@ func (g *gathered) partsAsPacks(db *gorm.DB, c models.Cook, wc weekplan.Cook) []
 // dbCookID — id готовки базы во входе ядра.
 func dbCookID(id uint) string { return "db:" + strconv.FormatUint(uint64(id), 10) }
 
+// cookOf — кто готовит еду слота в этот день.
+func (g *gathered) cookOf(k weekplan.SlotKey) uint {
+	for i := range g.in.Slots {
+		if g.in.Slots[i].Key == k {
+			return g.in.Slots[i].CookID
+		}
+	}
+	return 0
+}
+
+// minutes — минуты руками рецепта дома (как у готовок, которые ставит план).
+func (g *gathered) minutes(recipe uint) int {
+	for _, r := range g.in.Recipes {
+		if r.ID == recipe {
+			return r.Minutes()
+		}
+	}
+	return 0
+}
+
 // dbCook — готовка базы в виде ядра: своя еда и части в слотах недели, пакеты в запас. Не касается недели — false.
+// Минуты и кто готовит — как у готовок плана: иначе общий обед взрослых и малыша не попадает в бюджет дня.
 func (g *gathered) dbCook(db *gorm.DB, c models.Cook) (weekplan.Cook, bool) {
 	var parts []models.Batch
 	if db.Where("cook_id = ? AND state <> ?", c.ID, models.BatchCancelled).Order("id").Find(&parts).Error != nil {
 		return weekplan.Cook{}, false
 	}
 	w := weekplan.Cook{ID: dbCookID(c.ID), RecipeID: c.RecipeID, Mode: weekplan.Regular, Date: wdate(c.Date.UTC()),
-		ReadyBy: wclock(c.ReadyBy), Total: weekplan.Halves(c.Total)}
+		ReadyBy: wclock(c.ReadyBy), Total: weekplan.Halves(c.Total), ActiveMin: g.minutes(c.RecipeID)}
 	touches := false
 	if c.Prep {
 		w.Mode = weekplan.Ahead
@@ -772,6 +793,7 @@ func (g *gathered) dbCook(db *gorm.DB, c models.Cook) (weekplan.Cook, bool) {
 			if p.Date == w.Date {
 				w.Start = p.Start
 				w.ReadyBy = p.Start + weekplan.Clock(p.DurationMin)
+				w.PersonID = p.PersonID
 			}
 		}
 	} else if m := g.days.byTask[c.TaskID]; m != nil {
@@ -782,6 +804,7 @@ func (g *gathered) dbCook(db *gorm.DB, c models.Cook) (weekplan.Cook, bool) {
 					w.Parts = append(w.Parts, weekplan.Part{Slot: k, Halves: weekplan.Halves(m.servings(pos)), Place: weekplan.Now})
 					if _, in := g.slots[k]; in {
 						touches = true
+						w.PersonID = g.cookOf(k)
 					}
 				}
 				break
