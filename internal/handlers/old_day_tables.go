@@ -1,6 +1,10 @@
 package handlers
 
-import "gorm.io/gorm"
+import (
+	"errors"
+
+	"gorm.io/gorm"
+)
 
 // Таблицы прежней «Истории дней»: журнал изменений графика (staff_day_events) и дни удаливших аккаунт без имени
 // (staff_formers, staff_former_days). Сервер их больше не читает и не пополняет, но, пока они лежат в базе, обещания
@@ -45,10 +49,15 @@ func dropHomeFromOldDayTables(tx *gorm.DB, orgID uint) error {
 
 // cleanOldDayTables — ежечасная очистка: срок дней без имени вышел; строки без хозяина (аккаунт или дом удалила
 // прежняя версия сервера во время выкатки).
+// Шаги независимы: ошибка в одном не мешает сроку дней без имени в другом.
 func cleanOldDayTables(db *gorm.DB) error {
-	return runOldDaySteps(db, []oldDayStep{
-		{"staff_day_events", "DELETE FROM staff_day_events e WHERE NOT EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = e.organization_id AND m.user_id = e.user_id)"},
+	var errs []error
+	for _, s := range []oldDayStep{
 		{"staff_formers", "DELETE FROM staff_formers f WHERE f.delete_after < now() OR NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = f.organization_id)"},
 		{"staff_former_days", "DELETE FROM staff_former_days d WHERE NOT EXISTS (SELECT 1 FROM staff_formers f WHERE f.id = d.former_id)"},
-	})
+		{"staff_day_events", "DELETE FROM staff_day_events e WHERE NOT EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = e.organization_id AND m.user_id = e.user_id)"},
+	} {
+		errs = append(errs, runOldDaySteps(db, []oldDayStep{s}))
+	}
+	return errors.Join(errs...)
 }
