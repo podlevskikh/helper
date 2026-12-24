@@ -742,7 +742,7 @@ func (b *builder) placeFrom(p *PrepDay, s *slotState, r Recipe) Place {
 }
 
 // prepFits — H6: минуты ≤ длительность − уборка, не больше N готовок, не больше одной «hands-on».
-// С флагом минуты не считаем (П-8 «минуты дел не складываем», CR-19 «бюджет — ориентир»): только позиции и «hands-on».
+// Минуты считаем и с флагом (решение 24.12.2026, заменяет П-8 для готовки впрок): она помещается в своё время.
 func (b *builder) prepFits(p *PrepDay, r Recipe, extra ...Recipe) bool {
 	mins, n, hands := r.Minutes(), 1, 0
 	if r.has(TagHandsOn) {
@@ -767,7 +767,7 @@ func (b *builder) prepFits(p *PrepDay, r Recipe, extra ...Recipe) bool {
 	if n+p.Busy > b.prepMax() || hands > 1 {
 		return false
 	}
-	return b.in.PrepLink || mins <= p.DurationMin-b.r.PrepCleanupMin
+	return mins <= p.DurationMin-b.r.PrepCleanupMin
 }
 
 // --- шаг 4: бюджет по дням (и шаг 6: свежие ужины) ---

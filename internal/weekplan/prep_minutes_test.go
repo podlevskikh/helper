@@ -29,24 +29,108 @@ func aheadCooks(p wp.Plan) int {
 	return n
 }
 
-// П-8, CR-19: с флагом минуты готовки впрок не складываем — блюдо на 50–90 мин встаёт в день на 60 мин.
-// Без флага — как было: 60 − 30 уборки = 30 мин, ничего не влезает.
-func TestPrepLink_PrepDayIgnoresMinutes(t *testing.T) {
-	in := longStewWeek(true)
-	p := wp.Build(in)
-	mustValid(t, in, p)
-	if aheadCooks(p) == 0 {
-		t.Fatalf("flag: no dish moved into the 60-min prep day: %+v", p.Cooks)
+// Решение 24.12.2026 (вместо П-8 для готовки впрок): готовка впрок помещается в своё время и с флагом пачки.
+// 60 − 30 уборки = 30 мин — блюдо на 50 мин не влезает; 90 − 30 = 60 — влезает.
+func TestPrepDayFitsItsTime(t *testing.T) {
+	for _, c := range []struct {
+		flag     bool
+		duration int
+		moved    bool
+	}{{true, 60, false}, {false, 60, false}, {true, 90, true}} {
+		in := longStewWeek(c.flag)
+		in.PrepDays[0].DurationMin = c.duration
+		p := wp.Build(in)
+		mustValid(t, in, p)
+		if got := aheadCooks(p) > 0; got != c.moved {
+			t.Errorf("flag %v, %d min: moved %v, want %v", c.flag, c.duration, got, c.moved)
+		}
+		sum := 0
+		for _, k := range p.Cooks {
+			if k.Slot == nil {
+				sum += k.ActiveMin
+			}
+		}
+		if sum > c.duration-30 {
+			t.Errorf("flag %v, %d min: %d hands-on minutes in the session", c.flag, c.duration, sum)
+		}
 	}
-	if n := countReason(p, wp.ReasonReplacedFaster); n != 0 {
-		t.Fatalf("flag: %d dishes replaced by faster ones", n)
-	}
+}
 
-	in = longStewWeek(false)
-	p = wp.Build(in)
-	mustValid(t, in, p)
-	if n := aheadCooks(p); n != 0 {
-		t.Fatalf("no flag: %d dishes in the prep day, the minutes rule should keep them out", n)
+// Готовка, которую поставил человек, может быть дольше сессии: план остаётся верным и своего туда не добавляет.
+func TestPrepDayOverfilledByPerson(t *testing.T) {
+	for _, flag := range []bool{true, false} {
+		in := longStewWeek(flag)
+		in.PrepDays[0].DurationMin = 90
+		in.Cooks = []wp.Cook{{ID: "db:1", RecipeID: 4, Mode: wp.Ahead, Date: mon, Start: wp.At(10, 0), ReadyBy: wp.At(11, 30),
+			ActiveMin: 90, PersonID: lucia, Total: 2, Packs: []wp.NewPack{{Halves: 2, Place: wp.Freezer, BestBefore: mon + 60}}}}
+		p := wp.Build(in)
+		mustValid(t, in, p)
+		for _, k := range p.Cooks {
+			if k.Slot == nil && k.ID != "db:1" {
+				t.Errorf("flag %v: the plan added %s to a full session", flag, k.ID)
+			}
+		}
+	}
+}
+
+// dinnerChoice — один ужин пн на выбор из двух равных рецептов; add правит вход.
+func dinnerChoice(t *testing.T, flag bool, a, b wp.Recipe, add func(*wp.Input)) map[uint]int {
+	t.Helper()
+	got := map[uint]int{}
+	for seed := uint64(1); seed <= 20; seed++ {
+		in := budgetWeek(flag, func(id uint) wp.Recipe { return wp.Recipe{ID: id} })
+		in.Seed = seed
+		in.Slots = []wp.Slot{{Key: key(rDinner, mon, 18, 30), Servings: 4, DishTypes: []uint{tMain}, Meal: wp.Dinner, Feed: wp.FeedCook, CookID: lucia}}
+		in.PrepDays = nil
+		in.Rules.BudgetMin = 60
+		in.Recipes = []wp.Recipe{a, b}
+		if add != nil {
+			add(&in)
+		}
+		p := wp.Build(in)
+		mustValid(t, in, p)
+		for _, s := range p.Slots {
+			if s.Key == key(rDinner, mon, 18, 30) {
+				got[s.RecipeID]++
+			}
+		}
+	}
+	return got
+}
+
+func plain(id uint, dish uint, mins, keeps int) wp.Recipe {
+	return wp.Recipe{ID: id, DishTypeID: dish, Active: true, ActiveMin: intp(mins), FridgeDays: 3, KeepsDays: keeps}
+}
+
+// Минуты дня учитываются сразу при выборе: приготовленный обед (Fixed) на 45 мин тоже занимает день.
+func TestPrepLink_ChoiceCountsDayMinutes(t *testing.T) {
+	busy := func(in *wp.Input) {
+		k := key(rLunch, mon, 13, 0)
+		in.Slots = append(in.Slots, wp.Slot{Key: k, Servings: 2, DishTypes: []uint{99}, Meal: wp.Lunch, Feed: wp.FeedCook, CookID: lucia})
+		in.Recipes = append(in.Recipes, plain(9, 99, 45, 0))
+		in.Cooks = []wp.Cook{{ID: "db:1", RecipeID: 9, Mode: wp.Regular, Slot: &k, Date: mon, ReadyBy: wp.At(13, 0), Total: 2,
+			ActiveMin: 45, PersonID: lucia, Parts: []wp.Part{{Slot: k, Halves: 2, Place: wp.Now}}}}
+	}
+	if got := dinnerChoice(t, true, plain(1, tMain, 15, 0), plain(2, tMain, 34, 0), busy); got[2] != 0 {
+		t.Errorf("busy day: the 34-min dinner picked %v", got)
+	}
+	if got := dinnerChoice(t, true, plain(1, tMain, 15, 0), plain(2, tMain, 34, 0), nil); got[2] == 0 {
+		t.Errorf("free day: the longer dinner is never picked %v", got)
+	}
+}
+
+// Из двух равных ужинов — тот, что накормит завтрашний обед; без флага пачки выбор прежний.
+func TestPrepLink_ChoicePrefersFeedingLunch(t *testing.T) {
+	lunch := func(in *wp.Input) {
+		in.Slots = append(in.Slots, wp.Slot{Key: key(rLunch, mon+1, 13, 0), Servings: 2, DishTypes: []uint{99}, Meal: wp.Lunch, Feed: wp.FeedCook, CookID: lucia})
+		in.Recipes = append(in.Recipes, plain(9, 99, 20, 0))
+	}
+	a, b := plain(1, tMain, 20, 0), plain(2, tMain, 20, 3)
+	if got := dinnerChoice(t, true, a, b, lunch); got[1] != 0 {
+		t.Errorf("flag: %v, want the dinner that keeps", got)
+	}
+	if got := dinnerChoice(t, false, a, b, lunch); got[1] == 0 {
+		t.Errorf("no flag: %v, the old choice changed", got)
 	}
 }
 

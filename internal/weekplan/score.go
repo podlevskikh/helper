@@ -30,6 +30,10 @@ const (
 	freshMax    = 2
 	freshWindow = 3
 	lateFresh   = 1 // скоропорт позже срока после закупки в начале недели
+
+	loadStep  = 10 // дом с флагом пачки: каждые начатые 10 минут дня сверх бюджета — штраф loadCost
+	loadCost  = 1
+	feedBonus = 1 // блюдо накормит ещё раз: ужин — завтрашний обед, обед — 2–3 дня
 )
 
 // weight — вес причины-штрафа.
@@ -255,7 +259,7 @@ func (b *builder) rate(day Date, s *slotState, r Recipe, also []*slotState, own 
 		pen = append(pen, Reason{Code: ReasonSlowWeekday, Params: map[string]any{"min": *r.ActiveMin}})
 	}
 	pen = append(pen, b.lateFresh(day, r)...)
-	score := cost(pen)
+	score := cost(pen) + b.dayLoad(day, s, r, own) - b.feedsNext(day, s, r)
 	var plus []Reason
 	bonus, home := b.onHandBonus(day, r, own)
 	score -= min(bonus, onHandCap)
@@ -273,6 +277,46 @@ func (b *builder) rate(day Date, s *slotState, r Recipe, also []*slotState, own 
 	}
 	plus = append(plus, b.goodReasons(day, s, r, d, past)...)
 	return score, append(plus, pen...)
+}
+
+// dayLoad — штраф за день дольше бюджета, если приготовить в нём ещё и r (решение 24.12.2026, docs/заготовки/
+// время-у-плиты.md): блюдо выбирают сразу с учётом минут, а не только чинят день потом (stepBudget). Не запрет.
+func (b *builder) dayLoad(day Date, s *slotState, r Recipe, own string) int {
+	if !b.in.PrepLink || s.Feed != FeedCook || day != s.Key.Date || r.Minutes() == 0 {
+		return 0
+	}
+	sum := r.Minutes()
+	for _, c := range b.cooks {
+		if c.Slot != nil && c.ID != own && c.Date == day && c.PersonID == s.CookID {
+			sum += c.ActiveMin
+		}
+	}
+	over := sum - b.r.budget(s.CookID)
+	if over <= 0 {
+		return 0
+	}
+	return loadCost * (1 + (over-1)/loadStep)
+}
+
+// feedsNext — плюс блюду, которое накормит ещё раз: ужин держит вкус до завтра, а завтрашний обед взрослых ещё готовят
+// отдельно; обед держит вкус 2–3 дня (extendRun).
+func (b *builder) feedsNext(day Date, s *slotState, r Recipe) int {
+	if !b.in.PrepLink || s.ForKid || day != s.Key.Date || r.Audience == Child {
+		return 0
+	}
+	if s.Meal == Lunch && r.KeepsDays >= runDays {
+		return feedBonus
+	}
+	if s.Meal != Dinner || portionWindow(r, false) < 1 {
+		return 0
+	}
+	for _, o := range b.slots {
+		if o.Key.Date == day+1 && o.Meal == Lunch && !o.ForKid && !o.locked && o.Feed == FeedCook &&
+			(o.out.Source.Kind == "" || o.out.Source.Kind == SourceCook) {
+			return feedBonus
+		}
+	}
+	return 0
 }
 
 // goodReasons — почему блюдо хорошее: любимое, на пробу, быстрое; иначе — «давно не было».
