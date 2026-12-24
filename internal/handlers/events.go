@@ -102,6 +102,8 @@ var serverEvents = map[string]bool{
 	"stock_pack_to_meal": true, // source stock | meal
 	"prep_cook_added":    true, // packs, meals — числа
 	"prep_cook_done":     true, // how full | less
+	// «Посуда и техника» сохранена: first yes | no — первый раз ли, from kitchen | prep | routine | recipe | mcp.
+	"kitchen_ware_saved": true,
 	// «Дома» (задача 13 автоплана): купленное стало записями, правки руками и через MCP, подсказка перед заменой.
 	"pantry_from_trip":    true, // items — сколько записей «дома» дал поход
 	"pantry_item_changed": true, // action added | use_soon | edited | closed, via app | mcp

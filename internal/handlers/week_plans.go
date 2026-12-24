@@ -102,7 +102,7 @@ func (h *AdminHandler) GetWeekPlans(c *gin.Context) {
 	if !ok {
 		return
 	}
-	rules := plans.LoadRules(h.db, org)
+	rules := homeRules(h.db, org)
 	var built time.Time
 	if draft != nil {
 		built = draft.Row.BuiltAt
@@ -342,7 +342,7 @@ type kitchenRulesView struct {
 }
 
 func kitchenRules(db *gorm.DB, org uint) kitchenRulesView {
-	return kitchenRulesView{Rules: plans.LoadRules(db, org), PrepLink: features.PrepLink(org)}
+	return kitchenRulesView{Rules: homeRules(db, org), PrepLink: features.PrepLink(org)}
 }
 
 // GetKitchenRules — GET /admin/api/kitchen-rules: правила «Кухни» (PRD 6.7) и prep_link.
@@ -357,6 +357,8 @@ func (h *AdminHandler) PutKitchenRules(c *gin.Context) {
 	in := struct {
 		plans.Rules
 		KidSimpleDays *int `json:"kid_simple_days"`
+		// Vacuum закрывает поле правил: «не прислали» и false — разное (saveRules).
+		Vacuum *bool `json:"vacuum"`
 	}{Rules: plans.LoadRules(h.db, org)}
 	until := in.Rules.KidSimpleUntil
 	if err := c.ShouldBindJSON(&in); err != nil {
@@ -372,7 +374,7 @@ func (h *AdminHandler) PutKitchenRules(c *gin.Context) {
 		bad(c, "bad_kid_simple_days", "kid_simple_days must be 0..14")
 		return
 	}
-	if err := plans.SaveRules(h.db, org, in.Rules); err != nil {
+	if err := h.saveRules(org, in.Rules, in.Vacuum); err != nil {
 		planError(c, err, nil)
 		return
 	}

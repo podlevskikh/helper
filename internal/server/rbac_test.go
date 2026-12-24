@@ -133,6 +133,13 @@ var routePolicy = map[string]policy{
 	"POST /admin/api/week-plans/:id/prep-missed": org(team),
 	"POST /admin/api/week-plans/:id/discard":     org(team), // «Оставить как было» (CR-20)
 	"GET /admin/api/kitchen-rules":               org(all), "PUT /admin/api/kitchen-rules": org(team),
+	// «Посуда и техника» и новое в готовке впрок (контракт §10, решение С3): смотрят все, меняет manage_routines.
+	"GET /admin/api/kitchen-equipment": org(all), "PUT /admin/api/kitchen-equipment": org(team),
+	"POST /admin/api/kitchen-equipment/later": org(team), "POST /admin/api/kitchen-equipment/recalculate": org(team),
+	"PUT /admin/api/prep-cooks/:id": org(team), "PUT /admin/api/prep-cooks/:id/fit": org(team),
+	"GET /admin/api/tasks/:id/prep/days": org(team), "POST /admin/api/tasks/:id/prep/move": org(team),
+	"POST /admin/api/tasks/:id/prep/cancel": org(team), "POST /helper/api/shopping/items/:id/equipment": org(team),
+	"GET /admin/api/recipes/:id/fit": org(all), "POST /admin/api/recipes/needs-suggest": org(recipes),
 	"POST /admin/api/tasks/:id/refused": org(all), "DELETE /admin/api/tasks/:id/refused": org(all),
 	"GET /admin/api/pantry": org(all), "POST /admin/api/pantry": org(all), "PUT /admin/api/pantry/:id": org(all),
 	"GET /admin/api/tasks/:id/pantry": org(schedule),

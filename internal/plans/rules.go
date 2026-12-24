@@ -4,8 +4,8 @@
 // заведённые дни то, что решил план, и сверяет дни с планом. Расхождение он молча не отменяет: ручная правка дня
 // закрепляет слот, остальное помечает план «нужно пересобрать».
 //
-// Порядок блокировок (как у всех, кто меняет меню): shopping.LockLive → batches.Lock → план недели (lockWeek) →
-// routines.LockDay. Неделя пишется по дням, а не одной транзакцией.
+// Порядок блокировок (как у всех, кто меняет меню): shopping.LockLive → посуда (models.LockKitchenEquipment) → batches.Lock →
+// план недели (lockWeek) → routines.LockDay. Неделя пишется по дням, а не одной транзакцией.
 package plans
 
 import (
@@ -37,7 +37,8 @@ type Rules struct {
 	ApproveAt      string `json:"approve_at"`
 	// KidSimpleUntil — «Малыш на простом» по этот день включительно (ГГГГ-ММ-ДД, пусто — нет).
 	KidSimpleUntil string `json:"kid_simple_until,omitempty"`
-	// Vacuum — в доме есть вакууматор: новые пакеты в морозилку получают вакуумный срок рецепта (PRD сроков, 4.3).
+	// Vacuum — копия ответа из «Посуды и техники» (правда там, models.LoadKitchen): в доме есть
+	// вакууматор, новые пакеты в морозилку получают вакуумный срок рецепта (PRD сроков, 4.3).
 	Vacuum bool `json:"vacuum"`
 	// ApproveAuto — план утверждается сам: по сроку, перед магазином, после поздней сборки. Нет в строке — да.
 	ApproveAuto bool `json:"approve_auto"`

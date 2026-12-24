@@ -372,6 +372,9 @@ func NewRouter(d Deps) *gin.Engine {
 			api.GET("/recipes", adminHandler.GetRecipes)
 			api.GET("/recipes/:id", adminHandler.GetRecipe)
 			api.POST("/recipes", middleware.Require(middleware.CapManageRecipes), recipeCreateLimit, adminHandler.CreateRecipe)
+			// Что нужно рецепту и войдёт ли партия в посуду дома (готовка впрок, контракт §4.1 и §14.23).
+			api.POST("/recipes/needs-suggest", middleware.Require(middleware.CapManageRecipes), adminHandler.SuggestRecipeNeeds)
+			api.GET("/recipes/:id/fit", adminHandler.GetRecipeFit)
 			api.PUT("/recipes/:id", middleware.Require(middleware.CapEditRecipes), adminHandler.UpdateRecipe)
 			api.PUT("/recipes/:id/rating", middleware.Require(middleware.CapManageRecipes), adminHandler.SetRecipeRating)
 			// Убранные рецепты и «Поправить» (docs/work/recipe-cleanup во фронте): только тот, кто ведёт дом.
@@ -433,6 +436,12 @@ func NewRouter(d Deps) *gin.Engine {
 			api.GET("/tasks/:id/prep/meals", middleware.Require(middleware.CapManageSchedule), adminHandler.PrepMeals)
 			api.POST("/tasks/:id/prep/cooks", middleware.Require(middleware.CapManageSchedule), adminHandler.AddPrepCook)
 			api.DELETE("/prep-cooks/:id", middleware.Require(middleware.CapManageSchedule), adminHandler.RemovePrepCook)
+			// Количество, выход из «не помещается», перенос и отмена — manage_routines (решение С3).
+			api.PUT("/prep-cooks/:id", middleware.Require(middleware.CapManageRoutines), adminHandler.ChangePrepCook)
+			api.PUT("/prep-cooks/:id/fit", middleware.Require(middleware.CapManageRoutines), adminHandler.SetPrepCookFit)
+			api.GET("/tasks/:id/prep/days", middleware.Require(middleware.CapManageRoutines), adminHandler.PrepMoveDays)
+			api.POST("/tasks/:id/prep/move", middleware.Require(middleware.CapManageRoutines), adminHandler.MovePrep)
+			api.POST("/tasks/:id/prep/cancel", middleware.Require(middleware.CapManageRoutines), adminHandler.CancelPrep)
 			api.POST("/prep-cooks/:id/done", middleware.Require(middleware.CapViewSchedule), adminHandler.PrepCookDone)
 			api.DELETE("/prep-cooks/:id/done", middleware.Require(middleware.CapViewSchedule), adminHandler.PrepCookUndo)
 			// Еда без лишнего (дома пачки): «Вышло меньше / больше» у любой готовки — отмечают все, кто видит её еду.
@@ -465,6 +474,11 @@ func NewRouter(d Deps) *gin.Engine {
 			api.POST("/week-plans/:id/discard", middleware.Require(middleware.CapManageRoutines), adminHandler.DiscardWeekPlan)
 			api.GET("/kitchen-rules", middleware.Require(middleware.CapViewSchedule), adminHandler.GetKitchenRules)
 			api.PUT("/kitchen-rules", middleware.Require(middleware.CapManageRoutines), adminHandler.PutKitchenRules)
+			// «Посуда и техника»: видят все, правит тот же, кто «Кухню».
+			api.GET("/kitchen-equipment", middleware.Require(middleware.CapViewSchedule), adminHandler.GetKitchenEquipment)
+			api.PUT("/kitchen-equipment", middleware.Require(middleware.CapManageRoutines), adminHandler.PutKitchenEquipment)
+			api.POST("/kitchen-equipment/later", middleware.Require(middleware.CapManageRoutines), adminHandler.KitchenEquipmentLater)
+			api.POST("/kitchen-equipment/recalculate", middleware.Require(middleware.CapManageRoutines), adminHandler.RecalculateKitchen)
 			api.POST("/tasks/:id/refused", middleware.Require(middleware.CapManageStock), adminHandler.SetRefused)
 			api.DELETE("/tasks/:id/refused", middleware.Require(middleware.CapManageStock), adminHandler.SetRefused)
 			// «Дома» (задача 13 автоплана, PRD 6.8): видят все, у кого покупки; внести и поправить — manage_stock;
@@ -609,6 +623,8 @@ func NewRouter(d Deps) *gin.Engine {
 			api.DELETE("/shopping/items/:id", manageShop, helperHandler.DeleteShoppingItem)
 			api.POST("/shopping/items/:id/tick", manageShop, helperHandler.TickShoppingItem)
 			api.POST("/shopping/items/:id/keep", manageShop, helperHandler.KeepShoppingItem)
+			// «Кастрюля теперь есть?» меняет «Кухню», поэтому право — её, а не покупок.
+			api.POST("/shopping/items/:id/equipment", middleware.Require(middleware.CapManageRoutines), helperHandler.AnswerShoppingEquipment)
 			api.POST("/shopping/past/clear", manageShop, helperHandler.ClearShoppingPast)
 			api.POST("/shopping/finish", manageShop, helperHandler.FinishShopping)
 			api.GET("/shopping/history", viewShop, helperHandler.GetShoppingHistory)
