@@ -204,6 +204,7 @@ func TestPrepChangeRights(t *testing.T) {
 		s.wantCode("чужой дом, мусор "+path, s.api(other, "PUT", p, map[string]any{"packs": "x", "choice": 5}), 404, "")
 	}
 	s.wantCode("чужой пересчёт", s.api(other, "POST", kitchenPath+"/recalculate", map[string]any{"cook_ids": []uint{cook}}), 404, "")
+	s.wantCode("пересчёт огромного номера", s.api(s.o, "POST", kitchenPath+"/recalculate", map[string]any{"cook_ids": []uint{cook, 1 << 63}}), 404, "")
 	s.wantFit("после чужих", prep, twelve+three)
 
 	s.complete(prep, true)

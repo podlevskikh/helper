@@ -162,6 +162,8 @@ func NewRouter(d Deps) *gin.Engine {
 	recipeCreateLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 200, Per: time.Hour, ByUser: true})
 	// Подсказка «Что нужно» зовётся, пока человек печатает рецепт: предел только от зацикленного клиента.
 	suggestLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 600, Per: time.Hour, ByUser: true})
+	// Каждая смена посуды пересобирает черновики недель: живому человеку хватит с запасом, зацикленному клиенту нет.
+	kitchenLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 300, Per: time.Hour, ByUser: true})
 	forgotLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 5, Per: 15 * time.Minute})
 	// Письма при смене почты (запрос и «отправить ещё раз») — отдельный счётчик.
 	emailLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 10, Per: 15 * time.Minute})
@@ -478,9 +480,9 @@ func NewRouter(d Deps) *gin.Engine {
 			api.PUT("/kitchen-rules", middleware.Require(middleware.CapManageRoutines), adminHandler.PutKitchenRules)
 			// «Посуда и техника»: видят все, правит тот же, кто «Кухню».
 			api.GET("/kitchen-equipment", middleware.Require(middleware.CapViewSchedule), adminHandler.GetKitchenEquipment)
-			api.PUT("/kitchen-equipment", middleware.Require(middleware.CapManageRoutines), adminHandler.PutKitchenEquipment)
+			api.PUT("/kitchen-equipment", middleware.Require(middleware.CapManageRoutines), kitchenLimit, adminHandler.PutKitchenEquipment)
 			api.POST("/kitchen-equipment/later", middleware.Require(middleware.CapManageRoutines), adminHandler.KitchenEquipmentLater)
-			api.POST("/kitchen-equipment/recalculate", middleware.Require(middleware.CapManageRoutines), adminHandler.RecalculateKitchen)
+			api.POST("/kitchen-equipment/recalculate", middleware.Require(middleware.CapManageRoutines), kitchenLimit, adminHandler.RecalculateKitchen)
 			api.POST("/tasks/:id/refused", middleware.Require(middleware.CapManageStock), adminHandler.SetRefused)
 			api.DELETE("/tasks/:id/refused", middleware.Require(middleware.CapManageStock), adminHandler.SetRefused)
 			// «Дома» (задача 13 автоплана, PRD 6.8): видят все, у кого покупки; внести и поправить — manage_stock;

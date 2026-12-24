@@ -2,6 +2,7 @@ package batches
 
 import (
 	"errors"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -320,6 +321,9 @@ type Recalculated struct {
 // незнакомая готовка — gorm.ErrRecordNotFound и ни одной правки; уже приготовленные и прошедшие пропускаем.
 func RecalculateKitchen(tx *gorm.DB, org uint, ids []uint, actor *uint) ([]Recalculated, error) {
 	ids = slices.Compact(slices.Sorted(slices.Values(ids)))
+	if len(ids) > 0 && ids[len(ids)-1] > math.MaxInt64 { // такого номера в базе быть не может, запрос на нём падает
+		return nil, gorm.ErrRecordNotFound
+	}
 	var own int64
 	if err := tx.Model(&models.Cook{}).Where("organization_id = ? AND prep AND id IN ?", org, ids).Count(&own).Error; err != nil {
 		return nil, err

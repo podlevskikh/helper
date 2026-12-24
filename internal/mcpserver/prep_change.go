@@ -220,6 +220,7 @@ func (s *srv) recalculatePrep(w *who, in updatePrepInput) *mcp.CallToolResult {
 	if len(in.CookIDs) == 0 || len(in.CookIDs) > 100 {
 		return bad("cook_ids is required for recalculate: cook_id of the lines in recheck, up to 100")
 	}
+	in.CookIDs = slices.Compact(slices.Sorted(slices.Values(in.CookIDs))) // каждый номер — отдельное чтение дня
 	list, state, ask := []map[string]any{}, []any{}, false
 	for _, id := range in.CookIDs {
 		c, e := s.prepCooking(w, id)
