@@ -4,6 +4,8 @@ import (
 	"fmt"
 
 	"gorm.io/gorm"
+
+	"podlevskikh/awesomeProject/internal/models"
 )
 
 // KindSupportReply — человеку: пришёл ответ в чате «Написать нам» (internal/support). Не выключается: это ответ на его
@@ -27,4 +29,13 @@ func supportReplyText(l string, p Params) (title, body string) {
 		title = tr(l, "support.tanya")
 	}
 	return title, p.Title
+}
+
+// unreadReplies — сколько доставленных ответов человек ещё не видел (как в GET /me/support). База не ответила — 0:
+// пуш уйдёт без числа.
+func unreadReplies(db *gorm.DB, userID uint) int {
+	var n int64
+	db.Model(&models.SupportMessage{}).Where("author = ? AND state = ? AND seen_at IS NULL AND thread_id IN (?)", models.SupportByAgent,
+		models.SupportDelivered, db.Model(&models.SupportThread{}).Select("id").Where("user_id = ?", userID)).Count(&n)
+	return int(n)
 }

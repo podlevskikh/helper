@@ -356,6 +356,9 @@ func (w *Worker) message(unit []models.Notification, locale string, orgID uint) 
 	if len(unit) == 1 {
 		w.doneAction(&m, kind, n, Lang(locale), orgID)
 	}
+	if kind == KindSupportReply {
+		m.Badge = unreadReplies(w.DB, n.UserID)
+	}
 	if ch == "tasks" {
 		m.Priority = "high"
 	}

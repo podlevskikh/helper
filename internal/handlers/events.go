@@ -169,7 +169,7 @@ var eventValues = map[string]map[string]bool{
 	"translate_used.method":         set("device", "browser", "google"),
 	"translate_used.result":         set("ok", "fail"),
 	"support_opened.place":          set("settings", "auth", "mcp"),
-	"support_chat_opened.place":     set("account", "week7", "push", "crash"),
+	"support_chat_opened.place":     set("account", "week7", "push"),
 	"week_plan_action.action": set("replace", "pin", "unpin", "prep_move", "prep_rebuild",
 		"rules_saved", "autoplan_on", "autoplan_off", "kid_simple",
 		"quick_swap", "review_open", "approve_all", "to_shopping", // проверка меню, задача 16

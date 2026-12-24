@@ -205,6 +205,17 @@ func TestSupportRoundTrip(t *testing.T) {
 	if len(ns) != 1 || ns[0].URL != "/write-us" {
 		t.Errorf("пуш: %+v", ns)
 	}
+	// Пуш несёт число для иконки приложения. Полдень следующего дня: тихие часы не мешают.
+	e.db.Create(&models.PushDevice{UserID: h.UserID, Token: "ExponentPushToken[" + uniq() + "]", Platform: "ios", LastSeenAt: time.Now()})
+	e.db.Where("status = ? AND kind <> ?", models.NotificationQueued, notify.KindSupportReply).Delete(&models.Notification{})
+	was, noon := notify.Now, time.Now().UTC().Truncate(24*time.Hour).Add(34*time.Hour)
+	notify.Now = func() time.Time { return noon }
+	push := &recordSender{}
+	(&notify.Worker{DB: e.db, Sender: push}).SendDue()
+	notify.Now = was
+	if len(push.msgs) != 1 || push.msgs[0].Badge != 1 || push.msgs[0].Title != "Tanya" {
+		t.Errorf("пуш об ответе: %+v", push.msgs)
+	}
 	w := e.do(req{method: "POST", path: "/me/support/seen", token: h.Token, body: map[string]any{"last_id": ms[1]["id"]}})
 	e.expect("прочитано", w, 200)
 	if e.unread(h) != 0 {
