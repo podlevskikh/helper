@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"podlevskikh/awesomeProject/internal/batches"
+	"podlevskikh/awesomeProject/internal/kitchen"
 	"podlevskikh/awesomeProject/internal/menu"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/oauth"
@@ -42,7 +43,9 @@ type dishView struct {
 	// Source — откуда блюдо (PRD 9): cook — готовят в этой еде, part — часть другой готовки, pack — пакет из запаса.
 	Source     string `json:"source"`
 	BeforeSalt bool   `json:"before_salt,omitempty"` // часть малышу: отложить до соли
-	Twice      *twice `json:"cooked_for_two_times,omitempty"`
+	// Missing — чего на кухне нет для блюда (kitchen.Missing).
+	Missing kitchen.Needs `json:"missing,omitempty"`
+	Twice   *twice        `json:"cooked_for_two_times,omitempty"`
 	// Готовка кормит до трёх еды: остальные части, кроме cooked_for_two_times.
 	MoreParts []*twice `json:"more_parts,omitempty"`
 }
@@ -72,7 +75,9 @@ type mealView struct {
 	// ReadyBy — «готово к» (ЧЧ:ММ): часть этой готовки нужна раньше, в тот же день (задача 04).
 	ReadyBy string `json:"ready_by,omitempty"`
 	// WaitingPlan — блюд нет: автоплан включён, день ждёт план недели (PRD 6.1).
-	WaitingPlan bool       `json:"waiting_plan,omitempty"`
+	WaitingPlan bool `json:"waiting_plan,omitempty"`
+	// EmptyReason — почему место пустое: no_kitchen_match — подходящие рецепты есть, посуды для них нет.
+	EmptyReason string     `json:"empty_reason,omitempty"`
 	Dishes      []dishView `json:"dishes"`
 	Done        bool       `json:"done"`
 	Version     string     `json:"version"`
@@ -93,18 +98,18 @@ func mealVersion(t models.ScheduleTask) string {
 
 func viewMeal(t models.ScheduleTask, date string) mealView {
 	v := mealView{TaskID: t.ID, Date: date, Meal: menu.MealLabel(t.Title), Time: t.Time, Servings: t.Servings, Usual: t.UsualServings, ForKid: t.ForKid,
-		ReadyBy: t.ReadyBy, Done: t.Completed, Dishes: []dishView{}, Version: mealVersion(t)}
+		ReadyBy: t.ReadyBy, EmptyReason: t.EmptyReason, Done: t.Completed, Dishes: []dishView{}, Version: mealVersion(t)}
 	if v.Servings <= 0 {
 		v.Servings = t.UsualServings
 	}
-	own := map[uint]models.Halves{}
+	own, missing := map[uint]models.Halves{}, map[uint]kitchen.Needs{}
 	for _, d := range t.Dishes {
 		if d.RecipeID != nil {
-			own[*d.RecipeID] = d.Servings
+			own[*d.RecipeID], missing[*d.RecipeID] = d.Servings, d.Missing
 		}
 	}
 	for _, r := range menu.TaskRecipes(t) {
-		d := dishView{RecipeID: r.ID, Name: r.Name, Servings: own[r.ID], Kcal: r.Kcal}
+		d := dishView{RecipeID: r.ID, Name: r.Name, Servings: own[r.ID], Kcal: r.Kcal, Missing: missing[r.ID]}
 		if d.Servings <= 0 {
 			d.Servings = v.Servings
 		}
@@ -350,7 +355,7 @@ func recipeVersion(r models.Recipe) string {
 
 func (s *srv) addMenuTools(reg *registry) {
 	tool(reg, menuRights, &mcp.Tool{Name: "get_menu", Annotations: readOnly("Menu"),
-		Description: "Meals of the next days with dishes and servings: each dish's source (cook, part, pack) and before_salt, the meal's ready_by, waiting_plan for meals that wait for the week plan, and cooking_minutes per day from the approved plan. Use task_id and version from here to change them."},
+		Description: "Meals of the next days with dishes and servings: each dish's source (cook, part, pack) and before_salt, the meal's ready_by, waiting_plan for meals that wait for the week plan, missing — groups of equipment a dish needs and the kitchen doesn't have, empty_reason no_kitchen_match — a place is empty because the kitchen has nothing to cook the fitting recipes with, and cooking_minutes per day from the approved plan. Use task_id and version from here to change them."},
 		func(w *who, in menuInput) *mcp.CallToolResult {
 			from, e := s.day(w, in.From, false)
 			if e != nil {
@@ -406,7 +411,7 @@ func (s *srv) addMenuTools(reg *registry) {
 		})
 
 	tool(reg, menuRights, &mcp.Tool{Name: "swap_dish", Annotations: writes("Replace a dish", true),
-		Description: "Replace one dish of a meal on its day with another recipe of the home (undo_swap returns it). If the dish is already cooked, its portion moves to the next fitting meal; when there is none, needs_confirmation returns orphan_ready with options (eat tomorrow instead of a dish, the day after, freezer, discard): pass the chosen kind as orphan_choice."},
+		Description: "Replace one dish of a meal on its day with another recipe of the home (undo_swap returns it). missing at the new dish — equipment the kitchen doesn't have for it: the dish is set anyway, tell the user. If the dish is already cooked, its portion moves to the next fitting meal; when there is none, needs_confirmation returns orphan_ready with options (eat tomorrow instead of a dish, the day after, freezer, discard): pass the chosen kind as orphan_choice."},
 		func(w *who, in swapInput) *mcp.CallToolResult {
 			t, d, e := s.meal(w, in.TaskID, in.Version)
 			if e != nil {
@@ -464,7 +469,7 @@ func (s *srv) addMenuTools(reg *registry) {
 		})
 
 	tool(reg, menuRights, &mcp.Tool{Name: "set_menu", Annotations: writes("Set the menu", true),
-		Description: "Set the dishes of meals by hand for the next 7 days: for each meal pass all its dishes (put, replace, add, remove). More than 5 meals: the first call returns needs_confirmation with what changes. The app keeps filling the rest (the random pick, or the week plan when autoplan is on; a meal set by hand stays pinned in the plan)."},
+		Description: "Set the dishes of meals by hand for the next 7 days: for each meal pass all its dishes (put, replace, add, remove). More than 5 meals: the first call returns needs_confirmation with what changes. The app keeps filling the rest (the random pick, or the week plan when autoplan is on; a meal set by hand stays pinned in the plan). missing in the answer: recipe id → equipment the kitchen doesn't have for that dish; it is set anyway, tell the user."},
 		func(w *who, in setMenuInput) *mcp.CallToolResult { return s.setMenu(w, in) })
 
 	tool(reg, menuRights, &mcp.Tool{Name: "delete_recipe", Annotations: writes("Delete a recipe", true),
@@ -612,6 +617,8 @@ func (s *srv) setMenu(w *who, in setMenuInput) *mcp.CallToolResult {
 		v := map[string]any{"task_id": c.task.ID, "date": c.date, "meal": menu.MealLabel(c.task.Title), "dishes": c.want, "status": "done"}
 		if e := s.applyMeal(w, c); e != nil {
 			v["status"], v["error"] = "failed", e
+		} else if m := s.missingOf(w, c.final...); len(m) > 0 {
+			v["missing"] = m
 		}
 		out = append(out, v)
 	}

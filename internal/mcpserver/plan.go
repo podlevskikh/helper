@@ -18,7 +18,7 @@ var planRights = menuRights // «Рецепты и меню» (kitchen)
 
 const instructionsPlan = `Week plan (when autoplan is on in get_kitchen_rules): the app builds the menu of a week itself — who eats what, what is cooked on prep days, what comes from the stock. Days of a week without an approved plan wait for it (waiting_plan). get_week_plan shows the draft and the approved plan: slots (a meal's dish and its source: cook — cooked for this meal, part — part of another cooking, pack — from the stock, nocook, none), cookings with their parts and packs, minutes per day and warnings. Reasons and warnings are codes with parameters: explain them in the user's words.
 build_week_plan builds or rebuilds a draft; edit_week_plan replaces or pins a dish of a slot (replacing a dish of a meal already in the day changes that day too); approve_week_plan puts the plan into the days after the user agrees. Approving never adds products to the shopping list: offer get_menu_products, and never add them without the user's yes.
-Rules (get_kitchen_rules, set_kitchen_rules): daily cooking budget, fresh dinners per week, repeats, kid packs buffer, when the plan is built and approved.`
+Rules (get_kitchen_rules, set_kitchen_rules): daily cooking budget, kid packs buffer, when the plan is built and approved, and approve_auto: false — the app builds the plan but only the user approves it.`
 
 // planShopping — что сказать про список покупок после утверждения (SHOP-48: сам он не растёт).
 // Решение владелицы 21.12.2026: продукты не попадают в список сразу после утверждения — человек добавляет их сам.
@@ -63,16 +63,17 @@ type approvePlanInput struct {
 type rulesInput struct {
 	Autoplan        *bool   `json:"autoplan,omitempty" jsonschema:"true — the app plans the weeks; false — days pick dishes themselves as before"`
 	BudgetMin       *int    `json:"budget_min,omitempty" jsonschema:"hands-on cooking minutes on a usual day, 10–600"`
-	FreshDinners    *int    `json:"fresh_dinners,omitempty" jsonschema:"fresh dinners a week, at least, 0–7"`
+	FreshDinners    *int    `json:"fresh_dinners,omitempty"` // прежнее, см. oldRules
 	AdultMaxRepeats *int    `json:"adult_max_repeats,omitempty" jsonschema:"not used since 16.12.2026: variety is automatic (the same dish is not repeated close together); kept for old clients"`
 	KidMaxRepeats   *int    `json:"kid_max_repeats,omitempty" jsonschema:"not used since 16.12.2026: variety is automatic; kept for old clients"`
 	KidBuffer       *int    `json:"kid_buffer,omitempty" jsonschema:"spare kid packs in the freezer, 0–10"`
-	RefusalWeeks    *int    `json:"refusal_weeks,omitempty" jsonschema:"weeks a dish the toddler didn't eat stays out of kid meals, 0–26"`
+	RefusalWeeks    *int    `json:"refusal_weeks,omitempty"` // прежнее, см. oldRules
 	BuildWeekday    *int    `json:"build_weekday,omitempty" jsonschema:"day the next week's plan is built: 0 Sunday … 6 Saturday"`
 	BuildAt         *string `json:"build_at,omitempty" jsonschema:"HH:MM in the home"`
+	ApproveAuto     *bool   `json:"approve_auto,omitempty" jsonschema:"true — the plan is approved by itself at approve_weekday, approve_at if nobody did it; false — only the user approves"`
 	ApproveWeekday  *int    `json:"approve_weekday,omitempty" jsonschema:"day the plan is approved by itself if nobody did: 0 Sunday … 6 Saturday"`
 	ApproveAt       *string `json:"approve_at,omitempty" jsonschema:"HH:MM in the home"`
-	KidSimpleDays   *int    `json:"kid_simple_days,omitempty" jsonschema:"the toddler eats simple food (no cooking) for this many days from today, 0–14; 0 — back to normal"`
+	KidSimpleDays   *int    `json:"kid_simple_days,omitempty"` // прежнее, см. oldRules
 	ConfirmToken    string  `json:"confirm_token,omitempty" jsonschema:"from needs_confirmation, after the user agreed"`
 }
 
@@ -184,7 +185,7 @@ func planSummary(p *plans.Plan) map[string]any {
 
 func (s *srv) addPlanTools(reg *registry) {
 	tool(reg, planRights, &mcp.Tool{Name: "get_week_plan", Annotations: readOnly("Week plan"),
-		Description: "The week plan: the draft and the approved plan of a week (each may be null), and the kitchen rules. A plan has slots (meal key, time, servings, for_kid, recipe, source: cook / part / pack / nocook / none, fixed, pinned, task_id if the meal is already in the day, reasons), cookings (where and when, how much, parts for other meals, packs for the stock), minutes per day against the budget, warnings, needs_rebuild with rebuild reasons and pending questions (prep_missed). Reasons are codes with parameters."},
+		Description: "The week plan: the draft and the approved plan of a week (each may be null), and the kitchen rules. A plan has slots (meal key, time, servings, for_kid, recipe, source: cook / part / pack / nocook / none, fixed, pinned, task_id if the meal is already in the day, reasons; no_kitchen_match — the place is empty because the kitchen has nothing to cook the fitting recipes with, hidden of them), cookings (where and when, how much, parts for other meals, packs for the stock), preps (cooking-ahead days: date, time, task_id, dishes with servings; visible false — the user doesn't see that task), minutes per day against the budget, warnings, needs_rebuild with rebuild reasons and pending questions (prep_missed). Reasons are codes with parameters."},
 		func(w *who, in weekInput) *mcp.CallToolResult {
 			week, e := weekArg(in.Week)
 			if e != nil {
@@ -234,7 +235,7 @@ func (s *srv) addPlanTools(reg *registry) {
 		})
 
 	tool(reg, planRights, &mcp.Tool{Name: "edit_week_plan", Annotations: writes("Change the week plan", true),
-		Description: "Change one slot of a plan: replace its recipe (the slot gets pinned; only the cooking it belongs to is rebuilt), pin or unpin it; or answer a pending prep_missed question (prep_move / prep_rebuild). Replacing the dish of a meal already in the day changes the day at once. Changing the approved plan returns needs_confirmation first. discard drops a draft that sits next to the approved plan of the same week (\"keep as it was\"): the approved plan and the days stay as they are; it returns needs_confirmation first."},
+		Description: "Change one slot of a plan: replace its recipe (the slot gets pinned; only the cooking it belongs to is rebuilt), pin or unpin it; or answer a pending prep_missed question (prep_move / prep_rebuild). Replacing the dish of a meal already in the day changes the day at once. Changing the approved plan returns needs_confirmation first. discard drops a draft that sits next to the approved plan of the same week (\"keep as it was\"): the approved plan and the days stay as they are; it returns needs_confirmation first. After replace, missing — equipment the new dish needs and the kitchen doesn't have: the dish is set anyway, tell the user."},
 		func(w *who, in editPlanInput) *mcp.CallToolResult {
 			p, r := s.planRow(w, in.PlanID)
 			if r != nil {
@@ -305,7 +306,13 @@ func (s *srv) addPlanTools(reg *registry) {
 			if e := s.call(w, "POST", path, body, &out); e != nil {
 				return planErr(e)
 			}
-			return s.planResult(w, out, nil)
+			more := map[string]any{}
+			if in.Action == "replace" {
+				if m := s.missingOf(w, in.RecipeID)[in.RecipeID]; m != nil {
+					more["missing"] = m
+				}
+			}
+			return s.planResult(w, out, more)
 		})
 
 	tool(reg, planRights, &mcp.Tool{Name: "approve_week_plan", Annotations: writes("Approve the week plan", true),
@@ -344,7 +351,7 @@ func (s *srv) addPlanTools(reg *registry) {
 		})
 
 	tool(reg, planRights, &mcp.Tool{Name: "get_kitchen_rules", Annotations: readOnly("Kitchen rules"),
-		Description: "The home's kitchen rules for the week plan: autoplan on or off, daily hands-on cooking budget, fresh dinners a week, repeats for adults and the toddler, spare kid packs, how long a refused dish stays out, when the next week is built and approved (weekday 0 Sunday … 6 Saturday), kid_simple_until."},
+		Description: "The home's kitchen rules for the week plan: autoplan on or off, daily hands-on cooking budget, spare kid packs, when the next week is built and approved (weekday 0 Sunday … 6 Saturday), approve_auto (false — only the user approves the plan)."},
 		func(w *who, _ noInput) *mcp.CallToolResult {
 			var out map[string]any
 			if e := s.call(w, "GET", "/admin/api/kitchen-rules", nil, &out); e != nil {
@@ -353,8 +360,8 @@ func (s *srv) addPlanTools(reg *registry) {
 			return jsonResult(out)
 		})
 
-	tool(reg, planRights, &mcp.Tool{Name: "set_kitchen_rules", Annotations: writes("Change the kitchen rules", true),
-		Description: "Change the kitchen rules: only the fields you pass change. Turning autoplan on or off and kid_simple_days return needs_confirmation first."},
+	tool(reg, planRights, &mcp.Tool{Name: "set_kitchen_rules", InputSchema: rulesSchema(), Annotations: writes("Change the kitchen rules", true),
+		Description: "Change the kitchen rules: only the fields you pass change. Turning autoplan on or off returns needs_confirmation first."},
 		func(w *who, in rulesInput) *mcp.CallToolResult { return s.setRules(w, in) })
 }
 
@@ -376,8 +383,10 @@ func (s *srv) setRules(w *who, in rulesInput) *mcp.CallToolResult {
 		}
 		body[k] = *v
 	}
-	if in.Autoplan != nil {
-		body["autoplan"] = *in.Autoplan
+	for k, v := range map[string]*bool{"autoplan": in.Autoplan, "approve_auto": in.ApproveAuto} {
+		if v != nil {
+			body[k] = *v
+		}
 	}
 	if len(body) == 0 {
 		return bad("Pass at least one rule to change.")
@@ -406,7 +415,7 @@ func (s *srv) setRules(w *who, in rulesInput) *mcp.CallToolResult {
 	var out map[string]any
 	if e := s.call(w, "PUT", "/admin/api/kitchen-rules", body, &out); e != nil {
 		if e.Code == "bad_rules" || e.Code == "bad_kid_simple_days" {
-			e.Message = "A rule is out of range: budget_min 10–600, fresh_dinners 0–7, repeats 1–7, kid_buffer 0–10, refusal_weeks 0–26, weekdays 0–6, kid_simple_days 0–14."
+			e.Message = "A rule is out of range: budget_min 10–600, kid_buffer 0–10, weekdays 0–6."
 		}
 		return ref(e)
 	}
