@@ -41,7 +41,9 @@ func (h *AdminHandler) RecipeFit(c *gin.Context) {
 		}
 	}
 	k := models.LoadKitchen(h.db, h.orgID(c))
-	c.JSON(http.StatusOK, gin.H{"fit": k.Fit(kitchen.Portion{Batch: r.Batch, Needs: r.Needs, Total: total, PackServings: pack})})
+	fit := k.Fit(kitchen.Portion{Batch: r.Batch, Needs: r.Needs, Total: total, PackServings: pack})
+	models.MarkInShopping(h.db, h.orgID(c), fit)
+	c.JSON(http.StatusOK, gin.H{"fit": fit})
 }
 
 // queryHalves — порции из адреса: 0,5…limit с шагом 0,5. Иначе — 400 bad_servings с именем поля.

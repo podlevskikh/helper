@@ -2,7 +2,9 @@ package batches
 
 import (
 	"errors"
+	"regexp"
 	"slices"
+	"strconv"
 	"time"
 
 	"gorm.io/gorm"
@@ -10,6 +12,7 @@ import (
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/kitchen"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/shopping"
 )
 
 // Количество готовки впрок, выбор посуды и пересчёт под новую посуду (docs/заготовки/разработка-24-12/02-контракт.md,
@@ -18,7 +21,6 @@ import (
 
 var (
 	ErrFitChanged = errors.New("fit_changed") // этого выхода уже нет: изменилась посуда или количество
-	ErrBuyPot     = errors.New("buy_pot")     // «Купить кастрюлю» — ещё не сделано (B8)
 )
 
 // PrepAmountIn — новое количество; nil — не менять.
@@ -156,10 +158,21 @@ func isBase(b models.Batch) int {
 	return 0
 }
 
-// SetPrepCookFit — «Что можно сделать», когда партия не входит в посуду: меньше порций, в двух кастрюлях или оставить.
-func SetPrepCookFit(tx *gorm.DB, org, id uint, choice string, actor *uint) error {
+// PrepFitIn — выбор в «Что можно сделать». Остальное — для «Купить»: пункт покупок называет приложение (оно знает язык
+// человека), ClientID — номер запроса: повтор второй кастрюли не заведёт.
+type PrepFitIn struct {
+	Choice, Item, Quantity, ClientID string
+}
+
+// SetPrepCookFit — «Что можно сделать», когда партия не входит в посуду: меньше порций, в двух кастрюлях, купить
+// кастрюлю или оставить.
+func SetPrepCookFit(tx *gorm.DB, org, id uint, in PrepFitIn, actor *uint) error {
+	choice := in.Choice
 	if !slices.Contains([]string{kitchen.ChoiceReduce, kitchen.ChoiceTwoPots, kitchen.ChoiceBuyPot, kitchen.ChoiceKeep}, choice) {
 		return ErrBadChoice
+	}
+	if choice == kitchen.ChoiceBuyPot {
+		return shopping.Do(tx, org, actor, func(s *shopping.Session) error { return buyPot(tx, s, org, id, in) })
 	}
 	c, err := loadOpenCook(tx, org, id)
 	if err != nil {
@@ -172,14 +185,35 @@ func SetPrepCookFit(tx *gorm.DB, org, id uint, choice string, actor *uint) error
 	if f == nil || f.Option(choice) == nil {
 		return ErrFitChanged
 	}
-	switch choice {
-	case kitchen.ChoiceReduce:
+	if choice == kitchen.ChoiceReduce {
 		return resize(tx, c, f.Option(choice).Packs, actor)
-	case kitchen.ChoiceBuyPot:
-		return ErrBuyPot // МЕСТО ДЛЯ B8: кастрюля f.Option(choice).Size литров — в покупки; выбора не храним
 	}
 	return saveCook(tx, c.ID, map[string]any{"fit_choice": choice, "fit_key": f.Key()})
 }
+
+// buyPot — «Купить кастрюлю»: пункт в покупках. Готовку не меняем и выбора не храним: предупреждение уйдёт, когда
+// кастрюля появится в «Кухне». Повтор выполненного запроса — успех, даже если посуда или готовка с тех пор изменились.
+func buyPot(tx *gorm.DB, s *shopping.Session, org, id uint, in PrepFitIn) error {
+	if done, err := s.PotAdded(in.ClientID); err != nil || done {
+		return err
+	}
+	c, err := loadOpenCook(tx, org, id)
+	if err != nil {
+		return err
+	}
+	f := c.amount.Fit(models.LoadKitchen(tx, org), c.rec)
+	if f == nil || f.Option(in.Choice) == nil {
+		return ErrFitChanged
+	}
+	size := f.Option(in.Choice).Size
+	// Размер считаем мы, а название прислали: в нём другое число — человек видел прежний расчёт.
+	if n := digits.FindAllString(in.Item, -1); len(n) > 0 && !slices.Contains(n, strconv.Itoa(size)) {
+		return ErrFitChanged
+	}
+	return s.AddPot(in.ClientID, in.Item, in.Quantity, size)
+}
+
+var digits = regexp.MustCompile(`\d+`)
 
 // resize — столько заготовок, сколько входит в посуду; первое уменьшение запоминает, сколько задумали.
 func resize(tx *gorm.DB, c *prepCook, n int, actor *uint) error {

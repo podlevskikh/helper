@@ -199,7 +199,7 @@ func (s *Session) TakePantry(name string) (models.ShoppingListItem, error) {
 	if _, err := s.attach(take, collect); err != nil {
 		return models.ShoppingListItem{}, err
 	}
-	if it := s.same(key); it != nil {
+	if it := s.sameFood(key); it != nil {
 		return *it, nil
 	}
 	return models.ShoppingListItem{}, ErrNotFound

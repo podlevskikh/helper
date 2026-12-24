@@ -178,6 +178,16 @@ func (s *Session) same(key string) *models.ShoppingListItem {
 	return nil
 }
 
+// sameFood — то же для меню: продукт не складывается с посудой, как бы её ни переименовали.
+func (s *Session) sameFood(key string) *models.ShoppingListItem {
+	for _, it := range s.items {
+		if !it.Purchased && it.Equipment == "" && menu.Key(it.Item) == key {
+			return it
+		}
+	}
+	return nil
+}
+
 // drop — убрать из активных (в памяти).
 func (s *Session) drop(it *models.ShoppingListItem) {
 	for i, x := range s.items {
@@ -248,7 +258,7 @@ func (s *Session) removeWhy(it *models.ShoppingListItem, auto bool, reason strin
 // revive — убранный пункт снова в списке.
 func (s *Session) revive(it *models.ShoppingListItem) {
 	it.ListID, it.RemovedAt, it.RemovedByUserID, it.RemovedAuto, it.RemovedReason, it.PastAt = &s.Live.ID, nil, nil, false, "", nil
-	it.Category = s.category(it.Item) // вернулся после смены словаря или выбора отдела — отдел нынешний
+	it.Category = s.itemCategory(it) // вернулся после смены словаря или выбора отдела — отдел нынешний
 	s.items = append(s.items, it)
 }
 
@@ -320,13 +330,9 @@ func (s *Session) Add(opID, name, qty string, merge bool) (it models.ShoppingLis
 			return it, false, err
 		}
 	} else {
-		at := s.Now
-		p = &models.ShoppingListItem{OrganizationID: s.Org, ListID: &s.Live.ID, Item: name, Quantity: qty, ManualQty: qty, Manual: true,
-			Category: s.category(name), AddedBy: s.roleAdded(), AddedByUserID: s.Actor, SortAt: &at, CreatedAt: s.Now, Lang: s.authorLang()}
-		if err := s.tx.Create(p).Error; err != nil {
+		if p, err = s.create(name, qty, ""); err != nil {
 			return it, false, err
 		}
-		s.items = append(s.items, p)
 		created = true
 	}
 	if opID != "" {
@@ -335,6 +341,19 @@ func (s *Session) Add(opID, name, qty string, merge bool) (it models.ShoppingLis
 		}
 	}
 	return *p, created, nil
+}
+
+// create — новый ручной пункт. equipment — посуда для «Кухни» (models.PotEquipment); пусто — обычная покупка.
+func (s *Session) create(name, qty, equipment string) (*models.ShoppingListItem, error) {
+	at := s.Now
+	p := &models.ShoppingListItem{OrganizationID: s.Org, ListID: &s.Live.ID, Item: name, Quantity: qty, ManualQty: qty, Manual: true,
+		AddedBy: s.roleAdded(), AddedByUserID: s.Actor, SortAt: &at, CreatedAt: s.Now, Lang: s.authorLang(), Equipment: equipment}
+	p.Category = s.itemCategory(p)
+	if err := s.tx.Create(p).Error; err != nil {
+		return nil, err
+	}
+	s.items = append(s.items, p)
+	return p, nil
 }
 
 // Edit — правка названия и количества; пишутся только переданные поля. Правленое руками меню больше не трогает.
@@ -354,10 +373,11 @@ func (s *Session) Edit(id uint, name, qty *string) (models.ShoppingListItem, err
 			return models.ShoppingListItem{}, ErrEmpty
 		}
 		if n != it.Item {
-			if !s.chosen(it.Item) { // отдел, выбранный руками, переименование не сбивает
-				it.Category = s.category(n)
-			}
+			keep := s.chosen(it.Item) // отдел, выбранный руками, переименование не сбивает
 			it.Item, it.Edited = n, it.Edited || it.FromMenu
+			if !keep {
+				it.Category = s.itemCategory(it)
+			}
 			it.Lang = s.authorLang() // название написано заново
 		}
 	}

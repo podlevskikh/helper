@@ -8,8 +8,10 @@ import (
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/batches"
+	"podlevskikh/awesomeProject/internal/kitchen"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/shopping"
 )
 
 // Количество, выбор посуды и пересчёт готовок впрок (контракт §4.1, §4.2, §4.4). Сами правки — batches/prep_change.go.
@@ -29,8 +31,14 @@ func changeError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, batches.ErrBadChoice):
 		bad(c, "bad_choice", "choice: reduce, two_pots, buy_pot or keep")
-	case errors.Is(err, batches.ErrBuyPot):
-		notReady(c)
+	case errors.Is(err, shopping.ErrBadOpID):
+		bad(c, "bad_op_id", "client_id is required")
+	case errors.Is(err, shopping.ErrEmpty):
+		bad(c, "bad_item", "item is required")
+	case errors.Is(err, shopping.ErrOpReused):
+		c.JSON(http.StatusConflict, gin.H{"error": "client_id was already used for another request", "code": "op_reused"})
+	case errors.Is(err, shopping.ErrNotHere):
+		c.JSON(http.StatusForbidden, gin.H{"error": "not a member of this organization"})
 	default:
 		prepError(c, err)
 	}
@@ -71,17 +79,29 @@ func (h *AdminHandler) ChangePrepCook(c *gin.Context) {
 	})
 }
 
-// SetPrepCookFit — PUT /admin/api/prep-cooks/:id/fit {choice}: «Что можно сделать», когда партия не помещается.
+// SetPrepCookFit — PUT /admin/api/prep-cooks/:id/fit {choice}: «Что можно сделать», когда партия не помещается. «Купить
+// кастрюлю» — ещё item, quantity и client_id.
 func (h *AdminHandler) SetPrepCookFit(c *gin.Context) {
 	var in struct {
-		Choice string `json:"choice"`
+		Choice   string `json:"choice"`
+		Item     string `json:"item"`
+		Quantity string `json:"quantity"`
+		ClientID string `json:"client_id"`
 	}
 	badBody := c.ShouldBindJSON(&in) != nil
+	if in.Choice == kitchen.ChoiceBuyPot {
+		// Живой список нужен до транзакции: заведённый внутри, уже после блокировки партий, он ждал бы по кругу тех, кто
+		// успел его увидеть и ждёт партии.
+		if _, err := shopping.LiveID(h.db, h.orgID(c), currentUserID(c)); err != nil {
+			changeError(c, err)
+			return
+		}
+	}
 	h.changePrepCook(c, func(tx *gorm.DB, org, id uint, actor *uint) error {
 		if badBody {
 			return batches.ErrBadChoice
 		}
-		return batches.SetPrepCookFit(tx, org, id, in.Choice, actor)
+		return batches.SetPrepCookFit(tx, org, id, batches.PrepFitIn(in), actor)
 	})
 }
 

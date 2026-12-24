@@ -12,6 +12,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"podlevskikh/awesomeProject/internal/clock"
+	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/quantity"
@@ -44,6 +46,8 @@ func (h *HelperHandler) shopOK(c *gin.Context, err error) bool {
 		c.JSON(http.StatusForbidden, gin.H{"error": "not a member of this organization"})
 	case errors.Is(err, shopping.ErrOpReused):
 		c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": "op_reused"})
+	case errors.Is(err, shopping.ErrNotBought):
+		c.JSON(http.StatusConflict, gin.H{"error": "the item is not bought", "code": err.Error()})
 	case errors.Is(err, shopping.ErrTooLong):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "code": "too_long"})
 	case errors.Is(err, shopping.ErrBadCategory):
@@ -123,6 +127,9 @@ func bindOp(c *gin.Context, body any, id func() string) bool {
 func (h *HelperHandler) GetShopping(c *gin.Context) {
 	h.shopFresh(c)
 	v, err := shopping.Get(h.db, h.orgID(c), currentUserID(c))
+	if err == nil && middleware.Can(middleware.MustMembership(c), middleware.CapManageRoutines) {
+		v.EquipmentAsk, err = shopping.EquipmentAsks(h.db, h.orgID(c), clock.Now())
+	}
 	if h.shopOK(c, err) {
 		c.JSON(http.StatusOK, v)
 	}
