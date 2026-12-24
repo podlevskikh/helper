@@ -32,6 +32,12 @@ func baseOf(b *models.Batch) (baseKey, bool) {
 	return baseKey{*b.BaseTaskID, *b.BaseRecipeID}, true
 }
 
+// holdsBase — b может быть отложена за блюдом: своей еды у неё нет, и она задумана, лежит или съедена с этим блюдом.
+// Остальное с BaseTaskID осталось от прежней версии сервера: про бронь она не знает и меняет состояние и еду мимо неё.
+func holdsBase(b *models.Batch) bool {
+	return b.EatTaskID == 0 && slices.Contains([]string{models.BatchPlanned, models.BatchInStock, models.BatchBase, models.BatchDone}, b.State)
+}
+
 // baseStep — что записать у заготовки: was — как прочли (пишем, только если с тех пор не изменилось).
 type baseStep struct {
 	was   models.Batch
@@ -66,15 +72,22 @@ func planBases(db *gorm.DB, org uint) ([]baseStep, error) {
 	var held []models.Batch
 	q := db.Where("organization_id = ? AND base_task_id IS NOT NULL", org)
 	if link(org) { // съеденное давно не трогаем: отметку еды снимают в тот же день или назавтра
-		q = q.Where(`(state <> ? OR base_task_id IN (SELECT st.id FROM schedule_tasks st JOIN daily_schedules ds ON ds.id = st.schedule_id
+		q = q.Where(`(state <> ? OR eat_task_id IS NOT NULL OR base_task_id IN (SELECT st.id FROM schedule_tasks st JOIN daily_schedules ds ON ds.id = st.schedule_id
 			WHERE st.organization_id = ? AND st.completed = false AND ds.date >= ?)
 			OR NOT EXISTS (SELECT 1 FROM schedule_tasks st WHERE st.id = base_task_id))`, models.BatchDone, org, today.AddDate(0, 0, -1))
 	}
 	if err := q.Order("id").Find(&held).Error; err != nil {
 		return nil, err
 	}
+	var out []baseStep
+	held = slices.DeleteFunc(held, func(b models.Batch) bool {
+		if holdsBase(&b) {
+			return false
+		}
+		out = append(out, baseStep{was: b, state: b.State}) // снять только бронь
+		return true
+	})
 	if !link(org) {
-		var out []baseStep
 		for _, b := range held {
 			out = append(out, baseStep{was: b, state: freeState(b.State)})
 		}
@@ -84,7 +97,7 @@ func planBases(db *gorm.DB, org uint) ([]baseStep, error) {
 		cooks: map[uint]*models.Cook{}, ends: map[uint]time.Time{}, meals: map[uint]*baseMeal{}}
 	dishes, err := p.loadLinks()
 	if err != nil || len(held) == 0 && len(dishes) == 0 {
-		return nil, err
+		return out, err
 	}
 	p.kidStock = models.KidStockOn(db, org)
 
@@ -119,7 +132,6 @@ func planBases(db *gorm.DB, org uint) ([]baseStep, error) {
 			return nil, err
 		}
 	}
-	var out []baseStep
 	for id, b := range now {
 		k, _ := baseOf(b)
 		old := was[id]
@@ -475,7 +487,7 @@ func syncBases(tx *gorm.DB, org uint) error {
 			return errBaseTaken
 		}
 		for _, s := range steps {
-			q := tx.Model(&models.Batch{}).Where("id = ? AND state = ? AND eat_task_id IS NULL", s.was.ID, s.was.State)
+			q := tx.Model(&models.Batch{}).Where("id = ? AND state = ? AND COALESCE(eat_task_id, 0) = ?", s.was.ID, s.was.State, s.was.EatTaskID)
 			if s.was.BaseTaskID == nil {
 				q = q.Where("base_task_id IS NULL")
 			} else {
@@ -498,11 +510,16 @@ func syncBases(tx *gorm.DB, org uint) error {
 }
 
 // freeBase снимает бронь со всех заготовок блюда, за которым отложена b (одной части блюду не хватит). Блюдо остаётся:
-// его приготовят целиком, если сверка не найдёт другие заготовки. Не отложена — ничего.
+// его приготовят целиком, если сверка не найдёт другие заготовки. Бронь у b только в строке (holdsBase) — стираем её у
+// одной b. Не отложена — ничего.
 func freeBase(tx *gorm.DB, b *models.Batch) error {
 	k, ok := baseOf(b)
-	if !ok {
-		return nil
+	if !ok || !holdsBase(b) {
+		if b.BaseTaskID == nil && b.BaseRecipeID == nil {
+			return nil
+		}
+		b.BaseTaskID, b.BaseRecipeID = nil, nil
+		return tx.Model(&models.Batch{}).Where("id = ?", b.ID).Updates(map[string]any{"base_task_id": nil, "base_recipe_id": nil}).Error
 	}
 	if err := tx.Model(&models.Batch{}).Where("organization_id = ? AND base_task_id = ? AND base_recipe_id = ? AND state IN ?",
 		b.OrganizationID, k.task, k.recipe, []string{models.BatchBase, models.BatchInStock, models.BatchPlanned}).

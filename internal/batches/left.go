@@ -52,7 +52,12 @@ func PackLeft(tx *gorm.DB, org, id uint, n models.Halves, canPlan bool) (*LeftRe
 		return nil, models.ErrExpired // просроченную — «Выбросили», а не «Съели»
 	}
 	drop := b.EatTaskID != 0 && (n == 0 || n < needOf(tx, org, b))
-	if b.State == models.BatchBase { // отложена для блюда: хватит ли ему того, что осталось
+	if b.BaseTaskID != nil && !holdsBase(b) {
+		if err := freeBase(tx, b); err != nil {
+			return nil, err
+		}
+	}
+	if b.BaseTaskID != nil { // отложена для блюда: хватит ли ему того, что осталось
 		ok, err := baseEnough(tx, b, n)
 		if err != nil {
 			return nil, err
