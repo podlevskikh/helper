@@ -11,10 +11,12 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
+	"podlevskikh/awesomeProject/internal/kitchen"
 	"podlevskikh/awesomeProject/internal/middleware"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/photostore"
 	"podlevskikh/awesomeProject/internal/recipephoto"
+	"podlevskikh/awesomeProject/internal/recipestore"
 )
 
 // Фото готового блюда в рецепте (docs/work/recipe-photos/PRD.md во фронте). Файлы — в закрытом бакете: телефон кладёт
@@ -52,10 +54,16 @@ type PhotoView struct {
 	Position int    `json:"position"`
 }
 
-// recipeWithPhotos — рецепт в ответе приложения: поля рецепта как были и "photos" (всегда массив).
+// recipeWithPhotos — рецепт в ответе приложения: поля рецепта как были, "photos" (всегда массив) и то, что считаем при
+// чтении: чего для него нет на кухне и с какими рецептами он связан.
 type recipeWithPhotos struct {
 	models.Recipe
 	Photos []PhotoView `json:"photos"`
+	// Missing — группы «Что нужно», где на кухне точно нет ни одной вещи; всегда массив.
+	Missing kitchen.Needs `json:"missing"`
+	// BaseRecipe — основа, из которой собирают блюдо (null — обычное или основу убрали); UsedIn — у основы: блюда из неё.
+	BaseRecipe *recipestore.IDName  `json:"base_recipe"`
+	UsedIn     []recipestore.IDName `json:"used_in"`
 }
 
 func photoView(ctx context.Context, store photostore.Store, p models.RecipePhoto) (PhotoView, bool) {
@@ -99,17 +107,24 @@ func recipePhotos(c *gin.Context, db *gorm.DB, store photostore.Store, orgID uin
 	return out
 }
 
-func withPhotos(r models.Recipe, photos map[uint][]PhotoView) recipeWithPhotos {
-	ps := photos[r.ID]
-	if ps == nil {
-		ps = []PhotoView{}
+func withPhotos(r models.Recipe, photos map[uint][]PhotoView, k kitchen.Kitchen, links recipestore.Links) recipeWithPhotos {
+	out := recipeWithPhotos{Recipe: r, Photos: photos[r.ID], Missing: k.Missing(r.Needs), BaseRecipe: links.Base, UsedIn: links.UsedIn}
+	if out.Photos == nil {
+		out.Photos = []PhotoView{}
 	}
-	return recipeWithPhotos{Recipe: r, Photos: ps}
+	if out.UsedIn == nil {
+		out.UsedIn = []recipestore.IDName{}
+	}
+	return out
 }
 
-// oneRecipeWithPhotos — рецепт с его фото (один запрос к фото).
+// oneRecipeWithPhotos — рецепт с его фото (один запрос к фото), кухней и связями.
 func oneRecipeWithPhotos(c *gin.Context, db *gorm.DB, store photostore.Store, r models.Recipe) recipeWithPhotos {
-	return withPhotos(r, recipePhotos(c, db, store, r.OrganizationID, []uint{r.ID}))
+	links, err := recipestore.LinksOf(db, r)
+	if err != nil {
+		log.Printf("recipes: связи рецепта %d: %v", r.ID, err) // рецепт важнее строки «из основы»
+	}
+	return withPhotos(r, recipePhotos(c, db, store, r.OrganizationID, []uint{r.ID}), models.LoadKitchen(db, r.OrganizationID), links)
 }
 
 func photosOff(c *gin.Context) {

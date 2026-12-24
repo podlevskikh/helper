@@ -107,7 +107,7 @@ type Item struct {
 	MainProduct  string  `json:"main_product,omitempty"`
 	Errors       []Issue `json:"errors"`
 	Warnings     []Issue `json:"warnings"`
-	Plan                 // поля автоплана: «Active», «Make ahead», «Fridge», «Freezer», «Kid ok», «Audience»
+	Plan                 // поля автоплана: «Active», «Make ahead», «Fridge», «Freezer», «Kid ok», «Audience», «Needs»
 }
 
 // OK — рецепт можно сохранить.
@@ -139,6 +139,7 @@ const (
 	kFreezer
 	kKidOK
 	kAudience
+	kNeeds // «Что нужно» (P17)
 )
 
 var keys = map[string]key{
@@ -173,10 +174,12 @@ var keys = map[string]key{
 	"freezer":        kFreezer, "freeze": kFreezer, "морозилка": kFreezer, "в морозилке": kFreezer, "заморозка": kFreezer,
 	"kid ok": kKidOK, "kid friendly": kKidOK, "малышу можно": kKidOK, "малышу": kKidOK,
 	"audience": kAudience, "for whom": kAudience, "для кого": kAudience,
+	"needs": kNeeds, "нужно": kNeeds, "что нужно": kNeeds,
 }
 
-// planKeys — подписи полей автоплана: блок только с ними — не рецепт.
-var planKeys = map[key]bool{kActive: true, kMakeAhead: true, kFridge: true, kFreezer: true, kKidOK: true, kAudience: true}
+// planKeys — подписи полей автоплана и «Что нужно»: блок только с ними — не рецепт.
+var planKeys = map[key]bool{kActive: true, kMakeAhead: true, kFridge: true, kFreezer: true, kKidOK: true, kAudience: true,
+	kNeeds: true}
 
 var (
 	headingRe = regexp.MustCompile(`^#{1,6}\s+(.+?)\s*#*$`)

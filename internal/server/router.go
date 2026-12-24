@@ -160,6 +160,8 @@ func NewRouter(d Deps) *gin.Engine {
 	registerLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 10, Per: time.Hour})
 	// Рецепты и комментарии — с запасом для живого человека, но без потока, раздувающего базу.
 	recipeCreateLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 200, Per: time.Hour, ByUser: true})
+	// Подсказка «Что нужно» зовётся, пока человек печатает рецепт: предел только от зацикленного клиента.
+	suggestLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 600, Per: time.Hour, ByUser: true})
 	forgotLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 5, Per: 15 * time.Minute})
 	// Письма при смене почты (запрос и «отправить ещё раз») — отдельный счётчик.
 	emailLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 10, Per: 15 * time.Minute})
@@ -373,8 +375,8 @@ func NewRouter(d Deps) *gin.Engine {
 			api.GET("/recipes/:id", adminHandler.GetRecipe)
 			api.POST("/recipes", middleware.Require(middleware.CapManageRecipes), recipeCreateLimit, adminHandler.CreateRecipe)
 			// Что нужно рецепту и войдёт ли партия в посуду дома (готовка впрок, контракт §4.1 и §14.23).
-			api.POST("/recipes/needs-suggest", middleware.Require(middleware.CapManageRecipes), adminHandler.SuggestRecipeNeeds)
-			api.GET("/recipes/:id/fit", adminHandler.GetRecipeFit)
+			api.POST("/recipes/needs-suggest", middleware.Require(middleware.CapManageRecipes), suggestLimit, adminHandler.SuggestRecipeNeeds)
+			api.GET("/recipes/:id/fit", adminHandler.RecipeFit)
 			api.PUT("/recipes/:id", middleware.Require(middleware.CapEditRecipes), adminHandler.UpdateRecipe)
 			api.PUT("/recipes/:id/rating", middleware.Require(middleware.CapManageRecipes), adminHandler.SetRecipeRating)
 			// Убранные рецепты и «Поправить» (docs/work/recipe-cleanup во фронте): только тот, кто ведёт дом.

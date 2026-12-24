@@ -1,9 +1,11 @@
 package handlers
 
 import (
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -68,9 +70,11 @@ func (h *AdminHandler) GetRecipes(c *gin.Context) {
 	}
 	// Фото всех рецептов дома — одним запросом, не по запросу на рецепт.
 	photos := recipePhotos(c, h.db, h.Photos, h.orgID(c), nil)
+	// Кухня — тоже один раз на список; связи с основами — по самому списку.
+	k, links := models.LoadKitchen(h.db, h.orgID(c)), recipestore.LinksIn(recipes)
 	out := make([]recipeWithPhotos, 0, len(recipes))
 	for _, r := range recipes {
-		out = append(out, withPhotos(r, photos))
+		out = append(out, withPhotos(r, photos, k, links[r.ID]))
 	}
 	c.JSON(http.StatusOK, out)
 }
@@ -109,6 +113,11 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 		MealTimeIDs []uint `json:"meal_time_ids"`
 		// «Сейчас готовим: нет» в форме старого приложения: false — рецепт сразу убран руками; нет поля — в доме.
 		IsActive *bool `json:"is_active"`
+		// Что нужно, партия и основа — сырыми: проверяет SetKitchen. Поля заслоняют одноимённые из models.Recipe.
+		Needs    json.RawMessage `json:"needs"`
+		Batch    json.RawMessage `json:"batch"`
+		MadeFrom json.RawMessage `json:"made_from"`
+		From     string          `json:"from"` // откуда метки: form | hint, только для статистики
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -189,6 +198,10 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	if recipe.FamilyMember == "" {
 		recipestore.SyncFamilyMember(&recipe)
 	}
+	if e := recipestore.SetKitchen(h.db, &recipe, recipestore.KitchenFields{Needs: input.Needs, Batch: input.Batch, MadeFrom: input.MadeFrom}); e != nil {
+		storeError(c, e)
+		return
+	}
 	// Сроки хранения: пустые — по справочнику («примерно»); источник присылать нельзя.
 	recipe.StorageSource = ""
 	recipestore.SettleStorage(&recipe, nil, recipestore.DishTypeName(h.orgDB(c), recipe.DishTypeID))
@@ -225,13 +238,15 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 		}
 	}
 
+	needsSet(c, h.db, recipe.OrganizationID, needsSource(input.From), countNeeds(recipe.Needs))
+
 	// Новый рецепт сразу встаёт в уже заведённые дни, где у блюда этого типа рецепта нет.
 	routines.FillRecipes(h.rdb(c, recipelog.CauseRecipeEdit), recipe.OrganizationID)
 
 	// Reload recipe with associations
 	h.db.Preload("MealTimes").First(&recipe, recipe.ID)
 
-	c.JSON(http.StatusCreated, withPhotos(recipe, nil)) // новый рецепт — без фото
+	c.JSON(http.StatusCreated, oneRecipeWithPhotos(c, h.db, h.Photos, recipe))
 }
 
 func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
@@ -270,6 +285,12 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 		// в меню), true возвращает убранный — так делает старое приложение; новое убирает и возвращает своими маршрутами.
 		IsActive *bool    `json:"is_active"`
 		Rating   *float64 `json:"rating"`
+		// Что нужно, партия и основа: нет поля — не трогаем (старое приложение), null — убрать.
+		// Поля заслоняют одноимённые из models.Recipe: там «нет поля» и null не различить.
+		Needs    json.RawMessage `json:"needs"`
+		Batch    json.RawMessage `json:"batch"`
+		MadeFrom json.RawMessage `json:"made_from"`
+		From     string          `json:"from"` // откуда метки: form | hint, только для статистики
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -379,6 +400,7 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 		recipe.UpdatedByName = editor.Name
 	}
 
+	needsChanged := false
 	err := h.tagged(c, recipelog.CauseRecipeEdit, recipelog.ReasonRecipeEdit, func(tx *gorm.DB) error {
 		// Строка — под замок (как у «Убрать» и оценки), состояние — свежее: форма прочитана до транзакции, и Save всех
 		// колонок не должен затереть оценку или «Убрать», сделанные между чтением и записью.
@@ -387,6 +409,13 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 			return err
 		}
 		recipestore.KeepState(&recipe, *cur, fixed)
+		// Что нужно, партия и основа решают, что попадёт в меню: от остальных молча не берём, как другие поля меню.
+		if canManage {
+			if e := recipestore.SetKitchen(tx, &recipe, recipestore.KitchenFields{Needs: input.Needs, Batch: input.Batch, MadeFrom: input.MadeFrom}); e != nil {
+				return e
+			}
+			needsChanged = !reflect.DeepEqual(cur.Needs, recipe.Needs)
+		}
 		if err := tx.Save(&recipe).Error; err != nil {
 			return err
 		}
@@ -410,11 +439,18 @@ func (h *AdminHandler) UpdateRecipe(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Recipe not found"})
 		return
 	}
+	if bad := (*recipestore.Error)(nil); errors.As(err, &bad) {
+		storeError(c, bad)
+		return
+	}
 	if err != nil {
 		serverError(c, err)
 		return
 	}
 
+	if needsChanged {
+		needsSet(c, h.db, recipe.OrganizationID, needsSource(input.From), countNeeds(recipe.Needs))
+	}
 	if storageEdited {
 		was := before.StorageSource
 		if was == "" {
