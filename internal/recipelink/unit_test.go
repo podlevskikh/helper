@@ -146,6 +146,16 @@ func TestPageText(t *testing.T) {
 	if n := len([]rune(pageText("<p>" + strings.Repeat("ы ", 200000)))); n > maxText {
 		t.Errorf("текст не обрезан: %d", n)
 	}
+	// Разметка внутри подвала и меню, страница целиком в <form>.
+	inner := ld[strings.Index(ld, "<script"):strings.Index(ld, "</head>")]
+	for _, tag := range []string{"footer", "nav", "form"} {
+		if got = pageText("<body><" + tag + ">меню" + inner + "</" + tag + "><p>реклама</p></body>"); !strings.Contains(got, "- Рис — 300 г") {
+			t.Errorf("разметка внутри <%s> не прочитана: %q", tag, got)
+		}
+	}
+	if got = pageText("<body><form>" + strings.Repeat("Взять муку. ", 30) + "</form></body>"); !strings.Contains(got, "Взять муку.") {
+		t.Error("страница целиком в <form> — это страница")
+	}
 	// Вложенность, на которой можно было бы исчерпать стек.
 	pageText(strings.Repeat("<div>", 100000) + "x")
 	pageText(`<script type="application/ld+json">` + strings.Repeat("[", 100000) + `</script>`)
@@ -286,4 +296,15 @@ func testPNG() []byte {
 	var b bytes.Buffer
 	_ = png.Encode(&b, image.NewGray(image.Rect(0, 0, 10, 10)))
 	return b.Bytes()
+}
+
+func TestWhole(t *testing.T) {
+	for in, want := range map[string]int{
+		`{"recipes":[{"name":"А","steps":["1"]},{"name":"Б"},{"name":"В","st`: 2,
+		`{"recipes":[{"name":"А`: 0, `{"recipes":[]}`: 0, `{"rec`: 0, ``: 0,
+	} {
+		if got := whole(in); got == nil || len(got) != want {
+			t.Errorf("%q: %d рецептов, нужно %d", in, len(got), want)
+		}
+	}
 }

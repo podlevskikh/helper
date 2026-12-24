@@ -160,7 +160,8 @@ func askClaude(ctx context.Context, cfg Config, q question) ([]rawRecipe, usage,
 		return nil, usage{}, errors.New("api unreachable")
 	}
 	u := usage{in: res.Usage.InputTokens + res.Usage.CacheCreationInputTokens + res.Usage.CacheReadInputTokens, out: res.Usage.OutputTokens, known: true}
-	if res.StopReason != anthropic.StopReasonEndTurn {
+	cutOff := res.StopReason == anthropic.StopReasonMaxTokens
+	if res.StopReason != anthropic.StopReasonEndTurn && !cutOff {
 		return nil, u, fmt.Errorf("%w: %s", errAnswered, res.StopReason)
 	}
 	var text strings.Builder
@@ -169,6 +170,9 @@ func askClaude(ctx context.Context, cfg Config, q question) ([]rawRecipe, usage,
 			text.WriteString(t.Text)
 		}
 	}
+	if cutOff {
+		return whole(text.String()), u, nil
+	}
 	var out struct {
 		Recipes []rawRecipe `json:"recipes"`
 	}
@@ -176,4 +180,28 @@ func askClaude(ctx context.Context, cfg Config, q question) ([]rawRecipe, usage,
 		return nil, u, fmt.Errorf("%w: not the schema", errAnswered)
 	}
 	return out.Recipes, u, nil
+}
+
+// whole — рецепты, которые модель успела дописать до предела длины. Ни одного — пустой список: ответ запомнится, и
+// повтор той же ссылки не заплатит за такой же обрыв ещё раз.
+func whole(answer string) []rawRecipe {
+	out := []rawRecipe{}
+	d := json.NewDecoder(strings.NewReader(answer))
+	for { // до начала списка recipes
+		t, err := d.Token()
+		if err != nil {
+			return out
+		}
+		if t == json.Delim('[') {
+			break
+		}
+	}
+	for d.More() {
+		var r rawRecipe
+		if d.Decode(&r) != nil {
+			break
+		}
+		out = append(out, r)
+	}
+	return out
 }

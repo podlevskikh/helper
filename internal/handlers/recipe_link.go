@@ -33,9 +33,10 @@ const linkTime = 90 * time.Second
 // ok и recipes — или код, по которому приложение покажет, что делать дальше.
 func (h *AdminHandler) ParseRecipeLink(c *gin.Context) {
 	who := linkWho(c)
+	kind := "" // что прислали; пусто — тело не читали
 	reply := func(p *recipelink.Problem) {
 		if p.Code != recipelink.CodeReading { // итог посчитаем, когда он будет
-			recipeLinkParsed(c, h.db, who.Org, p.Code, 0)
+			recipeLinkParsed(c, h.db, who.Org, kind, p.Code, 0)
 		}
 		c.JSON(http.StatusOK, gin.H{"status": p.Code, "reason": p.Reason, "recipe": p.Recipe, "left": recipelink.GetStatus(h.db, who).Left})
 	}
@@ -63,12 +64,13 @@ func (h *AdminHandler) ParseRecipeLink(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "bad request", "code": "bad_request"})
 		return
 	}
+	kind = in.Kind()
 	drafts, p := recipelink.Parse(c.Request.Context(), h.db, who, in)
 	if p != nil {
 		reply(p)
 		return
 	}
-	recipeLinkParsed(c, h.db, who.Org, "ok", len(drafts))
+	recipeLinkParsed(c, h.db, who.Org, kind, "ok", len(drafts))
 	c.JSON(http.StatusOK, gin.H{"status": "ok", "recipes": drafts, "left": recipelink.GetStatus(h.db, who).Left})
 }
 

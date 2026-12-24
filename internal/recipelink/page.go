@@ -22,7 +22,7 @@ var pageSlots = make(chan struct{}, 2)
 
 // skipped — внутри этих элементов рецепта нет.
 var skipped = map[string]bool{"style": true, "noscript": true, "template": true, "svg": true, "iframe": true, "nav": true,
-	"footer": true, "form": true, "select": true, "button": true, "title": true, "script": true}
+	"footer": true, "select": true, "button": true, "title": true, "script": true}
 
 var blocks = map[string]bool{"p": true, "div": true, "li": true, "br": true, "tr": true, "h1": true, "h2": true, "h3": true, "h4": true,
 	"h5": true, "h6": true, "section": true, "article": true, "ul": true, "ol": true, "table": true}
@@ -45,6 +45,11 @@ func pageText(page string) string {
 			name, more := z.TagName()
 			tag := string(name)
 			switch {
+			case skip != "" && skip != "script" && tag == "script" && tt == nethtml.StartTagToken && len(ld) < 20 && isLD(z, more):
+				// Разметка рецепта бывает и внутри <footer> или <nav>; сам пропуск продолжается.
+				if z.Next() == nethtml.TextToken {
+					ld = append(ld, string(z.Raw()))
+				}
 			case skip != "":
 				if tag == skip && tt == nethtml.StartTagToken {
 					depth++

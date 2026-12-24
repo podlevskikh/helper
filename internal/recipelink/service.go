@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log"
 	"net/url"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -16,6 +17,7 @@ import (
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/observability"
 	"podlevskikh/awesomeProject/internal/recipeimport"
 )
 
@@ -48,6 +50,17 @@ type Input struct {
 	URL    string   `json:"url"`
 	Images [][]byte `json:"images"` // base64 в JSON
 	Again  bool     `json:"again"`  // «Прочитать заново»: такая ссылка в доме уже есть
+}
+
+// Kind — что прислали, для статистики: shots, video или site.
+func (in Input) Kind() string {
+	if len(in.Images) > 0 {
+		return "shots"
+	}
+	if u, ok := parseURL(in.URL); ok && recipeimport.IsVideo(u.String()) {
+		return "video"
+	}
+	return "site"
 }
 
 // Status — показывать ли «По ссылке» и сколько осталось.
@@ -154,7 +167,7 @@ func Parse(ctx context.Context, db *gorm.DB, who Who, in Input) ([]Draft, *Probl
 			return nil, &Problem{Code: CodeScreenshot, Reason: "social"}
 		}
 		if isYouTube(u) && (cfg.YouTubeKey == "" || videoID(u) == "") {
-			return nil, &Problem{Code: CodeScreenshot, Reason: "video"}
+			return nil, &Problem{Code: CodeScreenshot, Reason: "site"}
 		}
 		key = callKey(who.Org, lang, "url", canonical(u))
 	}
@@ -261,12 +274,12 @@ func (q *question) read(ctx context.Context, cfg Config, u *url.URL, images [][]
 		return nil
 	}
 	if isYouTube(u) {
-		if q.Text = videoText(ctx, cfg.YouTubeKey, videoID(u)); q.Text == "" {
-			return &Problem{Code: CodeScreenshot, Reason: "video"}
-		}
-		return nil
+		return q.readVideo(ctx, cfg, u)
 	}
 	page, err := fetchPage(ctx, u)
+	if v := (*toVideo)(nil); errors.As(err, &v) {
+		return q.readVideo(ctx, cfg, v.u)
+	}
 	if errors.Is(err, errSocial) {
 		return &Problem{Code: CodeScreenshot, Reason: "social"}
 	}
@@ -284,6 +297,24 @@ func (q *question) read(ctx context.Context, cfg Config, u *url.URL, images [][]
 	return nil
 }
 
+// readVideo — описание ролика. «Под видео рецепта нет» говорим, только когда описание прочитали.
+func (q *question) readVideo(ctx context.Context, cfg Config, u *url.URL) *Problem {
+	id := videoID(u)
+	if cfg.YouTubeKey == "" || id == "" {
+		return &Problem{Code: CodeScreenshot, Reason: "site"}
+	}
+	text, err := videoText(ctx, cfg.YouTubeKey, id)
+	if err != nil {
+		log.Printf("recipelink: %v", err)
+		return &Problem{Code: CodeScreenshot, Reason: "site"}
+	}
+	if text == "" {
+		return &Problem{Code: CodeScreenshot, Reason: "video"}
+	}
+	q.Text = text
+	return nil
+}
+
 // run — обращение к модели и запись итога. Идёт отдельно от запроса человека: закрыл экран — доводим до конца, он уже
 // оплачен, а повтор за сутки возьмёт готовый ответ.
 func run(db *gorm.DB, cfg Config, t ticket, q question) (err error) {
@@ -294,6 +325,8 @@ func run(db *gorm.DB, cfg Config, t ticket, q question) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = errors.New("panic")
+			// Горутину Recovery сервера не видит. В Sentry — только место: в самом значении мог бы быть текст рецепта.
+			observability.CaptureMessage("recipelink: panic in run\n" + string(debug.Stack()))
 		}
 		if e := settle(db, t, cfg, u, state, result); e != nil && err == nil {
 			err = e

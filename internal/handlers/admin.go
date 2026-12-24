@@ -118,6 +118,7 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 		Batch    json.RawMessage `json:"batch"`
 		MadeFrom json.RawMessage `json:"made_from"`
 		From     string          `json:"from"` // откуда метки: form | hint, только для статистики
+		Link     bool            `json:"link"` // заполнен «По ссылке», только для статистики
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -239,6 +240,9 @@ func (h *AdminHandler) CreateRecipe(c *gin.Context) {
 	}
 
 	needsSet(c, h.db, recipe.OrganizationID, needsSource(input.From), countNeeds(recipe.Needs))
+	if input.Link {
+		recipesImported(c, h.db, recipe.OrganizationID, 1, "link")
+	}
 
 	// Новый рецепт сразу встаёт в уже заведённые дни, где у блюда этого типа рецепта нет.
 	routines.FillRecipes(h.rdb(c, recipelog.CauseRecipeEdit), recipe.OrganizationID)

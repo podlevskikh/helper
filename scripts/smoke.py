@@ -972,7 +972,7 @@ try:
     oat = (js or {}).get("id")
     # «Рецепт по ссылке»: спрашиваем только, включено ли; модель не зовём — это деньги.
     s, js, _ = call("GET", "/admin/api/recipe-links", None, tokO, orgO)
-    check("LINK-09 рецепт по ссылке: включено или нет", s == 200 and isinstance((js or {}).get("enabled"), bool), f"({s} {js})")
+    check("RLNK-09 рецепт по ссылке: включено или нет", s == 200 and isinstance((js or {}).get("enabled"), bool), f"({s} {js})")
     s, js, _ = call("PUT", f"/admin/api/recipes/{oat}/rating", {"rating": 4}, tokO, orgO)
     check("REC-14 оценка одним касанием", s == 200 and (js or {}).get("rating") == 4, f"({s} {js})")
     s, js, _ = call("PUT", f"/admin/api/recipes/{oat}/rating", {"rating": 6}, tokO, orgO)

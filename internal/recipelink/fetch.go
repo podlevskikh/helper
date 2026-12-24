@@ -31,6 +31,11 @@ var (
 	errRead   = errors.New("page unreadable")
 )
 
+// toVideo — ссылка сайта привела на YouTube.
+type toVideo struct{ u *url.URL }
+
+func (*toVideo) Error() string { return "youtube" }
+
 // parseURL — ссылка человека: http(s), имя с точкой, без пароля в адресе и чужих портов. «site.com/x» — тоже ссылка.
 func parseURL(raw string) (*url.URL, bool) {
 	raw = strings.TrimSpace(raw)
@@ -140,6 +145,8 @@ var pageClient = &http.Client{
 		switch {
 		case social(r.URL): // короткая ссылка на рилс: не открываем и просим скриншот
 			return errSocial
+		case isYouTube(r.URL): // короткая ссылка на ролик: описание берём через API, страницу не открываем
+			return &toVideo{r.URL}
 		case len(via) >= maxRedirects || !allowedURL(r.URL):
 			return errRead
 		}
@@ -164,6 +171,9 @@ func fetchPage(ctx context.Context, u *url.URL) (string, error) {
 	if err != nil {
 		if errors.Is(err, errSocial) {
 			return "", errSocial
+		}
+		if v := (*toVideo)(nil); errors.As(err, &v) {
+			return "", v
 		}
 		return "", errRead // сам err не отдаём: в нём адрес
 	}

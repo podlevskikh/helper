@@ -134,7 +134,7 @@ func TestRecipeLink(t *testing.T) {
 	}{
 		{map[string]any{"url": reel}, "need_screenshot", "social"},
 		{map[string]any{"url": "https://vm.tiktok.com/x"}, "need_screenshot", "social"},
-		{map[string]any{"url": "https://youtu.be/dQw4w9WgXcQ"}, "need_screenshot", "video"},
+		{map[string]any{"url": "https://youtu.be/dQw4w9WgXcQ"}, "need_screenshot", "site"},
 		{map[string]any{"url": "борщ"}, "bad_url", ""},
 		{map[string]any{"url": "http://169.254.169.254/latest"}, "bad_url", ""},
 		{map[string]any{"url": reel, "images": []string{base64.StdEncoding.EncodeToString([]byte("<svg>"))}}, "bad_image", ""},
@@ -293,6 +293,20 @@ func TestRecipeLinkFailuresCapped(t *testing.T) {
 	}
 	if n := f.calls.Load(); n != 20 {
 		t.Fatalf("обрывов на пределе: %d, а лимит 20", n)
+	}
+	// Обрыв на пределе: дописанные рецепты отдаём, повтор той же картинки второй раз не платим.
+	o = e.verified(e.owner("whole"))
+	one := strings.TrimSuffix(strings.TrimSpace(f.answer), "]}")
+	f.answer = one + `,{"name":"Недопис`
+	f.calls.Store(0)
+	img := shot()
+	for i := 0; i < 2; i++ {
+		if r := e.shots(o, img); r["status"] != "ok" || len(objs(r["recipes"])) != 1 || r["left"] != 19.0 {
+			t.Fatalf("обрыв после первого рецепта: %v", r)
+		}
+	}
+	if n := f.calls.Load(); n != 1 {
+		t.Fatalf("повтор после обрыва: обращений %d", n)
 	}
 }
 
@@ -453,5 +467,29 @@ func TestSaveRecipeLinkControls(t *testing.T) {
 	e.db.Where("organization_id = ?", o.Org).Last(&r)
 	if r.Name != "Супabc" || r.Ingredients != "Вода — 1 л\nСоль" {
 		t.Errorf("%q %q", r.Name, r.Ingredients)
+	}
+}
+
+// Доля разборов, которые закончились сохранённым рецептом: попытки и сохранения видны в событиях.
+func TestRecipeLinkEvents(t *testing.T) {
+	e, _ := linkEnv(t, 1000, "20")
+	o := e.verified(e.owner("linkEvents"))
+	r := e.shots(o, shot())
+	d := objs(r["recipes"])[0]
+	d["link"] = true
+	e.expect("сохранить", e.do(req{method: "POST", path: "/admin/api/recipes", token: o.Token, org: o.Org, body: d}), 201)
+	e.link(o, map[string]any{"url": "https://www.instagram.com/reel/other/"})
+	count := func(where string) (n int64) {
+		e.db.Model(&models.AppEvent{}).Where("organization_id = ?", o.Org).Where(where).Count(&n)
+		return
+	}
+	for where, want := range map[string]int64{
+		`name = 'recipe_link_parsed' AND props::jsonb ->> 'kind' = 'shots' AND props::jsonb ->> 'result' = 'ok'`:              1,
+		`name = 'recipe_link_parsed' AND props::jsonb ->> 'kind' = 'video' AND props::jsonb ->> 'result' = 'need_screenshot'`: 1,
+		`name = 'recipes_imported' AND props::jsonb ->> 'kind' = 'link'`:                                                     1,
+	} {
+		if n := count(where); n != want {
+			t.Errorf("%s: %d, нужно %d", where, n, want)
+		}
 	}
 }
