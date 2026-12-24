@@ -1,6 +1,7 @@
-// Service worker Helper's Day — только уведомления в браузере (web push).
-// Нет ни обработчика fetch, ни кэша: страницы всегда берутся с сервера, застрять на старой сборке нельзя.
-// Регистрирует src/core/features/notifications/push.web.ts, шлёт internal/notify/webpush.go бэкенда.
+// Service worker Helper's Day: уведомления в браузере (web push) и открытие сайта без интернета.
+// Страницы всегда берутся с сервера; сохранённая — только если сервер не ответил, поэтому застрять на старой сборке нельзя.
+// Хранит лишь файлы сборки (код, шрифты, картинки): ни данных дома, ни ответов сервера здесь нет.
+// Регистрируют src/core/lib/offline.web.ts и src/core/features/notifications/push.web.ts, шлёт internal/notify/webpush.go.
 const SCOPE = self.registration.scope; // https://…/app/
 const at = (path) => new URL(path, SCOPE).href;
 
@@ -9,6 +10,88 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
 const windows = () => self.clients.matchAll({ type: "window", includeUncontrolled: true });
 
+// ── Без интернета ────────────────────────────────────────────────────────────
+const STORE = "build-"; // хранилище на каждую сборку: build-<коммит>
+/** Сколько ждём сервер, если сохранённая страница есть: «сеть есть, но не отвечает» — как без сети. */
+const PAGE_MS = 8_000;
+/** Документы — отдельные страницы, а не экраны приложения: вместо них приложение не показываем. */
+const DOCS = /^(privacy|terms|support|mcp)(\/|\.html|$)/;
+const HASHED = /^(_expo\/static\/|(assets|fonts)\/.*\.[0-9a-f]{20,}\.)/;
+const ICONS = /^(site-icon\.png|manifest\.webmanifest|favicon\.ico)$/;
+
+/** Скачать и сохранить файлы сборки (чужие адреса и данные пропускаем). false — какой-то не скачался. */
+async function save(cache, files) {
+  const done = await Promise.all(
+    files.map(async (path) => {
+      const url = new URL(path, SCOPE).href;
+      const own = url.slice(SCOPE.length);
+      if (!url.startsWith(SCOPE) || !(HASHED.test(own) || ICONS.test(own)) || (await cache.match(url))) return true;
+      const res = await fetch(url).catch(() => null);
+      if (!res || !res.ok) return false;
+      await cache.put(url, res);
+      return true;
+    }),
+  );
+  return done.every(Boolean);
+}
+
+/** Страница прислала файлы своей сборки. Старая вкладка новую сборку не портит: её файла входа в свежей странице нет. */
+async function keep({ build, entry, files }) {
+  if (!/^[\w-]{1,40}$/.test(build) || !Array.isArray(files)) return;
+  const name = STORE + build;
+  const cache = await caches.open(name);
+  // Именно страница, а не само хранилище: браузер мог остановить службу на полпути.
+  const known = await cache.match(SCOPE);
+  if (!known) {
+    const res = await fetch(SCOPE, { cache: "no-cache" });
+    const html = res.ok ? await res.clone().text() : "";
+    if (!html.includes(entry)) return void (await caches.delete(name));
+    // Страница без своих файлов не откроется: человек мог войти через «Вход» и файла главной ещё не скачивать.
+    const own = [...html.matchAll(/<script[^>]* src="([^"]+)"/g)].map((m) => m[1]);
+    if (!(await save(cache, own))) return; // связь пропала — докачаем при следующем открытии
+    await cache.put(SCOPE, res);
+  }
+  await save(cache, files);
+  // Прежние сборки больше не нужны.
+  if (!known) await Promise.all((await caches.keys()).filter((k) => k.startsWith(STORE) && k !== name).map((k) => caches.delete(k)));
+}
+
+let queue = Promise.resolve(); // сообщения по одному: два сразу мешали бы друг другу сохранить страницу
+self.addEventListener("message", (e) => {
+  if (e.data && e.data.type === "keep") e.waitUntil((queue = queue.then(() => keep(e.data)).catch(() => {})));
+});
+
+async function openPage(request) {
+  const saved = await caches.match(SCOPE);
+  if (!saved) return fetch(request);
+  let timer;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(saved), PAGE_MS);
+  });
+  try {
+    return await Promise.race([fetch(request), late]);
+  } catch {
+    return saved;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+self.addEventListener("fetch", (e) => {
+  const { request } = e;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || !url.href.startsWith(SCOPE)) return;
+  const own = url.pathname.slice(new URL(SCOPE).pathname.length);
+  if (request.mode === "navigate") {
+    if (!DOCS.test(own)) e.respondWith(openPage(request));
+  } else if (HASHED.test(own)) {
+    e.respondWith(caches.match(url.origin + url.pathname).then((hit) => hit || fetch(request)));
+  } else if (ICONS.test(own)) {
+    e.respondWith(fetch(request).catch(async (err) => (await caches.match(url.origin + url.pathname)) || Promise.reject(err)));
+  }
+});
+
+// ── Уведомления ──────────────────────────────────────────────────────────────
 self.addEventListener("push", (e) => {
   let msg = {};
   try {
