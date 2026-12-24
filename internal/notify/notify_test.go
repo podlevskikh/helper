@@ -484,3 +484,17 @@ func TestWeekPlanScheduleTexts(t *testing.T) {
 		}
 	}
 }
+
+// KIT-10: «Утверждать автоматически» выключено — «План готов» не обещает, что план встанет сам, ни на одном языке.
+func TestPlanReadyManual(t *testing.T) {
+	if _, body := Render(KindPlanReady, "ru", Params{Cooks: 5, Manual: true}); body != "Дней заготовки: 0 · готовок в днях: 5. Посмотрите." {
+		t.Errorf("ru: %q", body)
+	}
+	for l := range catalogs {
+		_, auto := Render(KindPlanReady, l, Params{Cooks: 5})
+		_, manual := Render(KindPlanReady, l, Params{Cooks: 5, Manual: true})
+		if len(manual) >= len(auto) || !strings.HasPrefix(auto, manual) || !strings.Contains(manual, "5") {
+			t.Errorf("%s: %q, было %q", l, manual, auto)
+		}
+	}
+}

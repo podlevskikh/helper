@@ -696,6 +696,7 @@ func (b *builder) fillPrep(p *PrepDay, group []*slotState, last bool) {
 			n--
 		}
 	}
+	n = min(n, b.freezerLeft())
 	for i := 0; i < n; i++ {
 		c, r := cooks[(len(group)+i)%len(cooks)], chosen[(len(group)+i)%len(chosen)]
 		c.Packs = append(c.Packs, NewPack{Halves: head.Servings, Place: Freezer, BestBefore: kidFreezerUntil(p.Date, r), BeforeSalt: true})
@@ -859,7 +860,7 @@ func (b *builder) movable(c *Cook) (*slotState, bool) {
 	if s == nil || s.ForKid || s.locked {
 		return nil, false
 	}
-	if s.Meal == Dinner && b.freshDinners() <= b.r.FreshDinners {
+	if s.Meal == Dinner && b.keepsFresh() {
 		return nil, false // шаг 6: свежих ужинов не меньше N
 	}
 	return s, true
@@ -1032,6 +1033,11 @@ func (b *builder) faster(c *Cook, over int) bool {
 	return true
 }
 
+// keepsFresh — свежих ужинов ровно по правилу «Кухни» или меньше: ни один нельзя отдать готовому (шаг 6).
+func (b *builder) keepsFresh() bool {
+	return !b.r.NoFreshRule && b.freshDinners() <= b.r.FreshDinners
+}
+
 // freshDinners — сколько взрослых ужинов недели готовятся в своей еде.
 func (b *builder) freshDinners() int {
 	seen := map[SlotKey]bool{}
@@ -1184,7 +1190,7 @@ func (b *builder) warnings(mins []DayMinutes) []Reason {
 			dinners[s.Key.meal()] = true
 		}
 	}
-	if want := min(b.r.FreshDinners, len(dinners)); b.freshDinners() < want {
+	if want := min(b.r.FreshDinners, len(dinners)); !b.r.NoFreshRule && b.freshDinners() < want {
 		out = append(out, Reason{Code: WarnFewFresh, Params: map[string]any{"have": b.freshDinners(), "want": want}})
 	}
 	out = append(out, b.approveWarnings()...)

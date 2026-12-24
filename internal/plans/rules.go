@@ -98,11 +98,13 @@ func SaveRules(db *gorm.DB, org uint, r Rules) error {
 		DoUpdates: clause.AssignmentColumns([]string{"rules", "updated_at"})}).Create(&row).Error
 }
 
-// core — правила для ядра: остальное (H2, H6) — по умолчанию ядра.
-func (r Rules) core(kidStock bool) weekplan.Rules {
+// core — правила для ядра: остальное (H2, H6) — по умолчанию ядра. prepLink — дом пачки: число свежих ужинов хранится и
+// отдаётся, но подбор его не читает (Р16).
+func (r Rules) core(kidStock, prepLink bool) weekplan.Rules {
 	c := weekplan.DefaultRules()
 	c.BudgetMin, c.FreshDinners, c.AdultMaxRepeats, c.KidMaxRepeats = r.BudgetMin, r.FreshDinners, r.AdultMaxRepeats, r.KidMaxRepeats
 	c.KidBuffer, c.RefusalWeeks, c.KidStockEnabled = r.KidBuffer, r.RefusalWeeks, kidStock
+	c.NoFreshRule = prepLink
 	return c
 }
 
