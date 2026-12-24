@@ -200,6 +200,7 @@ func (h *AdminHandler) SwapTaskRecipe(c *gin.Context) {
 		serverError(c, err)
 		return
 	}
+	warePlaced(c, h.db, task.OrganizationID, placedMeal, task.ID, to.ID)
 	h.respondMealTask(c, task.ID)
 }
 

@@ -175,13 +175,15 @@ LANGUAGE sql STABLE AS $f$
     SELECT j.key AS action, j.value::int AS n FROM jsonb_each_text(e.props::jsonb) j
       WHERE e.name = 'usage_summary' AND j.key IN ('recipe_opened', 'recipe_from_task', 'menu_opened', 'shopping_opened', 'items_added', 'early_check_tapped', 'items_from_recipe', 'recipe_photo_viewed', 'dept_changed', 'shopping_by_dept', 'parts_same_day', 'parts_kid', 'week_opened', 'kid_refused',
         'rated_in_day', 'rated_on_card', 'rated_in_evening', 'recipe_removed', 'recipe_restored', 'recipe_auto_removed', 'fix_opened', 'fix_saved',
-        'stock_opened', 'pantry_opened', 'translated_auto', 'translate_failed', 'translate_unavailable', 'past_kept', 'past_cleared')
+        'stock_opened', 'pantry_opened', 'translated_auto', 'translate_failed', 'translate_unavailable', 'past_kept', 'past_cleared',
+        'recipe_from_prep', 'prep_from_week', 'prep_fit_warned', 'recipes_no_ware')
     UNION ALL
     SELECT e.name, 1 WHERE e.name IN ('translate_used', 'translate_original', 'support_opened', 'language_changed', 'time_off_set',
       'recipes_imported', 'mcp_connected', 'push_opened', 'recipe_photo_added', 'stock_pack_added', 'stock_pack_closed',
       'stock_pack_to_meal', 'prep_cook_added', 'prep_cook_done', 'pantry_from_trip', 'pantry_item_changed', 'pantry_swap_warned',
       'week_plan_built', 'week_plan_approved', 'week_plan_action', 'evening_card_later', 'problem_reported',
-      'recipe_storage_edited')
+      'recipe_storage_edited', 'prep_cook_changed', 'prep_day_changed', 'prep_fit_choice', 'prep_recount',
+      'kitchen_ware_saved', 'kitchen_ware_ask', 'kitchen_ware_bought', 'recipe_needs_set', 'missing_ware_placed', 'slot_empty_ware', 'base_meal_done')
     UNION ALL
     -- Вызовы инструментов MCP (сводка раз в час): action = mcp_calls, total — сколько вызовов.
     SELECT 'mcp_calls', (e.props::jsonb ->> 'calls')::int WHERE e.name = 'mcp_summary'

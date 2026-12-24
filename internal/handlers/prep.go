@@ -137,6 +137,7 @@ func (h *AdminHandler) AddPrepCook(c *gin.Context) {
 	}
 	trackEvent(h.db, eventWho{c: c, home: org, role: memberRole(c), day: true}, "prep_cook_added",
 		map[string]any{"packs": in.Packs, "meals": len(in.EatTaskIDs)})
+	warePlaced(c, h.db, org, placedPrep, 0, in.RecipeID)
 	if v, ok := h.prepView(c, id); ok {
 		c.JSON(http.StatusOK, v)
 	}

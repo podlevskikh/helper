@@ -82,42 +82,44 @@ func (s *Session) AddPot(opID, name, qty string, size int) error {
 }
 
 // AnswerEquipment — ответ «Добавить в „Кухню“» (add) или «Не нужно» о купленной посуде, в том числе из законченного
-// похода. Отвечают один раз: size > 0 — эту кастрюлю пора записать в «Кухню», 0 — менять нечего.
-func (s *Session) AnswerEquipment(opID string, id uint, add bool) (size int, err error) {
+// похода. Отвечают один раз: answered — ответ новый (false — повтор или уже ответили), size > 0 — эту кастрюлю пора
+// записать в «Кухню».
+func (s *Session) AnswerEquipment(opID string, id uint, add bool) (size int, answered bool, err error) {
 	answer := models.EquipmentNo
 	if add {
 		answer = models.EquipmentAdded
 	}
 	op, ok, err := s.op(opID)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	if ok {
 		if op.Kind != opEquipment || op.ItemID == nil || *op.ItemID != id || op.Result != answer {
-			return 0, ErrOpReused
+			return 0, false, ErrOpReused
 		}
-		return 0, nil
+		return 0, false, nil
 	}
 	var it models.ShoppingListItem
 	err = s.tx.Where("organization_id = ? AND equipment <> ''", s.Org).First(&it, id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return 0, ErrNotFound
+		return 0, false, ErrNotFound
 	}
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	if it.EquipmentAnswer == "" {
 		if !it.Purchased {
-			return 0, ErrNotBought
+			return 0, false, ErrNotBought
 		}
 		if err := s.tx.Model(&it).UpdateColumn("equipment_answer", answer).Error; err != nil {
-			return 0, err
+			return 0, false, err
 		}
+		answered = true
 		if add {
 			_, size, _ = it.EquipmentSize()
 		}
 	}
-	return size, s.saveOp(opID, opEquipment, &it.ID, answer)
+	return size, answered, s.saveOp(opID, opEquipment, &it.ID, answer)
 }
 
 // EquipmentAsks — о какой купленной посуде спросить: за EquipmentAskDays дней, без ответа, и в корзине, и в истории.
