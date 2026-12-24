@@ -984,6 +984,12 @@ try:
     s, js, _ = call("GET", menuO, token=tokO, org=orgO)
     check("SHOP-58 «Взять из меню»: changed_days и covered", s == 200 and (js or {}).get("changed_days") == []
           and (js or {}).get("covered") == [] and (js or {}).get("changed_products") == 0, f"({s} {js})")
+    week_from = (date.fromisoformat((js or {}).get("from")) + timedelta(days=5)).isoformat()
+    s, js, _ = call("GET", f"/helper/api/shopping/menu?days=7&from={week_from}", token=tokO, org=orgO)
+    check("SHOP-63 меню с выбранного дня: 7 дней от него", s == 200 and (js or {}).get("from") == week_from
+          and len((js or {}).get("days", [])) == 7, f"({s} {js})")
+    s, _, _ = call("GET", "/helper/api/shopping/menu?days=7&from=soon", token=tokO, org=orgO)
+    expect("SHOP-63 непонятная дата — 400", s, 400)
 
     section("Покупки")
     shop = "/helper/api/shopping"

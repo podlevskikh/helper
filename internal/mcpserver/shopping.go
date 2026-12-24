@@ -363,7 +363,7 @@ func (s *srv) addShoppingTools(reg *registry) {
 			var days []string
 			var now *shopping.Plan
 			err := shopping.Do(s.db, w.orgID, &w.userID, func(sh *shopping.Session) (err error) {
-				days, now, err = sh.CollectSeen(op, in.Days, func(p *shopping.Plan) bool {
+				days, now, err = sh.CollectSeen(op, time.Time{}, in.Days, func(p *shopping.Plan) bool {
 					return s.confirms.take(in.ConfirmToken, w.grantID, "add_menu_to_shopping",
 						scoped{in.Days, previewHash(s.menuProducts(w, p))}, time.Now())
 				})

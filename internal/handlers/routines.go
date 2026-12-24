@@ -25,6 +25,7 @@ import (
 	"podlevskikh/awesomeProject/internal/plans"
 	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/routines"
+	"podlevskikh/awesomeProject/internal/shopping"
 )
 
 // «Ритм дома»: регулярные задачи, типы блюд, решения на день, когда помощник отдыхает.
@@ -498,7 +499,7 @@ func (h *AdminHandler) refreshRoutine(db *gorm.DB, orgID, routineID, actor uint)
 		_ = routines.Unpin(db, orgID, routineID, false) // пауза: поставленные руками дни тоже уходят
 	}
 	_ = routines.ClearFuture(db, orgID, routineID)
-	routines.EnsureDays(db, orgID, routines.Days)
+	shopping.EnsureDays(db, orgID)
 	routines.Handover(db, orgID)
 	if len(moved) > 0 {
 		batches.SyncNow(db, orgID) // «готово к» — по новому времени
@@ -1210,7 +1211,7 @@ func (h *AdminHandler) SetRoutineDayDecision(c *gin.Context) {
 		return
 	}
 	// Ближайшие дни — уже после решения: это сборка, а не решение; ошибки сборки пишутся в журнал внутри.
-	routines.EnsureDays(db, orgID, routines.Days)
+	shopping.EnsureDays(db, orgID)
 	if missed {
 		plans.NotifyPrepMissed(db, orgID, date, moveTo)
 	} else if prep {

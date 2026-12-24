@@ -330,16 +330,23 @@ func texts(s []string) []string {
 	return s
 }
 
-// GET /shopping/menu?days=N — что попадёт в список, если добавить ближайшие N дней.
+// GET /shopping/menu?days=N&from=YYYY-MM-DD — что попадёт в список, если добавить N дней с from (нет — с сегодня).
 func (h *HelperHandler) GetMenuPlan(c *gin.Context) {
 	n, ok := menuDays(c.DefaultQuery("days", "4"))
 	if !ok {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "days must be 1..7"})
 		return
 	}
+	from, ok := h.menuFrom(c, c.Query("from"))
+	if !ok {
+		return
+	}
+	if !from.IsZero() {
+		shopping.EnsureFrom(h.db, h.orgID(c), from, n)
+	}
 	h.shopFresh(c)
 	uid := currentUserID(c)
-	p, err := shopping.Preview(h.db, h.orgID(c), &uid, n)
+	p, err := shopping.PreviewFrom(h.db, h.orgID(c), &uid, from, n)
 	if !h.shopOK(c, err) {
 		return
 	}
@@ -391,10 +398,11 @@ func (h *HelperHandler) GetMenuPlan(c *gin.Context) {
 		"changed_days": texts(p.ChangedDays), "changed_products": p.Grown, "covered": covered})
 }
 
-// POST /shopping/menu {days, op_id}
+// POST /shopping/menu {days, from?, op_id}
 func (h *HelperHandler) AddMenuDays(c *gin.Context) {
 	var body struct {
 		Days int    `json:"days"`
+		From string `json:"from"`
 		OpID string `json:"op_id"`
 	}
 	if !bindOp(c, &body, func() string { return body.OpID }) {
@@ -404,10 +412,17 @@ func (h *HelperHandler) AddMenuDays(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "days must be 1..7"})
 		return
 	}
+	from, ok := h.menuFrom(c, body.From)
+	if !ok {
+		return
+	}
+	if !from.IsZero() {
+		shopping.EnsureFrom(h.db, h.orgID(c), from, body.Days)
+	}
 	h.shopFresh(c)
 	var days []string
 	if h.shopDo(c, func(s *shopping.Session) (err error) {
-		days, err = s.CollectOnce(body.OpID, body.Days)
+		days, err = s.CollectOnce(body.OpID, from, body.Days)
 		return err
 	}) {
 		c.JSON(http.StatusOK, gin.H{"added_days": texts(days)})
