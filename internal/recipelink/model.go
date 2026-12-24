@@ -65,6 +65,9 @@ type rawIng struct {
 	Note    string  `json:"note"`
 }
 
+// errAnswered — модель ответила и взяла деньги, но рецепта из ответа не собрать: попытка потрачена.
+var errAnswered = errors.New("unusable answer")
+
 // ask — один запрос к модели; в тестах подменяется.
 var ask = askClaude
 
@@ -120,6 +123,13 @@ func (q question) prompt() string {
 	return b.String()
 }
 
+// fit — подогнать запрос под maxPrompt: длинный источник обрезаем. Списки дома уже ограничены (home).
+func (q *question) fit() {
+	for len(instructions)+len(q.prompt()) > maxPrompt && q.Text != "" {
+		q.Text = cutBytes(q.Text, len(q.Text)*3/4)
+	}
+}
+
 // worst — цена в худшем случае: токенов текста не больше, чем байт.
 func (q question) worst(model string) float64 {
 	in := len(instructions) + len(q.prompt()) + 6000 + len(q.Images)*imageTokens // 6000 — схема ответа
@@ -144,14 +154,14 @@ func askClaude(ctx context.Context, cfg Config, q question) ([]rawRecipe, usage,
 	})
 	if err != nil {
 		var api *anthropic.Error
-		if errors.As(err, &api) { // отказ до чтения: 4xx, 5xx — не оплачивается
+		if errors.As(err, &api) && api.StatusCode != 504 { // отказ до чтения не оплачивается; 504 — модель могла успеть
 			return nil, usage{known: true}, fmt.Errorf("api status %d", api.StatusCode)
 		}
 		return nil, usage{}, errors.New("api unreachable")
 	}
 	u := usage{in: res.Usage.InputTokens + res.Usage.CacheCreationInputTokens + res.Usage.CacheReadInputTokens, out: res.Usage.OutputTokens, known: true}
 	if res.StopReason != anthropic.StopReasonEndTurn {
-		return nil, u, fmt.Errorf("stop: %s", res.StopReason)
+		return nil, u, fmt.Errorf("%w: %s", errAnswered, res.StopReason)
 	}
 	var text strings.Builder
 	for _, b := range res.Content {
@@ -163,7 +173,7 @@ func askClaude(ctx context.Context, cfg Config, q question) ([]rawRecipe, usage,
 		Recipes []rawRecipe `json:"recipes"`
 	}
 	if json.Unmarshal([]byte(text.String()), &out) != nil {
-		return nil, u, errors.New("answer is not the schema")
+		return nil, u, fmt.Errorf("%w: not the schema", errAnswered)
 	}
 	return out.Recipes, u, nil
 }

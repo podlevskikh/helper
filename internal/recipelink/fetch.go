@@ -13,12 +13,14 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode"
 
 	"golang.org/x/net/html/charset"
+	"golang.org/x/net/idna"
 )
 
 const (
-	maxPage      = 3 << 20 // байт страницы после распаковки
+	maxPage      = 2 << 20 // байт страницы после распаковки
 	fetchTimeout = 12 * time.Second
 	maxRedirects = 4
 	maxURL       = 2000
@@ -53,12 +55,25 @@ func allowedURL(u *url.URL) bool {
 	if p := u.Port(); p != "" && p != "80" && p != "443" {
 		return false
 	}
-	h := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	h := host(u)
 	return strings.Contains(h, ".") && !strings.HasSuffix(h, ".internal") && !strings.HasSuffix(h, ".local") && net.ParseIP(h) == nil
 }
 
+// host — имя сайта таким, каким его увидит сеть: «ｉnstagram.com» и «instagram。com» — это instagram.com. Сравнивать
+// имена можно только так. "" — имя неправильное.
+func host(u *url.URL) string {
+	h := u.Hostname()
+	if strings.IndexFunc(h, func(r rune) bool { return r > unicode.MaxASCII }) >= 0 {
+		var err error
+		if h, err = idna.Lookup.ToASCII(h); err != nil {
+			return ""
+		}
+	}
+	return strings.TrimSuffix(strings.ToLower(h), ".")
+}
+
 func hostIs(u *url.URL, domains ...string) bool {
-	h := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	h := host(u)
 	for _, d := range domains {
 		if h == d || strings.HasSuffix(h, "."+d) {
 			return true
@@ -70,7 +85,7 @@ func hostIs(u *url.URL, domains ...string) bool {
 // social — площадки, которые сервер не открывает никогда: их условия запрещают автоматический сбор.
 func social(u *url.URL) bool {
 	return hostIs(u, "instagram.com", "instagr.am", "ig.me", "cdninstagram.com", "tiktok.com", "tiktokcdn.com",
-		"facebook.com", "fb.com", "fb.watch", "fb.me", "threads.net", "threads.com")
+		"tiktokv.com", "tiktokv.us", "facebook.com", "fbcdn.net", "fb.com", "fb.watch", "fb.me", "threads.net", "threads.com")
 }
 
 // Сети, куда ходить нельзя, сверх того, что отсеивают методы netip.Addr (частные, локальные, multicast).
@@ -78,7 +93,7 @@ var blockedNets = func() (out []netip.Prefix) {
 	for _, s := range []string{
 		"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "198.18.0.0/15", "198.51.100.0/24",
 		"203.0.113.0/24", "240.0.0.0/4",
-		"64:ff9b::/96", "64:ff9b:1::/48", "100::/64", "2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20", "5f00::/16",
+		"::/96", "fec0::/10", "64:ff9b::/96", "64:ff9b:1::/48", "100::/64", "2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20", "5f00::/16",
 	} {
 		out = append(out, netip.MustParsePrefix(s))
 	}

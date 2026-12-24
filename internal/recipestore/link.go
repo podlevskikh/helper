@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode"
 
 	"podlevskikh/awesomeProject/internal/kitchen"
 	"podlevskikh/awesomeProject/internal/models"
@@ -48,6 +49,9 @@ type LinkResult struct {
 func (in LinkRecipe) recipe() (models.Recipe, *Error) {
 	bad := func(code string) (models.Recipe, *Error) {
 		return models.Recipe{}, fail(http.StatusBadRequest, code, "bad recipe: "+code)
+	}
+	for _, s := range []*string{&in.Name, &in.ShortName, &in.Description, &in.Ingredients, &in.Instructions} {
+		*s = printable(*s)
 	}
 	name := strings.Join(strings.Fields(in.Name), " ")
 	lines := strings.Split(strings.TrimSpace(in.Ingredients), "\n")
@@ -96,6 +100,16 @@ func (in LinkRecipe) recipe() (models.Recipe, *Error) {
 		r.Needs = n
 	}
 	return r, nil
+}
+
+// printable — без управляющих знаков (NUL Postgres не примет) и без знаков, которые переставляют текст на экране.
+func printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) && r != '\n' && r != '\t' || unicode.Is(unicode.Bidi_Control, r) {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 // SaveLink — сохранить отмеченные рецепты одной загрузкой: видна в «Рецептах», отменяется сутки.

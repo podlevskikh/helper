@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -40,7 +41,7 @@ func TestPublicIP(t *testing.T) {
 	}
 	for _, s := range []string{"127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "0.1.2.3", "224.0.0.1", "255.255.255.255",
 		"198.18.0.1", "192.0.0.192", "::", "::1", "fe80::1", "fc00::1", "fd12::1", "ff02::1", "::ffff:127.0.0.1", "::ffff:169.254.169.254", "64:ff9b::7f00:1",
-		"2002:7f00:1::", "2001::1", "fe80::1%en0"} {
+		"2002:7f00:1::", "2001::1", "fe80::1%en0", "::127.0.0.1", "fec0::1"} {
 		if publicIP(netip.MustParseAddr(s)) {
 			t.Errorf("%s — внутренний адрес, а прошёл", s)
 		}
@@ -226,7 +227,7 @@ func TestDraft(t *testing.T) {
 func TestNormalize(t *testing.T) {
 	var b bytes.Buffer
 	_ = png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 800, 3200)))
-	out, err := normalize(b.Bytes())
+	out, err := normalize(context.Background(), b.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +239,7 @@ func TestNormalize(t *testing.T) {
 	b.Reset()
 	_ = png.Encode(&b, image.NewGray(image.Rect(0, 0, 9000, 9000)))
 	for name, x := range map[string][]byte{"бомба": b.Bytes(), "не картинка": []byte("<svg/>"), "пусто": nil, "огромный": make([]byte, maxImageBytes+1)} {
-		if _, err := normalize(x); err == nil {
+		if _, err := normalize(context.Background(), x); err == nil {
 			t.Errorf("%s: принято", name)
 		}
 	}
@@ -270,6 +271,15 @@ func TestPrompt(t *testing.T) {
 		t.Errorf("худший случай: $%.4f", usd)
 	}
 	_ = time.Second
+	// Самый тяжёлый запрос: редкое письмо, знаки, которые JSON удваивает, полный дом. Дорогой тариф длинных запросов недостижим.
+	for _, s := range []string{"අ", "𒀀", `"`, "\n", "\u2028"} {
+		q = question{Lang: "si", Text: strings.Repeat(s, maxText)}
+		q.DishTypes, q.Products = atMost(slices.Repeat([]string{strings.Repeat(s, 60)}, 40), 4000), atMost(slices.Repeat([]string{strings.Repeat(s, 60)}, 200), 12000)
+		q.fit()
+		if n := len(instructions) + len(q.prompt()) + 6000; n > longPrompt || q.Text == "" {
+			t.Errorf("%q: запрос %d байт, текста %d", s, n, len(q.Text))
+		}
+	}
 }
 
 func testPNG() []byte {

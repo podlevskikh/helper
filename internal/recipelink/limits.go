@@ -2,10 +2,12 @@ package recipelink
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
 
+	"podlevskikh/awesomeProject/internal/auth"
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/models"
 )
@@ -23,32 +25,62 @@ const (
 	maxPending = 2              // одновременных разборов на дом
 )
 
-// weekStart — понедельник 00:00 этой недели в поясе дома.
-func weekStart(db *gorm.DB, org uint) time.Time {
-	now := clock.OrgNow(db, org)
-	y, m, d := now.Date()
-	return time.Date(y, m, d-(int(now.Weekday())+6)%7, 0, 0, 0, 0, now.Location())
+// weekStart — понедельник 00:00 этой недели. По UTC, а не по поясу дома: пояс меняют в настройках, и вместе с ним
+// обнулялся бы лимит.
+func weekStart() time.Time {
+	y, m, d := clock.Now().UTC().Date()
+	t := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	return t.AddDate(0, 0, -(int(t.Weekday())+6)%7)
+}
+
+// personKey — отпечаток почты удалённого аккаунта. Саму почту не храним.
+func personKey(email string) string {
+	return auth.MAC("recipe-link-limit", strings.ToLower(strings.TrimSpace(email)))
+}
+
+// weekUse — неделя: ответов модели, всех обращений, долларов.
+type weekUse struct {
+	Done  int
+	Calls int
+	USD   float64
+}
+
+// used — неделя дома и неделя человека (во всех его домах, и удалённых тоже).
+func used(db *gorm.DB, org, user uint) (byOrg, byUser weekUse, err error) {
+	var u models.User
+	if err = db.Select("id", "email").First(&u, user).Error; err != nil {
+		return
+	}
+	sum := func(out *weekUse, where string, args ...any) error {
+		return db.Model(&models.RecipeLinkCall{}).Where("created_at >= ?", weekStart()).Where(where, args...).
+			Select("COUNT(*) AS calls, COALESCE(SUM(usd), 0) AS usd, COUNT(*) FILTER (WHERE state IN (?, ?) OR (state = ? AND created_at > ?)) AS done",
+				models.RecipeLinkDone, models.RecipeLinkSpent, models.RecipeLinkPending, clock.Now().Add(-pendingFor)).Scan(out).Error
+	}
+	if err = sum(&byOrg, "organization_id = ?", org); err == nil {
+		err = sum(&byUser, "(user_id = ? OR (user_id = 0 AND key = ?))", user, personKey(u.Email))
+	}
+	return
 }
 
 // left — сколько ещё ответов модели осталось на неделе: меньшее из лимитов дома и человека.
 func left(db *gorm.DB, org, user uint) (int, error) {
-	since := weekStart(db, org)
-	used := func(col string, id uint) (int64, error) {
-		var n int64
-		err := db.Model(&models.RecipeLinkCall{}).Where(col+" = ? AND created_at >= ?", id, since).
-			Where("state = ? OR (state = ? AND created_at > ?)", models.RecipeLinkDone, models.RecipeLinkPending, clock.Now().Add(-pendingFor)).
-			Count(&n).Error
-		return n, err
+	o, u, err := used(db, org, user)
+	return max(0, WeekLimit-max(o.Done, u.Done)), err
+}
+
+// ForgetHome — дом удаляют: черновики стираем, попытки людей остаются без дома.
+func ForgetHome(tx *gorm.DB, org uint) error {
+	return tx.Model(&models.RecipeLinkCall{}).Where("organization_id = ?", org).Updates(map[string]any{"organization_id": 0, "result": ""}).Error
+}
+
+// ForgetPerson — аккаунт удаляют: вместо человека остаётся отпечаток почты (Sweep сотрёт, когда лимит недели кончится).
+func ForgetPerson(tx *gorm.DB, user uint) error {
+	var u models.User
+	if err := tx.Select("id", "email").First(&u, user).Error; err != nil {
+		return err
 	}
-	byOrg, err := used("organization_id", org)
-	if err != nil {
-		return 0, err
-	}
-	byUser, err := used("user_id", user)
-	if err != nil {
-		return 0, err
-	}
-	return max(0, WeekLimit-int(max(byOrg, byUser))), nil
+	return tx.Model(&models.RecipeLinkCall{}).Where("user_id = ?", user).
+		Updates(map[string]any{"user_id": 0, "key": personKey(u.Email), "result": ""}).Error
 }
 
 // ticket — зарезервированное обращение к модели.
@@ -68,23 +100,20 @@ func reserve(db *gorm.DB, cfg Config, org, user uint, key string, worst float64,
 			joined = true
 			return nil
 		}
-		n, err := left(tx, org, user)
+		o, u, err := used(tx, org, user)
 		if err != nil {
 			return err
 		}
-		if n == 0 {
+		if max(o.Done, u.Done) >= WeekLimit {
 			return errWeek
 		}
-		var calls, pending int64
-		if err := tx.Model(&models.RecipeLinkCall{}).Where("(organization_id = ? OR user_id = ?) AND created_at >= ?", org, user, weekStart(tx, org)).
-			Count(&calls).Error; err != nil {
-			return err
-		}
+		var pending int64
 		if err := tx.Model(&models.RecipeLinkCall{}).Where("(organization_id = ? OR user_id = ?) AND state = ? AND created_at > ?",
 			org, user, models.RecipeLinkPending, now.Add(-pendingFor)).Count(&pending).Error; err != nil {
 			return err
 		}
-		if calls >= weekCalls || pending >= maxPending {
+		if max(o.Calls, u.Calls) >= weekCalls || pending >= maxPending ||
+			max(o.USD, u.USD)+worst > max(cfg.MonthlyUSD*weekShare, minCalls*worst) {
 			return errBudget
 		}
 		ok, err := affordable(tx, cfg, worst)
@@ -98,7 +127,7 @@ func reserve(db *gorm.DB, cfg Config, org, user uint, key string, worst float64,
 		if err := tx.Create(&s).Error; err != nil {
 			return err
 		}
-		c := models.RecipeLinkCall{OrganizationID: org, UserID: user, Key: key, State: models.RecipeLinkPending, CreatedAt: now}
+		c := models.RecipeLinkCall{OrganizationID: org, UserID: user, Key: key, State: models.RecipeLinkPending, USD: worst, CreatedAt: now}
 		if err := tx.Create(&c).Error; err != nil {
 			return err
 		}
@@ -143,20 +172,24 @@ func sameCall(db *gorm.DB, org uint, key string) (*models.RecipeLinkCall, error)
 
 // settle — что вышло. Цена неизвестна (обрыв, тайм-аут) — остаётся худший случай: модель могла успеть посчитать.
 func settle(db *gorm.DB, t ticket, cfg Config, u usage, state, result string) error {
+	call := map[string]any{"state": state, "result": result}
 	if u.known {
+		usd := cost(cfg.Model, u.in, u.out)
+		call["usd"] = usd
 		if err := db.Model(&models.RecipeLinkSpend{}).Where("id = ?", t.spend).Updates(map[string]any{
-			"usd": cost(cfg.Model, u.in, u.out), "input_tokens": u.in, "output_tokens": u.out, "settled": true}).Error; err != nil {
+			"usd": usd, "input_tokens": u.in, "output_tokens": u.out, "settled": true}).Error; err != nil {
 			return err
 		}
 	}
-	return db.Model(&models.RecipeLinkCall{}).Where("id = ?", t.call).Updates(map[string]any{"state": state, "result": result}).Error
+	return db.Model(&models.RecipeLinkCall{}).Where("id = ?", t.call).Updates(call).Error
 }
 
-// Sweep — раз в час: черновики старше суток стираем, строки попыток старше месяца удаляем (лимиту нужна неделя).
+// Sweep — раз в час: черновики старше суток стираем, строки попыток старше месяца удаляем, а отпечатки удалённых
+// аккаунтов — как только кончится неделя лимита.
 func Sweep(db *gorm.DB) error {
 	now := clock.Now()
 	if err := db.Model(&models.RecipeLinkCall{}).Where("result <> '' AND created_at < ?", now.Add(-resultFor)).Update("result", "").Error; err != nil {
 		return err
 	}
-	return db.Where("created_at < ?", now.AddDate(0, 0, -30)).Delete(&models.RecipeLinkCall{}).Error
+	return db.Where("created_at < ? OR (user_id = 0 AND created_at < ?)", now.AddDate(0, 0, -30), weekStart()).Delete(&models.RecipeLinkCall{}).Error
 }

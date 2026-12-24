@@ -11,6 +11,7 @@ import (
 
 	"podlevskikh/awesomeProject/internal/analytics"
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/recipelink"
 	"podlevskikh/awesomeProject/internal/recipelog"
 )
 
@@ -376,7 +377,7 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 		func() error { return dropOAuth(tx, "user_id = ?", userID) },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.OAuthRequest{}).Error },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.MCPOp{}).Error },
-		func() error { return tx.Where("user_id = ?", userID).Delete(&models.RecipeLinkCall{}).Error },
+		func() error { return recipelink.ForgetPerson(tx, userID) },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.AppEvent{}).Error },
 		// Отметки дома остаются (North Star дома не проседает задним числом), кто нажал — забываем.
 		func() error {
@@ -561,6 +562,9 @@ func deleteOrganization(tx *gorm.DB, orgID uint) error {
 	if err := dropOAuth(tx, "org_id = ?", orgID); err != nil {
 		return err
 	}
+	if err := recipelink.ForgetHome(tx, orgID); err != nil {
+		return err
+	}
 
 	scoped := []any{
 		&models.Notification{},
@@ -572,7 +576,6 @@ func deleteOrganization(tx *gorm.DB, orgID uint) error {
 		&models.StaffFormer{},
 		&models.MealPin{},
 		&models.MCPOp{},
-		&models.RecipeLinkCall{},
 		&models.TaskMark{},
 		&models.HomeDaySummary{},
 		&models.AppEvent{},

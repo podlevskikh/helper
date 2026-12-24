@@ -163,6 +163,7 @@ func NewRouter(d Deps) *gin.Engine {
 	recipeCreateLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 200, Per: time.Hour, ByUser: true})
 	// «Рецепт по ссылке»: сверх лимита недели (recipelink) — чтобы сервер не гоняли по чужим сайтам и не слали снимки потоком.
 	recipeLinkLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 30, Per: time.Hour, ByUser: true})
+	recipeLinkSaveLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 30, Per: time.Hour, ByUser: true}) // за раз до 10 рецептов
 	recipeLinkAddrLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 24 * time.Hour})
 	// Подсказка «Что нужно» зовётся, пока человек печатает рецепт: предел только от зацикленного клиента.
 	suggestLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 600, Per: time.Hour, ByUser: true})
@@ -394,7 +395,7 @@ func NewRouter(d Deps) *gin.Engine {
 			api.GET("/recipe-links", middleware.Require(middleware.CapManageRecipes), adminHandler.RecipeLinkStatus)
 			api.POST("/recipe-links", middleware.Require(middleware.CapManageRecipes), recipeLinkLimit, recipeLinkAddrLimit,
 				middleware.RaiseMaxBody(recipelink.MaxBody), adminHandler.ParseRecipeLink)
-			api.POST("/recipe-links/save", middleware.Require(middleware.CapManageRecipes), recipeCreateLimit, adminHandler.SaveRecipeLinks)
+			api.POST("/recipe-links/save", middleware.Require(middleware.CapManageRecipes), recipeLinkSaveLimit, adminHandler.SaveRecipeLinks)
 			api.GET("/recipe-imports", middleware.Require(middleware.CapManageRecipes), adminHandler.RecentRecipeImports)
 			api.POST("/recipe-imports", middleware.Require(middleware.CapManageRecipes), adminHandler.ImportRecipes)
 			api.POST("/recipe-imports/csv", middleware.Require(middleware.CapManageRecipes), adminHandler.ImportRecipesCSV)

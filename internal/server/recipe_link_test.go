@@ -118,7 +118,7 @@ func TestRecipeLink(t *testing.T) {
 	if r := e.shots(o, shot()); r["status"] != "unavailable" || f.calls.Load() != 0 {
 		t.Fatalf("неподтверждённая почта: %v", r)
 	}
-	e.db.Exec("UPDATE users SET created_at = now() - interval '8 days' WHERE id = ?", o.UserID)
+	e.db.Exec("UPDATE users SET created_at = '2026-12-01' WHERE id = ?", o.UserID)
 	if s := status(o); s["enabled"] != true {
 		t.Fatalf("давний аккаунт без подтверждения: %v", s)
 	}
@@ -174,8 +174,9 @@ func TestRecipeLink(t *testing.T) {
 	if r = e.shots(o, shot()); r["status"] != "unavailable" || r["left"] != 18.0 {
 		t.Fatalf("сбой: %v", r)
 	}
+	// Модель ответила отказом: за ответ заплачено, попытка потрачена.
 	f.status, f.stop = 200, "refusal"
-	if r = e.shots(o, shot()); r["status"] != "unavailable" || r["left"] != 18.0 {
+	if r = e.shots(o, shot()); r["status"] != "unavailable" || r["left"] != 17.0 {
 		t.Fatalf("отказ модели: %v", r)
 	}
 	// Сохранили — та же ссылка узнаётся; «Прочитать заново» идёт дальше.
@@ -276,12 +277,22 @@ func TestRecipeLinkLimits(t *testing.T) {
 func TestRecipeLinkFailuresCapped(t *testing.T) {
 	e, f := linkEnv(t, 1000, "20")
 	o := e.verified(e.owner("fail"))
-	f.stop = "max_tokens"
+	f.status = 500
 	for i := 0; i < 50; i++ {
 		e.shots(o, shot())
 	}
 	if n := f.calls.Load(); n != 40 {
 		t.Fatalf("обращений со сбоем: %d, а предел 40", n)
+	}
+	// Ответ, за который заплатили, а рецепта в нём нет, — потраченная попытка.
+	o = e.verified(e.owner("cut"))
+	f.status, f.stop = 200, "max_tokens"
+	f.calls.Store(0)
+	for i := 0; i < 25; i++ {
+		e.shots(o, shot())
+	}
+	if n := f.calls.Load(); n != 20 {
+		t.Fatalf("обрывов на пределе: %d, а лимит 20", n)
 	}
 }
 
@@ -373,5 +384,74 @@ func TestSaveRecipeLinks(t *testing.T) {
 	w := e.do(req{method: "DELETE", path: fmt.Sprintf("/admin/api/recipe-imports/%.0f", m["import_id"]), token: o.Token, org: o.Org})
 	if e.expect("отмена", w, 200); e.json(w)["deleted"] != 2.0 {
 		t.Fatalf("отмена: %v", e.json(w))
+	}
+}
+
+// Лимит недели не обнулить: ни удалением аккаунта (та же почта), ни удалением дома, ни сменой пояса.
+func TestRecipeLinkLimitSticks(t *testing.T) {
+	e, f := linkEnv(t, 1000, "20")
+	email, pw := "same-"+uniq()+"@test.local", "owner-pass-"+uniq()
+	join := func(email string) acct {
+		w := e.do(req{method: "POST", path: "/auth/register", body: map[string]string{"email": email, "password": pw, "org_name": "Д", "locale": "ru"}})
+		e.expect("регистрация", w, 201)
+		return e.verified(authAcct(e, e.json(w), email, pw))
+	}
+	a := join(email)
+	for i := 0; i < 20; i++ {
+		e.shots(a, shot())
+	}
+	e.db.Exec("UPDATE organizations SET timezone = 'Pacific/Kiritimati' WHERE id = ?", a.Org)
+	if r := e.shots(a, shot()); r["status"] != "week_limit" {
+		t.Fatalf("другой пояс: %v", r)
+	}
+	e.expect("удалить аккаунт", e.do(req{method: "DELETE", path: "/auth/me", token: a.Token, org: a.Org, body: map[string]any{"password": pw}}), 204)
+	var left int64
+	e.db.Model(&models.RecipeLinkCall{}).Where("user_id = ? OR organization_id = ? OR (user_id = 0 AND result <> '')", a.UserID, a.Org).Count(&left)
+	if left != 0 {
+		t.Errorf("после удаления аккаунта остались его строки: %d", left)
+	}
+	if r := e.shots(join(strings.ToUpper(email[:1])+email[1:]), shot()); r["status"] != "week_limit" || f.calls.Load() != 20 {
+		t.Fatalf("та же почта заново: %v, обращений %d", r, f.calls.Load())
+	}
+	// Отпечаток живёт до конца недели лимита.
+	e.db.Exec("UPDATE recipe_link_calls SET created_at = created_at - interval '7 days' WHERE user_id = 0")
+	handlers.RunRetention(e.db)
+	e.db.Model(&models.RecipeLinkCall{}).Where("user_id = 0").Count(&left)
+	if left != 0 {
+		t.Errorf("отпечатков старше недели: %d", left)
+	}
+}
+
+// Самые дорогие ответы подряд: один человек получает не больше 3 % месяца, остальным хватает.
+func TestRecipeLinkPersonShare(t *testing.T) {
+	e, _ := linkEnv(t, 1000, "3")
+	o, other := e.verified(e.owner("rich")), e.verified(e.owner("poor"))
+	n := 0
+	for ; n < 30; n++ {
+		if e.shots(o, shot())["status"] != "ok" {
+			break
+		}
+		e.db.Exec("UPDATE recipe_link_calls SET usd = 0.02 WHERE organization_id = ?", o.Org)
+		e.db.Exec("UPDATE recipe_link_spends SET usd = 0.02")
+	}
+	if n < 2 || n > 5 {
+		t.Errorf("дорогих разборов у одного дома: %d", n)
+	}
+	if r := e.shots(other, shot()); r["status"] != "ok" {
+		t.Errorf("другому дому не хватило: %v", r)
+	}
+}
+
+// Управляющие знаки в сохраняемом рецепте — не ошибка сервера и не попадают в рецепт.
+func TestSaveRecipeLinkControls(t *testing.T) {
+	e, _ := linkEnv(t, 1000, "20")
+	o := e.verified(e.owner("nul"))
+	w := e.do(req{method: "POST", path: "/admin/api/recipe-links/save", token: o.Token, org: o.Org, body: map[string]any{"recipes": []any{
+		map[string]any{"name": "Суп\x00\u202eabc", "ingredients": "Вода\x00 — 1 л\nСоль"}}}})
+	e.expect("сохранить", w, 201)
+	var r models.Recipe
+	e.db.Where("organization_id = ?", o.Org).Last(&r)
+	if r.Name != "Супabc" || r.Ingredients != "Вода — 1 л\nСоль" {
+		t.Errorf("%q %q", r.Name, r.Ingredients)
 	}
 }

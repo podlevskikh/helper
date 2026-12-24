@@ -44,6 +44,12 @@ func (h *AdminHandler) ParseRecipeLink(c *gin.Context) {
 		reply(&recipelink.Problem{Code: recipelink.CodeOff})
 		return
 	}
+	leave, ok := recipelink.Enter(who.User)
+	if !ok {
+		reply(&recipelink.Problem{Code: recipelink.CodeOff})
+		return
+	}
+	defer leave()
 	rc := http.NewResponseController(c.Writer)
 	_ = rc.SetReadDeadline(time.Now().Add(linkTime))
 	_ = rc.SetWriteDeadline(time.Now().Add(2 * linkTime))

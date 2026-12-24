@@ -2,6 +2,7 @@ package recipelink
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"image"
 	"image/color"
@@ -13,18 +14,18 @@ import (
 )
 
 const (
-	maxPixels = 16_000_000 // распакованный снимок держим в памяти целиком
-	longSide  = 1600       // крупнее модель всё равно ужимает, а платим за каждый пиксель
+	maxPixels = 8_000_000 // распакованный снимок держим в памяти целиком
+	longSide  = 1600      // крупнее модель всё равно ужимает, а платим за каждый пиксель
 )
 
 var errImage = errors.New("bad image")
 
-// decodeSlots — не больше двух снимков в памяти сразу на весь сервер.
-var decodeSlots = make(chan struct{}, 2)
+// decodeSlots — один распакованный снимок в памяти на весь сервер: 16-битный PNG занимает больше ста мегабайт.
+var decodeSlots = make(chan struct{}, 1)
 
 // normalize — любой JPEG, PNG или WebP → JPEG до 1600 px без метаданных. Так модели уходят только пиксели, а размер и
 // цена снимка ограничены, что бы ни прислали.
-func normalize(data []byte) ([]byte, error) {
+func normalize(ctx context.Context, data []byte) ([]byte, error) {
 	if len(data) == 0 || len(data) > maxImageBytes {
 		return nil, errImage
 	}
@@ -32,7 +33,11 @@ func normalize(data []byte) ([]byte, error) {
 	if err != nil || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 20000 || cfg.Height > 20000 || cfg.Width*cfg.Height > maxPixels {
 		return nil, errImage
 	}
-	decodeSlots <- struct{}{}
+	select {
+	case decodeSlots <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 	defer func() { <-decodeSlots }()
 	src, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
