@@ -94,6 +94,7 @@ var routePolicy = map[string]policy{
 	// Убранные рецепты и «Поправить» (recipe-cleanup): только тот, кто ведёт дом.
 	"GET /admin/api/recipes/:id/menu-use": org(recipes), "POST /admin/api/recipes/:id/remove": org(recipes),
 	"POST /admin/api/recipes/:id/restore": org(recipes), "POST /admin/api/recipes/:id/fix-done": org(recipes),
+	"GET /admin/api/recipe-links": org(recipes), "POST /admin/api/recipe-links": org(recipes), "POST /admin/api/recipe-links/save": org(recipes),
 	"GET /admin/api/recipe-imports": org(recipes), "POST /admin/api/recipe-imports": org(recipes), "POST /admin/api/recipe-imports/csv": org(recipes), "DELETE /admin/api/recipe-imports/:id": org(recipes),
 	// фото готового блюда — любой участник, как правка рецепта
 	"POST /admin/api/recipes/:id/photos/uploads": org(all), "POST /admin/api/recipes/:id/photos": org(all), "DELETE /admin/api/recipes/:id/photos/:photo_id": org(all),

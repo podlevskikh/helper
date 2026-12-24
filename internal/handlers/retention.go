@@ -7,6 +7,7 @@ import (
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/models"
+	"podlevskikh/awesomeProject/internal/recipelink"
 )
 
 // Сколько живёт служебное после того, как оно отработало (политика конфиденциальности, «Сколько храним»).
@@ -69,6 +70,9 @@ func RunRetention(db *gorm.DB) {
 		}
 	}
 	dropShoppingOrphans(db)
+	if err := recipelink.Sweep(db); err != nil {
+		log.Printf("retention: recipe_link_calls: %v", err)
+	}
 }
 
 // dropShoppingOrphans — то же для покупок: остатки удалённых домов и номера удалённых людей. Сам пункт и поход остаются дому.

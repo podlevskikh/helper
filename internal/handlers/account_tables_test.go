@@ -66,6 +66,7 @@ var homeTables = map[string]string{
 	"recipe_photo_uploads":    "organization_id = @org",
 	"meal_pins":               "organization_id = @org",
 	"mcp_ops":                 "organization_id = @org",
+	"recipe_link_calls":       "organization_id = @org",
 	"task_marks":              "organization_id = @org",
 	"home_day_summaries":      "organization_id = @org",
 	"app_events":              "organization_id = @org",
@@ -116,6 +117,7 @@ var personTables = map[string]string{
 	"recipe_imports":        "user_id = @user",
 	"recipe_changes":        "actor_user_id = @user",
 	"mcp_ops":               "user_id = @user",
+	"recipe_link_calls":     "user_id = @user",
 	"task_marks":            "user_id = @user",
 	"app_events":            "user_id = @user",
 	"routine_day_decisions": "user_id = @user",
@@ -133,6 +135,7 @@ var otherTables = map[string]string{
 	"apple_revocations":   "зашифрованный токен без связи с человеком: нужен, чтобы отозвать доступ у Apple; удаляется после отзыва",
 	"ingredient_fixes":    "общий кэш подсказок «название продукта → исправленное», без дома и человека (ingredientai)",
 	"ingredient_ai_calls": "число строк, токенов и цена запроса к модели, без дома и человека (ingredientai)",
+	"recipe_link_spends":  "цена обращений к модели без дома и человека: потолок расходов (recipelink)",
 }
 
 // Колонки с номером человека. Новая колонка под это имя попадает в проверку сама.
@@ -237,7 +240,7 @@ func TestDeleteAccountInSomeoneElsesHome(t *testing.T) {
 			}
 			after["staff_formers"], after["staff_former_days"] = before["staff_formers"], before["staff_former_days"]
 			sameRows(t, before, after, map[string]bool{
-				"shopping_trips": true, "shopping_ops": true, "mcp_ops": true,
+				"shopping_trips": true, "shopping_ops": true, "mcp_ops": true, "recipe_link_calls": true,
 				"memberships": true, "staff_day_overrides": true, "staff_days": true, "staff_day_events": true, "notification_prefs": true, "notifications": true, "push_tickets": true,
 				"o_auth_codes": true, "o_auth_grants": true, "o_auth_tokens": true,
 				"routine_day_decisions": true, // решение «сделает он»
@@ -521,6 +524,8 @@ func mkHome(t *testing.T, db *gorm.DB, owner, helper person) uint {
 	create(&models.MealPin{OrganizationID: id, TaskID: task.ID})
 	create(&models.MCPOp{OrganizationID: id, UserID: owner.ID, OpID: "mcp:" + u, Result: "{}"})
 	create(&models.MCPOp{OrganizationID: id, UserID: helper.ID, OpID: "mcp:h" + u, Result: "{}"})
+	create(&models.RecipeLinkCall{OrganizationID: id, UserID: owner.ID, Key: strings.Repeat("a", 64), State: models.RecipeLinkDone, Result: "[]"})
+	create(&models.RecipeLinkCall{OrganizationID: id, UserID: helper.ID, Key: strings.Repeat("b", 64), State: models.RecipeLinkDone, Result: "[]"})
 	create(&models.TaskMark{OrganizationID: id, TaskID: 1, UserID: owner.ID, Role: "owner", Source: "app", Done: true})
 	create(&models.AppEvent{Name: "translate_used", OrganizationID: &id, UserID: &owner.ID, Role: "owner"})
 	create(&models.HomeDaySummary{OrganizationID: id, Day: time.Now().UTC().Truncate(24 * time.Hour)})

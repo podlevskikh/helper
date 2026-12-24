@@ -14,6 +14,7 @@ import (
 	"podlevskikh/awesomeProject/internal/notify"
 	"podlevskikh/awesomeProject/internal/oauth"
 	"podlevskikh/awesomeProject/internal/photostore"
+	"podlevskikh/awesomeProject/internal/recipelink"
 	"podlevskikh/awesomeProject/internal/recipelog"
 	"podlevskikh/awesomeProject/internal/scheduler"
 	"podlevskikh/awesomeProject/internal/social"
@@ -160,6 +161,9 @@ func NewRouter(d Deps) *gin.Engine {
 	registerLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 10, Per: time.Hour})
 	// Рецепты и комментарии — с запасом для живого человека, но без потока, раздувающего базу.
 	recipeCreateLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 200, Per: time.Hour, ByUser: true})
+	// «Рецепт по ссылке»: сверх лимита недели (recipelink) — чтобы сервер не гоняли по чужим сайтам и не слали снимки потоком.
+	recipeLinkLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 30, Per: time.Hour, ByUser: true})
+	recipeLinkAddrLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 60, Per: 24 * time.Hour})
 	forgotLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 5, Per: 15 * time.Minute})
 	// Письма при смене почты (запрос и «отправить ещё раз») — отдельный счётчик.
 	emailLimit := middleware.RateLimit(middleware.RateLimitOptions{Max: 10, Per: 15 * time.Minute})
@@ -381,6 +385,11 @@ func NewRouter(d Deps) *gin.Engine {
 			api.POST("/recipes/:id/fix-done", middleware.Require(middleware.CapManageRecipes), adminHandler.RecipeFixDone)
 			api.DELETE("/recipes/:id", middleware.Require(middleware.CapManageRecipes), adminHandler.DeleteRecipe)
 			// Загрузка рецептов: файл CSV; текст — предпросмотр (dry_run) и сохранение (старые версии приложения); отмена — сутки.
+			// «Рецепт по ссылке» (internal/recipelink): остаток, разбор, сохранение отмеченных.
+			api.GET("/recipe-links", middleware.Require(middleware.CapManageRecipes), adminHandler.RecipeLinkStatus)
+			api.POST("/recipe-links", middleware.Require(middleware.CapManageRecipes), recipeLinkLimit, recipeLinkAddrLimit,
+				middleware.RaiseMaxBody(recipelink.MaxBody), adminHandler.ParseRecipeLink)
+			api.POST("/recipe-links/save", middleware.Require(middleware.CapManageRecipes), recipeCreateLimit, adminHandler.SaveRecipeLinks)
 			api.GET("/recipe-imports", middleware.Require(middleware.CapManageRecipes), adminHandler.RecentRecipeImports)
 			api.POST("/recipe-imports", middleware.Require(middleware.CapManageRecipes), adminHandler.ImportRecipes)
 			api.POST("/recipe-imports/csv", middleware.Require(middleware.CapManageRecipes), adminHandler.ImportRecipesCSV)

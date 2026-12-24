@@ -91,7 +91,8 @@ var serverEvents = map[string]bool{
 	"first_done":         true, // первая отметка в доме после онбординга
 	"home_day_summary":   true, // ночью: отметки дома за вчера по ролям и источникам
 	"helper_removed":     true, // помощник отключён (disabled) или ушёл сам (left)
-	"recipes_imported":   true, // импорт рецептов: count, kind text | csv, source app | web | mcp
+	"recipes_imported":   true, // импорт рецептов: count, kind text | csv | link, source app | web | mcp
+	"recipe_link_parsed": true, // «Рецепт по ссылке»: result ok | код отказа, count
 	"mcp_connected":      true, // подключили ИИ-приложение: app claude | chatgpt | … | other
 	"language_changed":   true, // сменили язык интерфейса: from, to
 	"time_off_set":       true, // выходной, отпуск или рабочий день в команде: kind, days, self
@@ -491,6 +492,12 @@ func recipesImported(c *gin.Context, db *gorm.DB, orgID uint, created int, kind 
 	}
 	trackEvent(db, eventWho{c: c, home: orgID, role: memberRole(c), day: true}, "recipes_imported",
 		map[string]any{"count": min(created, 1000), "kind": kind, "source": markSource(c)})
+}
+
+// recipeLinkParsed — попробовали «Рецепт по ссылке»: чем кончилось и сколько рецептов. Ни ссылки, ни сайта.
+func recipeLinkParsed(c *gin.Context, db *gorm.DB, orgID uint, result string, count int) {
+	trackEvent(db, eventWho{c: c, home: orgID, role: memberRole(c), day: true}, "recipe_link_parsed",
+		map[string]any{"result": result, "count": count, "source": markSource(c)})
 }
 
 // helperRemoved — отток: помощника отключили (disabled) или он ушёл сам (left). Другие роли не считаем.
