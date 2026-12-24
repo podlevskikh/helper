@@ -20,14 +20,15 @@ const (
 // extendRun — готовка c обеда s кормит тот же обед следующих дней, пока он свободен и принимает блюдо.
 func (b *builder) extendRun(s *slotState, c *Cook) {
 	r := b.recipes[c.RecipeID]
-	if !b.in.PrepLink || s.ForKid || s.Meal != Lunch || r.KeepsDays < runDays || r.Audience == Child || r.NoWare || r.IsBase {
+	if !b.in.PrepLink || s.ForKid || s.Meal != Lunch || r.KeepsDays < runDays || r.Audience == Child || r.NoWare && c.Base == nil || r.IsBase {
 		return
 	}
 	var run []*slotState
 	for d := 1; d < runDays && d <= portionWindow(r, false); d++ {
 		t := b.sameMeal(s, s.Key.Date+Date(d))
 		if t == nil || t.locked || t.out.Source.Kind != "" || t.Feed != FeedCook || t.ForKid || t.Prefer != 0 && t.Prefer != r.ID ||
-			!slices.Contains(t.DishTypes, r.DishTypeID) || mealsFed(c, t.Key) > 3 {
+			!slices.Contains(t.DishTypes, r.DishTypeID) || mealsFed(c, t.Key) > 3 ||
+			!b.keepsBase(c, Part{Slot: t.Key, Halves: t.Servings, Place: Fridge}) {
 			break
 		}
 		run = append(run, t)
@@ -90,7 +91,7 @@ func (b *builder) stepPotRest() {
 	}
 	for _, c := range cooks {
 		r := b.recipes[c.RecipeID]
-		if c.Fixed || b.keep[c.ID] || r.Yield <= 0 || r.KeepsDays < prepKeepsDays || !r.FreezerOK || r.Audience == Child ||
+		if c.Fixed || b.keep[c.ID] || c.Base != nil || r.IsBase || r.Yield <= 0 || r.KeepsDays < prepKeepsDays || !r.FreezerOK || r.Audience == Child ||
 			r.Component != "" {
 			continue
 		}
@@ -120,7 +121,9 @@ func (b *builder) stepPotRest() {
 		}
 		added := 0
 		for n := min(int((r.Yield-total)/meal), b.freezerLeft()); added < n && freezerRoom(b.in, b.usedPacks(), r, false, planned[r.ID]+1); added++ {
-			c.Packs = append(c.Packs, NewPack{Halves: meal, Place: Freezer, BestBefore: c.Date.AddMonths(m)})
+			if !b.addPack(c, NewPack{Halves: meal, Place: Freezer, BestBefore: c.Date.AddMonths(m)}) {
+				break
+			}
 			planned[r.ID]++
 		}
 		if added > 0 {

@@ -106,11 +106,18 @@ func planSig(p weekplan.Plan, from weekplan.Date) []string {
 		}
 		out = append(out, fmt.Sprintf("s %s %d %d %s %d", sp.Key, sp.RecipeID, sp.Servings, sp.Source.Kind, sp.Source.PackID))
 	}
+	based := map[string]bool{}
 	for _, c := range p.Cooks {
-		if c.Date < from || c.Fixed {
+		if c.Base != nil && c.Base.PrepCookID != "" {
+			based[c.Base.PrepCookID] = true
+		}
+	}
+	for _, c := range p.Cooks {
+		// Из чего собирают блюдо, решают запас и сверка, а не человек: само по себе это не «изменения в меню».
+		if c.Date < from || c.Fixed || based[c.ID] {
 			continue
 		}
-		c.Reasons, c.ActiveMin = nil, 0
+		c.Reasons, c.ActiveMin, c.Base = nil, 0, nil
 		b, _ := json.Marshal(c)
 		out = append(out, "c "+string(b))
 	}

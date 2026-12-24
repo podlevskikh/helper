@@ -158,3 +158,47 @@ func TestBenchWeeksValid(t *testing.T) {
 		}
 	}
 }
+
+// withBases — те же недели, где у дома 5 основ и 15 блюд из них, а в запасе 12 заготовок.
+func withBases(ins []wp.Input) []wp.Input {
+	out := make([]wp.Input, len(ins))
+	for i, in := range ins {
+		in.Recipes = append([]wp.Recipe(nil), in.Recipes...)
+		for b := range uint(5) {
+			s := sauce()
+			s.ID = 3000 + b
+			in.Recipes = append(in.Recipes, s)
+			for d := range uint(3) {
+				p := pasta()
+				p.ID, p.BaseRecipe = 3100+10*b+d, s.ID
+				in.Recipes = append(in.Recipes, p)
+			}
+		}
+		for k := range 12 {
+			in.BasePacks = append(in.BasePacks, wp.BasePack{ID: uint(9000 + k), RecipeID: 3000 + uint(k%4), Halves: 4, Place: wp.Freezer,
+				BestBefore: in.Week + 40})
+		}
+		out[i] = in
+	}
+	return out
+}
+
+func BenchmarkBuild4WeeksBases(b *testing.B) {
+	ins := withBases(benchWeeks(true))
+	b.ReportAllocs()
+	for b.Loop() {
+		for _, in := range ins {
+			_ = wp.Build(in)
+		}
+	}
+}
+
+func TestBenchWeeksWithBasesValid(t *testing.T) {
+	for i, in := range withBases(benchWeeks(true)) {
+		p := wp.Build(in)
+		checkBases(t, fmt.Sprint("week ", i), in, p)
+		if v := wp.NoLostFood(in, p); len(v) != 0 {
+			t.Errorf("week %d: lost food %v", i, v)
+		}
+	}
+}

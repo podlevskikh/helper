@@ -145,6 +145,11 @@ type Slot struct {
 	// кандидат — остаётся, если ничего лучше нет, но бюджет, морозилка, готовка впрок и остаток ужина могут его сменить
 	// (тогда у слота причина dish_changed).
 	Prefer uint `json:"prefer,omitempty"`
+	// BaseFor — еда уже заведена, и в ней стоит это блюдо из основы: заготовки ему уже отложила или не нашла сверка
+	// (batches.syncBases). Кроме отложенных, ему годятся только те, что приготовит сам план.
+	BaseFor uint `json:"base_for,omitempty"`
+	// BaseOff — человек вернул основу этой еды в запас: блюду BaseFor её больше не предлагаем.
+	BaseOff bool `json:"base_off,omitempty"`
 }
 
 // SoftenShown — неделя ещё не утверждена (CR-02, решение 16.12): блюда «уже в дне» (Shown) из закреплённых становятся
@@ -170,6 +175,8 @@ type PrepDay struct {
 	// Busy — готовок в этот день уже ставит план другой недели (CR-16: готовка впрок в вс кормит и пн–ср следующей);
 	// их минуты уже вычтены из DurationMin.
 	Busy int `json:"busy,omitempty"`
+	// NoBase — основы, которые в этот день план не ставит: её отсюда убрали руками, или её уже готовит другая неделя.
+	NoBase []uint `json:"no_base,omitempty"`
 }
 
 func (p PrepDay) end() int64 { return moment(p.Date, p.Start+Clock(p.DurationMin)) }
@@ -243,6 +250,19 @@ type Recipe struct {
 	// BaseWareOK — у рецепта есть основа (recipes.made_from), и собрать блюдо из готовой основы посуды хватает (С1).
 	// Пока основу еде не выделили, решает только NoWare.
 	BaseWareOK bool `json:"base_ware_ok,omitempty"`
+	// Из чего собирают (recipes.made_from), только в домах с флагом пачки и пока связь действует: основа, сколько её на
+	// порцию, минуты сборки и продукты, которые она заменяет (ключи, как Products).
+	BaseRecipe   uint     `json:"base_recipe,omitempty"`
+	BasePer      Halves   `json:"base_per,omitempty"`
+	BaseMin      int      `json:"base_min,omitempty"`
+	BaseReplaces []string `json:"base_replaces,omitempty"`
+	// Партия (recipes.batch), только с флагом пачки: BatchMin минут у плиты на BatchHalves порций. 0 — не знаем. У основы
+	// ещё размер заготовки, сколько их в партии и наименьшая разумная партия (0 — не знаем).
+	BatchMin    int    `json:"batch_min,omitempty"`
+	BatchHalves Halves `json:"batch_halves,omitempty"`
+	BatchPack   Halves `json:"batch_pack,omitempty"`
+	BatchPacks  int    `json:"batch_packs,omitempty"`
+	BatchLeast  Halves `json:"batch_least,omitempty"`
 }
 
 // Рецепты-заготовки (Recipe.Component, CR-16).
@@ -296,6 +316,26 @@ type Pack struct {
 	// NeedsSide — «Нужен гарнир» (NEW-06, batches.meal_role = needs_side; у заготовки из рецепта — по рецепту): там, где
 	// план ставит её в еду, он добавляет свежий гарнир (side_added), его продукты идут в покупки.
 	NeedsSide bool `json:"needs_side,omitempty"`
+}
+
+// BasePack — заготовка основы, которой эта неделя может распоряжаться: лежит в запасе, отложена еде недели или задумана
+// готовкой впрок, которая уже стоит в днях. Обещанных другим неделям здесь нет. Блюдом план её не ставит.
+type BasePack struct {
+	ID         uint      `json:"id"`
+	RecipeID   uint      `json:"recipe_id"`
+	Halves     Halves    `json:"halves"`
+	Place      Place     `json:"place"`
+	BestBefore Date      `json:"best_before"`
+	BeforeSalt bool      `json:"before_salt,omitempty"`
+	TakenOut   time.Time `json:"taken_out,omitzero"`
+	// CookID — задуманная: готовка базы, которая её сделает, её день и конец готовки впрок (день и время после него).
+	CookID   string `json:"cook_id,omitempty"`
+	CookedOn Date   `json:"cooked_on,omitempty"`
+	ReadyOn  Date   `json:"ready_on,omitempty"`
+	ReadyAt  Clock  `json:"ready_at,omitempty"`
+	// HeldFor, HeldBy — отложена этому блюду этой еды.
+	HeldFor *SlotKey `json:"held_for,omitempty"`
+	HeldBy  uint     `json:"held_by,omitempty"`
 }
 
 // OnHand — продукт «дома» (PRD 6.8): купленное по списку, внесённое руками или «Использовать на этой неделе».
@@ -387,6 +427,8 @@ type Input struct {
 	// FreezerRoom — сколько ещё заготовок войдёт в морозилку («Посуда и техника», P6): больше план не готовит. nil — не
 	// знаем, предела нет. Части, которые ждут в морозилке свою еду, не ограничиваем: иначе еда осталась бы без блюда.
 	FreezerRoom *int `json:"freezer_room,omitempty"`
+	// BasePacks — заготовки основ (bases.go), только с флагом пачки.
+	BasePacks []BasePack `json:"base_packs,omitempty"`
 }
 
 // SourceKind — откуда еда слота.
@@ -452,6 +494,14 @@ type NewPack struct {
 	BeforeSalt bool   `json:"before_salt,omitempty"`
 }
 
+// CookBase — блюдо собирают из готовой основы. Какие именно заготовки, решает сверка в базе (batches.syncBases): план
+// лишь помнит, сколько порций обещал, и готовку впрок, если эти заготовки ещё предстоит сделать.
+type CookBase struct {
+	RecipeID   uint   `json:"recipe_id"`
+	Halves     Halves `json:"halves"`
+	PrepCookID string `json:"prep_cook_id,omitempty"`
+}
+
 // Cook — одна готовка.
 type Cook struct {
 	ID       string `json:"id"`
@@ -469,6 +519,7 @@ type Cook struct {
 	Packs     []NewPack `json:"packs,omitempty"`
 	Fixed     bool      `json:"fixed,omitempty"`
 	Reasons   []Reason  `json:"reasons,omitempty"`
+	Base      *CookBase `json:"base,omitempty"` // нет — готовим целиком
 }
 
 // DayMinutes — минуты готовки человека за день: в еде (бюджет) и в дне заготовки.

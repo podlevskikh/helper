@@ -139,6 +139,9 @@ func read(db *gorm.DB, row models.WeekPlan) (*Plan, error) {
 		if err := unjson(c.Reasons, &w.Reasons); err != nil {
 			return nil, err
 		}
+		if err := unjson(c.Base, &w.Base); err != nil {
+			return nil, err
+		}
 		p.Core.Cooks = append(p.Core.Cooks, w)
 	}
 	return p, nil
@@ -229,6 +232,9 @@ func (p *Plan) write(tx *gorm.DB, expect int, at times) error {
 		w := models.WeekPlanCook{WeekPlanID: p.Row.ID, Key: c.ID, RecipeID: c.RecipeID, Mode: string(c.Mode), Date: tdate(c.Date),
 			Start: c.Start.String(), ReadyBy: c.ReadyBy.String(), Total: models.Halves(c.Total), ActiveMin: c.ActiveMin,
 			PersonID: c.PersonID, Parts: tojson(c.Parts), Packs: tojson(c.Packs), Fixed: c.Fixed, Reasons: tojson(c.Reasons)}
+		if c.Base != nil {
+			w.Base = tojson(c.Base)
+		}
 		if c.Slot == nil {
 			w.Start = c.Start.String()
 		} else {
