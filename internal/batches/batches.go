@@ -761,7 +761,7 @@ func addPart(tx *gorm.DB, cook *models.ScheduleTask, c *models.Cook, rec models.
 	if err := place(tx, eat, s, rec, &b); err != nil {
 		return err
 	}
-	return syncThaw(tx, &b)
+	return nil
 }
 
 // slotAt — блюдо еды по номеру i (с нуля; нет такого — добавится). ok=false — там готовое.
@@ -832,7 +832,7 @@ func place(tx *gorm.DB, eat *models.ScheduleTask, s slot, rec models.Recipe, b *
 	return tx.Model(&models.Batch{}).Where("id = ?", b.ID).Update("position", row.Position).Error
 }
 
-// Cancel — отменить партию: на втором дне снова прежнее блюдо, «Достать из морозилки» уходит.
+// Cancel — отменить партию: на втором дне снова прежнее блюдо.
 func Cancel(tx *gorm.DB, org, id uint) (*models.Batch, error) {
 	var b models.Batch
 	if err := tx.Where("organization_id = ? AND state IN ?", org, []string{models.BatchPlanned, models.BatchCooked}).First(&b, id).Error; err != nil {
@@ -863,11 +863,6 @@ func cancelKeep(tx *gorm.DB, b *models.Batch, keep bool) error { return cancelHo
 // её не готовили).
 func cancelHow(tx *gorm.DB, b *models.Batch, keep, byTime bool) error {
 	if b.IsPack() { // пакет запаса не пропадает: снова лежит в запасе (PRD 6.6)
-		if link(b.OrganizationID) && b.ThawedAt == nil && thawDone(tx, b) != nil {
-			if err := markThawed(tx, b); err != nil { // достали — в морозилку не возвращается (24 часа)
-				return err
-			}
-		}
 		return release(tx, b)
 	}
 	if link(b.OrganizationID) {

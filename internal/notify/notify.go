@@ -196,7 +196,7 @@ func taskAssignees(db *gorm.DB, t *models.ScheduleTask) []uint {
 var employerRoles = []models.Role{models.RoleOwner, models.RoleAdmin, models.RoleManager}
 
 // soloOwner — на ком задача в доме без помощников; ms — те, кто ведёт дом. Исполнитель; без него тот, кто её
-// поставил (у «Достать из морозилки» — кто оставил вторую часть); он ушёл или не записан — основной админ.
+// поставил; он ушёл или не записан — основной админ.
 // В базе задача остаётся без исполнителя: правило только для уведомлений.
 func soloOwner(db *gorm.DB, t *models.ScheduleTask, ms []models.Membership) uint {
 	in := func(id *uint) bool {
@@ -211,12 +211,6 @@ func soloOwner(db *gorm.DB, t *models.ScheduleTask, ms []models.Membership) uint
 		return *t.AssignedToUserID
 	}
 	by := t.CreatedBy
-	if t.ThawBatchID != nil {
-		var b models.Batch
-		if db.Select("id", "created_by_user_id").First(&b, *t.ThawBatchID).Error == nil {
-			by = b.CreatedByUserID
-		}
-	}
 	if in(by) {
 		return *by
 	}

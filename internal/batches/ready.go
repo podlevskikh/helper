@@ -61,7 +61,7 @@ func cookedNow(tx *gorm.DB, b *models.Batch, byTime bool) (bool, *models.Cook, e
 }
 
 // orphan — приготовленная часть b остаётся порцией без еды: еда, где она стояла, получает прежнее блюдо (keep —
-// оставляет то же), «Достать» уходит; размороженная в морозилку не возвращается (24 часа). Строка админу.
+// оставляет то же). Строка админу.
 func orphan(tx *gorm.DB, b *models.Batch, c *models.Cook, keep bool) error {
 	org := b.OrganizationID
 	var eat *models.ScheduleTask
@@ -79,11 +79,6 @@ func orphan(tx *gorm.DB, b *models.Batch, c *models.Cook, keep bool) error {
 	if err := tx.Model(&models.TaskDish{}).Where("batch_id = ?", b.ID).Update("batch_id", nil).Error; err != nil {
 		return err
 	}
-	thawed := b.Place == models.PlaceFreezer && thawDone(tx, b) != nil
-	var thawedAt *time.Time
-	if thawed {
-		thawedAt = thawDone(tx, b)
-	}
 	if err := dropThaw(tx, b); err != nil {
 		return err
 	}
@@ -93,12 +88,9 @@ func orphan(tx *gorm.DB, b *models.Batch, c *models.Cook, keep bool) error {
 			return err
 		}
 	}
-	place, loc := b.Place, clock.OrgLocation(tx, org)
+	place := b.Place
 	var best time.Time
 	switch {
-	case thawed:
-		place = models.PlaceFridge
-		best = clock.Day(thawedAt.In(loc).Add(models.ThawHours * time.Hour))
 	case place == models.PlaceFreezer:
 		best = models.PackLimit(models.PlaceFreezer, c.Date, rec, b.BeforeSalt)
 	default:
@@ -111,10 +103,10 @@ func orphan(tx *gorm.DB, b *models.Batch, c *models.Cook, keep bool) error {
 	}
 	fromDate := b.EatDate
 	b.EatTaskID, b.Position, b.PrevRecipeID, b.EatAdded, b.State, b.ThawTaskID, b.ThawUserID = 0, nil, nil, false, models.BatchInStock, nil, nil
-	b.Place, b.BestBefore, b.ThawedAt = place, &best, thawedAt
+	b.Place, b.BestBefore, b.ThawedAt = place, &best, nil
 	if err := tx.Model(&models.Batch{}).Where("id = ?", b.ID).Updates(map[string]any{"eat_task_id": nil, "position": nil,
 		"prev_recipe_id": nil, "eat_added": false, "state": models.BatchInStock, "thaw_task_id": nil, "thaw_user_id": nil,
-		"place": place, "best_before": best, "thawed_at": thawedAt}).Error; err != nil {
+		"place": place, "best_before": best, "thawed_at": nil}).Error; err != nil {
 		return err
 	}
 	if c.State == models.CookPlanned { // готовое есть: готовка приготовлена (П-4)

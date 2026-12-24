@@ -365,9 +365,6 @@ func trimParts(tx *gorm.DB, org uint, parts []models.Batch, need models.Halves) 
 			if err := save(tx, b); err != nil {
 				return err
 			}
-			if err := syncThaw(tx, b); err != nil {
-				return err
-			}
 			continue
 		}
 		if err := dropPart(tx, b); err != nil {

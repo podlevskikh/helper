@@ -116,34 +116,3 @@ func titlesOf(ts []map[string]any) []string {
 	}
 	return out
 }
-
-// «Достать» к еде пн 08:00 — в вс 12:00 (накануне, через границу недели); в вс у помощницы выходной — достаёт ведущая
-// дом. Через ночь перехода на летнее время (вс 28.03.2027) — то же: время «по стенке».
-func TestClockThawOverSunday(t *testing.T) {
-	for _, now := range []string{"2026-11-18T07:00:00Z", "2027-03-24T07:00:00Z"} {
-		t.Run(now[:10], func(t *testing.T) {
-			s := newTwice(t, "clkthaw-"+now[:10])
-			withNow(t, now) // ср 09:00 по Никосии: пн следующей недели — в окне «Запаса» (7 дней)
-			beef := s.recipe("Говядина", "Говядина — 200 г")
-			fish := s.recipe("Рыба", "Рыба — 100 г")
-			s.freezable(beef, fish)
-			m := s.meal(5, "Завтрак", fish, 2) // пн следующей недели
-			s.db.Model(&models.ScheduleTask{}).Where("id = ?", m.ID).Updates(map[string]any{"time": "08:00", "assigned_to_user_id": s.h.UserID})
-			p := s.addPack(beef, "freezer", nil)
-			s.must("PUT", fmt.Sprintf("/stock/%d/meal", p), map[string]any{"task_id": m.ID})
-			var th models.ScheduleTask
-			if err := s.db.Where("thaw_batch_id = ?", p).First(&th).Error; err != nil {
-				t.Fatalf("нет «Достать»: %v", err)
-			}
-			var d string
-			s.db.Raw("SELECT to_char(date, 'YYYY-MM-DD') FROM daily_schedules WHERE id = ?", th.ScheduleID).Scan(&d)
-			start, _ := time.Parse(time.RFC3339, now)
-			if want := start.AddDate(0, 0, 4).Format(time.DateOnly); d != want || th.Time != "12:00" {
-				t.Errorf("достать %s %s, ждали %s 12:00", d, th.Time, want)
-			}
-			if th.AssignedToUserID == nil || *th.AssignedToUserID != s.o.UserID {
-				t.Errorf("в вс у помощницы выходной: достаёт %v, ждали ведущую %d", th.AssignedToUserID, s.o.UserID)
-			}
-		})
-	}
-}

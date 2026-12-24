@@ -498,7 +498,7 @@ func (s *srv) askBatches(w *who, tool string, args []any, tasks []uint, token st
 	warnings := []any{}
 	if len(list) > 0 {
 		warnings = append(warnings, map[string]any{"code": "cooked_for_two_times",
-			"message": "A dish of this meal is cooked for several meals: its other parts and their reminders will be cancelled too."})
+			"message": "A dish of this meal is cooked for several meals: its other parts will be cancelled too."})
 	}
 	if plan != nil {
 		warnings = append(warnings, plan)

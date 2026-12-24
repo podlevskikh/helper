@@ -28,12 +28,10 @@ type Params struct {
 	Left      int      `json:"left,omitempty"`
 	At        string   `json:"at,omitempty"` // время отметки HH:MM
 	Titles    []string `json:"titles,omitempty"`
-	Dish      string   `json:"dish,omitempty"`      // что достать из морозилки
-	ThawLink  bool     `json:"thaw_link,omitempty"` // дом пачки «еда без лишнего»: «Достаньте заготовку» (CR-07)
-	Meal      string   `json:"meal,omitempty"`      // для какой еды
-	Reason    string   `json:"reason,omitempty"`    // почему помощник отдыхает: weekly | holiday | vacation | day_off
-	Own       bool     `json:"own,omitempty"`       // план: дом ведут несколько, это задачи получателя («На вас сегодня…»)
-	Leads     bool     `json:"leads,omitempty"`     // вступил тот, кто ведёт дом (админ, участник), а не помощник
+	Meal      string   `json:"meal,omitempty"`   // для какой еды
+	Reason    string   `json:"reason,omitempty"` // почему помощник отдыхает: weekly | holiday | vacation | day_off
+	Own       bool     `json:"own,omitempty"`    // план: дом ведут несколько, это задачи получателя («На вас сегодня…»)
+	Leads     bool     `json:"leads,omitempty"`  // вступил тот, кто ведёт дом (админ, участник), а не помощник
 	// Итог черновика недели (задача 10 автоплана): дней заготовки, готовок в днях, минут в обычный день, предупреждений.
 	PrepDays int `json:"prep_days,omitempty"`
 	Cooks    int `json:"cooks,omitempty"`
@@ -46,7 +44,7 @@ type Params struct {
 	// одноразовый токен кнопки «Да, готово» / «Уже готово». Сам токен в очереди не лежит.
 	TaskID uint   `json:"task_id,omitempty"`
 	Date   string `json:"date,omitempty"`
-	// Язык текста людей (вариант C автоперевода, 14.12.2026; models/lang.go): Lang — у Title, Dish и Meal, ItemLangs —
+	// Язык текста людей (вариант C автоперевода, 14.12.2026; models/lang.go): Lang — у Title и Meal, ItemLangs —
 	// у каждого из Items. Текст на другом языке, чем у получателя, в пуш не идёт (hidden.go). Пусто — неизвестен: как раньше.
 	Lang      string   `json:"lang,omitempty"`
 	ItemLangs []string `json:"item_langs,omitempty"`
@@ -138,43 +136,6 @@ func lowerFirst(s string) string {
 	return strings.ToLower(string(r[:1])) + string(r[1:])
 }
 
-// ThawTitle и ThawNote — задача «Достать из морозилки» словами, для приложений, которые ещё не умеют показать её сами.
-// link — дом пачки «еда без лишнего» (CR-07: «Достать заготовку», на столе не размораживать, съесть за сутки).
-func ThawTitle(locale string, link bool) string { return tr(Lang(locale), thawKey("title", link)) }
-
-// thawKey — ключ текста разморозки: thaw.<name> или, в доме пачки, thaw.link.<name>.
-func thawKey(name string, link bool) string {
-	if link {
-		return "thaw.link." + name
-	}
-	return "thaw." + name
-}
-
-// oldThawTitles — прежние названия задачи «Достать из морозилки» (до CR-07, 17.12.2026): такие задачи сверка
-// переименовывает в новое название.
-var oldThawTitles = map[string]bool{"Take out of the freezer": true, "Достать из морозилки": true, "Дістати з морозилки": true,
-	"Sacar del congelador": true, "Βγάλτε από την κατάψυξη": true, "Ilabas sa freezer": true, "Keluarkan dari freezer": true,
-	"फ्रिजरबाट निकाल्ने": true, "ෆ්‍රීසර් එකෙන් එළියට ගන්න": true, "إخراج من المجمّد": true}
-
-// IsThawTitle — название задачи «Достать» — наше (нынешнее на любом языке или прежнее), а не своё человека.
-func IsThawTitle(t string) bool {
-	if oldThawTitles[t] {
-		return true
-	}
-	for _, c := range catalogs {
-		if c["thaw.title"] == t || c["thaw.link.title"] == t {
-			return true
-		}
-	}
-	return false
-}
-
-// halves — порции в половинках (models.Halves): «2½ порции».
-func ThawNote(locale, dish string, halves int, link bool) string {
-	l := Lang(locale)
-	return trHalves(l, thawKey("note", link), halves, "dish", quote(l, dish))
-}
-
 // Render собирает заголовок и текст пуша на языке получателя (см. Lang; незнакомый язык — английский).
 // Текст людей на другом языке не показываем (hidden.go): вместо него — «Откройте, чтобы прочитать по-…».
 func Render(kind Kind, locale string, p Params) (title, body string) {
@@ -218,14 +179,7 @@ func render(kind Kind, l, locale string, p Params) (title, body string, hidden b
 			}
 		}
 	case KindReminder:
-		if p.Dish != "" {
-			title = tr(l, thawKey("push_title", p.ThawLink))
-			if hide { // что достать и к какой еде — на чужом языке
-				hidden = true
-			} else {
-				body = tr(l, thawKey("push_body", p.ThawLink), "dish", quote(l, clip(p.Dish, maxTitle)), "meal", lowerFirst(p.Meal))
-			}
-		} else if p.StartAt != "" {
+		if p.StartAt != "" {
 			title = tr(l, "reminder.cook_title", "task", task, "time", p.StartAt)
 			body = tr(l, "reminder.cook_body", "time", p.Time)
 		} else {

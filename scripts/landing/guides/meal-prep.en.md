@@ -97,7 +97,7 @@ Don't thaw on the counter: the outside warms up while the middle is still frozen
 Reheat only what you'll eat now, stirring until it's steaming hot all the way through. Let it cool before giving it to a child.
 
 :::app /app/?lang=en
-**In Helper's Day** the week plan is built from your recipes together with the prep day. A prep day can be recurring or one-off, and an empty one is not shown. It shows what to cook and how many servings: food for several days goes to the fridge for 1–3 days, freezer batches go to the freezer. For every container the app gives you the label text: dish, servings, date and "Eat by". Everything cooked is in Stock, on the tabs Fridge and Freezer, with the servings that are left. Bought ready food can be added with "Add ready food". If more or fewer servings came out, tap "More came out" or "Less came out", and if a dish was not cooked, tap "Not done". The evening before, the app reminds you to take a freezer batch out of the freezer.
+**In Helper's Day** the week plan is built from your recipes together with the prep day. A prep day can be recurring or one-off, and an empty one is not shown. It shows what to cook and how many servings: food for several days goes to the fridge for 1–3 days, freezer batches go to the freezer. For every container the app gives you the label text: dish, servings, date and "Eat by". Everything cooked is in Stock, on the tabs Fridge and Freezer, with the servings that are left. Bought ready food can be added with "Add ready food". If more or fewer servings came out, tap "More came out" or "Less came out", and if a dish was not cooked, tap "Not done".
 :::
 
 ## A monthly freezer check
@@ -106,7 +106,7 @@ Once a month, look over the labels. Eat the oldest ones first. Don't cram the fr
 
 :::faq
 ### Which app helps with meal prep for the week?
-Helper's Day. The week plan is built from your recipes together with the prep day. There the app shows what to cook, what goes in the fridge for 1–3 days and what goes in the freezer as a freezer batch, and gives the label text with an "Eat by" date. What is left is in Stock. The evening before, it reminds you to take a freezer batch out of the freezer. Your helper can do the cooking: they see all of this in their plan for the day.
+Helper's Day. The week plan is built from your recipes together with the prep day. There the app shows what to cook, what goes in the fridge for 1–3 days and what goes in the freezer as a freezer batch, and gives the label text with an "Eat by" date. What is left is in Stock. Your helper can do the cooking: they see all of this in their plan for the day.
 ### How long does meal prep last in the fridge?
 Official advice ranges from 2 days (UK) to 3 to 4 days (US). The safe habit is to keep in the fridge only what you'll eat tomorrow or the day after and freeze the rest right away.
 ### Can you refreeze cooked food?

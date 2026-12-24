@@ -8,11 +8,8 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"podlevskikh/awesomeProject/internal/calendar"
 	"podlevskikh/awesomeProject/internal/clock"
 	"podlevskikh/awesomeProject/internal/models"
-	"podlevskikh/awesomeProject/internal/notify"
-	"podlevskikh/awesomeProject/internal/routines"
 	"podlevskikh/awesomeProject/internal/shopping"
 )
 
@@ -160,8 +157,6 @@ func plan(db *gorm.DB, org uint) ([]step, error) {
 			add(markCooked)
 		case b.State == models.BatchCooked && !c.Answered && cook != nil && !cook.Completed && has(cook, b.RecipeID):
 			add(setState(models.BatchPlanned)) // готовку отметили по ошибке
-		case b.IsPack() && b.ThawedAt == nil && thawDone(db, &b) != nil:
-			add(onPart(markThawed))
 		default:
 			if b.State == models.BatchPlanned {
 				// До готовки часть — сколько нужно её еде.
@@ -170,20 +165,12 @@ func plan(db *gorm.DB, org uint) ([]step, error) {
 				if n != b.Servings {
 					out = append(out, step{b, c, func(tx *gorm.DB, b *models.Batch, _ *models.Cook) error {
 						b.Servings = n
-						if err := save(tx, b); err != nil {
-							return err
-						}
-						return syncThaw(tx, b)
+						return save(tx, b)
 					}})
 					continue
 				}
 			} else {
 				whole[c.ID] = false
-			}
-			if w, err := wantThaw(db, &b); err != nil {
-				return nil, err
-			} else if w != nil {
-				add(onPart(syncThaw))
 			}
 		}
 	}
@@ -273,21 +260,11 @@ func prepStep(db *gorm.DB, org uint, today time.Time, b models.Batch, c models.C
 		if n != b.Servings {
 			return []step{{b, c, onPart(func(tx *gorm.DB, b *models.Batch) error {
 				b.Servings = n
-				if err := save(tx, b); err != nil {
-					return err
-				}
-				return syncThaw(tx, b)
+				return save(tx, b)
 			})}}, nil
 		}
 	}
-	if b.IsPack() && b.ThawedAt == nil && thawDone(db, &b) != nil {
-		// «Достать заготовку» отметили — она в холодильнике, съесть за сутки (как пакет запаса, plan выше).
-		return []step{{b, c, onPart(markThawed)}}, nil
-	}
-	if w, err := wantThaw(db, &b); err != nil || w == nil {
-		return nil, err
-	}
-	return []step{{b, c, onPart(syncThaw)}}, nil
+	return nil, nil
 }
 
 // readySteps — «готово к» у еды, где готовят: want — у каких задач оно должно быть (остальным — пусто). У готовок — то же.
@@ -361,7 +338,7 @@ func SyncTx(tx *gorm.DB, org uint) error {
 
 // SyncNow — то же при чтении дня и отметках: ловит всё, что меняет задачи без нас, и подстраивает покупки.
 func SyncNow(db *gorm.DB, org uint) {
-	dropOrphanThaws(db, org)
+	dropThaws(db, org)
 	steps, err := plan(db, org)
 	if err == nil && len(steps) > 0 {
 		err = db.Transaction(func(tx *gorm.DB) error {
@@ -379,203 +356,36 @@ func SyncNow(db *gorm.DB, org uint) {
 	}
 }
 
-// ── «Достать из морозилки» ───────────────────────────────────────────────────
+// ── Прежние задачи «Достать из морозилки» ────────────────────────────────────
+// Напоминание убрано 24.12.2026 (решение владелицы): новых таких задач нет. Старые, ещё не сделанные, с сегодняшнего
+// дня убирает сверка; сделанные остаются в прошлых днях. Столбцы thaw_* и thawed_at уйдут следующим релизом.
 
-// thaw — какой должна быть задача накануне.
-type thaw struct {
-	date  time.Time
-	at    string // ЧЧ:ММ: еда до 12:00 — в 12:00, иначе в 20:00 (models.ThawAt)
-	who   *uint
-	title string
-	desc  string
-	has   *models.ScheduleTask
-}
-
-// wantThaw — что поправить в задаче накануне (nil — всё как надо). Убранную руками не возвращаем.
-func wantThaw(db *gorm.DB, b *models.Batch) (*thaw, error) {
-	if b.Place != models.PlaceFreezer || (b.State != models.BatchPlanned && b.State != models.BatchCooked) || b.EatTaskID == 0 || b.ThawedAt != nil {
-		return nil, nil
-	}
-	w := &thaw{date: b.EatDate.AddDate(0, 0, -1)}
-	if w.date.Before(clock.OrgToday(db, b.OrganizationID)) {
-		return nil, nil
-	}
-	if b.ThawTaskID != nil {
-		var t models.ScheduleTask
-		err := db.First(&t, *b.ThawTaskID).Error
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-		if t.Completed {
-			return nil, nil
-		}
-		w.has = &t
-	}
-	eat, err := loadMeal(db, b.OrganizationID, b.EatTaskID)
-	if err != nil || eat == nil {
-		return nil, err
-	}
-	if w.who, err = thawUser(db, eat, b, w.date); err != nil {
-		return nil, err
-	}
-	rec := models.Recipe{Name: b.Label} // пакет без рецепта — по названию
-	if b.RecipeID != 0 {
-		if err := db.Select("id", "name").First(&rec, b.RecipeID).Error; err != nil {
-			return nil, err
-		}
-	}
-	w.desc = notify.ThawNote(locale(db, b), rec.Name, int(b.Servings), link(b.OrganizationID))
-	w.title = notify.ThawTitle(locale(db, b), link(b.OrganizationID))
-	w.at = models.ThawAt(eat.Time)
-	if w.has != nil && w.has.Description == w.desc && w.has.Time == w.at && (w.has.Title == w.title || !thawTitle(w.has.Title)) &&
-		(same(w.has.AssignedToUserID, w.who) || !same(w.has.AssignedToUserID, b.ThawUserID)) {
-		return nil, nil
-	}
-	return w, nil
-}
-
-// thawTitle — название задачи «Достать» написал сервер: нынешнее или прежнее на любом языке.
-func thawTitle(t string) bool { return notify.IsThawTitle(t) }
-
-func same(a, b *uint) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
-
-// thawUser — кто достаёт: кто делает еду второго дня; у него вечером выходной — тот, кто поставил еду.
-func thawUser(db *gorm.DB, eat *models.ScheduleTask, b *models.Batch, evening time.Time) (*uint, error) {
-	if eat.AssignedToUserID == nil {
-		return nil, nil
-	}
-	// Выходные есть у помощников; тем, кто ведёт дом, и модераторам можно отдать всегда.
-	var helper int64
-	if err := db.Model(&models.Membership{}).Where("organization_id = ? AND user_id = ? AND role = ? AND status = ?", b.OrganizationID,
-		*eat.AssignedToUserID, models.RoleHelper, models.MembershipActive).Count(&helper).Error; err != nil {
-		return nil, err
-	}
-	if helper == 0 || calendar.IsWorking(db, b.OrganizationID, *eat.AssignedToUserID, evening) {
-		return eat.AssignedToUserID, nil
-	}
-	if eat.RoutineID != nil {
-		var r models.Routine
-		err := db.First(&r, *eat.RoutineID).Error
-		if err == nil {
-			id := routines.Owner(db, r)
-			return &id, nil
-		}
-		if !errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, err
-		}
-	}
-	// Еда не из «Распорядка»: кто её поставил, задача не помнит, — кто оставил вторую часть, иначе основной админ.
-	var org models.Organization
-	if err := db.Select("id", "owner_user_id").First(&org, b.OrganizationID).Error; err != nil {
-		return nil, err
-	}
-	who := org.OwnerUserID
-	if b.CreatedByUserID != nil {
-		var n int64
-		db.Model(&models.Membership{}).Where("organization_id = ? AND user_id = ? AND status = ?", b.OrganizationID, *b.CreatedByUserID,
-			models.MembershipActive).Count(&n)
-		if n > 0 {
-			who = *b.CreatedByUserID
-		}
-	}
-	return &who, nil
-}
-
-// locale — язык текста задачи: того, кто её поставил (приложение показывает на языке смотрящего).
-func locale(db *gorm.DB, b *models.Batch) string {
-	var u models.User
-	if b.CreatedByUserID != nil {
-		db.Select("id", "locale").First(&u, *b.CreatedByUserID)
-	}
-	return u.Locale
-}
-
-func syncThaw(tx *gorm.DB, b *models.Batch) error {
-	w, err := wantThaw(tx, b)
-	if err != nil || w == nil {
-		return err
-	}
-	if w.has != nil {
-		upd := map[string]any{"description": w.desc, "time": w.at}
-		if thawTitle(w.has.Title) { // наше название (прежнее «Достать из морозилки» тоже) — на новое (CR-07); своё человека не трогаем
-			upd["title"] = w.title
-		}
-		if same(w.has.AssignedToUserID, b.ThawUserID) {
-			upd["assigned_to_user_id"] = w.who
-			b.ThawUserID = w.who
-		}
-		if err := tx.Model(&models.ScheduleTask{}).Where("id = ?", w.has.ID).Updates(upd).Error; err != nil {
-			return err
-		}
-		return save(tx, b)
-	}
-	day, err := models.EnsureDailySchedule(tx, b.OrganizationID, w.date, false)
-	if err != nil {
-		return err
-	}
-	t := models.ScheduleTask{OrganizationID: b.OrganizationID, ScheduleID: day.ID, TaskType: "custom", Time: w.at,
-		Title: notify.ThawTitle(locale(tx, b), link(b.OrganizationID)), Description: w.desc, AssignedToUserID: w.who, ThawBatchID: &b.ID}
-	t.Lang = models.LangOf(locale(tx, b)) // название — словами того, кто отложил (ThawTitle)
-	var cat models.TaskCategory
-	if tx.Where("organization_id = ? AND system_key = 'meal'", b.OrganizationID).First(&cat).Error == nil {
-		t.TaskCategoryID = &cat.ID
-	}
-	if err := tx.Create(&t).Error; err != nil {
-		return err
-	}
-	b.ThawTaskID, b.ThawUserID = &t.ID, w.who
-	return save(tx, b)
-}
-
-// thawDone — задача «Достать» пакета отмечена: когда (nil — ещё нет).
-func thawDone(db *gorm.DB, b *models.Batch) *time.Time {
-	if b.ThawTaskID == nil {
-		return nil
-	}
-	var t models.ScheduleTask
-	if db.Select("id", "completed", "completed_at").First(&t, *b.ThawTaskID).Error != nil || !t.Completed {
-		return nil
-	}
-	now := clock.Now()
-	if t.CompletedAt != nil && t.CompletedAt.Before(now) {
-		return t.CompletedAt
-	}
-	return &now
-}
-
-// markThawed — пакет достали из морозилки: он в холодильнике, съесть — за 24 часа (H3, H5).
-func markThawed(tx *gorm.DB, b *models.Batch) error {
-	at := thawDone(tx, b)
-	if at == nil {
-		return nil
-	}
-	b.ThawedAt, b.Place = at, models.PlaceFridge
-	best := clock.Day(at.In(clock.OrgLocation(tx, b.OrganizationID)).Add(models.ThawHours * time.Hour))
-	if b.BestBefore != nil && best.After(*b.BestBefore) {
-		best = *b.BestBefore
-	}
-	b.BestBefore = &best
-	return tx.Model(&models.Batch{}).Where("id = ?", b.ID).Updates(map[string]any{"thawed_at": at, "place": models.PlaceFridge,
-		"best_before": best}).Error
-}
-
-// dropOrphanThaws — страховка: решение по выходному могло вернуть «Достать» партии, которую в этот момент отменили.
-func dropOrphanThaws(db *gorm.DB, org uint) {
-	const dead = `organization_id = ? AND thaw_batch_id IS NOT NULL AND completed = false AND NOT EXISTS (
-		SELECT 1 FROM batches b WHERE b.id = schedule_tasks.thaw_batch_id AND b.state IN ?)`
-	live := []string{models.BatchPlanned, models.BatchCooked, models.BatchDone}
+// dropThaws убирает несделанные «Достать» дома с сегодняшнего дня и решения по ним.
+func dropThaws(db *gorm.DB, org uint) {
+	const open = `organization_id = ? AND thaw_batch_id IS NOT NULL AND completed = false AND schedule_id IN (
+		SELECT id FROM daily_schedules WHERE organization_id = ? AND date >= ?)`
+	today := clock.OrgToday(db, org)
 	var ids []uint
-	if db.Model(&models.ScheduleTask{}).Where(dead, org, live).Pluck("id", &ids).Error != nil || len(ids) == 0 {
+	if db.Model(&models.ScheduleTask{}).Where(open, org, org, today).Pluck("id", &ids).Error != nil || len(ids) == 0 {
 		return
 	}
-	if err := db.Where("id IN ?", ids).Where(dead, org, live).Delete(&models.ScheduleTask{}).Error; err != nil {
+	err := db.Transaction(func(tx *gorm.DB) error {
+		for _, q := range []string{"DELETE FROM meal_recipes WHERE schedule_task_id IN ?", "DELETE FROM task_zones WHERE schedule_task_id IN ?"} {
+			if err := tx.Exec(q, ids).Error; err != nil {
+				return err
+			}
+		}
+		if err := tx.Where("id IN ?", ids).Where(open, org, org, today).Delete(&models.ScheduleTask{}).Error; err != nil {
+			return err
+		}
+		return tx.Where("organization_id = ? AND task_id IN ?", org, ids).Delete(&models.TaskDayDecision{}).Error
+	})
+	if err != nil {
 		log.Printf("batches: thaw org %d: %v", org, err)
 	}
 }
 
+// dropThaw убирает прежнюю задачу «Достать» этой части, если она ещё есть.
 func dropThaw(tx *gorm.DB, b *models.Batch) error {
 	if b.ThawTaskID == nil {
 		return nil
