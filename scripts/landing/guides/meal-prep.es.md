@@ -97,7 +97,7 @@ No la descongele en la encimera: el exterior se calienta mientras el centro sigu
 Caliente solo lo que se vaya a comer en ese momento y remueva hasta que humee bien por todas partes. Para un niño, déjela enfriar antes de servirla.
 
 :::app /app/?lang=es
-**En Helper's Day**, el plan de la semana se arma con sus recetas junto con la cocina anticipada. Puede ser periódica o puntual, y la app no muestra una vacía. En ella se ve qué cocinar y cuántas porciones: la comida para varios días va a la nevera de 1 a 3 días, y los preparados congelados, al congelador. Para cada recipiente, la app le da el texto de la etiqueta: plato, porciones, fecha y "Comer antes del". Todo lo cocinado está en la "Reserva", en las pestañas "Nevera" y "Congelador", con las porciones que quedan. La comida lista que compre se añade con "Añadir comida lista". Si salieron más o menos porciones, pulse "Salió más" o "Salió menos"; si no se cocinó un plato, "Sin hacer". La noche anterior, la app le recuerda que saque el preparado congelado.
+**En Helper's Day**, el plan de la semana se arma con sus recetas junto con la cocina anticipada. Puede ser periódica o puntual, y la app no muestra una vacía. En ella se ve qué cocinar y cuántas porciones: la comida para varios días va a la nevera de 1 a 3 días, y los preparados congelados, al congelador. Para cada recipiente, la app le da el texto de la etiqueta: plato, porciones, fecha y "Comer antes del". Todo lo cocinado está en la "Reserva", en las pestañas "Nevera" y "Congelador", con las porciones que quedan. La comida lista que compre se añade con "Añadir comida lista". Si salieron más o menos porciones, pulse "Salió más" o "Salió menos"; si no se cocinó un plato, "Sin hacer".
 :::
 
 ## Revise el congelador una vez al mes
@@ -106,7 +106,7 @@ Una vez al mes, repase las etiquetas. Coma primero las bolsas más antiguas. No 
 
 :::faq
 ### ¿Qué app ayuda a cocinar para toda la semana?
-Helper's Day. El plan de la semana se arma con sus recetas junto con la cocina anticipada. En ella, la app muestra qué cocinar, qué va a la nevera de 1 a 3 días y qué va al congelador como preparado congelado, y da el texto de la etiqueta con la fecha "Comer antes del". Lo que queda se ve en la "Reserva". La noche anterior le recuerda sacar el preparado congelado. Puede cocinar su ayudante: lo ve todo en su plan del día.
+Helper's Day. El plan de la semana se arma con sus recetas junto con la cocina anticipada. En ella, la app muestra qué cocinar, qué va a la nevera de 1 a 3 días y qué va al congelador como preparado congelado, y da el texto de la etiqueta con la fecha "Comer antes del". Lo que queda se ve en la "Reserva". Puede cocinar su ayudante: lo ve todo en su plan del día.
 ### ¿Cuánto dura la comida cocinada en la nevera?
 Las recomendaciones oficiales van de 2 días (Reino Unido) a 3 o 4 días (EE. UU.). Lo más seguro es dejar en la nevera solo lo que se vaya a comer mañana o pasado y congelar el resto enseguida.
 ### ¿Se puede volver a congelar comida cocinada?

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"podlevskikh/awesomeProject/internal/features"
 	"sort"
 	"strings"
 	"time"
@@ -597,7 +596,7 @@ func (w *Worker) reminders(orgID uint, local time.Time, tasks []models.ScheduleT
 	now := local.Hour()*60 + local.Minute()
 	for i := range tasks {
 		t := &tasks[i]
-		if t.Completed || t.Time == "" {
+		if t.Completed || t.Time == "" || t.ThawBatchID != nil { // «Достать из морозилки» убрано 24.12.2026
 			continue
 		}
 		start := StartAt(t)
@@ -612,18 +611,11 @@ func (w *Worker) reminders(orgID uint, local time.Time, tasks []models.ScheduleT
 			}
 			fire := minutesOf(base) - p.ReminderLeadMin
 			last := minutesOf(base)
-			if t.Thaw != nil { // «Достаньте из морозилки» — в само время задачи
-				fire, last = minutesOf(base), minutesOf(base)+5
-			}
 			if now < fire || now >= fire+5 || now >= last {
 				continue
 			}
 			params := Params{Title: t.Title, TaskType: t.TaskType, Time: t.Time, StartAt: start,
 				Lead: p.ReminderLeadMin, Important: EffectivePriority(w.DB, t) == "high", TaskID: t.ID, Date: day, Lang: models.LangStr(t.Lang)}
-			if t.Thaw != nil { // в тексте — блюдо и еда, а не название задачи
-				params.Dish, params.Meal, params.ThawLink = t.Thaw.Recipe, t.Thaw.EatMeal, features.PrepLink(orgID)
-				params.Lang = MixLang(t.Thaw.RecipeLang, t.Thaw.EatMealLang)
-			}
 			Enqueue(w.DB, Item{OrgID: orgID, UserID: uid, Kind: KindReminder,
 				DedupKey: fmt.Sprintf("remind:%d:%d:%s:%s", t.ID, uid, day, base),
 				Params:   params,

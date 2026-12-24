@@ -164,11 +164,6 @@ func UndoYield(tx *gorm.DB, org, id uint) (*models.Cook, error) {
 		if err := save(tx, &b); err != nil {
 			return nil, err
 		}
-		if b.EatTaskID != 0 {
-			if err := syncThaw(tx, &b); err != nil {
-				return nil, err
-			}
-		}
 	}
 	if u.RecipeID != 0 { // только то, что записал сам ответ и что с тех пор не меняли
 		if u.ServAfter != u.RecipeServ {

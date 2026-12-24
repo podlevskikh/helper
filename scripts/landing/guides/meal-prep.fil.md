@@ -97,7 +97,7 @@ Huwag itong i-thaw sa counter: umiinit ang labas habang nagyeyelo pa ang gitna. 
 Initin lang ang kakainin ngayon, at haluin hanggang umuusok na ang buong pagkain. Palamigin muna bago ibigay sa bata.
 
 :::app /app/?lang=fil
-**Sa Helper's Day,** binubuo ang plano ng linggo mula sa mga recipe ng bahay, kasama ang pagluluto nang maaga. Puwede itong paulit-ulit o minsanan, at hindi ipinapakita ng app ang walang laman. Dito makikita kung ano ang lulutuin at ilang serving: ang pagkain para sa ilang araw ay sa ref nang 1–3 araw, at ang mga frozen batch ay sa freezer. Para sa bawat lalagyan, ibinibigay ng app ang text ng label: ulam, serving, petsa at "Kainin hanggang". Ang lahat ng naluto ay nasa "Imbak", sa mga tab na "Ref" at "Freezer", kasama ang natirang serving. Ang binili na handang pagkain ay idinaragdag gamit ang "Magdagdag ng handang pagkain". Kung mas marami o mas kaunti ang lumabas na serving, pindutin ang "Mas marami ang lumabas" o "Mas kaunti ang lumabas"; kung hindi naluto ang ulam, "Hindi nagawa". Sa gabi bago nito, ipapaalala ng app na ilabas ang frozen batch sa freezer.
+**Sa Helper's Day,** binubuo ang plano ng linggo mula sa mga recipe ng bahay, kasama ang pagluluto nang maaga. Puwede itong paulit-ulit o minsanan, at hindi ipinapakita ng app ang walang laman. Dito makikita kung ano ang lulutuin at ilang serving: ang pagkain para sa ilang araw ay sa ref nang 1–3 araw, at ang mga frozen batch ay sa freezer. Para sa bawat lalagyan, ibinibigay ng app ang text ng label: ulam, serving, petsa at "Kainin hanggang". Ang lahat ng naluto ay nasa "Imbak", sa mga tab na "Ref" at "Freezer", kasama ang natirang serving. Ang binili na handang pagkain ay idinaragdag gamit ang "Magdagdag ng handang pagkain". Kung mas marami o mas kaunti ang lumabas na serving, pindutin ang "Mas marami ang lumabas" o "Mas kaunti ang lumabas"; kung hindi naluto ang ulam, "Hindi nagawa".
 :::
 
 ## Buwanang pagsilip sa freezer
@@ -106,7 +106,7 @@ Minsan sa isang buwan, tingnan ang mga label. Unahing kainin ang pinakamatagal n
 
 :::faq
 ### Anong app ang makakatulong sa meal prep para sa isang linggo?
-Helper's Day. Binubuo ang plano ng linggo mula sa mga recipe ng bahay, kasama ang pagluluto nang maaga. Dito ipinapakita ng app kung ano ang lulutuin, ano ang sa ref nang 1–3 araw at ano ang sa freezer bilang frozen batch, at ibinibigay nito ang text ng label na may petsang "Kainin hanggang". Ang natira ay makikita sa "Imbak". Sa gabi bago nito, ipinapaalala nito na ilabas ang frozen batch sa freezer. Kung kayo ang nagluluto, makikita ninyo ang lahat ng ito sa plano ng araw ninyo.
+Helper's Day. Binubuo ang plano ng linggo mula sa mga recipe ng bahay, kasama ang pagluluto nang maaga. Dito ipinapakita ng app kung ano ang lulutuin, ano ang sa ref nang 1–3 araw at ano ang sa freezer bilang frozen batch, at ibinibigay nito ang text ng label na may petsang "Kainin hanggang". Ang natira ay makikita sa "Imbak". Kung kayo ang nagluluto, makikita ninyo ang lahat ng ito sa plano ng araw ninyo.
 ### Ilang araw tatagal ang ulam sa ref?
 Ayon sa opisyal na payo, 2 araw (UK) hanggang 3 o 4 na araw (US). Ang ligtas na gawi: sa ref lang ang kakainin bukas o sa makalawa, at i-freeze agad ang iba.
 ### Gaano katagal ang lutong kanin sa ref?

@@ -286,26 +286,6 @@ func TestStockKid(t *testing.T) {
 		t.Errorf("детский обед: %s", got)
 	}
 	_ = soup
-	// «Достать» — сегодня в 12:00 (обед до 12:00). Отметили — пакет в холодильнике, съесть за 24 часа.
-	var th models.ScheduleTask
-	s.db.Where("thaw_batch_id = ?", kid).First(&th)
-	if th.ID == 0 || th.Time != "12:00" {
-		t.Fatalf("достать: %+v", th)
-	}
-	withNow(t, "2026-11-16T10:00:00Z") // достали в 12:00 по Никосии
-	s.complete(th.ID, true)
-	p := s.packByID(kid)
-	if p["place"] != "fridge" || p["thawed_at"] == nil || p["best_before"] != "2026-11-17" || p["eat_task_id"] != float64(tue) {
-		t.Errorf("достали: %v", p)
-	}
-	// Вернули в запас — дальше завтрашнего дня его уже никуда не поставить (24 часа после «Достать»).
-	s.cancel(s.batch(tue)["id"])
-	if got := stockCode(s.put(s.o, kid, kidOn("2026-11-18"), 0)); got != "400 expired" {
-		t.Errorf("размороженный послезавтра: %s", got)
-	}
-	if r := s.put(s.o, kid, tue, 0); r["_code"] != 200 {
-		t.Errorf("размороженный малышу на завтра: %v", r)
-	}
 	// H3 (ответ специалиста): пакет «до соли» в холодильнике со вчерашней готовки — малышу на завтра можно.
 	s.cancel(s.batch(tue)["id"])
 	if r := s.put(s.o, cold, tue, 0); r["_code"] != 200 {
@@ -339,63 +319,6 @@ func TestStockKidFreezer3Months(t *testing.T) {
 	if got := stockCode(s.pack(s.o, map[string]any{"recipe_id": long, "servings_half": 1, "place": "freezer", "before_salt": true,
 		"best_before": "2027-03-16"})); got != "400 freezer_too_long" {
 		t.Errorf("малышу дольше 3 месяцев: %s", got)
-	}
-}
-
-// WP-09: «Достать из морозилки» — еда до 12:00 (12:00 тоже) — накануне в 12:00, позже — накануне в 20:00;
-// у того, кто делает еду, вечером выходной — тому, кому передаёт календарь (тот, кто ведёт дом).
-func TestStockThawTime(t *testing.T) {
-	s := newTwice(t, "stockthaw")
-	s.expect("выходной в среду", s.do(req{method: "PATCH", path: fmt.Sprintf("/orgs/%d/members/%d/schedule-settings", s.o.Org, s.h.UserID),
-		token: s.o.Token, org: s.o.Org, body: map[string]any{"holiday_country": "-", "days_off": []int{3, 7}}}), 200)
-	beef := s.recipe("Говядина", "Говядина — 200 г")
-	fish := s.recipe("Рыба", "Рыба — 100 г")
-	s.freezable(beef, fish)
-	at := func(day int, tm string) uint {
-		m := s.meal(day, "Еда "+tm, fish, 2)
-		s.db.Model(&models.ScheduleTask{}).Where("id = ?", m.ID).Updates(map[string]any{"time": tm, "assigned_to_user_id": s.h.UserID})
-		return m.ID
-	}
-	thawOf := func(meal uint) models.ScheduleTask {
-		p := s.addPack(beef, "freezer", nil)
-		s.must("PUT", fmt.Sprintf("/stock/%d/meal", p), map[string]any{"task_id": meal})
-		var th models.ScheduleTask
-		s.db.Where("thaw_batch_id = ?", p).First(&th)
-		return th
-	}
-	date := func(tk models.ScheduleTask) string {
-		var d string
-		s.db.Raw("SELECT to_char(date, 'YYYY-MM-DD') FROM daily_schedules WHERE id = ?", tk.ScheduleID).Scan(&d)
-		return d
-	}
-	for _, c := range []struct {
-		day      int
-		meal, at string
-		eve      string
-		toHelper bool
-	}{
-		{2, "11:30", "12:00", "2026-11-17", true},
-		{2, "12:00", "12:00", "2026-11-17", true}, // 12:00 ровно — «до»
-		{2, "12:30", "20:00", "2026-11-17", true},
-		{3, "18:30", "20:00", "2026-11-18", false}, // в среду у помощника выходной
-	} {
-		th := thawOf(at(c.day, c.meal))
-		who := th.AssignedToUserID != nil && *th.AssignedToUserID == s.h.UserID
-		if th.Time != c.at || date(th) != c.eve || who != c.toHelper {
-			t.Errorf("еда %s: достать %s %s помощнику %v, ждали %s %s %v", c.meal, date(th), th.Time, who, c.eve, c.at, c.toHelper)
-		}
-		if !c.toHelper && (th.AssignedToUserID == nil || *th.AssignedToUserID != s.o.UserID) {
-			t.Errorf("выходной: достаёт %v, ждали владелицу %d", th.AssignedToUserID, s.o.UserID)
-		}
-	}
-	// Время еды поменяли — «Достать» переезжает.
-	meal := at(4, "19:00")
-	th := thawOf(meal)
-	s.db.Model(&models.ScheduleTask{}).Where("id = ?", meal).Update("time", "08:00")
-	s.task(meal)
-	s.db.First(&th, th.ID)
-	if th.Time != "12:00" {
-		t.Errorf("еду перенесли на утро: достать в %s", th.Time)
 	}
 }
 
@@ -564,10 +487,6 @@ func TestStockNamedPack(t *testing.T) {
 	}
 	if ds := objs(s.task(tue.ID)["dishes"]); len(ds) != 1 || ds[0]["batch_id"] != float64(puree) || ds[0]["recipe_id"] != nil {
 		t.Errorf("блюда вторника: %v", ds)
-	}
-	var th models.ScheduleTask
-	if s.db.Where("thaw_batch_id = ?", puree).First(&th).Error != nil || !strings.Contains(th.Description, "Пюре тыквенное") {
-		t.Errorf("«Достать» для пакета без рецепта: %+v", th)
 	}
 	s.collect(s.o, 5)
 	if got := sortedList(s.list(s.o)); got != sortedList("Рыба 200 г") {

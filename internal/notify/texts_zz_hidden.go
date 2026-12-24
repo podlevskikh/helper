@@ -26,20 +26,6 @@ func baseLang(code string) string {
 // foreign — текст на языке text (пусто — неизвестен) не на языке получателя l.
 func foreign(text, l string) bool { return text != "" && baseLang(text) != l }
 
-// mixedLang — языки двух частей одного текста не совпали: такой текст чужой любому получателю.
-const mixedLang = "mul"
-
-// MixLang — язык текста из двух частей (блюдо и еда в «Достать из морозилки»): неизвестная часть не в счёт.
-func MixLang(a, b string) string {
-	switch {
-	case a == "":
-		return b
-	case b == "" || baseLang(a) == baseLang(b):
-		return a
-	}
-	return mixedLang
-}
-
 // shown — Params только с пунктами (и их типами), которые можно показать получателю l; extra — сколько скрыто.
 func (p Params) shown(l string) (Params, int) {
 	if len(p.ItemLangs) == 0 {
