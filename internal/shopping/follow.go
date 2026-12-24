@@ -13,8 +13,9 @@ import (
 // Сама подстройка (diff) узнаёт перенос только между собранными днями: в новом дне, из которого ничего не брали, блюдо
 // для неё — не взятое, а в старом — убранное, и продукты ушли бы из списка. Перенос — не отказ от покупки, поэтому
 // количества, купленное и правленое не меняются ни в собранных днях, ни за ними; обратный перенос возвращает всё как
-// было. Вызывать до SyncTx, под LockLive.
-func Follow(tx *gorm.DB, org uint, recipe uint, meal string, from, to time.Time) error {
+// было. moved — сколько порций переехало, stay — сколько того же блюда готовят в старом дне другой готовкой впрок:
+// запись дня у них общая, и за переехавшей едет только её доля. Вызывать до SyncTx, под LockLive.
+func Follow(tx *gorm.DB, org uint, recipe uint, meal string, from, to time.Time, moved, stay models.Halves) error {
 	was, now := from.Format(dateFormat), to.Format(dateFormat)
 	if was == now {
 		return nil
@@ -31,7 +32,25 @@ func Follow(tx *gorm.DB, org uint, recipe uint, meal string, from, to time.Time)
 	if err != nil {
 		return err
 	}
+	split := stay > 0 && !d.Removed
+	if split {
+		if moved = min(moved, d.Servings); moved <= 0 {
+			return nil
+		}
+		split = moved < d.Servings // собрано не больше переехавшего (вторую добавили позже) — едет вся запись
+	}
 	return Do(tx, org, nil, func(s *Session) error {
+		if split {
+			if d, err = s.split(d, moved); err != nil {
+				return err
+			}
+			if there.Removed { // место занято записью отменённой готовки: списку она уже ничего не даёт
+				if err := s.dropDish(there.ID); err != nil {
+					return err
+				}
+				there = models.ShoppingMenuDish{}
+			}
+		}
 		date := func(id uint, v string) error {
 			return s.tx.Model(&models.ShoppingMenuDish{}).Where("id = ?", id).Update("date", v).Error
 		}
@@ -48,7 +67,7 @@ func Follow(tx *gorm.DB, org uint, recipe uint, meal string, from, to time.Time)
 		case d.Removed:
 			return nil // отменённое переносить незачем
 		default: // то же блюдо там уже собрано: одна запись на обе готовки
-			if err = s.tx.Model(&models.ShoppingNeed{}).Where("dish_id = ?", d.ID).Update("dish_id", there.ID).Error; err == nil {
+			if err = s.join(d.ID, there.ID); err == nil {
 				err = s.tx.Model(&there).Update("servings_half", there.Servings+d.Servings).Error
 			}
 			if err == nil {
@@ -61,6 +80,86 @@ func Follow(tx *gorm.DB, org uint, recipe uint, meal string, from, to time.Time)
 		}
 		return s.followed(d.ID, was)
 	})
+}
+
+// split — moved порций собранного блюда d отдельной записью (день ставит Follow; пока — «~»). Доли делятся как
+// порции и держатся за те же пункты, поэтому сумма у каждого пункта, купленного и нет, прежняя.
+func (s *Session) split(d models.ShoppingMenuDish, moved models.Halves) (models.ShoppingMenuDish, error) {
+	part := d
+	part.ID, part.Date, part.Servings = 0, "~", moved
+	if err := s.tx.Create(&part).Error; err != nil {
+		return part, err
+	}
+	if err := s.tx.Model(&models.ShoppingMenuDish{}).Where("id = ?", d.ID).Update("servings_half", d.Servings-moved).Error; err != nil {
+		return part, err
+	}
+	var needs []models.ShoppingNeed
+	if err := s.tx.Where("dish_id = ?", d.ID).Order("id").Find(&needs).Error; err != nil {
+		return part, err
+	}
+	for _, n := range needs {
+		share := n
+		share.ID, share.DishID, share.Amount = 0, part.ID, n.Amount*float64(moved)/float64(d.Servings)
+		if err := s.tx.Create(&share).Error; err != nil {
+			return part, err
+		}
+		if err := s.tx.Model(&models.ShoppingNeed{}).Where("id = ?", n.ID).Update("amount", n.Amount-share.Amount).Error; err != nil {
+			return part, err
+		}
+	}
+	return part, nil
+}
+
+// join — доли блюда from переходят блюду to; доли одного продукта в одном пункте складываются (обратное split).
+func (s *Session) join(from, to uint) error {
+	type key struct {
+		name, unit, raw string
+		per             float64
+		pantry, hidden  bool
+		item            uint
+	}
+	at := func(n models.ShoppingNeed) key {
+		k := key{n.Name, n.Unit, n.Raw, n.Per, n.Pantry, n.Hidden, 0}
+		if n.ItemID != nil {
+			k.item = *n.ItemID
+		}
+		return k
+	}
+	var all []models.ShoppingNeed
+	if err := s.tx.Where("dish_id IN ?", []uint{from, to}).Order("id").Find(&all).Error; err != nil {
+		return err
+	}
+	have := map[key]models.ShoppingNeed{}
+	for _, n := range all {
+		if n.DishID == to {
+			have[at(n)] = n
+		}
+	}
+	for _, n := range all {
+		if n.DishID == to {
+			continue
+		}
+		if same, ok := have[at(n)]; ok {
+			if err := s.tx.Model(&same).Update("amount", gorm.Expr("amount + ?", n.Amount)).Error; err != nil {
+				return err
+			}
+			if err := s.tx.Delete(&n).Error; err != nil {
+				return err
+			}
+			continue
+		}
+		if err := s.tx.Model(&n).Update("dish_id", to).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Session) dropDish(id uint) error {
+	if err := s.tx.Where("dish_id = ?", id).Delete(&models.ShoppingNeed{}).Error; err != nil {
+		return err
+	}
+	return s.tx.Delete(&models.ShoppingMenuDish{}, id).Error
 }
 
 // followed — пункты блюда dish после переезда из дня was: «для чего» — новый день. День was уже прошёл — его
