@@ -89,7 +89,6 @@ func (h *AdminHandler) GetRecipe(c *gin.Context) {
 const (
 	maxRecipeText  = 20000 // состав, приготовление
 	maxRecipeShort = 2000  // название, описание, теги, ссылки
-	maxCommentText = 4000
 )
 
 func recipeTooLong(r models.Recipe) bool {
@@ -856,70 +855,6 @@ func (h *AdminHandler) RegenerateSchedule(c *gin.Context) {
 
 	// This will be called from the main server with scheduler instance
 	c.JSON(http.StatusOK, gin.H{"message": "Schedule regeneration triggered", "days": days})
-}
-
-// Recipe Comments handlers
-
-func (h *AdminHandler) GetRecipeComments(c *gin.Context) {
-	recipeID := middleware.ID(c, "id")
-	var n int64
-	h.orgDB(c).Model(&models.Recipe{}).Where("id = ?", recipeID).Count(&n)
-	if n == 0 {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Recipe not found"})
-		return
-	}
-	var comments []models.RecipeComment
-	if err := h.orgDB(c).Where("recipe_id = ?", recipeID).Order("created_at DESC").Find(&comments).Error; err != nil {
-		serverError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, comments)
-}
-
-func (h *AdminHandler) CreateRecipeComment(c *gin.Context) {
-	recipeID := middleware.ID(c, "id")
-	var input struct {
-		Comment string `json:"comment"`
-	}
-	if err := c.ShouldBindJSON(&input); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-
-	if len([]rune(input.Comment)) > maxCommentText {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "comment is too long", "code": "too_long"})
-		return
-	}
-	var recipe models.Recipe
-	if err := h.orgDB(c).First(&recipe, recipeID).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Recipe not found"})
-		return
-	}
-	comment := models.RecipeComment{
-		OrganizationID: h.orgID(c),
-		RecipeID:       recipeID,
-		Comment:        input.Comment,
-	}
-
-	if err := h.db.Create(&comment).Error; err != nil {
-		serverError(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, comment)
-}
-
-func (h *AdminHandler) DeleteRecipeComment(c *gin.Context) {
-	id := middleware.ID(c, "id")
-	res := h.orgDB(c).Delete(&models.RecipeComment{}, id)
-	if res.Error != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": res.Error.Error()})
-		return
-	}
-	if res.RowsAffected == 0 {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Comment not found"})
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"message": "Comment deleted"})
 }
 
 // Task handlers

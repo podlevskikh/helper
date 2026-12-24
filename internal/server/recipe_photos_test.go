@@ -834,10 +834,6 @@ func TestRecipeTextLimits(t *testing.T) {
 	if c := post("/admin/api/recipes", map[string]any{"name": "Огромный", "ingredients": strings.Repeat("a", 600*1024)}); c != 400 {
 		t.Errorf("тело 600 КБ: %d", c)
 	}
-	rid := photoRecipe(e, o.Org, "С комментарием")
-	if c := post(fmt.Sprintf("/admin/api/recipes/%d/comments", rid), map[string]any{"comment": strings.Repeat("к", 4001)}); c != 400 {
-		t.Errorf("комментарий 4001 знак: %d", c)
-	}
 	var n int64
 	e.db.Model(&models.Recipe{}).Where("organization_id = ? AND name IN ?", o.Org, []string{"Длинный", "Огромный"}).Count(&n)
 	if n != 0 {

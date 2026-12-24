@@ -39,7 +39,6 @@ f AS (
   UNION ALL SELECT 'рецепты: убраны', organization_id FROM recipes WHERE NOT is_active
   UNION ALL SELECT 'рецепты: с оценкой', organization_id FROM recipes WHERE rating > 0
   UNION ALL SELECT 'рецепты: с фото', organization_id FROM recipe_photos
-  UNION ALL SELECT 'рецепты: комментарии', organization_id FROM recipe_comments
   UNION ALL SELECT 'рецепты: загрузки списком', organization_id FROM recipe_imports
   UNION ALL SELECT 'ритм дома: ' || kind || CASE WHEN for_kid THEN ' (малышу)' ELSE '' END, organization_id FROM routines WHERE active
   UNION ALL SELECT 'ритм дома: выключено', organization_id FROM routines WHERE NOT active

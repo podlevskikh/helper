@@ -265,7 +265,7 @@ Database migrations run automatically on application startup. The following tabl
 - `shopping_list_items` - Shopping list
 - `settings` - Application settings
 - `holidays` - Holiday calendar
-- `recipe_comments` - Comments on recipes
+- `recipe_comments` - unused since 2026-12-24, to be dropped in the next release
 
 ### Seeding Data
 

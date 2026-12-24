@@ -44,7 +44,6 @@ func TestOrgIsolation(t *testing.T) {
 	api.GET("/tasks/:id", admin.GetTask)
 	api.PUT("/tasks/:id", admin.UpdateTask)
 	api.GET("/childcare/:id", admin.GetChildcareSchedule)
-	api.POST("/recipes/:id/comments", admin.CreateRecipeComment)
 
 	const org1 = uint(1)
 	suffix := fmt.Sprint(time.Now().UnixNano())
@@ -96,7 +95,6 @@ func TestOrgIsolation(t *testing.T) {
 		{"GET", fmt.Sprintf("/admin/api/tasks/%d", task1.ID)},
 		{"PUT", fmt.Sprintf("/admin/api/tasks/%d", task1.ID)},
 		{"GET", fmt.Sprintf("/admin/api/childcare/%d", cc.ID)},
-		{"POST", fmt.Sprintf("/admin/api/recipes/%d/comments", recipe.ID)},
 	} {
 		if w := call(tc.method, tc.path, reg.Access, orgB, map[string]any{"title": "x", "comment": "x", "name": "x"}); w.Code != http.StatusNotFound {
 			t.Errorf("%s %s из чужого дома: %d %s, ждали 404", tc.method, tc.path, w.Code, w.Body)

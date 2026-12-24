@@ -21,8 +21,6 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 	day := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 3)
 	recipe := models.Recipe{OrganizationID: a.Org, Name: "секретный рецепт"}
 	e.db.Create(&recipe)
-	comment := models.RecipeComment{OrganizationID: a.Org, RecipeID: recipe.ID, Comment: "коммент"}
-	e.db.Create(&comment)
 	meal := models.MealTime{OrganizationID: a.Org, Name: "lunch", DefaultTime: "13:00"}
 	e.db.Create(&meal)
 	zone := models.CleaningZone{OrganizationID: a.Org, Name: "детская", FrequencyPerWeek: 2}
@@ -83,8 +81,6 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 			return fmt.Sprint(pack.ID)
 		case strings.Contains(path, "/recipe-imports/:id"):
 			return fmt.Sprint(imp.ID)
-		case strings.Contains(path, "/comments/:id"):
-			return fmt.Sprint(comment.ID)
 		case strings.Contains(path, "/recipes/:id"):
 			return fmt.Sprint(recipe.ID)
 		case strings.Contains(path, "/mealtimes/:id"):
@@ -113,7 +109,7 @@ func TestIDORAllRoutesWithID(t *testing.T) {
 	}
 	snapshot := func() string {
 		var parts []string
-		for _, tbl := range []string{"recipes", "recipe_comments", "meal_times", "cleaning_zones", "childcare_schedules",
+		for _, tbl := range []string{"recipes", "meal_times", "cleaning_zones", "childcare_schedules",
 			"schedule_tasks", "recurring_tasks", "task_categories", "shopping_lists", "shopping_list_items", "shopping_trips", "shopping_ops", "shopping_needs", "staff_day_overrides", "staff_days", "staff_day_events", "staff_formers", "staff_former_days",
 			"routines", "dish_types", "recipe_imports", "task_day_decisions", "recipe_photos", "recipe_photo_uploads", "cooks", "batches", "week_plans", "kid_refusals"} {
 			var h string

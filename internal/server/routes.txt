@@ -1,6 +1,5 @@
 DELETE /admin/api/batches/:id
 DELETE /admin/api/childcare/:id
-DELETE /admin/api/comments/:id
 DELETE /admin/api/cooks/:id/not-done
 DELETE /admin/api/custom-tasks/:id
 DELETE /admin/api/dish-types/:id
@@ -49,7 +48,6 @@ GET /admin/api/recipe-changes
 GET /admin/api/recipe-imports
 GET /admin/api/recipes
 GET /admin/api/recipes/:id
-GET /admin/api/recipes/:id/comments
 GET /admin/api/recipes/:id/menu-use
 GET /admin/api/recurring-tasks
 GET /admin/api/routines
@@ -158,7 +156,6 @@ POST /admin/api/prep-cooks/:id/done
 POST /admin/api/recipe-imports
 POST /admin/api/recipe-imports/csv
 POST /admin/api/recipes
-POST /admin/api/recipes/:id/comments
 POST /admin/api/recipes/:id/fix-done
 POST /admin/api/recipes/:id/photos
 POST /admin/api/recipes/:id/photos/uploads

@@ -552,48 +552,28 @@ function showRecipe(recipeId) {
             }
             starsHtml += `</span> ${rating.toFixed(1)}</div>`;
 
-            // Load comments
-            fetch(`/admin/api/recipes/${recipeId}/comments`)
-                .then(r => r.json())
-                .then(comments => {
-                    let commentsHtml = '';
-                    if (comments && comments.length > 0) {
-                        commentsHtml = '<h3>Comments</h3>';
-                        comments.forEach(comment => {
-                            const date = new Date(comment.created_at).toLocaleDateString();
-                            commentsHtml += `
-                                <div style="margin-bottom: 10px; padding: 10px; background: #f8f9fa; border-left: 3px solid #3498db;">
-                                    <p style="margin: 0 0 5px 0;">${comment.comment}</p>
-                                    <small style="color: #6c757d;">${date}</small>
-                                </div>
-                            `;
-                        });
-                    }
+            details.innerHTML = `
+                <h2>${recipe.name}</h2>
+                ${starsHtml}
+                <p><strong>Category:</strong> ${recipe.category || 'N/A'}</p>
+                <p><strong>Family Member:</strong> ${recipe.family_member || 'all'}</p>
+                ${recipe.description ? `<p><strong>Description:</strong> ${recipe.description}</p>` : ''}
+                ${recipe.video_url ? `
+                    <h3>Video</h3>
+                    <div style="position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; max-width: 100%; margin: 15px 0;">
+                        <iframe src="${recipe.video_url}"
+                                style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;"
+                                allowfullscreen></iframe>
+                    </div>
+                ` : ''}
+                <h3>Ingredients</h3>
+                <pre style="white-space: pre-wrap;">${recipe.ingredients || 'No ingredients listed'}</pre>
+                <h3>Instructions</h3>
+                <pre style="white-space: pre-wrap;">${recipe.instructions || 'No instructions'}</pre>
+                ${recipe.tags ? `<p><strong>Tags:</strong> ${recipe.tags}</p>` : ''}
+            `;
 
-                    details.innerHTML = `
-                        <h2>${recipe.name}</h2>
-                        ${starsHtml}
-                        <p><strong>Category:</strong> ${recipe.category || 'N/A'}</p>
-                        <p><strong>Family Member:</strong> ${recipe.family_member || 'all'}</p>
-                        ${recipe.description ? `<p><strong>Description:</strong> ${recipe.description}</p>` : ''}
-                        ${recipe.video_url ? `
-                            <h3>Video</h3>
-                            <div style="position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; max-width: 100%; margin: 15px 0;">
-                                <iframe src="${recipe.video_url}"
-                                        style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;"
-                                        allowfullscreen></iframe>
-                            </div>
-                        ` : ''}
-                        <h3>Ingredients</h3>
-                        <pre style="white-space: pre-wrap;">${recipe.ingredients || 'No ingredients listed'}</pre>
-                        <h3>Instructions</h3>
-                        <pre style="white-space: pre-wrap;">${recipe.instructions || 'No instructions'}</pre>
-                        ${commentsHtml}
-                        ${recipe.tags ? `<p><strong>Tags:</strong> ${recipe.tags}</p>` : ''}
-                    `;
-
-                    modal.style.display = 'flex';
-                });
+            modal.style.display = 'flex';
         });
 }
 
