@@ -302,10 +302,6 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 	// По одному дому: передача регулярных задач (ReassignOrphanRoutinesSQL) смотрит на все дома сразу, и если выйти
 	// из всех разом, первый дом забрал бы задачи остальных до того, как они их передадут.
 	for _, orgID := range others {
-		// Дни, которые он отработал в этом доме, ещё месяц остаются у дома без имени (решение 30.11.2026).
-		if err := keepFormer(tx, orgID, userID); err != nil {
-			return err
-		}
 		if err := tx.Where("user_id = ? AND organization_id = ?", userID, orgID).Delete(&models.Membership{}).Error; err != nil {
 			return err
 		}
@@ -358,7 +354,7 @@ func DeleteAccount(tx *gorm.DB, userID uint) error {
 		// Входы раньше устройств (sessions.go).
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.RefreshToken{}).Error },
 		func() error { return tx.Where("user_id = ?", userID).Delete(&models.StaffDay{}).Error },
-		func() error { return tx.Where("user_id = ?", userID).Delete(&models.StaffDayEvent{}).Error },
+		func() error { return forgetInOldDayTables(tx, userID) },
 		func() error {
 			return tx.Where("notification_id IN (?)", tx.Model(&models.Notification{}).Select("id").Where("user_id = ?", userID)).
 				Delete(&models.PushTicket{}).Error
@@ -432,7 +428,6 @@ func forgetAuthor(tx *gorm.DB, userID uint) error {
 			FROM (SELECT ?::bigint AS u) x WHERE w.minutes ~ ('"person_id":' || x.u || '[,}]') OR w.warnings ~ ('"person_id":' || x.u || '[,}]')`,
 		"UPDATE kid_refusals SET by_user_id = NULL WHERE by_user_id = ?",
 		"UPDATE staff_day_overrides SET created_by = 0 WHERE created_by = ?",
-		"UPDATE staff_day_events SET created_by = 0 WHERE created_by = ?",
 		"UPDATE routine_day_decisions SET decided_by = 0 WHERE decided_by = ?",
 		"UPDATE schedule_tasks SET created_by = NULL WHERE created_by = ?",
 		"UPDATE schedule_tasks SET rest_from_user_id = NULL WHERE rest_from_user_id = ?",
@@ -544,6 +539,9 @@ func deleteOrganization(tx *gorm.DB, orgID uint) error {
 			return err
 		}
 	}
+	if err := dropHomeFromOldDayTables(tx, orgID); err != nil {
+		return err
+	}
 	if err := tx.Where("task_id IN (?)", tasks).Delete(&models.TaskDish{}).Error; err != nil {
 		return err
 	}
@@ -566,9 +564,6 @@ func deleteOrganization(tx *gorm.DB, orgID uint) error {
 		&models.NotificationPref{},
 		&models.StaffDayOverride{},
 		&models.StaffDay{},
-		&models.StaffDayEvent{},
-		&models.StaffFormerDay{},
-		&models.StaffFormer{},
 		&models.MealPin{},
 		&models.MCPOp{},
 		&models.TaskMark{},

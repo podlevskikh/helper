@@ -530,11 +530,6 @@ func TestMCPTeam(t *testing.T) {
 	started := models.StaffDayOverride{OrganizationID: x.o.Org, UserID: x.h.UserID, Kind: models.DayOverrideVacation, StartDate: x.today.AddDate(0, 0, -2), EndDate: x.today.AddDate(0, 0, 1), CreatedBy: x.o.UserID}
 	x.db.Create(&started)
 	x.fail("past_date", "remove_day_mark", map[string]any{"person_id": x.h.UserID, "mark_id": started.ID})
-	// В журнале дней — человек подключения.
-	var ev models.StaffDayEvent
-	if x.db.Where("organization_id = ? AND user_id = ?", x.o.Org, x.h.UserID).Order("id DESC").First(&ev).Error != nil {
-		t.Fatal("в журнале дней пусто")
-	}
 	// Ролей, приглашений и удаления людей нет ни в одном наборе.
 	_, every, _ := x.consent(x.o, x.o.Org, "", []string{"tasks", "kitchen", "shopping", "team"})
 	for n := range x.toolNames(every) {

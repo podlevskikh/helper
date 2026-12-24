@@ -1,8 +1,6 @@
 package database
 
 import (
-	"strconv"
-
 	"gorm.io/gorm"
 
 	"podlevskikh/awesomeProject/internal/calendar"
@@ -11,7 +9,7 @@ import (
 )
 
 // startDayHistory — первый запуск истории дней: прошедшие дни помощников (и ушедших) заполняются по нынешнему графику
-// с пометкой «восстановлен», нынешний график попадает в журнал. Прежние графики не сохранились — точнее не узнать.
+// с пометкой «восстановлен». Прежние графики не сохранились — точнее не узнать.
 func startDayHistory(tx *gorm.DB) error {
 	var ms []models.Membership
 	if err := tx.Where("role = ?", models.RoleHelper).Find(&ms).Error; err != nil {
@@ -34,19 +32,6 @@ func startDayHistory(tx *gorm.DB) error {
 		// UpdateColumn: по updated_at joinHome решает, пустит ли убранного человека его ссылка.
 		if err := tx.Model(&models.Membership{}).Where("id = ?", m.ID).UpdateColumn("history_from", from).Error; err != nil {
 			return err
-		}
-		if m.Status != models.MembershipActive {
-			continue
-		}
-		for _, kv := range [][2]string{
-			{"days_off", m.DaysOff},
-			{"holiday_country", calendar.PersonFrom(m).Country},
-			{"vacation_days_per_year", strconv.Itoa(m.VacationDaysPerYear)},
-		} {
-			if err := tx.Create(&models.StaffDayEvent{OrganizationID: m.OrganizationID, UserID: m.UserID,
-				Action: models.DayEventBaseline, Kind: kv[0], After: kv[1]}).Error; err != nil {
-				return err
-			}
 		}
 	}
 	return nil
