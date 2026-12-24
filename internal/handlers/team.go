@@ -173,11 +173,9 @@ func (h *TeamHandler) UpdateMember(c *gin.Context) {
 				return nil
 			}
 			if role == models.RoleHelper {
-				if err := beginHistory(tx, t.OrganizationID, t.UserID); err != nil {
-					return err
-				}
+				return beginHistory(tx, t.OrganizationID, t.UserID)
 			}
-			return logSetting(tx, models.DayEventRole, t.OrganizationID, t.UserID, me.UserID, "role", string(now.Role), string(role))
+			return nil
 		})
 		if err != nil && !errors.Is(err, errTeamChanged) {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "db error"})
@@ -282,9 +280,6 @@ func deactivateMember(tx *gorm.DB, m *models.Membership, actor uint) error {
 	}
 	if res.RowsAffected != 1 {
 		return errTeamChanged
-	}
-	if err := logSetting(tx, models.DayEventLeft, m.OrganizationID, m.UserID, actor, "", "", ""); err != nil {
-		return err
 	}
 	// Ссылки, которые он создал или в которых поменял роль, больше не работают — иначе мог бы вернуться по своей же ссылке.
 	// В журнале — кто убрал (или сам ушёл): причина inviter_left.

@@ -15,8 +15,8 @@ import (
 	"podlevskikh/awesomeProject/internal/models"
 )
 
-// Записанные дни помощника (models.StaffDay), журнал (StaffDayEvent) и дни удаливших аккаунт (StaffFormer): экран
-// «История дней» и её выгрузку убрали 12.12.2026, а записи хранятся как раньше; по дням считается лента (calendar.Range).
+// Записанные дни помощника (models.StaffDay): по ним считается лента (calendar.Range). Экран «История дней» убрали
+// 12.12.2026, затем и журнал изменений, и дни удаливших аккаунт (handlers/old_day_tables.go).
 
 type staffDays struct {
 	*env
@@ -119,31 +119,20 @@ func TestRecordedDaysKeepHoliday(t *testing.T) {
 	}
 }
 
-// CAL-07: поставили, заменили, отменили, поменяли график — всё в журнале, с автором.
-func TestDayEventsLogged(t *testing.T) {
+// CAL-07: отгул на ту же дату заменяет рабочий день, а отменённый день не остаётся нигде.
+func TestDayOverrideReplaced(t *testing.T) {
 	x := newStaffDays(t, "2026-11-16T10:00:00Z")
-	id := x.override(map[string]any{"kind": "work", "start_date": "2026-11-15", "note": "гости"}) // вчера, воскресенье
-	x.expect("отменить", x.send("DELETE", x.path(fmt.Sprintf("day-overrides/%d", id)), nil), 200)
-	var last models.StaffDayEvent
-	x.db.Where("user_id = ?", x.h.UserID).Order("id DESC").First(&last)
-	if last.Action != models.DayEventRemoved || last.Kind != "work" || last.Note != "гости" || last.CreatedBy != x.o.UserID {
-		t.Errorf("запись об отмене: %+v", last)
-	}
-	// Замена: отгул вместо рабочего дня — прежнее тоже в журнале.
 	x.override(map[string]any{"kind": "work", "start_date": "2026-11-22"})
-	x.override(map[string]any{"kind": "day_off", "start_date": "2026-11-22"})
-	var removed int64
-	x.db.Model(&models.StaffDayEvent{}).Where("user_id = ? AND action = ?", x.h.UserID, models.DayEventRemoved).Count(&removed)
-	if removed != 2 {
-		t.Errorf("убранных записей %d, ждали 2", removed)
+	id := x.override(map[string]any{"kind": "day_off", "start_date": "2026-11-22"})
+	var rows []models.StaffDayOverride
+	x.db.Where("user_id = ?", x.h.UserID).Find(&rows)
+	if len(rows) != 1 || rows[0].Kind != "day_off" || rows[0].CreatedBy != x.o.UserID {
+		t.Errorf("после замены: %+v", rows)
 	}
-	// Настройка: было → стало; то же значение записи не даёт.
-	x.set(map[string]any{"days_off": []int{6, 7}})
-	x.set(map[string]any{"days_off": []int{6, 7}})
-	var sched []models.StaffDayEvent
-	x.db.Where("user_id = ? AND action = ?", x.h.UserID, models.DayEventSchedule).Find(&sched)
-	if len(sched) != 1 || sched[0].Before != "7" || sched[0].After != "6,7" {
-		t.Errorf("настройки в журнале: %+v", sched)
+	x.expect("отменить", x.send("DELETE", x.path(fmt.Sprintf("day-overrides/%d", id)), nil), 200)
+	x.db.Where("user_id = ?", x.h.UserID).Find(&rows)
+	if len(rows) != 0 {
+		t.Errorf("после отмены: %+v", rows)
 	}
 }
 
@@ -228,61 +217,29 @@ func TestRecordedDaysOfLeftMember(t *testing.T) {
 	if len(days) != 14 || gap || !back {
 		t.Errorf("после возвращения дней %d", len(days))
 	}
-	var joined int64
-	x.db.Model(&models.StaffDayEvent{}).Where("user_id = ? AND action = ?", x.h.UserID, models.DayEventJoined).Count(&joined)
-	if joined != 2 {
-		t.Errorf("записей о вступлении %d, ждали 2", joined)
-	}
 }
 
-// CAL-12: удалил аккаунт — месяц дни у дома без имени и заметок (смотреть их негде, уведомления «можно скачать» нет);
-// потом их стирает очистка.
-func TestAccountDeletionKeepsFormerDays(t *testing.T) {
-	x := newStaffDays(t, time.Now().UTC().Format("2006-01-02")+"T10:00:00Z")
-	x.db.Model(&models.Membership{}).Where("user_id = ?", x.h.UserID).UpdateColumns(map[string]any{"created_at": time.Now().AddDate(0, 0, -10), "history_from": nil})
-	// Отгул — в рабочий день: воскресенье у помощника и так выходной (days_off "7").
-	off := time.Now().UTC().AddDate(0, 0, -1)
-	if off.Weekday() == time.Sunday {
-		off = off.AddDate(0, 0, -1)
+// CAL-12: удалил аккаунт — его дни и особые дни стираются сразу, дому не остаётся ничего, уведомления нет.
+func TestAccountDeletionDropsDays(t *testing.T) {
+	x := newStaffDays(t, "2026-11-16T10:00:00Z")
+	x.override(map[string]any{"kind": "day_off", "start_date": "2026-11-10", "note": "секрет", "paid": true})
+	if len(x.recorded()) == 0 {
+		t.Fatal("дни не записаны")
 	}
-	x.override(map[string]any{"kind": "day_off", "start_date": off.Format("2006-01-02"), "note": "секрет", "paid": true})
-	before := len(x.recorded())
 	if err := x.db.Transaction(func(tx *gorm.DB) error { return handlers.DeleteAccount(tx, x.h.UserID) }); err != nil {
 		t.Fatal(err)
 	}
-	var formers []models.StaffFormer
-	x.db.Where("organization_id = ?", x.o.Org).Find(&formers)
-	var days []models.StaffFormerDay
-	x.db.Where("organization_id = ?", x.o.Org).Find(&days)
-	if len(formers) != 1 || len(days) != before+1 { // и сегодняшний
-		t.Fatalf("ушедшие %d, дней %d (было %d)", len(formers), len(days), before)
-	}
-	paid := 0
-	for _, d := range days {
-		if d.Paid != nil && *d.Paid {
-			paid++
+	for _, m := range []any{&models.StaffDay{}, &models.StaffDayOverride{}} {
+		var n int64
+		x.db.Model(m).Where("organization_id = ?", x.o.Org).Count(&n)
+		if n != 0 {
+			t.Errorf("%T: осталось %d", m, n)
 		}
 	}
-	if paid != 1 {
-		t.Errorf("оплаченных отгулов %d", paid)
-	}
 	var n int64
-	x.db.Model(&models.StaffDay{}).Where("user_id = ?", x.h.UserID).Count(&n)
-	if n != 0 {
-		t.Errorf("дней с номером удалённого %d", n)
-	}
 	x.db.Model(&models.Notification{}).Where("organization_id = ? AND kind = ?", x.o.Org, "account_deleted").Count(&n)
 	if n != 0 {
 		t.Errorf("уведомлений «удалил аккаунт» %d", n)
-	}
-	// Месяц прошёл: строки стирает очистка.
-	x.db.Model(&models.StaffFormer{}).Where("organization_id = ?", x.o.Org).Update("delete_after", time.Now().Add(-time.Minute))
-	handlers.RunRetention(x.db)
-	for _, m := range []any{&models.StaffFormer{}, &models.StaffFormerDay{}} {
-		x.db.Model(m).Where("organization_id = ?", x.o.Org).Count(&n)
-		if n != 0 {
-			t.Errorf("очистка: осталось %T: %d", m, n)
-		}
 	}
 }
 
@@ -433,7 +390,7 @@ func TestRecordedDaysSameDayReturn(t *testing.T) {
 }
 
 // CAL-27: удаление аккаунта с несколькими домами: свой дом удалён целиком, переданный жив, а в чужом, где человек был
-// помощником, остались его дни без имени — и только там.
+// помощником, его дней не осталось.
 func TestRecordedDaysDeleteAccountManyHomes(t *testing.T) {
 	x := newStaffDays(t, time.Now().UTC().Format("2006-01-02")+"T10:00:00Z")
 	x.db.Model(&models.Membership{}).Where("user_id = ?", x.h.UserID).UpdateColumns(map[string]any{"created_at": time.Now().AddDate(0, 0, -10), "history_from": nil})
@@ -467,7 +424,7 @@ func TestRecordedDaysDeleteAccountManyHomes(t *testing.T) {
 	w := x.do(req{method: "DELETE", path: "/auth/me", token: x.h.Token, body: map[string]any{"password": x.h.Password,
 		"homes": []map[string]any{{"org_id": gone.Org, "delete": true}, {"org_id": kept.Org, "successor_id": heir.UserID}}}})
 	x.expect("удалить аккаунт", w, 204)
-	for _, m := range []any{&models.StaffDay{}, &models.StaffDayEvent{}, &models.StaffFormer{}, &models.StaffFormerDay{}} {
+	for _, m := range []any{&models.StaffDay{}, &models.StaffDayOverride{}} {
 		if n := count(m, gone.Org); n != 0 {
 			t.Errorf("удалённый дом: осталось %T: %d", m, n)
 		}
@@ -475,16 +432,8 @@ func TestRecordedDaysDeleteAccountManyHomes(t *testing.T) {
 	if n := count(&models.StaffDay{}, kept.Org); n != keptDays {
 		t.Errorf("переданный дом: дней %d, было %d", n, keptDays)
 	}
-	if n := count(&models.StaffFormer{}, kept.Org); n != 0 {
-		t.Errorf("админ попал в ушедших помощников переданного дома: %d", n)
-	}
-	if n := count(&models.StaffFormer{}, x.o.Org); n != 1 {
-		t.Errorf("дом, где был помощником: ушедших %d", n)
-	}
-	var left int64
-	x.db.Model(&models.StaffDay{}).Where("user_id = ?", x.h.UserID).Count(&left)
-	if left != 0 || count(&models.StaffFormerDay{}, x.o.Org) < 10 {
-		t.Errorf("дни: с номером %d, без имени %d", left, count(&models.StaffFormerDay{}, x.o.Org))
+	if n := count(&models.StaffDay{}, x.o.Org); n != 0 {
+		t.Errorf("дом, где был помощником: дней удалённого %d", n)
 	}
 	// Новый основной админ видит ленту дней помощника переданного дома.
 	today := time.Now().UTC().Format("2006-01-02")

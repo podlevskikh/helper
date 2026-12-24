@@ -102,11 +102,8 @@ func Initialize(databaseURL string) error {
 		&models.PublicHoliday{},
 		&models.HolidaySync{},
 		&models.StaffDayOverride{},
-		// История дней помощника
+		// Прошедшие дни помощника
 		&models.StaffDay{},
-		&models.StaffDayEvent{},
-		&models.StaffFormer{},
-		&models.StaffFormerDay{},
 		&models.RecipeComment{},
 		&models.RecipePhoto{},       // фото готового блюда (файлы — в бакете, internal/photostore)
 		&models.RecipePhotoUpload{}, // начатые загрузки фото

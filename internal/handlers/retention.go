@@ -29,9 +29,6 @@ func RunRetention(db *gorm.DB) {
 		{"push_tickets", db.Where("created_at < ?", old), &models.PushTicket{}},
 		// Журнал пушей нужен от повторов в тот же день; ещё не отправленное не трогаем.
 		{"notifications", db.Where("status <> ? AND created_at < ? AND scheduled_for < ?", models.NotificationQueued, old, old), &models.Notification{}},
-		// Дни удаливших аккаунт: без имени, месяц.
-		{"staff_former_days", db.Where("former_id IN (?)", db.Model(&models.StaffFormer{}).Select("id").Where("delete_after < ?", time.Now())), &models.StaffFormerDay{}},
-		{"staff_formers", db.Where("delete_after < ?", time.Now()), &models.StaffFormer{}},
 		// Ответы на запросы ИИ-приложений (в них бывают имена и задачи): нужны двое суток, от повторов.
 		// Запросы входа по QR живут минуты; сутки — чтобы считать лимит подтверждений и разбирать жалобы.
 		{"qr_logins", db.Where("created_at < ?", time.Now().Add(-24*time.Hour)), &models.QRLogin{}},
@@ -57,16 +54,12 @@ func RunRetention(db *gorm.DB) {
 	if err := db.Exec("DELETE FROM meal_pins p WHERE NOT EXISTS (SELECT 1 FROM schedule_tasks t WHERE t.id = p.task_id)").Error; err != nil {
 		log.Printf("retention: meal_pins: %v", err) // приём пищи убрали
 	}
-	// Дни и журнал без хозяина: аккаунт или дом удалила прежняя версия сервера (выкатка, откат) — она о них не знает.
-	for _, q := range []string{
-		"DELETE FROM staff_days d WHERE NOT EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = d.organization_id AND m.user_id = d.user_id)",
-		"DELETE FROM staff_day_events e WHERE NOT EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = e.organization_id AND m.user_id = e.user_id)",
-		"DELETE FROM staff_formers f WHERE NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = f.organization_id)",
-		"DELETE FROM staff_former_days d WHERE NOT EXISTS (SELECT 1 FROM staff_formers f WHERE f.id = d.former_id)",
-	} {
-		if err := db.Exec(q).Error; err != nil {
-			log.Printf("retention: day history: %v", err)
-		}
+	// Дни без хозяина: аккаунт или дом удалила прежняя версия сервера (выкатка, откат) — она о них не знает.
+	if err := db.Exec("DELETE FROM staff_days d WHERE NOT EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = d.organization_id AND m.user_id = d.user_id)").Error; err != nil {
+		log.Printf("retention: staff_days: %v", err)
+	}
+	if err := cleanOldDayTables(db); err != nil {
+		log.Printf("retention: old day tables: %v", err)
 	}
 	dropShoppingOrphans(db)
 }

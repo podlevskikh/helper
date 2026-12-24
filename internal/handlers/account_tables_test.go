@@ -57,9 +57,6 @@ var homeTables = map[string]string{
 	"settings":                "organization_id = @org",
 	"staff_day_overrides":     "organization_id = @org",
 	"staff_days":              "organization_id = @org",
-	"staff_day_events":        "organization_id = @org",
-	"staff_formers":           "organization_id = @org",
-	"staff_former_days":       "organization_id = @org",
 	"recipe_comments":         "organization_id = @org",
 	"recipe_photos":           "organization_id = @org",
 	"recipe_photo_uploads":    "organization_id = @org",
@@ -103,7 +100,6 @@ var personTables = map[string]string{
 	"tool_subscribers":      "email = @email", // подписка с анкеты /tool на ту же почту
 	"staff_day_overrides":   "user_id = @user",
 	"staff_days":            "user_id = @user",
-	"staff_day_events":      "user_id = @user",
 	"push_devices":          "user_id = @user",
 	"notification_prefs":    "user_id = @user",
 	"notifications":         "user_id = @user",
@@ -229,15 +225,10 @@ func TestDeleteAccountInSomeoneElsesHome(t *testing.T) {
 				t.Errorf("week_plans: номер удалённого в минутах или предупреждениях, строк %d", inPlan)
 			}
 			// Пропало только его личное; остальное у дома на месте.
-			// Его дни ещё месяц остаются без имени: на одного ушедшего больше (TestHistoryAfterAccountDeletion).
 			after := homeRows(t, db, home)
-			if after["staff_formers"] != before["staff_formers"]+1 || after["staff_former_days"] <= before["staff_former_days"] {
-				t.Errorf("дни удалённого не остались: %d, %d", after["staff_formers"], after["staff_former_days"])
-			}
-			after["staff_formers"], after["staff_former_days"] = before["staff_formers"], before["staff_former_days"]
 			sameRows(t, before, after, map[string]bool{
 				"shopping_trips": true, "shopping_ops": true, "mcp_ops": true,
-				"memberships": true, "staff_day_overrides": true, "staff_days": true, "staff_day_events": true, "notification_prefs": true, "notifications": true, "push_tickets": true,
+				"memberships": true, "staff_day_overrides": true, "staff_days": true, "notification_prefs": true, "notifications": true, "push_tickets": true,
 				"o_auth_codes": true, "o_auth_grants": true, "o_auth_tokens": true,
 				"routine_day_decisions": true, // решение «сделает он»
 				"app_events":            true, // его события в этом доме (план аналитики, §6)
@@ -526,11 +517,6 @@ func mkHome(t *testing.T, db *gorm.DB, owner, helper person) uint {
 	create(&models.ReadyNote{OrganizationID: id, Code: models.NoteOrphan, CookID: &cook.ID, TaskID: &task.ID})
 	create(&models.StaffDayOverride{OrganizationID: id, UserID: helper.ID, Kind: models.DayOverrideDayOff, StartDate: today, EndDate: today, CreatedBy: owner.ID})
 	create(&models.StaffDay{OrganizationID: id, UserID: helper.ID, Date: today.AddDate(0, 0, -1)})
-	create(&models.StaffDayEvent{OrganizationID: id, UserID: helper.ID, CreatedBy: owner.ID, Action: models.DayEventAdded, Kind: models.DayOverrideDayOff,
-		StartDate: &today, EndDate: &today, Note: "к врачу"})
-	former := models.StaffFormer{OrganizationID: id, FirstDate: today, LastDate: today, DeleteAfter: time.Now().AddDate(0, 0, 5)}
-	create(&former)
-	create(&models.StaffFormerDay{FormerID: former.ID, OrganizationID: id, Date: today})
 	create(&models.RecipeComment{OrganizationID: id, RecipeID: recipe.ID, Comment: "вкусно"})
 	create(&models.RecipePhoto{OrganizationID: id, RecipeID: recipe.ID, Key: "org/k-" + u + ".jpg", ThumbKey: "org/k-" + u + "_thumb.jpg", CreatedByID: &owner.ID})
 	create(&models.RecipePhotoUpload{ID: "up-" + u, OrganizationID: id, RecipeID: recipe.ID, Key: "org/u-" + u + ".jpg", ThumbKey: "org/u-" + u + "_thumb.jpg", Bytes: 1, ThumbBytes: 1, CreatedByID: &owner.ID})
@@ -586,7 +572,6 @@ func authored(t *testing.T, db *gorm.DB, home uint, p, owner person) {
 		"UPDATE meal_swaps SET created_by_user_id = @user WHERE organization_id = @org",
 		"UPDATE recipe_changes SET actor_user_id = @user WHERE organization_id = @org", // строки пишет триггер на рецепты дома
 		"UPDATE staff_day_overrides SET created_by = @user WHERE organization_id = @org",
-		"UPDATE staff_day_events SET created_by = @user WHERE organization_id = @org",
 		"UPDATE routines SET created_by = @user, assigned_to_user_id = @user WHERE organization_id = @org",
 		"UPDATE routine_day_decisions SET decided_by = @user WHERE routine_id IN (SELECT id FROM routines WHERE organization_id = @org)",
 		"UPDATE schedule_tasks SET assigned_to_user_id = @user WHERE organization_id = @org",

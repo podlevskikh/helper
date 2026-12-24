@@ -97,14 +97,6 @@ func closeFinished(db *gorm.DB, m models.Membership) error {
 	return CloseMember(db, m, to)
 }
 
-// StartDate — с какого дня человек работает: дата, которую поставил админ, или день вступления.
-func StartDate(db *gorm.DB, m models.Membership) time.Time {
-	if m.WorkStartedOn != nil {
-		return day(*m.WorkStartedOn)
-	}
-	return clock.Day(m.CreatedAt.In(clock.OrgLocation(db, m.OrganizationID)))
-}
-
 // RestoreFrom — админ поставил дату начала работы from: незаписанные дни с неё заполняются по текущему графику
 // с пометкой «восстановлен». Раньше первой записи — до неё; внутри перерыва (ушёл и вернулся) — до возвращения.
 // Восстановленное раньше новой даты и вступления стирается: дату поправили.
@@ -160,71 +152,6 @@ func CloseAll(db *gorm.DB) {
 			log.Printf("day history: member %d: %v", m.ID, err)
 		}
 	}
-}
-
-// HistoryDay — день в истории.
-type HistoryDay struct {
-	Date         string `json:"date"`
-	UsualWorking bool   `json:"usual_working"`
-	Working      bool   `json:"working"`
-	Reason       string `json:"reason,omitempty"`
-	Holiday      string `json:"holiday,omitempty"`
-	Paid         *bool  `json:"paid,omitempty"`
-	Note         string `json:"note,omitempty"`
-	NoteLang     string `json:"note_lang,omitempty"`
-	OverrideID   *uint  `json:"override_id,omitempty"`
-	Restored     bool   `json:"restored,omitempty"`  // по графику, а не записан в тот день
-	Corrected    bool   `json:"corrected,omitempty"` // особый день поменяли, когда он уже прошёл
-}
-
-// History — записанные дни участника с from по to; дни до начала работы не входят (keepFormer при удалении аккаунта).
-func History(db *gorm.DB, m models.Membership, from, to time.Time) ([]HistoryDay, error) {
-	from, to = day(from), day(to)
-	if start := StartDate(db, m); from.Before(start) {
-		from = start
-	}
-	out := []HistoryDay{}
-	if to.Before(from) {
-		return out, nil
-	}
-	var rows []models.StaffDay
-	if err := db.Where("organization_id = ? AND user_id = ? AND date >= ? AND date <= ?", m.OrganizationID, m.UserID, from, to).
-		Order("date").Find(&rows).Error; err != nil {
-		return nil, err
-	}
-	if len(rows) == 0 {
-		return out, nil
-	}
-	from, to = day(rows[0].Date), day(rows[len(rows)-1].Date)
-	list, err := Range(db, PersonFrom(m), from, to)
-	if err != nil {
-		return nil, err
-	}
-	byDate := make(map[string]DayStatus, len(list))
-	for _, s := range list {
-		byDate[s.Date] = s
-	}
-	var events []models.StaffDayEvent
-	if err := db.Where("organization_id = ? AND user_id = ? AND action IN ? AND start_date <= ? AND end_date >= ?",
-		m.OrganizationID, m.UserID, []string{models.DayEventAdded, models.DayEventRemoved, models.DayEventChanged}, to, from).
-		Find(&events).Error; err != nil {
-		return nil, err
-	}
-	loc := clock.OrgLocation(db, m.OrganizationID)
-	for _, r := range rows {
-		d := day(r.Date)
-		s := byDate[d.Format("2006-01-02")]
-		x := HistoryDay{Date: s.Date, UsualWorking: s.Usual, Working: s.Working, Reason: s.Reason, Holiday: s.Holiday,
-			Paid: s.Paid, Note: s.Note, NoteLang: s.NoteLang, OverrideID: s.OverrideID, Restored: r.Restored}
-		for _, e := range events {
-			if !d.Before(day(*e.StartDate)) && !d.After(day(*e.EndDate)) && clock.Day(e.CreatedAt.In(loc)).After(d) {
-				x.Corrected = true
-				break
-			}
-		}
-		out = append(out, x)
-	}
-	return out, nil
 }
 
 // Restore — дни с from по to по текущему графику, с пометкой «восстановлен» (первый запуск истории).

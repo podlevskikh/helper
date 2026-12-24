@@ -178,7 +178,7 @@ func (h *StaffCalendarHandler) UpdateSettings(c *gin.Context) {
 	}
 	daysOff, country := m.DaysOff, m.HolidayCountry
 	if len(upd) > 0 {
-		if err := h.saveSettings(m, upd, middleware.MustMembership(c).UserID); err != nil {
+		if err := h.saveSettings(m, upd); err != nil {
 			serverError(c, err)
 			return
 		}
@@ -200,45 +200,16 @@ func (h *StaffCalendarHandler) UpdateSettings(c *gin.Context) {
 	c.JSON(http.StatusOK, h.settingsView(*m))
 }
 
-// saveSettings — новый график с записью в журнал. Прошедшие дни сначала записываются по прежнему.
-func (h *StaffCalendarHandler) saveSettings(old *models.Membership, upd map[string]interface{}, actor uint) error {
+// saveSettings — новый график. Прошедшие дни сначала записываются по прежнему.
+func (h *StaffCalendarHandler) saveSettings(old *models.Membership, upd map[string]interface{}) error {
 	return h.db.Transaction(func(tx *gorm.DB) error {
-		// Две правки сразу: вторая ждёт, иначе в журнале у обеих было бы одно и то же «было».
+		// Две правки сразу: вторая ждёт первую и видит её график.
 		var m models.Membership
 		if err := tx.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).First(&m, old.ID).Error; err != nil {
 			return err
 		}
 		if err := calendar.CloseYesterday(tx, m); err != nil {
 			return err
-		}
-		started := func(t *time.Time) string {
-			if t == nil {
-				return ""
-			}
-			return ymd(*t)
-		}
-		before := map[string]string{"days_off": m.DaysOff, "holiday_country": calendar.PersonFrom(m).Country,
-			"vacation_days_per_year": strconv.Itoa(m.VacationDaysPerYear), "work_started_on": started(m.WorkStartedOn)}
-		for _, k := range []string{"days_off", "holiday_country", "vacation_days_per_year", "work_started_on"} {
-			v, ok := upd[k]
-			if !ok {
-				continue
-			}
-			after := ""
-			switch x := v.(type) {
-			case time.Time:
-				after = ymd(x)
-			case string:
-				after = x
-			case int:
-				after = strconv.Itoa(x)
-			}
-			if after == before[k] {
-				continue
-			}
-			if err := logSetting(tx, models.DayEventSchedule, m.OrganizationID, m.UserID, actor, k, before[k], after); err != nil {
-				return err
-			}
 		}
 		// UpdateColumns: по updated_at joinHome решает, пустит ли убранного человека его ссылка.
 		if err := tx.Model(&models.Membership{}).Where("id = ?", m.ID).UpdateColumns(upd).Error; err != nil {
@@ -374,15 +345,9 @@ func (h *StaffCalendarHandler) CreateOverride(c *gin.Context) {
 				if err := tx.Delete(&models.StaffDayOverride{}, r.ID).Error; err != nil {
 					return err
 				}
-				if err := logOverride(tx, models.DayEventRemoved, r, actor); err != nil {
-					return err
-				}
 			}
 		}
-		if err := tx.Create(&o).Error; err != nil {
-			return err
-		}
-		return logOverride(tx, models.DayEventAdded, o, actor)
+		return tx.Create(&o).Error
 	})
 	if err != nil {
 		serverError(c, err)
@@ -430,7 +395,7 @@ func (h *StaffCalendarHandler) DeleteOverride(c *gin.Context) {
 		if res.RowsAffected == 0 {
 			return gorm.ErrRecordNotFound
 		}
-		return logOverride(tx, models.DayEventRemoved, o, middleware.MustMembership(c).UserID)
+		return nil
 	})
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
@@ -515,3 +480,5 @@ func lockMember(tx *gorm.DB, id uint) error {
 	var m models.Membership
 	return tx.Clauses(clause.Locking{Strength: "NO KEY UPDATE"}).Select("id").First(&m, id).Error
 }
+
+func ymd(t time.Time) string { return t.Format("2006-01-02") }
