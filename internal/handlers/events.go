@@ -69,7 +69,11 @@ var eventFields = map[string]map[string]string{
 		// Автоперевод (14.12.2026): экранов переведено само; перевод не удался; переводчика для пары языков нет.
 		"translated_auto": "n", "translate_failed": "n", "translate_unavailable": "n",
 		// Блок «Блюда уже прошли» в покупках (21.12.2026, SHOP-60): «Ещё нужно» у пункта и «Убрать все».
-		"past_kept": "n", "past_cleared": "n"},
+		"past_kept": "n", "past_cleared": "n",
+		// Экран еды и карточка «Как вам?» (24.12.2026): что открыли, куда дошли, что выбрали в «Ещё», где оценили.
+		"meal_opened_one": "n", "meal_opened_many": "n", "recipe_steps_seen": "n", "recipe_note_opened": "n", "meal_replace": "n",
+		"more_opened": "n", "more_edit_day": "n", "more_remove_day": "n", "more_edit_routine": "n", "more_edit_recipe": "n", "more_remove_recipe": "n",
+		"rated_day_bottom": "n", "rated_yesterday": "n", "rated_past_day": "n", "rating_undone": "n"},
 	// Не получилось (12.12.2026, ANL-33): действие, вид сбоя, короткий код сервера (code — ключ без списка).
 	// Приложение шлёт не больше 10 одинаковых в день с устройства.
 	"action_failed": {"action": "k", "status": "k", "code": "k"},
