@@ -2,26 +2,33 @@ package support
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log"
 	"strings"
+	"sync"
 	"time"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 
 	"podlevskikh/awesomeProject/internal/mail"
 	"podlevskikh/awesomeProject/internal/models"
 	"podlevskikh/awesomeProject/internal/notify"
+	"podlevskikh/awesomeProject/internal/photostore"
 )
 
 const (
 	tick        = 5 * time.Second
 	jobTimeout  = 90 * time.Second
 	mailAfter   = 3 // столько неудач подряд — сообщение человека уходит ещё и письмом
-	maxTGText   = 4000
-	keepDoneFor = 48 * time.Hour
+	mailOlder   = 5 * time.Minute
+	refuseAfter = 5               // столько отказов именно этому сообщению — дальше не пробуем
+	noButtons   = 5 * time.Minute // столько ответ ждёт, если подтверждение с кнопкой не отправилось
+	// maxTranslateDay — сообщений одного человека за сутки, которые переводим.
+	maxTranslateDay = 60
+	maxTGText       = 4000
+	keepDoneFor     = 48 * time.Hour
 )
 
 // Run — очередь и доставка, на ведущем сервере, пока жив ctx.
@@ -29,49 +36,91 @@ func (s *Service) Run(ctx context.Context) {
 	if s == nil {
 		return
 	}
-	w := *s
-	w.DB = s.DB.Session(&gorm.Session{Logger: logger.Default.LogMode(logger.Warn)})
-	t, hook := time.NewTicker(tick), time.NewTicker(time.Hour)
+	// Доставка — отдельно: медленный перевод или Telegram не должны задерживать созревшие ответы.
+	// Журнал базы не подменяем: у него значения параметров скрыты, а здесь в них тексты людей.
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		every(ctx, tick, func() { safe("доставка", s.deliver) })
+	}()
+	defer wg.Wait()
+	t, slow := time.NewTicker(tick), time.NewTicker(time.Minute)
 	defer t.Stop()
-	defer hook.Stop()
-	w.setWebhook(ctx)
+	defer slow.Stop()
+	hooked, nextHook, nextSweep := false, time.Time{}, time.Time{}
+	upkeep := func() {
+		now := time.Now()
+		if !hooked || now.After(nextHook) { // не подключился — ещё раз через минуту
+			safe("вебхук", func() { hooked = s.setWebhook(ctx) })
+			nextHook = now.Add(time.Hour)
+		}
+		if now.After(nextSweep) {
+			safe("уборка", func() { s.sweep(ctx) })
+			nextSweep = now.Add(time.Hour)
+		}
+		safe("запасные письма", s.mailWaiting)
+	}
+	upkeep()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-hook.C:
-			w.setWebhook(ctx)
-			w.sweep()
+		case <-slow.C:
+			upkeep()
 		case <-t.C:
-			w.Tick(ctx)
+			s.work(ctx)
 		case <-s.wake:
-			w.Tick(ctx)
+			s.work(ctx)
 		}
 	}
+}
+
+func every(ctx context.Context, d time.Duration, f func()) {
+	t := time.NewTicker(d)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			f()
+		}
+	}
+}
+
+func safe(what string, f func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("support: %s: паника: %v", what, r)
+		}
+	}()
+	f()
 }
 
 // HookBase — адрес сервера для вебхука (ставит cmd/server); пусто — вебхук не подключаем.
 var HookBase string
 
-func (s *Service) setWebhook(ctx context.Context) {
+func (s *Service) setWebhook(ctx context.Context) bool {
 	if s.Cfg.Token == "" || !s.Cfg.Hook || HookBase == "" {
-		return
+		return true
 	}
 	err := s.tg.call(ctx, "setWebhook", map[string]any{"url": HookBase + "/telegram/support/" + s.HookPath(), "secret_token": s.HookHeader(),
 		"allowed_updates": []string{"message", "edited_message", "callback_query", "message_reaction"}, "max_connections": 5}, nil)
 	if err != nil {
 		log.Printf("support: вебхук не подключён: %v", err)
 	}
+	return err == nil
 }
 
 // Tick — доставить созревшие ответы и сделать дела очереди.
 func (s *Service) Tick(ctx context.Context) {
-	defer func() {
-		if r := recover(); r != nil {
-			log.Printf("support: паника в очереди: %v", r)
-		}
-	}()
 	s.deliver()
+	s.work(ctx)
+}
+
+// work — дела очереди, пока не кончатся.
+func (s *Service) work(ctx context.Context) {
 	if time.Now().Before(s.pausedUntil) {
 		return
 	}
@@ -84,9 +133,11 @@ func (s *Service) Tick(ctx context.Context) {
 	}
 	for ctx.Err() == nil {
 		var jobs []models.SupportJob
-		// Дела одной переписки — строго по порядку: пока не сделано раннее, поздние ждут.
+		// Дела одной переписки — по порядку: пока не сделано раннее, поздние ждут. Только ответ не ждёт сообщений человека,
+		// которые Telegram не принимает: они могут повторяться часами.
 		if err := s.DB.Raw(`SELECT * FROM support_jobs j WHERE done_at IS NULL AND run_at <= ? AND kind IN ? AND (thread_id = 0 OR NOT EXISTS (
-			SELECT 1 FROM support_jobs e WHERE e.thread_id = j.thread_id AND e.done_at IS NULL AND e.id < j.id)) ORDER BY id LIMIT 20`,
+			SELECT 1 FROM support_jobs e WHERE e.thread_id = j.thread_id AND e.done_at IS NULL AND e.id < j.id
+			AND (e.kind <> 'post' OR j.kind = 'post'))) ORDER BY id LIMIT 20`,
 			time.Now(), kinds).Scan(&jobs).Error; err != nil {
 			log.Printf("support: очередь: %v", err)
 			return
@@ -109,7 +160,8 @@ func (s *Service) Tick(ctx context.Context) {
 func (s *Service) runJob(ctx context.Context, j models.SupportJob) bool {
 	jctx, cancel := context.WithTimeout(ctx, jobTimeout)
 	defer cancel()
-	err := s.do(jctx, j)
+	err := errors.New("паника") // дело с паникой откладывается, как любой сбой
+	safe("дело "+j.Kind, func() { err = s.do(jctx, j) })
 	if err == nil || errors.Is(err, gorm.ErrRecordNotFound) { // переписки уже нет — делать нечего
 		s.DB.Model(&models.SupportJob{}).Where("id = ?", j.ID).Updates(map[string]any{"done_at": time.Now(), "text": ""})
 		return true
@@ -129,12 +181,26 @@ func (s *Service) runJob(ctx context.Context, j models.SupportJob) bool {
 	if j.Kind == jobPost && tries >= mailAfter {
 		s.mailFallback(j.MessageID)
 	}
-	// Сообщения людей ждут Telegram сколько нужно; служебное, которое не вышло 20 раз, не должно держать очередь.
-	if tries >= 20 && j.Kind != jobPost && j.Kind != jobAnswer {
+	if j.Kind == jobPost && tries >= refuseAfter && refused(err) {
+		// Telegram отказал именно этому сообщению: оно уже в почте, следующие ждать не должны.
+		if t, terr := s.thread(j.ThreadID); terr == nil && t.TopicID != 0 {
+			if e := s.note(s.DB, s.Cfg.ChatID, t.TopicID, t.ID, "Одно сообщение не прошло в Telegram. Оно в почте "+mail.SupportAddress(), fmt.Sprintf("refused:%d", j.MessageID)); e != nil {
+				log.Printf("support: %v", e)
+			}
+		}
+		s.DB.Model(&models.SupportJob{}).Where("id = ?", j.ID).Updates(map[string]any{"done_at": time.Now(), "tries": tries})
+		return true
+	}
+	// Сообщения людей ждут Telegram сколько нужно, удаление данных — тоже; служебное, которое не вышло 20 раз,
+	// не должно держать очередь.
+	if tries >= 20 && (j.Kind == jobConfirm || j.Kind == jobCard || j.Kind == jobNote || j.Kind == jobClose) {
 		s.DB.Model(&models.SupportJob{}).Where("id = ?", j.ID).Updates(map[string]any{"done_at": time.Now(), "tries": tries, "text": ""})
 		return true
 	}
 	wait := min(time.Hour, 10*time.Second<<min(tries-1, 10))
+	if tries >= 20 {
+		wait = 6 * time.Hour
+	}
 	s.DB.Model(&models.SupportJob{}).Where("id = ?", j.ID).Updates(map[string]any{"tries": tries, "run_at": time.Now().Add(wait)})
 	return true
 }
@@ -170,7 +236,13 @@ func (s *Service) do(ctx context.Context, j models.SupportJob) error {
 		return s.DB.Model(&t).Update("topic_closed", true).Error
 	case jobDrop:
 		if j.ChatID != s.Cfg.ChatID {
-			return s.tg.call(ctx, "deleteForumTopic", map[string]any{"chat_id": j.ChatID, "message_thread_id": j.TopicID}, nil)
+			err := s.tg.call(ctx, "deleteForumTopic", map[string]any{"chat_id": j.ChatID, "message_thread_id": j.TopicID}, nil)
+			var te *tgError
+			if errors.As(err, &te) && (te.Code == 400 || te.Code == 403) { // прежняя группа: темы или бота там уже нет
+				log.Printf("support: тема в прежней группе не удалена: %v", err)
+				return nil
+			}
+			return err
 		}
 		return s.topic(ctx, "deleteForumTopic", j.TopicID)
 	case jobFiles:
@@ -198,8 +270,11 @@ func (s *Service) topic(ctx context.Context, method string, topic int64) error {
 }
 
 func (s *Service) dropFiles(ctx context.Context, prefix string) error {
-	if s.Photos == nil || !strings.HasPrefix(prefix, "support/") || len(prefix) < len("support/")+10 {
+	if !strings.HasPrefix(prefix, "support/") || len(prefix) < len("support/")+10 {
 		return nil
+	}
+	if s.Photos == nil { // хранилище выключили: удалим, когда вернётся
+		return errors.New("хранилище фото выключено, удаление ждёт")
 	}
 	objs, err := s.Photos.List(ctx, prefix)
 	if err != nil {
@@ -231,33 +306,27 @@ func (s *Service) post(ctx context.Context, id uint) error {
 	if err := s.ensureTopic(ctx, &t, u, m); err != nil {
 		return err
 	}
-	if m.TGMessageID == 0 {
-		note, err := s.translateIncoming(ctx, &m, &t, u)
-		if err != nil {
-			return err
-		}
-		mid, err := s.sendIncoming(ctx, t, m, note)
-		if topicGone(err) {
-			s.DB.Model(&t).Updates(map[string]any{"topic_id": 0, "card_id": 0, "card_text": "", "topic_closed": false})
-			return err // следующая попытка создаст тему заново
-		}
-		if err != nil {
-			return err
-		}
-		if err := s.DB.Model(&m).Update("tg_message_id", mid).Error; err != nil {
+	if m.TGParts == 0 { // начали отправлять — перевод уже не меняем
+		if err := s.translateIncoming(ctx, &m, &t, u); err != nil {
 			return err
 		}
 	}
-	err = s.postPhotos(ctx, t, m)
-	if topicGone(err) { // тему удалили между текстом и фото: начнём сообщение в новой
+	if err = s.sendIncoming(ctx, t, &m); err == nil {
+		err = s.postPhotos(ctx, t, m)
+	}
+	if topicGone(err) { // тему удалили: следующая попытка начнёт сообщение в новой
 		s.DB.Model(&t).Updates(map[string]any{"topic_id": 0, "card_id": 0, "card_text": "", "topic_closed": false})
-		s.DB.Model(&m).Update("tg_message_id", 0)
+		s.DB.Model(&m).Updates(map[string]any{"tg_message_id": 0, "tg_parts": 0})
 	}
 	return err
 }
 
 func (s *Service) ensureTopic(ctx context.Context, t *models.SupportThread, u models.User, m models.SupportMessage) error {
 	if t.TopicID == 0 {
+		var old models.SupportThread
+		if err := s.DB.First(&old, t.ID).Error; err != nil {
+			return err
+		}
 		var out struct {
 			ID int64 `json:"message_thread_id"`
 		}
@@ -266,11 +335,18 @@ func (s *Service) ensureTopic(ctx context.Context, t *models.SupportThread, u mo
 		}
 		res := s.DB.Model(&models.SupportThread{}).Where("id = ?", t.ID).Updates(map[string]any{"topic_id": out.ID, "topic_chat": s.Cfg.ChatID, "topic_closed": false, "card_id": 0, "card_text": ""})
 		if res.Error != nil || res.RowsAffected == 0 { // аккаунт удалили, пока создавали тему
-			_ = s.topic(ctx, "deleteForumTopic", out.ID)
+			if e := enqueue(s.DB, models.SupportJob{Kind: jobDrop, ChatID: s.Cfg.ChatID, TopicID: out.ID}); e != nil {
+				log.Printf("support: лишняя тема: %v", e)
+			}
 			if res.Error != nil {
 				return res.Error
 			}
 			return gorm.ErrRecordNotFound
+		}
+		if old.TopicID != 0 && old.TopicChat != s.Cfg.ChatID { // группу сменили: в прежней имя человека не оставляем
+			if err := enqueue(s.DB, models.SupportJob{Kind: jobDrop, ChatID: old.TopicChat, TopicID: old.TopicID}); err != nil {
+				return err
+			}
 		}
 		t.TopicID, t.TopicClosed, t.CardID, t.CardText = out.ID, false, 0, ""
 	}
@@ -386,39 +462,47 @@ func upper(s string) string {
 	return strings.ToUpper(string(r[:1])) + string(r[1:])
 }
 
-// translateIncoming — язык сообщения и перевод на русский. note — что сказать вместо перевода.
-func (s *Service) translateIncoming(ctx context.Context, m *models.SupportMessage, t *models.SupportThread, u models.User) (note string, err error) {
+// translateIncoming — язык сообщения и перевод на русский. Не вышел — язык остаётся пустым.
+func (s *Service) translateIncoming(ctx context.Context, m *models.SupportMessage, t *models.SupportThread, u models.User) error {
 	if !hasLetters(m.Text) || m.Translated != "" || m.Lang == "ru" {
-		return "", nil
+		return nil
 	}
 	lang, text := "", ""
 	if surelyRussian(m.Text, u.Locale) {
 		lang = "ru"
 	} else {
-		out, terr := translate(ctx, s.DB, m.Text, "ru")
+		var today int64
+		if err := s.DB.Model(&models.SupportMessage{}).Where("thread_id = ? AND author = ? AND created_at > ?", m.ThreadID, models.SupportByUser, time.Now().Add(-24*time.Hour)).
+			Count(&today).Error; err != nil {
+			return err
+		}
+		out, terr := Translated{}, error(errNoTranslation)
+		if today <= maxTranslateDay { // один человек не должен выбрать общий лимит месяца
+			out, terr = translate(ctx, s.DB, m.Text, "ru")
+		}
 		if terr != nil {
 			log.Printf("support: перевод сообщения: %v", terr)
-			note = "Перевод не получился"
 		} else if lang = normLang(out.Lang); lang != "ru" && out.Text != m.Text {
 			text = out.Text
 		}
 	}
 	m.Lang, m.Translated = lang, text
 	if err := s.DB.Model(m).Updates(map[string]any{"lang": lang, "translated": text}).Error; err != nil {
-		return "", err
+		return err
 	}
 	if lang != t.Lang && lang != "" {
 		if err := s.DB.Model(t).Update("lang", lang).Error; err != nil {
-			return "", err
+			return err
 		}
 		if err := s.card(ctx, t); err != nil {
 			log.Printf("support: карточка: %v", err)
 		}
 	}
-	return note, nil
+	return nil
 }
 
-func (s *Service) sendIncoming(ctx context.Context, t models.SupportThread, m models.SupportMessage, note string) (int64, error) {
+// sendIncoming — текст в тему. Длинный уходит кусками; сбой посередине — повтор продолжит со следующего (TGParts).
+func (s *Service) sendIncoming(ctx context.Context, t models.SupportThread, m *models.SupportMessage) error {
 	head := map[string]string{"week7": "На вопрос «Чего не хватило?»:\n", "crash": "С экрана сбоя:\n"}[m.Kind]
 	text := m.Text
 	if text == "" {
@@ -427,8 +511,8 @@ func (s *Service) sendIncoming(ctx context.Context, t models.SupportThread, m mo
 	parts, newScreen := []string{head + text}, ""
 	if m.Translated != "" {
 		parts = append(parts, "Перевод: "+m.Translated)
-	} else if note != "" {
-		parts = append(parts, note)
+	} else if m.Lang == "" && hasLetters(m.Text) {
+		parts = append(parts, "Перевод не получился")
 	}
 	if sc := screenName(m.Screens); sc != "" && sc != t.LastScreen {
 		parts = append(parts, "экран: "+sc)
@@ -441,25 +525,27 @@ func (s *Service) sendIncoming(ctx context.Context, t models.SupportThread, m mo
 			texts = append(texts, chunks(p, maxTGText)...)
 		}
 	}
-	var first int64
-	for _, x := range texts {
+	if m.TGParts >= len(texts) {
+		return nil
+	}
+	for _, x := range texts[m.TGParts:] {
 		id, err := s.tg.send(ctx, s.Cfg.ChatID, t.TopicID, x, nil)
 		if err != nil {
-			if first != 0 { // начало уже в теме: повтор прислал бы его второй раз
-				log.Printf("support: сообщение ушло не целиком: %v", err)
-				break
-			}
-			return 0, err
+			return err
 		}
-		if first == 0 {
-			first = id
+		if m.TGMessageID == 0 {
+			m.TGMessageID = id
+		}
+		m.TGParts++
+		if err := s.DB.Model(m).Updates(map[string]any{"tg_message_id": m.TGMessageID, "tg_parts": m.TGParts}).Error; err != nil {
+			return err
 		}
 		s.ref(t.ID, m.ID, id)
 	}
 	if newScreen != "" {
 		s.DB.Model(&models.SupportThread{}).Where("id = ?", t.ID).Update("last_screen", newScreen)
 	}
-	return first, nil
+	return nil
 }
 
 // postPhotos — фото байтами из бакета. Ушли — помечаем ref первого фото, повтор дела второй раз их не пришлёт.
@@ -499,6 +585,34 @@ func (s *Service) ref(threadID, messageID uint, tg int64) {
 	if _, err := addRef(s.DB, s.Cfg.ChatID, tg, threadID, messageID); err != nil {
 		log.Printf("support: связь с Telegram: %v", err)
 	}
+}
+
+// mailWaiting — сообщения, которые дольше 5 минут не попадают в тему (в том числе ждущие за другими), — письмом.
+func (s *Service) mailWaiting() {
+	var ids []uint
+	if err := s.DB.Raw(`SELECT m.id FROM support_messages m WHERE m.author = 'user' AND m.tg_parts = 0 AND m.mailed_at IS NULL AND m.created_at < ?
+		AND EXISTS (SELECT 1 FROM support_jobs j WHERE j.message_id = m.id AND j.kind = 'post' AND j.done_at IS NULL) ORDER BY m.id LIMIT 20`,
+		time.Now().Add(-mailOlder)).Scan(&ids).Error; err != nil {
+		log.Printf("support: запасные письма: %v", err)
+	}
+	for _, id := range ids {
+		s.mailFallback(id)
+	}
+}
+
+// refused — Telegram отказал самому сообщению, а не боту: группа на месте, права есть.
+func refused(err error) bool {
+	var e *tgError
+	if !errors.As(err, &e) || e.Code != 400 || topicGone(err) {
+		return false
+	}
+	t := strings.ToLower(e.Text)
+	for _, s := range []string{"chat not found", "rights", "forum", "upgraded", "topic", "kicked", "administrator"} {
+		if strings.Contains(t, s) {
+			return false
+		}
+	}
+	return true
 }
 
 // mailFallback — Telegram не принимает: то же сообщение письмом в поддержку, один раз. Дело остаётся в очереди.
@@ -556,15 +670,23 @@ func (s *Service) answer(ctx context.Context, id uint) error {
 			}
 		}
 		if up["state"] == models.SupportPending {
-			up["deliver_at"] = time.Now().Add(undoFor)
+			up["deliver_at"] = time.Now().Add(noButtons)
 		}
 		// Правка, пока переводили, увеличила rev: этот перевод устарел, для нового есть своё дело.
 		if err := s.DB.Model(&models.SupportMessage{}).Where("id = ? AND rev = ? AND state = ?", id, m.Rev, models.SupportTranslating).
 			Updates(up).Error; err != nil {
 			return err
 		}
+		if err := s.DB.First(&m, id).Error; err != nil {
+			return err
+		}
 	}
-	return s.confirm(ctx, id)
+	if err := s.confirm(ctx, id); err != nil {
+		return err
+	}
+	// Минута на отмену — с момента, когда кнопка появилась. Не появилась — ответ уйдёт сам через noButtons.
+	return s.DB.Model(&models.SupportMessage{}).Where("id = ? AND rev = ? AND state = ?", id, m.Rev, models.SupportPending).
+		Update("deliver_at", time.Now().Add(undoFor)).Error
 }
 
 // confirm — сообщение бота под ответом: что с ним и кнопки. Нет ещё — отправить, есть — поправить.
@@ -650,6 +772,9 @@ func clipTG(s string) string {
 
 // deliver — ответы, у которых прошла минута: появляются у человека и уходят пушем.
 func (s *Service) deliver() {
+	if !s.On() { // чат выключили: ответы подождут, иначе push позовёт в чат, которого нет
+		return
+	}
 	var due []models.SupportMessage
 	if err := s.DB.Where("state = ? AND deliver_at <= ?", models.SupportPending, time.Now()).Order("deliver_at, id").Limit(100).Find(&due).Error; err != nil {
 		log.Printf("support: доставка: %v", err)
@@ -658,6 +783,8 @@ func (s *Service) deliver() {
 	for _, m := range due {
 		if err := s.deliverOne(m); err != nil {
 			log.Printf("support: доставка: %v", err)
+			// Не вышло — через минуту, чтобы одна строка не заняла место остальных.
+			s.DB.Model(&models.SupportMessage{}).Where("id = ? AND state = ?", m.ID, models.SupportPending).Update("deliver_at", time.Now().Add(time.Minute))
 		}
 	}
 }
@@ -666,8 +793,12 @@ func (s *Service) deliverOne(m models.SupportMessage) error {
 	now := time.Now()
 	var t models.SupportThread
 	var org uint
-	hours, sent := 0, false
+	sent := false
 	err := s.DB.Transaction(func(tx *gorm.DB) error {
+		// Сначала переписка, потом сообщение — в том же порядке, что удаление аккаунта.
+		if err := lockThread(tx, m.ThreadID); err != nil {
+			return err
+		}
 		// Условие повторяет отбор: отмена или правка в эту секунду побеждает, и сообщение не уйдёт.
 		res := tx.Model(&models.SupportMessage{}).Where("id = ? AND state = ? AND rev = ? AND deliver_at <= ?", m.ID, models.SupportPending, m.Rev, now).
 			Updates(map[string]any{"state": models.SupportDelivered, "visible_at": now})
@@ -679,15 +810,6 @@ func (s *Service) deliverOne(m models.SupportMessage) error {
 		}
 		if err := tx.Model(&t).Update("last_message_at", now).Error; err != nil {
 			return err
-		}
-		// Сколько ждал: от первого вопроса после прошлого ответа.
-		var asked *time.Time
-		if err := tx.Raw(`SELECT min(created_at) FROM support_messages WHERE thread_id = ? AND author = 'user' AND created_at > COALESCE(
-			(SELECT max(visible_at) FROM support_messages WHERE thread_id = ? AND author = 'agent' AND id <> ?), 'epoch')`, t.ID, t.ID, m.ID).Scan(&asked).Error; err != nil {
-			return err
-		}
-		if asked != nil {
-			hours = min(int(now.Sub(*asked).Hours()), 1000)
 		}
 		if err := tx.Raw(`SELECT organization_id FROM memberships WHERE user_id = ? AND status = ? ORDER BY id LIMIT 1`, t.UserID, models.MembershipActive).Scan(&org).Error; err != nil {
 			return err
@@ -706,10 +828,27 @@ func (s *Service) deliverOne(m models.SupportMessage) error {
 		notify.SupportReply(tx, t.UserID, org, m.ID, name, shown(m))
 		return enqueue(tx, models.SupportJob{ThreadID: t.ID, Kind: jobConfirm, MessageID: m.ID})
 	})
+	if errors.Is(err, errThreadGone) {
+		return nil
+	}
 	if err == nil && sent && s.OnDelivered != nil {
-		s.OnDelivered(t.UserID, org, hours, m.Translated != "")
+		s.OnDelivered(t.UserID, org, s.waited(t.ID, m.ID, now), m.Translated != "")
 	}
 	return err
+}
+
+// waited — сколько часов человек ждал: от первого сообщения после прошлого ответа. Второй ответ подряд — 0.
+func (s *Service) waited(threadID, messageID uint, now time.Time) int {
+	var asked sql.NullTime
+	if err := s.DB.Raw(`SELECT min(created_at) FROM support_messages WHERE thread_id = ? AND author = 'user' AND created_at > COALESCE(
+		(SELECT max(visible_at) FROM support_messages WHERE thread_id = ? AND author = 'agent' AND id <> ?), 'epoch')`, threadID, threadID, messageID).
+		Row().Scan(&asked); err != nil {
+		log.Printf("support: время ответа: %v", err)
+	}
+	if !asked.Valid {
+		return 0
+	}
+	return max(0, min(int(now.Sub(asked.Time).Hours()), 1000))
 }
 
 // shown — что видит человек: перевод, если он есть.
@@ -723,7 +862,43 @@ func shown(m models.SupportMessage) string {
 // ── Уборка ──────────────────────────────────────────────────────────────────
 
 // sweep — раз в час: брошенные загрузки, сделанные дела, старые закрытые переписки.
-func (s *Service) sweep() { Sweep(s.DB, time.Now()) }
+func (s *Service) sweep(ctx context.Context) {
+	Sweep(s.DB, time.Now())
+	SweepFiles(ctx, s.DB, s.Photos, time.Now())
+}
+
+// SweepFiles — файлы support/ старше суток, на которые не осталось ссылки: сбой между базой и хранилищем.
+func SweepFiles(ctx context.Context, db *gorm.DB, store photostore.Store, now time.Time) {
+	if store == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	// Список файлов — до списка строк: загруженное между запросами моложе суток и не тронуто.
+	objs, err := store.List(ctx, "support/")
+	if err != nil {
+		log.Printf("support: уборка файлов: %v", err)
+		return
+	}
+	var keys []string
+	if err := db.Model(&models.SupportPhoto{}).Pluck("key", &keys).Error; err != nil {
+		log.Printf("support: уборка файлов: %v", err)
+		return
+	}
+	known := map[string]bool{}
+	for _, k := range keys {
+		known[k] = true
+	}
+	for _, o := range objs {
+		if known[o.Key] || o.Modified.IsZero() || o.Modified.After(now.Add(-24*time.Hour)) {
+			continue
+		}
+		if err := store.Delete(ctx, o.Key); err != nil {
+			log.Printf("support: уборка файлов: %v", err)
+			return
+		}
+	}
+}
 
 func Sweep(db *gorm.DB, now time.Time) {
 	var ps []models.SupportPhoto
@@ -742,9 +917,21 @@ func Sweep(db *gorm.DB, now time.Time) {
 	}
 	db.Where("done_at < ?", now.Add(-keepDoneFor)).Delete(&models.SupportJob{})
 	var ts []models.SupportThread
-	db.Where("status = ? AND last_message_at < ?", models.SupportResolved, now.AddDate(0, -keepResolvedMonths, 0)).Limit(200).Find(&ts)
+	// Старые закрытые и те, чей аккаунт удалила версия сервера без чата (выкатка, откат).
+	const stale = "(status = ? AND last_message_at < ?) OR NOT EXISTS (SELECT 1 FROM users u WHERE u.id = support_threads.user_id)"
+	args := []any{models.SupportResolved, now.AddDate(0, -keepResolvedMonths, 0)}
+	db.Where(stale, args...).Limit(200).Find(&ts)
 	for _, t := range ts {
-		if err := db.Transaction(func(tx *gorm.DB) error { return deleteThread(tx, t) }); err != nil {
+		if err := db.Transaction(func(tx *gorm.DB) error {
+			if err := lockThread(tx, t.ID); err != nil {
+				return err
+			}
+			var n int64 // под замком ещё раз: человек мог только что написать
+			if err := tx.Model(&models.SupportThread{}).Where("id = ?", t.ID).Where(stale, args...).Count(&n).Error; err != nil || n == 0 {
+				return err
+			}
+			return deleteThread(tx, t)
+		}); err != nil && !errors.Is(err, errThreadGone) {
 			log.Printf("support: уборка переписки: %v", err)
 		}
 	}

@@ -93,6 +93,8 @@ type SupportMessage struct {
 	SeenAt    *time.Time // человек открыл чат и увидел ответ
 
 	TGMessageID int64 `gorm:"not null;default:0"` // сообщение в теме: человека — от бота, ответ — от отвечающего
+	TGParts     int   `gorm:"not null;default:0"` // сколько кусков сообщения человека уже в теме
+	TGEditDate  int64 `gorm:"not null;default:0"` // время последней принятой правки ответа: старая правка новую не заменит
 	ConfirmID   int64 `gorm:"not null;default:0"` // сообщение бота с кнопками под ответом
 	MailedAt    *time.Time
 	CreatedAt   time.Time

@@ -36,6 +36,7 @@ type tgMessage struct {
 	Chat         tgChat  `json:"chat"`
 	Text         string  `json:"text"`
 	MediaGroupID string  `json:"media_group_id"`
+	EditDate     int64   `json:"edit_date"`
 
 	Photo     json.RawMessage `json:"photo"`
 	Video     json.RawMessage `json:"video"`
@@ -202,14 +203,14 @@ func (s *Service) onMessage(m tgMessage) error {
 		return nil
 	}
 	if utf8.RuneCountInString(text) > MaxText {
-		return s.note(s.DB, s.Cfg.ChatID, t.TopicID, t.ID, "Не отправлено: длиннее 2000 знаков. Разделите на два сообщения", fmt.Sprintf("long:%d", m.MessageID))
+		return s.note(s.DB, s.Cfg.ChatID, t.TopicID, t.ID, "Не отправлено: длиннее 2000 знаков. Разделите на два сообщения", fmt.Sprintf("long:%d:%d", m.MessageID, m.EditDate))
 	}
 	return s.DB.Transaction(func(tx *gorm.DB) error {
 		if err := lockThread(tx, t.ID); err != nil {
 			return err
 		}
 		msg := models.SupportMessage{ThreadID: t.ID, Author: models.SupportByAgent, AgentID: &a.ID, Text: text, Lang: "ru",
-			State: models.SupportTranslating, TGMessageID: m.MessageID}
+			State: models.SupportTranslating, TGMessageID: m.MessageID, TGEditDate: m.EditDate}
 		if err := tx.Create(&msg).Error; err != nil {
 			return err
 		}
@@ -286,27 +287,33 @@ func (s *Service) onEdit(e tgMessage) error {
 		return err
 	}
 	m, err := s.byRef(e.MessageID)
-	if err != nil || m == nil || m.Author != models.SupportByAgent {
+	if err != nil {
 		return err
+	}
+	if m == nil { // раньше не приняли (длинное, заметка) или само сообщение ещё не пришло: это новый ответ
+		return s.onMessage(e)
+	}
+	if m.Author != models.SupportByAgent || e.EditDate < m.TGEditDate {
+		return nil
 	}
 	text := PlainText(e.Text)
 	if text == "" || text == m.Text { // Telegram шлёт «правку» и без смены текста
 		return nil
 	}
-	if m.State == models.SupportCanceled {
-		return nil
-	}
-	key := fmt.Sprintf("late:%d:%d", m.ID, len(text))
+	key := fmt.Sprintf("late:%d:%d", m.ID, e.EditDate)
 	say := func(tx *gorm.DB, x string) error { return s.note(tx, s.Cfg.ChatID, e.ThreadID, m.ThreadID, x, key) }
+	if m.State == models.SupportCanceled {
+		return say(s.DB, "Не отправлено: это сообщение отменено. Напишите ответ новым сообщением")
+	}
 	up := map[string]any{"text": text, "translated": "", "lang": "ru", "state": models.SupportTranslating, "deliver_at": nil,
-		"edited": true, "show_text": false, "rev": gorm.Expr("rev + 1")}
+		"edited": true, "tg_edit_date": e.EditDate, "show_text": false, "rev": gorm.Expr("rev + 1")}
 	kind := jobAnswer
 	tooLong := utf8.RuneCountInString(text) > MaxText
 	if strings.HasPrefix(text, "//") || tooLong { // стало заметкой или не влезает: прежний текст человеку не уйдёт
 		up, kind = map[string]any{"state": models.SupportCanceled, "deliver_at": nil, "rev": gorm.Expr("rev + 1")}, jobConfirm
 	}
 	return s.DB.Transaction(func(tx *gorm.DB) error {
-		res := tx.Model(&models.SupportMessage{}).Where("id = ? AND state IN ?", m.ID,
+		res := tx.Model(&models.SupportMessage{}).Where("id = ? AND tg_edit_date <= ? AND state IN ?", m.ID, e.EditDate,
 			[]string{models.SupportTranslating, models.SupportPending, models.SupportFailed}).Updates(up)
 		if res.Error != nil {
 			return res.Error

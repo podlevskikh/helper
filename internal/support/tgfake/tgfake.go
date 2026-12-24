@@ -40,6 +40,7 @@ type Server struct {
 
 	mu      sync.Mutex
 	next    int64
+	edits   int64 // время правок: каждая следующая позже
 	Topics  []*Topic
 	Msgs    []*Msg
 	Calls   []string // методы по порядку
@@ -279,7 +280,8 @@ func (s *Server) Edit(from, topic, id int64, text string) map[string]any {
 			m.Text = text
 		}
 	}
-	return map[string]any{"edited_message": map[string]any{"message_id": id, "message_thread_id": topic, "is_topic_message": true,
+	s.edits++
+	return map[string]any{"edited_message": map[string]any{"message_id": id, "edit_date": s.edits, "message_thread_id": topic, "is_topic_message": true,
 		"from": user(from), "chat": s.chat(), "text": text}}
 }
 

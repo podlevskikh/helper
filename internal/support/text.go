@@ -10,12 +10,23 @@ import (
 // PlainText — текст без управляющих символов, кроме переводов строк.
 func PlainText(s string) string {
 	s = strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
+	if !strings.ContainsFunc(s, visible) { // одни невидимые знаки: Telegram такое не принимает
+		return ""
+	}
 	return strings.TrimSpace(strings.Map(func(r rune) rune {
 		if r != '\n' && (unicode.IsControl(r) || r == utf8.RuneError) {
 			return -1
 		}
 		return r
 	}, s))
+}
+
+func visible(r rune) bool {
+	switch r {
+	case 0x115F, 0x1160, 0x2800, 0x3164, 0xFFA0: // пустые «буквы» корейского письма и Брайля
+		return false
+	}
+	return r != utf8.RuneError && (unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsPunct(r) || unicode.IsSymbol(r))
 }
 
 // oneLine — короткая строка без невидимых символов и переводов строк.

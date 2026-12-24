@@ -19,6 +19,7 @@ const (
 	MaxPhotoBytes = 5 * 1024 * 1024
 	maxPhotoSide  = 1700 // приложение уменьшает до 1600
 	maxPending    = 12   // начатых загрузок у человека за час
+	maxPhotosDay  = 60   // фото от человека за сутки
 	putTTL        = 5 * time.Minute
 	getTTL        = time.Hour
 	headBytes     = 256 * 1024
@@ -73,6 +74,11 @@ func (s *Service) Send(ctx context.Context, userID uint, in Incoming) (m models.
 		return m, false, err
 	}
 	photos, err := s.takePhotos(ctx, userID, in.Photos)
+	if errors.Is(err, ErrPhoto) { // загрузку мог забрать первый такой же запрос
+		if m, ok, e := s.byClientID(userID, in.ClientID); e == nil && ok {
+			return m, false, nil
+		}
+	}
 	if err != nil {
 		return m, false, err
 	}
@@ -114,8 +120,10 @@ func (s *Service) Send(ctx context.Context, userID uint, in Incoming) (m models.
 	})
 	if err != nil {
 		s.dropCopies(photos)
-		if errors.Is(err, errTwin) {
-			m, _, err = s.byClientID(userID, in.ClientID)
+		if errors.Is(err, errTwin) || errors.Is(err, ErrPhoto) {
+			if twin, ok, e := s.byClientID(userID, in.ClientID); e == nil && ok {
+				return twin, false, nil
+			}
 		}
 		return m, false, err
 	}
@@ -251,6 +259,12 @@ func (s *Service) StartUpload(ctx context.Context, userID uint, bytes int64) (to
 			return err
 		}
 		if n >= maxPending {
+			return ErrPending
+		}
+		if err := tx.Model(&models.SupportPhoto{}).Where("thread_id = ? AND created_at > ?", t.ID, time.Now().Add(-24*time.Hour)).Count(&n).Error; err != nil {
+			return err
+		}
+		if n >= maxPhotosDay {
 			return ErrPending
 		}
 		p := models.SupportPhoto{ThreadID: t.ID, Token: photostore.NewToken(), Key: photoKey(t.Folder), Bytes: bytes}
